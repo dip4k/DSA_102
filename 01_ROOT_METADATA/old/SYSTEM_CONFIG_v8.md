@@ -151,6 +151,10 @@ Every instructional file MUST have:
 - [ ] Clear section headers (##)
 - [ ] Logical flow (builds progression)
 - [ ] No code syntax (logic only)
+- [ ] if code is required and necessary only thn use C# language, else follow no-code approach
+- [ ] Use proper emoji and icons whereever is required and suitable, and make structure visually appealing.
+- [ ] If Required and necessary for concept explaining then use mermaid diagram instead of ASCII or can use both Mermaid and ASCII.
+- [ ] Make sure we are not using **Latex** compatible encoded symbols or icons keep things strictly for markdown format
 
 **Content (Sections 1-10):**
 - [ ] Section 1 (Why): 900-1500 words, real problems
@@ -164,20 +168,20 @@ Every instructional file MUST have:
 - [ ] Section 9 (Intuition): 500-800 words, decision framework
 - [ ] Section 10 (Check): 200-300 words, 3-5 questions
 
-**Section 11 (Retention Hook):**
+**Section 11 (Retention Hook):** 800-1200 words
 - [ ] One-liner essence (memorable)
 - [ ] Mnemonic device (memory aid)
 - [ ] Visual cue (ASCII art)
 - [ ] Real interview story
 
-**🧩 5 Cognitive Lenses - MANDATORY:**
+**🧩 5 Cognitive Lenses - MANDATORY:** 800-1200 words
 - [ ] 🖥️ Computational (cache, memory, hardware)
 - [ ] 🧠 Psychological (misconceptions, learning)
 - [ ] 🔄 Design Trade-off (time vs space)
 - [ ] 🤖 AI/ML Analogy (learning connections)
 - [ ] 📚 Historical (context, evolution)
 
-**Supplementary Outcomes:**
+**Supplementary Outcomes:** max 2500 words
 - [ ] 8+ practice problems (real sources)
 - [ ] 6+ interview Q&A pairs (detailed answers)
 - [ ] 3-5 common misconceptions
@@ -185,7 +189,7 @@ Every instructional file MUST have:
 - [ ] 3-5 external resources (diverse types)
 
 **Technical Quality:**
-- [ ] Word count: 5,500-10,000 total
+- [ ] Word count: 7,500-15,000 total
 - [ ] Grammar & spelling: Perfect
 - [ ] Professional tone throughout
 - [ ] Diagrams: Clear, labeled, accurate
