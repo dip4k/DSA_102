@@ -33,4 +33,5 @@ Every System Design (HLD) solution guide and mock interview in `system-design/` 
 - **Thinking Out Loud Blocks:** Start each major section (1 through 5) with a `> 💭 **Thinking Out Loud:**` block modeling how a Senior Engineer reasons through decisions out loud.
 - **Fluent, Human-Ready Prose:** Write complete, conversational sentences that explain *why* each decision is made. Avoid terse bullet fragments or academic jargon.
 - **Strictly GitHub Markdown (Zero LaTeX):** Never use `$...$`, `$$...$$`, `\(...\)`, `\[...\]`, `\frac`, `\to`, `\le`, or `\times`. Use backticks or plain text (`O(log N)`, `10^5`, `->`, `<=`).
+- **Relative Repository Links Only:** Inside repository `.md` files, ALWAYS use relative Markdown links (e.g., `./problems/...` or `../02_Core_Concepts_and_Technologies.md`). NEVER write `file:///...` or local machine paths (`c:/Repos/...`) in committed files, as they break on GitHub/remote.
 - **Mermaid Safety:** Wrap all node labels in double quotes (`id["Label"]`), keep diagrams under 10 nodes, and use high-contrast styling.

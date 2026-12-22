@@ -27,4 +27,5 @@ Every Brownfield (re-engineering / enhancement) guide in `system-design/problems
 - **Thinking Out Loud Blocks:** Start Phases 1 through 5 with `> 💭 **Thinking Out Loud:**` modeling pragmatic Staff-level judgment.
 - **Fluent, Human-Ready Prose:** Complete, conversational sentences explaining *why* we keep, wrap, or extract rather than rewriting.
 - **Strictly GitHub Markdown (Zero LaTeX):** Never use `$...$`, `$$...$$`, `\(...\)`, `\[...\]`, `\frac`, `\to`, `\le`, or `\times`.
+- **Relative Repository Links Only:** Inside repository `.md` files, ALWAYS use relative Markdown links (e.g., `./problems/...` or `../04_Brownfield_Enhancement_Framework.md`). NEVER write `file:///...` or local machine paths (`c:/Repos/...`) in committed files, as they break on GitHub/remote.
 - **Mermaid Safety:** Wrap all node labels in double quotes (`id["Label"]`), keep diagrams under 10 nodes, and include `>= 3` Mermaid diagrams (Current State, Target State, Migration/Rollout Flow).

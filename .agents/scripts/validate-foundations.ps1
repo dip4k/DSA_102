@@ -11,10 +11,13 @@ if (-not (Test-Path $Path)) {
 $content = Get-Content -Path $Path -Raw
 $errors = @()
 
-# 1. Zero LaTeX check
+# 1. Zero LaTeX & No Absolute Links check
 $latexMatches = [regex]::Matches($content, '\$\$|\\\[|\\\(|\\frac|\\to|\\le|\\times')
 if ($latexMatches.Count -gt 0) {
     $errors += "Found $($latexMatches.Count) disallowed LaTeX directive(s)."
+}
+if ($content -match 'file:///|c:/Repos|C:\\Repos') {
+    $errors += "Found absolute local file:// or machine path link; use relative Markdown links instead."
 }
 
 # 2. Depth check (must be substantial, interview-ready deep dive)
