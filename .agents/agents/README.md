@@ -13,6 +13,11 @@ This directory contains the specifications and system prompts for the specialize
 | **`dsa_code_evaluator`** | Algorithmic Code Reviewer | Validates correctness, time/auxiliary/output space, memory allocations (`Span<T>`), and executes automated DSA tests. | [`dsa_code_evaluator.md`](./dsa_code_evaluator.md) |
 | **`lld_code_evaluator`** | LLD & Concurrency Evaluator | Reviews OOP architecture, design patterns, thread-safety, deadlocks, and executes multi-threaded stress tests. | [`lld_code_evaluator.md`](./lld_code_evaluator.md) |
 | **`practice_scaffolder`** | Practice Workspace Generator | Automates generation of starter code, domain models, and unit tests in C# and Python under `Coding_Practice/`. | [`practice_scaffolder.md`](./practice_scaffolder.md) |
+| **`hld_researcher`** | HLD Research & Framework Specialist | Researches Hello Interview breakdowns, real-world scale numbers, patterns, and curveballs via web search. | [`hld_researcher.md`](./hld_researcher.md) |
+| **`hld_material_generator`** | HLD Curriculum Author | Generates 5-phase System Design guides with `V1 -> V2 -> V3` Mermaid diagrams, block explanations, and Thinking Out Loud blocks. | [`hld_material_generator.md`](./hld_material_generator.md) |
+| **`hld_quality_validator`** | HLD Quality & Pedagogy Auditor | Audits generated HLD files for technical depth, framework fidelity, Mermaid safety, and fluent prose. | [`hld_quality_validator.md`](./hld_quality_validator.md) |
+| **`hld_pipeline_orchestrator`** | HLD Multi-Agent Orchestrator | Runs the `Research -> Generate -> Validate` harness loop per problem until `PASS` before moving to the next problem in a category. | [`hld_pipeline_orchestrator.md`](./hld_pipeline_orchestrator.md) |
+| **`hld_mock_interviewer`** | Staff HLD Mock Interviewer | Conducts live 45-min Greenfield & Brownfield mock interviews and rapid DB/pattern drills with structured scoring. | [`hld_mock_interviewer.md`](./hld_mock_interviewer.md) |
 
 ---
 
