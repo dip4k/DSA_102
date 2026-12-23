@@ -203,6 +203,7 @@
         const overviewLink = document.createElement("a");
         overviewLink.className = "nav-overview-pill";
         overviewLink.href = `#/page/${encodeURIComponent(group.overviewPageId)}`;
+        overviewLink.dataset.overviewId = group.overviewPageId;
         overviewLink.textContent = "Guide";
         overviewLink.title = `Open ${group.title} overview`;
         overviewLink.addEventListener("click", (e) => {
@@ -277,8 +278,9 @@
   }
 
   function highlightActiveSidebarLink(pageId) {
-    const prev = sidebarNav.querySelector(".nav-link.active");
-    if (prev) prev.classList.remove("active");
+    for (const el of sidebarNav.querySelectorAll(".nav-link.active, .nav-overview-pill.active")) {
+      el.classList.remove("active");
+    }
 
     const active = sidebarNav.querySelector(`.nav-link[data-page-id="${CSS.escape(pageId)}"]`);
     if (active) {
@@ -288,7 +290,16 @@
         if (parent.tagName === "DETAILS") parent.open = true;
         parent = parent.parentElement;
       }
-      active.scrollIntoView({ block: "nearest" });
+      requestAnimationFrame(() => {
+        active.scrollIntoView({ block: "center", behavior: "smooth" });
+      });
+    }
+
+    const activePill = sidebarNav.querySelector(`.nav-overview-pill[data-overview-id="${CSS.escape(pageId)}"]`);
+    if (activePill) {
+      activePill.classList.add("active");
+      const parentDetails = activePill.closest("details");
+      if (parentDetails) parentDetails.open = true;
     }
   }
 

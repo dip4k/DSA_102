@@ -514,8 +514,8 @@ html, body {
 }
 
 .nav-group {
-  border-bottom: 1px solid var(--border-subtle);
-  padding: 4px 0;
+  border-bottom: 1px solid var(--border-strong);
+  padding: 6px 0;
 }
 
 .nav-group:last-child {
@@ -580,9 +580,16 @@ details[open] > .nav-group-summary::before {
 }
 
 .nav-subgroup {
-  margin: 2px 0 2px 14px;
+  margin: 4px 0 4px 14px;
   border-left: 1px solid var(--border-subtle);
-  padding-left: 4px;
+  border-top: 1px solid var(--border-subtle);
+  padding: 4px 0 0 4px;
+}
+
+.nav-subgroup:first-of-type {
+  border-top: none;
+  margin-top: 2px;
+  padding-top: 0;
 }
 
 .nav-subgroup-summary {
@@ -632,12 +639,13 @@ details[open] > .nav-subgroup-summary::before {
   justify-content: space-between;
   gap: 8px;
   padding: 5px 10px;
-  border-radius: var(--radius-sm);
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   text-decoration: none;
   color: var(--text-secondary);
   font-size: 0.83rem;
   line-height: 1.35;
-  transition: background-color 0.12s, color 0.12s;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
 }
 
 .nav-link:hover {
@@ -646,9 +654,16 @@ details[open] > .nav-subgroup-summary::before {
 }
 
 .nav-link.active {
-  background: var(--bg-active);
-  color: var(--text-primary);
-  font-weight: 600;
+  background: var(--info-bg);
+  border-left-color: var(--link-color);
+  color: var(--link-color);
+  font-weight: 650;
+}
+
+.nav-overview-pill.active {
+  background: var(--link-color);
+  border-color: var(--link-color);
+  color: #ffffff;
 }
 
 .nav-link-text {
@@ -768,15 +783,22 @@ details[open] > .nav-subgroup-summary::before {
   font-size: 0.78rem;
 }
 
+.toc-link.level-2:not(:first-child) {
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 4px;
+  padding-top: 6px;
+}
+
 .toc-link:hover {
   color: var(--text-primary);
   background: var(--bg-hover);
 }
 
 .toc-link.active {
-  color: var(--text-primary);
-  font-weight: 600;
-  border-left-color: var(--accent);
+  color: var(--link-color);
+  background: var(--info-bg);
+  font-weight: 650;
+  border-left-color: var(--link-color);
 }
 
 /* ==========================================================================
@@ -807,7 +829,7 @@ details[open] > .nav-subgroup-summary::before {
   font-size: 1.4rem;
   margin: 30px 0 12px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .prose h3 {
