@@ -3,7 +3,8 @@
 This folder tracks practice execution, weak areas, and interview readiness.
 
 Files
-- Practice_Log.md: day-by-day solved and attempted problems.
+- Practice_Log.md: day-by-day solved and attempted DSA problems.
+- HLD_Practice_Log.md: 45-minute system design timed runs, 5-Phase scorecard, and Greenfield/Brownfield readiness.
 - Question_Bank.md: mistakes, pattern misses, and reattempt queue.
 - Weekly_Review.md: weekly reflection and gap analysis.
 - Mock_Interview_Log.md: mock sessions and communication feedback.

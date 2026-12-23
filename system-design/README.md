@@ -46,6 +46,7 @@ Problems are organized into **5 core interview categories** and built in **3 pro
 | **Social & Feeds** | Design Twitter / X News Feed | Fan-out on Write vs. Read, Hot Keys, Caching | [02_Design_Twitter_X_News_Feed.md](./problems/02_social_and_feeds/02_Design_Twitter_X_News_Feed.md) |
 | **Social & Feeds** | Design a Notification System | Async Queues, Prioritization, Multi-Channel Delivery | [03_Design_Notification_System.md](./problems/02_social_and_feeds/03_Design_Notification_System.md) |
 | **Core Infrastructure** | Design a Web Crawler | Politeness, URL Frontier, Distributed Deduplication | [03_Design_Web_Crawler.md](./problems/01_core_infrastructure/03_Design_Web_Crawler.md) |
+| **Core Infrastructure** | Design Typeahead / Search Autocomplete | Precomputed Top-K Trie, Prefix Sharding, Trending Merge | [05_Design_Typeahead_Autocomplete.md](./problems/01_core_infrastructure/05_Design_Typeahead_Autocomplete.md) |
 | **Real-Time & Geo** | Design Yelp / Nearby Places | Proximity Search (Geohash / PostGIS), Read Scaling | [01_Design_Yelp_Nearby_Places.md](./problems/05_realtime_and_geo/01_Design_Yelp_Nearby_Places.md) |
 | **Booking & Commerce** | Design an Online Auction / Bidding | Contention, Real-Time Updates (SSE), Ordering | [02_Design_Online_Auction.md](./problems/04_booking_and_commerce/02_Design_Online_Auction.md) |
 
@@ -53,6 +54,9 @@ Problems are organized into **5 core interview categories** and built in **3 pro
 | Category | Problem | Primary Patterns | Link / Status |
 | :--- | :--- | :--- | :--- |
 | **Booking & Commerce** | Design Ticketmaster | Dealing with Contention, Distributed Locks, Virtual Queue | [01_Design_Ticketmaster.md](./problems/04_booking_and_commerce/01_Design_Ticketmaster.md) |
+| **Booking & Commerce** | Design a Distributed Payment System & Ledger | Double-Entry Ledger, Idempotency Keys, Outbox, T+1 Recon | [03_Design_Payment_System_Ledger.md](./problems/04_booking_and_commerce/03_Design_Payment_System_Ledger.md) |
+| **Core Infrastructure** | Design a Distributed Task Scheduler | Time-Bucketed Partitions, Leases, Fencing Tokens, Timing Wheel | [04_Design_Distributed_Task_Scheduler.md](./problems/01_core_infrastructure/04_Design_Distributed_Task_Scheduler.md) |
+| **Core Infrastructure** | Design an AI / LLM RAG & Semantic Search Platform | Hybrid Search (BM25 + HNSW), RRF, Semantic Cache, SSE | [06_Design_AI_RAG_Platform.md](./problems/01_core_infrastructure/06_Design_AI_RAG_Platform.md) |
 | **Media & Storage** | Design YouTube / Netflix | Handling Large Blobs, Pre-signed URLs, Async Transcoding, CDN | [02_Design_YouTube_Netflix.md](./problems/03_media_and_storage/02_Design_YouTube_Netflix.md) |
 | **Media & Storage** | Design Dropbox / Google Drive | Chunking, Deduplication, Metadata Sync | [03_Design_Dropbox_Google_Drive.md](./problems/03_media_and_storage/03_Design_Dropbox_Google_Drive.md) |
 | **Real-Time & Geo** | Design WhatsApp / Chat | WebSockets, Message Ordering, Offline Delivery | [02_Design_WhatsApp_Chat.md](./problems/05_realtime_and_geo/02_Design_WhatsApp_Chat.md) |
@@ -85,3 +89,4 @@ Problems are organized into **5 core interview categories** and built in **3 pro
    - `14:00 – 30:00` **High-Level Design** (Simplest end-to-end working system + data flow)
    - `30:00 – 45:00` **Deep Dives** (Bottlenecks, failure modes, and scaling trade-offs)
 3. **Compare and critique:** Review your architecture against the solution guide, paying special attention to the **Thinking Out Loud** blocks and trade-off tables.
+4. **Log your timed run:** Record your 5-Phase self-score (`1–4`) and missed bottlenecks in [HLD_Practice_Log.md](../learning_tracking/HLD_Practice_Log.md).

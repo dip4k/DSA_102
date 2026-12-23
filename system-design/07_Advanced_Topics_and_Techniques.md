@@ -466,3 +466,19 @@ Finally, **never retry at every layer without a Retry Budget**. If an API Gatewa
 | **5. Probabilistic** | Bloom `~10b`/key (`1%`); HLL `12 KB` (`0.81%`) | ✅ **Bloom** (filter), **CMS** (Top-K), **HLL** (DAU) | ❌ Deleting from standard Bloom; exact `HashSet` for 100M+ |
 | **6. Multi-Region** | US-EU `70–90ms`; Spanner `70–150ms+` | ✅ **Geo-Pinned Cells** + **CRDTs** (`OR-Set`, `PN-Counter`) | ❌ Global Active-Active LWW for balances or EU PII |
 | **7. Tail Latency** | `1 - (1-p)^N`; `100` shards @ `p99` = `63.4%` | ✅ **`p95` Hedging** (reads) + **Full Jitter** + `10%` **Retry Budget** | ❌ Hedging writes; unbudgeted `N^k` multi-hop retries |
+
+---
+
+## 10. 🔗 Applied Problem Cross-Links
+
+Apply these Staff-level distributed systems techniques directly to the solved Greenfield and Brownfield problems in this repository:
+
+| Staff Technique | Greenfield Practice Problems | Brownfield Enhancement Scenarios |
+| :--- | :--- | :--- |
+| **1. Consensus, Leases & Fencing** | [Design Ticketmaster](./problems/04_booking_and_commerce/01_Design_Ticketmaster.md) (seat locks & virtual queue), [Design Online Auction](./problems/04_booking_and_commerce/02_Design_Online_Auction.md) (bid ordering) | — |
+| **2. Distributed Transactions & Outbox** | [Design Ticketmaster](./problems/04_booking_and_commerce/01_Design_Ticketmaster.md), [Design Notification System](./problems/02_social_and_feeds/03_Design_Notification_System.md) | [Scale Melting E-Commerce Monolith](./problems/06_brownfield_enhancements/01_Scale_Melting_Monolith_Ecommerce.md), [Decouple Sync Third-Party Payments](./problems/06_brownfield_enhancements/04_Decouple_Sync_Third_Party_Payments_Webhooks.md) |
+| **3. Distributed ID Generation** | [Design URL Shortener (Bitly)](./problems/01_core_infrastructure/01_Design_URL_Shortener_Bitly.md), [Design Twitter / X News Feed](./problems/02_social_and_feeds/02_Design_Twitter_X_News_Feed.md), [Design WhatsApp / Chat](./problems/05_realtime_and_geo/02_Design_WhatsApp_Chat.md) | — |
+| **4. Reliability & Traffic Shaping** | [Design Rate Limiter](./problems/01_core_infrastructure/02_Design_Rate_Limiter.md), [Design Ticketmaster](./problems/04_booking_and_commerce/01_Design_Ticketmaster.md) | [Harden Legacy API (Rate Limit & Idempotency)](./problems/06_brownfield_enhancements/08_Harden_Legacy_API_Rate_Limit_Idempotency.md), [Introduce Multi-Tenancy (Shuffle Sharding / Isolation)](./problems/06_brownfield_enhancements/07_Introduce_Multi_Tenancy_B2B_SaaS.md) |
+| **5. Probabilistic Data Structures** | [Design Web Crawler](./problems/01_core_infrastructure/03_Design_Web_Crawler.md) (URL Bloom filter), [Design Twitter / X News Feed](./problems/02_social_and_feeds/02_Design_Twitter_X_News_Feed.md) (HLL / CMS) | — |
+| **6. Multi-Region & Geo-Distribution** | [Design Uber](./problems/05_realtime_and_geo/03_Design_Uber.md), [Design YouTube / Netflix](./problems/03_media_and_storage/02_Design_YouTube_Netflix.md) | [Migrate On-Prem to Cloud Multi-Region](./problems/06_brownfield_enhancements/05_Migrate_OnPrem_To_Cloud_Multi_Region.md) |
+| **7. Tail Latency & Backpressure** | [Design Gaming Leaderboard](./problems/02_social_and_feeds/01_Design_Gaming_Leaderboard.md), [Design Notification System](./problems/02_social_and_feeds/03_Design_Notification_System.md) | [Replace Polling with Real-Time Updates](./problems/06_brownfield_enhancements/06_Replace_Polling_With_Realtime_Updates.md) |
