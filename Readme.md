@@ -5,6 +5,17 @@
 
 ---
 
+## 🌐 Interactive Study Wiki & Notebook Runner
+
+- **Live GitHub Pages Wiki:** https://dip4k.github.io/DSA_102/
+- **Run Locally:**
+  ```bash
+  python -m http.server 8000 --directory docs
+  ```
+  Then open http://localhost:8000 in your browser. See [docs/README.md](docs/README.md) for rebuild and deployment details.
+
+---
+
 ## 💡 The Core Philosophy: Patterns Over Memorization
 
 Most learners struggle with DSA not because they lack intelligence, but because they are told to grind hundreds of random problems. When an interview throws a slight twist at them, the memorized solution falls apart.

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem("dsa-wiki-color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+        document.documentElement.dataset.theme = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>DSA Master Curriculum — Study Wiki &amp; Notebook Runner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="icon-btn" id="sidebar-toggle" aria-label="Toggle sidebar" aria-expanded="true" title="Toggle sidebar (☰)">
+          <span aria-hidden="true">☰</span>
+        </button>
+        <a href="#/" class="brand" id="brand-home">
+          <span class="brand-badge">DSA</span>
+          <span class="brand-title">Master Curriculum</span>
+        </a>
+        <div class="track-tabs" id="track-tabs" role="tablist" aria-label="Curriculum tracks">
+          <button type="button" class="track-tab active" role="tab" aria-selected="true" data-track="dsa">DSA</button>
+          <button type="button" class="track-tab" role="tab" aria-selected="false" data-track="lld">LLD</button>
+          <button type="button" class="track-tab" role="tab" aria-selected="false" data-track="system-design">System Design</button>
+        </div>
+        <span class="breadcrumb" id="topbar-breadcrumb"></span>
+      </div>
+
+      <div class="topbar-center">
+        <button type="button" class="search-trigger" id="search-trigger" aria-label="Search curriculum (Ctrl+K or /)">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <span class="search-placeholder">Search guides, patterns, notebooks…</span>
+          <kbd class="kbd-hint">Ctrl+K</kbd>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="btn-outline mark-read-btn" id="mark-read-btn" title="Mark current page as read">
+          <span class="mark-read-icon" aria-hidden="true">✓</span>
+          <span class="mark-read-label">Mark as Read</span>
+        </button>
+        <button type="button" class="btn-outline toc-toggle-btn" id="toc-toggle" aria-label="Toggle On This Page sidebar" aria-expanded="true" title="Toggle On This Page sidebar">
+          <span aria-hidden="true">☰</span>
+          <span>TOC</span>
+        </button>
+        <button type="button" class="btn-outline theme-toggle-btn" id="theme-toggle" aria-label="Toggle color theme" title="Toggle Light / Dark theme">
+          <span id="theme-icon" aria-hidden="true">☾</span>
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar -->
+      <aside class="sidebar" id="sidebar" aria-label="Curriculum navigation">
+        <div class="sidebar-progress">
+          <div class="progress-header">
+            <span class="progress-title">Study Progress</span>
+            <div class="progress-actions">
+              <span class="progress-count" id="progress-count">0 / 0</span>
+              <button type="button" class="panel-icon-btn" id="sidebar-collapse-btn" aria-label="Collapse navigation sidebar" title="Collapse navigation">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.823 7.823a.25.25 0 0 1 0 .354l-2.396 2.396A.25.25 0 0 1 4 10.396V5.604a.25.25 0 0 1 .427-.177Z"/><path d="M1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25V1.75C0 .784.784 0 1.75 0ZM1.5 1.75v12.5c0 .138.112.25.25.25H9.5v-13H1.75a.25.25 0 0 0-.25.25ZM11 14.5h3.25a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25H11Z"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+        <nav class="sidebar-nav" id="sidebar-nav" aria-label="Curriculum sections"></nav>
+      </aside>
+
+      <!-- Mobile backdrop -->
+      <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+      <!-- Content Area -->
+      <main class="main-content" id="main-content" tabindex="-1">
+        <!-- GitHub-style Edge Reopen Buttons (visible when sidebars are collapsed) -->
+        <button type="button" class="edge-toggle-btn edge-left" id="sidebar-expand-btn" aria-label="Expand navigation sidebar" title="Show navigation sidebar">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.177 7.823a.25.25 0 0 0 0 .354l2.396 2.396A.25.25 0 0 0 7 10.396V5.604a.25.25 0 0 0-.427-.177Z"/><path d="M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25H9.5v-13Zm12.5 13a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25H11v13Z"/></svg>
+        </button>
+        <button type="button" class="edge-toggle-btn edge-right" id="toc-expand-btn" aria-label="Expand On This Page sidebar" title="Show On This Page">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.823 7.823a.25.25 0 0 1 0 .354l-2.396 2.396A.25.25 0 0 1 4 10.396V5.604a.25.25 0 0 1 .427-.177Z"/><path d="M1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25V1.75C0 .784.784 0 1.75 0ZM1.5 1.75v12.5c0 .138.112.25.25.25H9.5v-13H1.75a.25.25 0 0 0-.25.25ZM11 14.5h3.25a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25H11Z"/></svg>
+        </button>
+
+        <div class="content-layout">
+          <article class="article-container" id="article-container">
+            <div class="loading-state" id="loading-state">Loading curriculum…</div>
+          </article>
+
+          <!-- Right "On This Page" TOC -->
+          <aside class="toc-rail" id="toc-rail" aria-label="On this page">
+            <div class="toc-sticky">
+              <div class="toc-header">
+                <span>On This Page</span>
+                <button type="button" class="panel-icon-btn" id="toc-collapse-btn" aria-label="Collapse On This Page sidebar" title="Hide On This Page">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.177 7.823a.25.25 0 0 0 0 .354l2.396 2.396A.25.25 0 0 0 12 10.396V5.604a.25.25 0 0 0-.427-.177Z"/><path d="M1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25V1.75C0 .784.784 0 1.75 0ZM1.5 1.75v12.5c0 .138.112.25.25.25H5v-13H1.75a.25.25 0 0 0-.25.25ZM6.5 14.5h7.75a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25H6.5Z"/></svg>
+                </button>
+              </div>
+              <nav class="toc-nav" id="toc-nav"></nav>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Bottom Pager -->
+        <nav class="bottom-pager" id="bottom-pager" aria-label="Page navigation">
+          <button type="button" class="pager-btn pager-prev" id="pager-prev" disabled>
+            <span class="pager-dir">← Previous</span>
+            <span class="pager-title" id="pager-prev-title">—</span>
+          </button>
+          <button type="button" class="pager-btn pager-top" id="pager-top" title="Scroll to top">
+            ↑ Top
+          </button>
+          <button type="button" class="pager-btn pager-next" id="pager-next" disabled>
+            <span class="pager-dir">Next →</span>
+            <span class="pager-title" id="pager-next-title">—</span>
+          </button>
+        </nav>
+
+        <!-- Footer -->
+        <footer class="wiki-footer">
+          <div class="footer-row">
+            <span>DSA Master Curriculum Wiki • Zero-Dependency Static Study Runner</span>
+            <span>
+              Live: <a href="https://dip4k.github.io/DSA_102/" target="_blank" rel="noopener noreferrer">dip4k.github.io/DSA_102</a>
+              &nbsp;·&nbsp;
+              Local: <code>python -m http.server 8000 --directory docs</code>
+            </span>
+          </div>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Floating Top Button -->
+  <button type="button" class="floating-top-btn" id="floating-top-btn" aria-label="Back to top" title="Back to top" hidden>
+    ↑ Top
+  </button>
+
+  <!-- Search Modal Dialog -->
+  <dialog id="search-dialog" class="search-dialog" closedby="any" aria-labelledby="search-dialog-title">
+    <div class="search-modal-box">
+      <div class="search-modal-header">
+        <span class="search-modal-icon" aria-hidden="true">⌕</span>
+        <input type="search" id="search-input" class="search-input" placeholder="Search 500+ guides, algorithms, patterns, notebooks…" aria-label="Search curriculum" autofocus autocomplete="off">
+        <button type="button" class="icon-btn" id="search-close-btn" aria-label="Close search">✕</button>
+      </div>
+      <h1 id="search-dialog-title" class="visually-hidden">Search Curriculum</h1>
+      <div class="search-meta" id="search-meta">Type to search across all Markdown guides and Jupyter notebooks</div>
+      <div class="search-results" id="search-results" role="listbox"></div>
+    </div>
+  </dialog>
+
+  <!-- Mermaid Fullscreen Modal Dialog -->
+  <dialog id="mermaid-dialog" class="mermaid-dialog" closedby="any" aria-labelledby="mermaid-dialog-title">
+    <div class="mermaid-modal-box">
+      <div class="mermaid-modal-bar">
+        <h1 id="mermaid-dialog-title" class="mermaid-modal-title">Diagram Preview</h1>
+        <div class="mermaid-modal-actions">
+          <button type="button" class="tool-btn" id="mermaid-modal-zoom-out" title="Zoom out">−</button>
+          <span class="zoom-readout" id="mermaid-modal-zoom-label">100%</span>
+          <button type="button" class="tool-btn" id="mermaid-modal-zoom-in" title="Zoom in">+</button>
+          <button type="button" class="tool-btn" id="mermaid-modal-zoom-reset" title="Reset zoom">Reset</button>
+          <button type="button" class="icon-btn" id="mermaid-modal-close" aria-label="Close diagram preview">✕</button>
+        </div>
+      </div>
+      <div class="mermaid-modal-canvas" id="mermaid-modal-canvas"></div>
+    </div>
+  </dialog>
+
+  <!-- Prebuilt Wiki Index -->
+  <script src="wiki-index.js"></script>
+  <!-- Optional Mermaid (gracefully skipped if offline) -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
