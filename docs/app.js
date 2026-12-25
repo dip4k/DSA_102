@@ -88,6 +88,13 @@
     renderSidebar();
     updateProgressUI();
     updateThemeIcon();
+    if (window.innerWidth <= 860) {
+      setSidebarCollapsed(true);
+    }
+    if (window.innerWidth <= 1024) {
+      appShell.classList.add("toc-collapsed");
+      if (tocToggleBtn) tocToggleBtn.setAttribute("aria-expanded", "false");
+    }
     setupEventListeners();
     setupDialogOutsideClickFallback();
 
@@ -197,6 +204,7 @@
 
       const summary = document.createElement("summary");
       summary.className = "nav-group-summary";
+      summary.title = group.title;
       summary.innerHTML = `<span class="nav-group-label"><span>${escapeHtml(group.icon || "")}</span><span>${escapeHtml(group.title)}</span></span>`;
 
       if (group.overviewPageId && INDEX.pages[group.overviewPageId]) {
@@ -227,6 +235,7 @@
           const subSummary = document.createElement("summary");
           subSummary.className = "nav-subgroup-summary";
           subSummary.textContent = sub.title;
+          subSummary.title = sub.title;
           subDetails.appendChild(subSummary);
           subDetails.appendChild(buildNavList(sub.items));
           details.appendChild(subDetails);
@@ -252,7 +261,8 @@
       a.className = "nav-link";
       a.href = `#/page/${pid}`;
       a.dataset.pageId = pid;
-      a.title = meta.path;
+      const displayLabel = meta.navTitle || meta.title;
+      a.title = displayLabel !== meta.title ? `${displayLabel} — ${meta.title}` : `${meta.title} (${meta.path})`;
 
       const labelSpan = document.createElement("span");
       labelSpan.className = "nav-link-text";
@@ -339,6 +349,9 @@
     const m = hash.match(/^#\/page\/([^#]+)(?:#(.+))?$/);
     if (m) {
       return { pageId: decodeURIComponent(m[1]), anchor: m[2] ? decodeURIComponent(m[2]) : null };
+    }
+    if (hash && hash !== "#" && hash !== "#/" && !hash.startsWith("#/")) {
+      return { pageId: currentPageId || INDEX.defaultPageId, anchor: decodeURIComponent(hash.slice(1)) };
     }
     return { pageId: INDEX.defaultPageId, anchor: null };
   }
@@ -433,6 +446,20 @@
     }
 
     bindCodeCopyButtons(articleContainer);
+    articleContainer.querySelectorAll('a[href^="#/page/"]').forEach((link) => {
+      link.addEventListener("click", (e) => {
+        const href = link.getAttribute("href") || "";
+        const m = href.match(/^#\/page\/([^#]+)#(.+)$/);
+        if (m && decodeURIComponent(m[1]) === currentPageId) {
+          e.preventDefault();
+          const targetAnchor = decodeURIComponent(m[2]);
+          if (window.location.hash !== href) {
+            history.pushState(null, "", href);
+          }
+          scrollToAnchor(targetAnchor);
+        }
+      });
+    });
     buildToc(data.headings || []);
     updateBottomPager(data);
     renderMermaidDiagrams();
@@ -717,7 +744,11 @@
 
   function resolveInternalLink(currentPath, href) {
     if (!href || /^(https?:|mailto:|tel:|data:)/i.test(href)) return null;
-    if (href.startsWith("#")) return href;
+    if (href.startsWith("#")) {
+      const pid = INDEX.pathToId[currentPath] || currentPageId;
+      if (!pid) return href;
+      return `#/page/${encodeURIComponent(pid)}#${encodeURIComponent(href.slice(1))}`;
+    }
 
     const [pathPart, hashPart] = href.split("#");
     if (!pathPart) return null;
@@ -1554,7 +1585,7 @@ json.dumps({"output": _buf.getvalue(), "error": _err})
     tocNav.innerHTML = filtered
       .map(
         (h) =>
-          `<a href="#/page/${encodeURIComponent(currentPageId)}#${encodeURIComponent(h.id)}" class="toc-link level-${h.level}" data-target-id="${escapeHtml(h.id)}">${escapeHtml(h.text)}</a>`
+          `<a href="#/page/${encodeURIComponent(currentPageId)}#${encodeURIComponent(h.id)}" class="toc-link level-${h.level}" data-target-id="${escapeHtml(h.id)}" title="${escapeHtml(h.text)}">${escapeHtml(h.text)}</a>`
       )
       .join("");
 
@@ -1562,6 +1593,11 @@ json.dumps({"output": _buf.getvalue(), "error": _err})
       link.addEventListener("click", (e) => {
         e.preventDefault();
         scrollToAnchor(link.dataset.targetId);
+        if (window.innerWidth <= 1024) {
+          appShell.classList.add("toc-collapsed");
+          if (tocToggleBtn) tocToggleBtn.setAttribute("aria-expanded", "false");
+          if (appShell.classList.contains("sidebar-collapsed")) sidebarBackdrop.hidden = true;
+        }
       });
     });
 
@@ -1569,7 +1605,18 @@ json.dumps({"output": _buf.getvalue(), "error": _err})
   }
 
   function scrollToAnchor(id) {
-    const el = document.getElementById(id);
+    if (!id) return;
+    let el = document.getElementById(id);
+    if (!el) {
+      const norm = id.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      for (const h of articleContainer.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+        const hNorm = (h.id || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+        if (hNorm === norm || hNorm.endsWith(norm) || hNorm.includes(norm)) {
+          el = h;
+          break;
+        }
+      }
+    }
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -1685,10 +1732,15 @@ json.dumps({"output": _buf.getvalue(), "error": _err})
   function setSidebarCollapsed(collapsed) {
     appShell.classList.toggle("sidebar-collapsed", collapsed);
     sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+    if (window.innerWidth <= 860 && !collapsed) {
+      appShell.classList.add("toc-collapsed");
+      if (tocToggleBtn) tocToggleBtn.setAttribute("aria-expanded", "false");
+    }
+    const tocOpenMobile = window.innerWidth <= 1024 && !appShell.classList.contains("toc-collapsed");
     if (window.innerWidth <= 860) {
-      sidebarBackdrop.hidden = collapsed;
+      sidebarBackdrop.hidden = collapsed && !tocOpenMobile;
     } else {
-      sidebarBackdrop.hidden = true;
+      sidebarBackdrop.hidden = !tocOpenMobile;
     }
   }
 
@@ -1700,6 +1752,36 @@ json.dumps({"output": _buf.getvalue(), "error": _err})
         });
       });
     }
+
+    articleContainer.addEventListener("click", (e) => {
+      const link = e.target.closest("a[href]");
+      if (!link) return;
+      const href = link.getAttribute("href") || "";
+      if (!href.startsWith("#")) return;
+
+      if (href === "#" || href === "#/") {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      const pageAnchorMatch = href.match(/^#\/page\/([^#]+)#(.+)$/);
+      if (pageAnchorMatch && decodeURIComponent(pageAnchorMatch[1]) === currentPageId) {
+        e.preventDefault();
+        const targetAnchor = decodeURIComponent(pageAnchorMatch[2]);
+        if (window.location.hash !== href) history.pushState(null, "", href);
+        scrollToAnchor(targetAnchor);
+        return;
+      }
+
+      if (!href.startsWith("#/")) {
+        e.preventDefault();
+        const targetAnchor = decodeURIComponent(href.slice(1));
+        const nextHash = `#/page/${encodeURIComponent(currentPageId)}#${encodeURIComponent(targetAnchor)}`;
+        if (window.location.hash !== nextHash) history.pushState(null, "", nextHash);
+        scrollToAnchor(targetAnchor);
+      }
+    });
 
     sidebarToggle.addEventListener("click", () => {
       setSidebarCollapsed(!appShell.classList.contains("sidebar-collapsed"));
@@ -1714,6 +1796,14 @@ json.dumps({"output": _buf.getvalue(), "error": _err})
     const setTocCollapsed = (collapsed) => {
       appShell.classList.toggle("toc-collapsed", collapsed);
       if (tocToggleBtn) tocToggleBtn.setAttribute("aria-expanded", String(!collapsed));
+      if (window.innerWidth <= 1024) {
+        if (!collapsed && window.innerWidth <= 860) {
+          appShell.classList.add("sidebar-collapsed");
+          sidebarToggle.setAttribute("aria-expanded", "false");
+        }
+        const leftOpen = window.innerWidth <= 860 && !appShell.classList.contains("sidebar-collapsed");
+        sidebarBackdrop.hidden = collapsed && !leftOpen;
+      }
     };
 
     if (tocToggleBtn) {
@@ -1728,7 +1818,14 @@ json.dumps({"output": _buf.getvalue(), "error": _err})
       tocExpandBtn.addEventListener("click", () => setTocCollapsed(false));
     }
 
-    sidebarBackdrop.addEventListener("click", () => setSidebarCollapsed(true));
+    sidebarBackdrop.addEventListener("click", () => {
+      setSidebarCollapsed(true);
+      if (window.innerWidth <= 1024) {
+        appShell.classList.add("toc-collapsed");
+        if (tocToggleBtn) tocToggleBtn.setAttribute("aria-expanded", "false");
+        sidebarBackdrop.hidden = true;
+      }
+    });
 
     themeToggleBtn.addEventListener("click", toggleTheme);
 

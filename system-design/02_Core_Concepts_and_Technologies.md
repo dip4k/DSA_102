@@ -6,6 +6,30 @@ This guide bridges technology-agnostic distributed systems principles ("the gram
 
 ---
 
+## 🧭 Quick-Jump Summary & Architecture Map
+
+Use this index to jump straight to any concept, failure mode, or infrastructure deep dive:
+
+| Section | Core Terminologies & Mental Models | Jump To |
+| :--- | :--- | :--- |
+| **0. Quantitative Baseline** | L1/RAM/NVMe/HDD latencies, Intra/Cross-AZ RTT, Cross-Region floor, Node TPS ceilings | [Jump to Section 0](#0-quantitative-baseline-numbers-every-senior-engineer-should-know) |
+| **1.1 Networking & Protocols** | TCP CUBIC/BBR, HTTP/2 HoL Blocking, HTTP/3 QUIC 0-RTT & CID, SSE `Last-Event-ID`, WebSockets | [Jump to 1.1 Networking](#11-networking-tcpudp-http2-http3-quic-websockets-sse--long-polling) |
+| **1.2 Load Balancing & Routing** | L4 DSR/Anycast ECMP, L7 Envoy, Consistent Hashing + 150 Vnodes, Shuffle Sharding | [Jump to 1.2 Load Balancing](#12-load-balancing-l4-vs-l7-consistent-hashing--shuffle-sharding) |
+| **1.3 CAP, PACELC & Tail Latency** | PACELC (`PC/EC` vs `PA/EL`), Fan-out `p99` amplification, Hedged Requests, Little's Law | [Jump to 1.3 CAP & Tail Latency](#13-cap-pacelc--tail-latency-engineering) |
+| **1.4 Consistency Models** | Linearizability, Sequential, Causal (Vector Clocks), Read-Your-Writes, Monotonic Reads | [Jump to 1.4 Consistency](#14-consistency-models) |
+| **1.5 Replication & Transactions** | Semi-Sync WAL, Fencing Tokens, Quorums (`W + R > N`), Merkle Trees, Outbox + CDC, Saga | [Jump to 1.5 Replication & Sagas](#15-replication-topologies-fencing-tokens--distributed-transactions) |
+| **1.6 Sharding & Distributed IDs** | Range vs. Hash, Celebrity Write Salting, GSI/LSI, Snowflake 64-bit vs. UUIDv7 | [Jump to 1.6 Sharding & IDs](#16-sharding-hot-partitions--distributed-ids) |
+| **1.7 Caching & Probabilistic DS** | Cache-Aside/Write-Behind, W-TinyLFU, Singleflight, Bloom Filter, HLL, Count-Min Sketch | [Jump to 1.7 Caching & PDS](#17-caching-architectures--probabilistic-data-structures) |
+| **2.1 SQL vs. NoSQL Engines** | PostgreSQL B-Tree/MVCC/WAL/PgBouncer vs. DynamoDB & Cassandra LSM-Tree/SSTable/Tombstones | [Jump to 2.1 Storage Engines](#21-postgresql-b-tree--mvcc--wal-vs-dynamodb--cassandra-lsm-tree) |
+| **2.2 Redis Internals** | Single-Threaded Reactor, RDB CoW vs. AOF, 16,384 Hash Slots, `{hash_tags}`, `ZSET` SkipList | [Jump to 2.2 Redis](#22-redis-single-threaded-reactor-persistence-cluster-zset--lua) |
+| **2.3 Messaging & Streaming** | Kafka Zero-Copy `sendfile()`, Consumer Rebalance, `acks=all`, RabbitMQ AMQP, SQS FIFO | [Jump to 2.3 Messaging](#23-messaging--event-streaming-kafka-vs-rabbitmq-vs-amazon-sqs) |
+| **2.4 Object Storage & CDN** | Pre-signed Multipart Uploads, `immutable` Hashing, `stale-while-revalidate`, Origin Shield | [Jump to 2.4 S3 & CDN](#24-object-storage--edge-delivery-amazon-s3--cdn) |
+| **2.5 Full-Text Search** | Lucene Inverted Index + FST, NRT `1s` Refresh, Segment Merges, `search_after`, Postgres GIN | [Jump to 2.5 Search](#25-full-text-search-elasticsearch-lucene-vs-postgresql-gin-fts) |
+| **2.6 Distributed Coordination** | Raft / ZAB Majority Quorum, Ephemeral Sequential Watch Chains, etcd `NOSPACE` Ceiling | [Jump to 2.6 Coordination](#26-distributed-coordination-etcd--zookeeper-raft--zab) |
+| **3–5. Flashcards, Cloud & Math** | Interview Trigger Matrix, AWS ↔ Azure ↔ OSS Mapping, 60-Second Capacity Drills | [Jump to 3. Flashcards](#3-quick-recall-interview-flashcard-table) · [4. Cloud Map](#4-cloud-native-service-mapping-aws--azure--open-source) · [5. Math Drills](#5-60-second-capacity-math-napkin-drills) |
+
+---
+
 ## 📊 0. Quantitative Baseline: Numbers Every Senior Engineer Should Know
 
 Back-of-the-envelope capacity estimation is only useful when anchored to physical hardware and network boundaries. Memorize these orders of magnitude so you can immediately spot impossible designs (for example, putting a cross-region synchronous quorum on a 50 ms SLA endpoint).
@@ -68,7 +92,7 @@ Back-of-the-envelope capacity estimation is only useful when anchored to physica
 > 🧠 **Mental Model:** **Consistent Hashing** is a **clock-face seating chart**. Guests (keys) sit at positions around a 12-hour clock and walk clockwise to the first open table (server). If a new table is placed at 4 o'clock, only the guests sitting between 3 and 4 o'clock move—everyone else stays put. **Virtual Nodes** give each server 150 small chairs scattered around the clock so no single server gets stuck with a giant empty wedge.
 
 #### Internal Mechanics & Inflection Points
-- **L4 Load Balancers (AWS NLB, IPVS, eBPF/Cilium):** Route packets at the TCP/UDP layer without terminating TLS. They forward traffic via NAT or **Direct Server Return (DSR)**, where backend servers respond directly to the client IP to bypass the load balancer on egress. L4 balancers hash the 4-tuple—or, for QUIC, inspect initial packet headers to hash the **Connection ID** so migrated mobile sessions still land on the same backend. They sustain tens of millions of packets per second with sub-millisecond overhead.
+- **L4 Load Balancers (AWS NLB, IPVS, eBPF/Cilium):** Often fronted by **Anycast BGP + ECMP** (Equal-Cost Multi-Path) to spread traffic across multiple L4 nodes, they route packets at the TCP/UDP layer without terminating TLS. They forward traffic via NAT or **Direct Server Return (DSR)**, where backend servers respond directly to the client IP to bypass the load balancer on egress. L4 balancers hash the 4-tuple—or, for QUIC, inspect initial packet headers to hash the **Connection ID** so migrated mobile sessions still land on the same backend. They sustain tens of millions of packets per second with sub-millisecond overhead.
 - **L7 Load Balancers (Envoy, NGINX, AWS ALB):** Terminate TCP and TLS, parse HTTP headers/paths/cookies, and maintain persistent upstream connection pools to backends (allowing HTTP/1.1 external clients to multiplex onto HTTP/2 internal pools). The trade-off is higher CPU usage for TLS termination and parsing, in exchange for path-based routing, rate limiting, canary splits, and circuit breaking.
 - **Consistent Hashing with Virtual Nodes (Vnodes):**
   - *Why Naive Modulo Fails:* `hash(key) % N` remaps nearly 100% of keys whenever `N` changes by 1, triggering catastrophic cache misses or massive shard migrations.
@@ -128,7 +152,7 @@ flowchart LR
   - **PC/EC** (PostgreSQL synchronous replicas, etcd, ZooKeeper, Google Spanner): Rejects writes or reads on minority partitions and pays cross-AZ or cross-region quorum RTT (~1–2 ms intra-region, ~60–100 ms cross-region) even when healthy.
   - **PA/EC** (Tunable consistency stores configured for strong reads normally, or falling back under partition): Balances normal-case correctness with partition survival.
 - **Tail Latency (`p99` / `p99.9`) & Fan-Out Amplification:** In microservice architectures, a single user request often fans out to `M` downstream shards or services in parallel. If each backend has a `p99` latency of 100 ms (1% chance of being slow) and a request fans out to `M = 100` backends, the probability that **at least one** backend is slow is `1 - (0.99)^100 = 63.4%`. Your `p99` becomes the caller's median!
-  - *Mitigations:* **Hedged Requests** (if a read takes longer than the `p95` threshold, fire a duplicate request to another replica and take whichever returns first, capping extra load at ~5%), **Circuit Breakers** to fail fast on degraded dependencies, and **Little's Law (`L = lambda * W`)** to size thread pools and enforce bounded queues with load shedding before latency spirals.
+  - *Mitigations:* **Hedged Requests** (if a read takes longer than the `p95` threshold, fire a duplicate request to another replica and take whichever returns first, capping extra load at ~5%), **Circuit Breakers** to fail fast on degraded dependencies, **Adaptive Concurrency Limits** (AIMD / Vegas algorithms that dynamically shrink in-flight limits when `RTT` rises above baseline), and **Little's Law (`L = lambda * W`)** to size thread pools and enforce bounded queues with **load shedding** (`429`/`503`) before latency spirals.
 
 > [!TIP]
 > **Interview Script / Senior Signal:** *"Network partitions are rare, so the day-to-day architectural decision is really the 'E' in PACELC: Latency versus Consistency. For our payment ledger, we are strictly PC/EC—we'll pay the 2 ms cross-AZ quorum RTT to guarantee zero double-spends. For social feed counters, we are PA/EL. Also, because this endpoint fans out to 20 shards, a 1% slow shard causes ~18% tail-latency hits at the aggregator, so we'll use hedged requests on idempotent reads after the p95 mark."*
@@ -148,6 +172,14 @@ flowchart LR
    - *Read-Your-Writes:* A user always sees their own mutations immediately. Implemented by routing the user's reads to the primary leader for `~T` seconds after a write, or by passing a monotonic Log Sequence Number (LSN) / timestamp watermark so replicas wait until they catch up to that LSN.
    - *Monotonic Reads:* Once a user observes state at version `t`, subsequent reads never regress to `< t` (preventing "time travel" when bouncing between replicas with different lag). Implemented via sticky routing to the same replica per session.
 5. **Eventual Consistency:** If writes cease, all replicas eventually converge to the same state, with no upper bound on staleness.
+
+| Consistency Model | Core Guarantee | Typical Implementation | Latency / Availability Cost |
+| :--- | :--- | :--- | :--- |
+| **Linearizability** | Global real-time recency (single-copy illusion) | Raft/Paxos quorum or single-leader sync read | ⚠️ High (`1–2 ms` intra-AZ; `60+ ms` cross-region) |
+| **Sequential** | Same global order for all nodes; no wall-clock recency | Ordered log / total-order broadcast | ⚠️ Moderate (coordination required) |
+| **Causal** | Preserves happens-before (`A -> B`) | Lamport Timestamps / Vector Clocks | ✅ Low (partition-tolerant, no global lock) |
+| **Read-Your-Writes** | User always sees their own mutations | Sticky primary window or LSN watermark wait | ✅ Low (only affects recent writer) |
+| **Eventual** | Replicas converge asynchronously after writes stop | Async WAL / gossip / anti-entropy | ✅ Lowest (maximum availability) |
 
 > [!TIP]
 > **Interview Script / Senior Signal:** *"We don't need expensive global linearizability for user profile edits—we only need Read-Your-Writes consistency. By tracking a client's last-write LSN watermark (or pinning their reads to the primary for 5 seconds post-edit), the user never sees their own update vanish while 99% of read traffic still scales out to cheap async read replicas."*
@@ -223,7 +255,14 @@ flowchart LR
   1. *Fixed Number of Partitions (Kafka, Elasticsearch, Riak):* Pre-allocate far more logical partitions than physical nodes (e.g., 1,024 partitions across 16 nodes = 64 each). Scaling out simply transfers whole partitions to new nodes without changing the hash function.
   2. *Dynamic Partitioning (HBase, DynamoDB):* Automatically splits a partition in half when it crosses a size threshold (e.g., 10 GB) and merges underutilized ones. Empty tables require pre-splitting to avoid an initial single-node bottleneck.
   3. *Partitioning Proportional to Nodes (Cassandra):* Each physical node owns a fixed number of virtual node ranges; new nodes split existing ranges evenly.
-- **Distributed ID Generation (Snowflake 64-bit IDs):** Auto-increment primary keys leak business volume and fail across sharded databases. **Snowflake IDs** pack **64 bits** into a time-sortable integer: `1 bit` sign (0) + `41 bits` millisecond timestamp (~69 years) + `10 bits` datacenter/worker ID (1,024 nodes) + `12 bits` per-ms sequence (4,096 IDs/ms/node = ~4M IDs/sec/node). **Gotcha:** NTP clock drift backward can generate duplicate IDs; workers must wait out small backward drifts or fail/rotate worker IDs if drift exceeds a threshold.
+- **Distributed ID Generation (Snowflake vs. UUIDv7 vs. ULID):** Auto-increment primary keys leak business volume and fail across sharded databases. **Snowflake IDs** pack **64 bits** into a time-sortable integer: `1 bit` sign (0) + `41 bits` millisecond timestamp (~69 years) + `10 bits` datacenter/worker ID (1,024 nodes) + `12 bits` per-ms sequence (4,096 IDs/ms/node = ~4M IDs/sec/node). **Gotcha:** NTP clock drift backward can generate duplicate IDs; workers must wait out small backward drifts or fail/rotate worker IDs if drift exceeds a threshold.
+
+| ID Strategy | Size | Time-Sortable? | Coordination Needed? | Best Use Case |
+| :--- | :---: | :---: | :--- | :--- |
+| **Auto-Increment (`BIGINT`)** | 64-bit | ✅ Strict | ❌ Single DB bottleneck | Single-node monolithic relational tables |
+| **UUIDv4 (Random)** | 128-bit | ❌ Random | ✅ None | Stateless tokens; **avoid** as clustered B-Tree PK (causes page splits) |
+| **UUIDv7 / ULID** | 128-bit | ✅ Millisecond | ✅ None | Sharded DBs where 128-bit UUID compatibility + B-Tree locality matter |
+| **Snowflake ID** | 64-bit | ✅ Millisecond | ⚠️ Worker ID lease | High-throughput distributed systems needing compact 64-bit integers |
 
 > [!TIP]
 > **Interview Script / Senior Signal:** *"We'll generate primary keys using 64-bit Snowflake IDs so records are globally unique without coordinator round-trips and remain roughly time-sorted for B-Tree locality. For sharding, we'll hash on `tenant_id` across 1,024 fixed logical partitions, and if a mega-tenant creates a hot shard, we can salt its key with a `0..9` suffix on writes and scatter-gather on reads."*
@@ -269,6 +308,7 @@ sequenceDiagram
 #### Probabilistic Data Structures (Memory-Bounded Scale)
 - **Bloom Filter:** A bit array of `m` bits paired with `k` hash functions. Checks set membership in `O(k)` time and tiny RAM (e.g., ~1.2 bytes per item for a 1% false-positive rate). Guarantees **0% false negatives** (if it says "not present", the key definitely does not exist), making it ideal for SSTable read skipping and cache penetration defense. Standard Bloom filters do not support deletions (use a Counting Bloom Filter if deletes are required).
 - **HyperLogLog (HLL):** Estimates the cardinality (number of unique elements) of massive streams using **~12 KB of fixed memory** with a standard error of **~0.81%**. Instead of storing millions of `user_id` strings in a `SET` (gigabytes of RAM), HLL hashes items and tracks the maximum number of leading zeros observed across registers (`PFADD` / `PFCOUNT` in Redis).
+- **Count-Min Sketch (CMS):** A 2D matrix of `d` hash rows by `w` counters used to estimate **item frequencies (Heavy Hitters / Top-K)** in `O(1)` time and fixed sub-megabyte memory. Never underestimates counts (only overestimates due to hash collisions), making it ideal for DDoS IP detection, trending hashtags, and **W-TinyLFU** cache admission filters.
 
 > [!TIP]
 > **Interview Script / Senior Signal:** *"To shield PostgreSQL from cache-miss spikes, we'll combine TTL jitter (`±10%`) to prevent avalanches, per-instance Singleflight coalescing so only one thread fetches a hot expired key, and negative caching with a 60-second TTL—or an in-memory Bloom Filter—to block penetration attacks. And for unique daily visitor counts, we'll use Redis HyperLogLog (`PFADD`) to get ~99% accuracy in 12 KB per day instead of burning gigabytes on exact `SET`s."*
@@ -357,6 +397,14 @@ flowchart TD
 - **ZSET (Sorted Set):** Small sets use compact `listpack` encoding. Larger sets pair a **Hash Table (`dict`)** for `O(1)` member-to-score lookup with a **SkipList** (augmented with span pointers) for `O(log N)` ordered range queries and rank lookups (`ZRANGEBYSCORE`, `ZRANK`).
 - **Lua Scripting:** Executes **atomically** on the single-threaded event loop (ideal for sliding-window rate limiters or compare-and-delete lock releases). **Hazard:** Any slow `O(N)` loop or `KEYS *` inside a Lua script blocks **every** client on that shard.
 
+| Redis Structure | Internal Encoding | Key Operations & Complexity | Primary System Design Use Case |
+| :--- | :--- | :--- | :--- |
+| **`String`** | SDS (Simple Dynamic String) | `GET` / `SET` / `INCR` — `O(1)` | Object cache, distributed locks (`SET NX PX`), counters |
+| **`Hash`** | `listpack` -> `hashtable` | `HGET` / `HSET` — `O(1)` | User session/profile fields without deserializing whole blobs |
+| **`ZSET`** | `listpack` -> `dict` + `SkipList` | `ZADD` / `ZRANK` / `ZRANGE` — `O(log N)` | Real-time leaderboards, sliding-window rate limiters, delayed queues |
+| **`Stream`** | Radix Tree (`rax`) + `listpack` | `XADD` / `XREADGROUP` — `O(1)` / `O(M)` | Lightweight persistent event bus with consumer groups |
+| **`HyperLogLog`** | Dense / Sparse 12 KB registers | `PFADD` / `PFCOUNT` — `O(1)` | Approximate unique visitor/view counting (~0.81% error) |
+
 > [!TIP]
 > **Interview Script / Senior Signal:** *"Because Redis executes commands on a single thread, each shard caps around 100k ops/sec, and any `O(N)` command (`KEYS *`, massive `HGETALL`, or unbounded Lua script) stalls all clients. For real-time leaderboards we'll use `ZSET` (Hash + SkipList for `O(log N)` range/rank), and for multi-key atomic rate-limiting in Redis Cluster we'll co-locate keys using `{user_id}` hash tags inside a short Lua script."*
 
@@ -431,6 +479,7 @@ flowchart LR
 - **Stale-While-Revalidate (SWR):** `Cache-Control: max-age=60, stale-while-revalidate=300` serves slightly stale content in under 20 ms from the edge while asynchronously refreshing from S3 in the background, eliminating tail-latency spikes on cache expiry.
 - **Surrogate Keys / Cache Tags:** Tag related objects (e.g., `product-42` across HTML, JSON, and thumbnails) so an update purges all dependent edge keys in a single API call without wildcard `/*` storms.
 - **Origin Shield:** Wildcard invalidations (`/*`) take seconds-to-minutes to propagate globally and can trigger a **thundering herd** from hundreds of global edge PoPs back to S3. Enabling **Origin Shield** inserts a single regional aggregation cache layer between global PoPs and S3, collapsing concurrent misses into **1 origin fetch**.
+- **Direct-to-S3 Pre-Signed & Multipart Uploads:** Never proxy large user uploads (videos, backups, PDFs) through API servers. Mint a short-lived **Pre-Signed `PUT` URL** (or S3 Multipart Upload URLs for files >100 MB with `ETag` verification) so client binaries upload directly to S3, keeping API servers stateless and bandwidth-free.
 
 > [!TIP]
 > **Interview Script / Senior Signal:** *"We'll never overwrite mutable static assets in S3—bundles get content-hashed filenames with `max-age=31536000, immutable`. For dynamic edge-cached APIs or HTML, we'll use `stale-while-revalidate` paired with CloudFront Origin Shield in front of S3 so global cache expirations collapse into a single origin fetch."*
@@ -446,6 +495,13 @@ flowchart LR
   - **Updates & Segment Merges:** Because segments are immutable, updates perform a **Delete (tombstone bitset) + Insert**. Background **Segment Merges** consolidate small segments and physically purge deleted docs, consuming heavy CPU and disk I/O.
   - **Relevance:** Provides **BM25** ranking out-of-the-box (term saturation + field-length normalization).
 - **PostgreSQL Full-Text Search:** Uses `tsvector` + **GIN (Generalized Inverted Index)** (`fastupdate` pending list). Provides **immediate transactional visibility upon `COMMIT`** with zero CDC sync pipeline, though with simpler ranking (`ts_rank`), harder multi-field faceting, and single-node scaling limits.
+
+```mermaid
+flowchart LR
+    DB["🐘 PostgreSQL (Source of Truth)"] -->|"WAL / Debezium CDC"| K["📨 Kafka Event Bus"]
+    K -->|"Bulk Index"| ES["🔍 Elasticsearch (Translog + Buffer)"]
+    ES -->|"refresh_interval = 1s"| SEG["📄 Immutable Lucene Segments (NRT)"]
+```
 
 > [!TIP]
 > **Interview Script / Senior Signal:** *"If our catalog is under a few million rows and already in PostgreSQL, a GIN full-text index avoids dual-write sync pipelines and gives immediate ACID visibility. Once we scale to tens of millions of documents or need BM25 relevance tuning, fuzzy matching, and heavy faceted aggregations, we'll stream updates via CDC/Kafka into Elasticsearch—explicitly accounting for its 1-second `refresh_interval` NRT lag."*
