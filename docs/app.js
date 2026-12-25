@@ -1250,6 +1250,7 @@
     if (mmd) {
       mmd.initialize({
         startOnLoad: false,
+        suppressErrorRendering: true,
         theme: "base",
         securityLevel: "loose",
         flowchart: {
@@ -1297,10 +1298,18 @@
       const wikiCode = normalizeMermaidForWiki(rawCode, isDark);
 
       if (mmd && wikiCode) {
+        const rawStripped = rawCode.replace(/^\s*%%\{[\s\S]*?\}%%\s*/gm, "").trim();
+        const candidates = wikiCode === rawStripped ? [wikiCode] : [wikiCode, rawStripped];
         let rendered = false;
-        for (const candidate of [wikiCode, rawCode.replace(/^\s*%%\{[\s\S]*?\}%%\s*/gm, "").trim()]) {
+
+        for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
+          const candidate = candidates[cIdx];
+          const renderId = `mmd-${Date.now()}-${i}-${cIdx}`;
           try {
-            const { svg } = await mmd.render(`mmd-${Date.now()}-${i}-${rendered ? 1 : 0}`, candidate);
+            if (typeof mmd.parse === "function") {
+              await mmd.parse(candidate);
+            }
+            const { svg } = await mmd.render(renderId, candidate);
             stage.innerHTML = svg;
             const svgEl = stage.querySelector("svg");
             if (svgEl) {
@@ -1314,7 +1323,9 @@
             rendered = true;
             break;
           } catch (_) {
-            // Try fallback without context class injection
+            // Clean up any orphaned Mermaid error container in document.body
+            document.getElementById(`d${renderId}`)?.remove();
+            document.getElementById(renderId)?.remove();
           }
         }
         if (!rendered) {
