@@ -283,11 +283,11 @@ flowchart LR
 flowchart TD
     Start["Inspect Neighbor Edge: u -&gt; v"] --> CheckVisited{"Is v Visited?<br/>discovery(v) != -1"}
     
-    CheckVisited -->|No: Tree Edge| Recurse["DFS(v)<br/>low(u) = min(low(u), low(v))"]
-    CheckVisited -->|Yes| CheckStack{"Is v on Active Stack?<br/>onStack(v) == true"}
+    CheckVisited -->|"No: Tree Edge"| Recurse["DFS(v)<br/>low(u) = min(low(u), low(v))"]
+    CheckVisited -->|"Yes"| CheckStack{"Is v on Active Stack?<br/>onStack(v) == true"}
     
-    CheckStack -->|Yes: Back-Edge| BackEdge["Active Ancestor!<br/>low(u) = min(low(u), discovery(v))"]
-    CheckStack -->|No: Cross-Edge| CrossEdge["Already Closed SCC!<br/>Ignore Edge Completely"]
+    CheckStack -->|"Yes: Back-Edge"| BackEdge["Active Ancestor!<br/>low(u) = min(low(u), discovery(v))"]
+    CheckStack -->|"No: Cross-Edge"| CrossEdge["Already Closed SCC!<br/>Ignore Edge Completely"]
 
     style Start fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#4a148c
     style CheckVisited fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b

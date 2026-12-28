@@ -148,13 +148,13 @@ For any state `u` in a game DAG:
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     State["Compute Grundy Value G(u)"] --> Moves{"Are there legal<br/>moves from u?"}
-    Moves -->|No: Terminal State| Base["G(u) = 0<br/>P-Position (Losing)"]
-    Moves -->|Yes| Recurse["Compute G(v) for all legal transitions u &rarr; v"]
+    Moves -->|"No: Terminal State"| Base["G(u) = 0<br/>P-Position (Losing)"]
+    Moves -->|"Yes"| Recurse["Compute G(v) for all legal transitions u &rarr; v"]
     Recurse --> SSet["Collect reachable values into set S = { G(v) }"]
     SSet --> Mex["G(u) = MEX(S)<br/>Smallest missing integer &ge; 0"]
     Mex --> Eval{"Is G(u) == 0?"}
-    Eval -->|Yes| PPos["P-Position: Current player loses!"]
-    Eval -->|No| NPos["N-Position: Current player wins!"]
+    Eval -->|"Yes"| PPos["P-Position: Current player loses!"]
+    Eval -->|"No"| NPos["N-Position: Current player wins!"]
 
     style State fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style Moves fill:#fff3e0,stroke:#ef6c00,color:#e65100

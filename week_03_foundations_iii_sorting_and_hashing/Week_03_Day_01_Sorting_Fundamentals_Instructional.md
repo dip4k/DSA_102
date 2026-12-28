@@ -250,17 +250,17 @@ When should an engineer pick Bubble, Selection, or Insertion Sort? The following
 flowchart TD
     Start["🎯 Sorting Problem Arrives"] --> QSize{"Is Partition Size<br/>N &le; 32 or Nearly Sorted?"}
     
-    QSize -->|Yes| QStable{"Is Stability<br/>Required?"}
-    QStable -->|Yes| InsertSort["⚡ Insertion Sort<br/>- O(N) Adaptive Best Case<br/>- Stable by Design<br/>- L1 Cache Line Friendly"]
-    QStable -->|No| QSwaps{"Are Swaps Astronomically<br/>Expensive vs Comparisons?<br/>(e.g., Flash EEPROM writes)"}
+    QSize -->|"Yes"| QStable{"Is Stability<br/>Required?"}
+    QStable -->|"Yes"| InsertSort["⚡ Insertion Sort<br/>- O(N) Adaptive Best Case<br/>- Stable by Design<br/>- L1 Cache Line Friendly"]
+    QStable -->|"No"| QSwaps{"Are Swaps Astronomically<br/>Expensive vs Comparisons?<br/>(e.g., Flash EEPROM writes)"}
     
-    QSwaps -->|Yes| SelectSort["🔍 Selection Sort<br/>- Exactly &le; N-1 Swaps<br/>- Rigid O(N^2) Comparisons<br/>- Unstable"]
-    QSwaps -->|No| InsertSort
+    QSwaps -->|"Yes"| SelectSort["🔍 Selection Sort<br/>- Exactly &le; N-1 Swaps<br/>- Rigid O(N^2) Comparisons<br/>- Unstable"]
+    QSwaps -->|"No"| InsertSort
     
-    QSize -->|No| QLarge{"Large Scale N &gt; 32<br/>General Purpose?"}
+    QSize -->|"No"| QLarge{"Large Scale N &gt; 32<br/>General Purpose?"}
     QLarge --> Hybrid["🏭 Hybrid Engine<br/>- Introsort (Quick + Heap + Insertion)<br/>- Timsort (Merge + Insertion)"]
     
-    Start -.->|Educational Only| BubbleSort["🫧 Bubble Sort<br/>- Adjacent Inversion Removal<br/>- High Write Amplification<br/>- Never use in production!"]
+    Start -.->|"Educational Only"| BubbleSort["🫧 Bubble Sort<br/>- Adjacent Inversion Removal<br/>- High Write Amplification<br/>- Never use in production!"]
 
     classDef default fill:#f9f9f9,stroke:#333,stroke-width:1px
     classDef highlight fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b

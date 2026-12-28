@@ -100,10 +100,10 @@ flowchart TD
 
     R["🎯 Problem<br/>Decision:<br/>Greedy vs. Dynamic<br/>Programming"]:::start
     R --> Q1{"Does local optimal<br/>choice<br/>guarantee<br/>global optimal<br/>solution?<br/>(Greedy Choice<br/>Property)"}:::choice
-    Q1 -->|Yes: Provable by Exchange Argument| G["⚡ Use Greedy<br/>Paradigm<br/>O(N log N) sort +<br/>O(N)<br/>single scan"]:::gr
-    Q1 -->|No: Earlier choices constrain future options| Q2{"Do overlapping<br/>subproblems exist?<br/>(Optimal<br/>substructure<br/>present)"}:::choice
-    Q2 -->|Yes| D["⚡ Use<br/>Dynamic<br/>Programming<br/>Evaluate state<br/>transitions (0/1<br/>Knapsack, Coin<br/>Change)"]:::dp
-    Q2 -->|No| B["⚡ Use<br/>Backtracking /<br/>Branch & Bound"]:::choice
+    Q1 -->|"Yes: Provable by Exchange Argument"| G["⚡ Use Greedy<br/>Paradigm<br/>O(N log N) sort +<br/>O(N)<br/>single scan"]:::gr
+    Q1 -->|"No: Earlier choices constrain future options"| Q2{"Do overlapping<br/>subproblems exist?<br/>(Optimal<br/>substructure<br/>present)"}:::choice
+    Q2 -->|"Yes"| D["⚡ Use<br/>Dynamic<br/>Programming<br/>Evaluate state<br/>transitions (0/1<br/>Knapsack, Coin<br/>Change)"]:::dp
+    Q2 -->|"No"| B["⚡ Use<br/>Backtracking /<br/>Branch & Bound"]:::choice
 ```
 
 

@@ -147,16 +147,16 @@ C_n         = C(2n, n) - C(2n, n - 1)
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Prob{"🎯 Counting Problem"} --> Check{"Does it match a Catalan signature?"}
-    Check -->|Balanced '(' and ')'| Yes["Formula: C_n = (1 / (n+1)) * C(2n, n)"]
-    Check -->|Distinct Binary Trees with n nodes| Yes
-    Check -->|Triangulate (n + 2)-gon| Yes
-    Check -->|Monotonic path never crossing diagonal| Yes
-    Check -->|2n people handshakes without crossing| Yes
-    Check -->|None of the above| No["Standard DP / Combinatorics"]
+    Check -->|"Balanced '(' and ')'"| Yes["Formula: C_n = (1 / (n+1)) * C(2n, n)"]
+    Check -->|"Distinct Binary Trees with n nodes"| Yes
+    Check -->|"Triangulate (n + 2)-gon"| Yes
+    Check -->|"Monotonic path never crossing diagonal"| Yes
+    Check -->|"2n people handshakes without crossing"| Yes
+    Check -->|"None of the above"| No["Standard DP / Combinatorics"]
 
     Yes --> Comp{"Modulus required?"}
-    Comp -->|Yes: Modulo P| ModC["Use Modular Inverse on Factorials<br/>C_n = fact(2n) * invFact(n+1) % P * invFact(n) % P"]
-    Comp -->|No: Standard BigInteger| LinC["Use Linear Step Recurrence<br/>C_n = ((4n - 2) / (n + 1)) * C_{n-1}"]
+    Comp -->|"Yes: Modulo P"| ModC["Use Modular Inverse on Factorials<br/>C_n = fact(2n) * invFact(n+1) % P * invFact(n) % P"]
+    Comp -->|"No: Standard BigInteger"| LinC["Use Linear Step Recurrence<br/>C_n = ((4n - 2) / (n + 1)) * C_{"n-1"}"]
 
     style Prob fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style Check fill:#fff3e0,stroke:#ef6c00,color:#e65100

@@ -88,22 +88,22 @@ flowchart TD
 
 ---
 
-## ⚡ 2. The 60-Second Problem Classifier Decision Tree
+## ⚡ 2. The 60-Second Problem Classifier Decision Flow
 
-```
-1. Is money or balance moving between parties?
-   └── YES -> Family 2 (Financial / Double-Entry Ledger)
-2. Are users competing for physical/virtual slots that cannot overlap?
-   └── YES -> Family 1 (Allocation & Concurrency Conflicts)
-3. Does the entity have distinct phases like Requested -> Accepted -> Completed?
-   └── YES -> Family 3 (Stateful Workflow Engine)
-4. Is this handling async events, logs, or background queues?
-   └── YES -> Family 4 (Event-Driven & Messaging)
-5. Is the prompt asking for O(1) operations, file trees, or order books?
-   └── YES -> Family 5 (High-Performance In-Memory Data Structure)
-6. Are we calling multiple flaky external APIs or sending to Email/SMS/Push?
-   └── YES -> Family 6 (Gateway, Resilience & Dispatch)
-```
+When you hear a new prompt, run through these six triage questions in order to classify the problem within the first minute:
+
+1. **Is money, credit, or a shared balance moving between parties?**
+   - **Yes:** Route to **Family 2 (Financial & Ledgers)**. Prioritize `decimal` precision, double-entry records, and deadlock-free lock ordering.
+2. **Are multiple users competing for physical or virtual slots that cannot overlap?**
+   - **Yes:** Route to **Family 1 (Allocation & Concurrency)**. Prioritize atomic slot acquisition, TTL holds, and fine-grained locking.
+3. **Does the core entity move through strict lifecycle phases (for example, `Requested -> Accepted -> Completed`)?**
+   - **Yes:** Route to **Family 3 (Stateful Workflows)**. Prioritize the State pattern and atomic state-transition guards.
+4. **Is the system ingesting async events, logs, or background jobs?**
+   - **Yes:** Route to **Family 4 (Event-Driven & Buffering)**. Prioritize bounded queues, backpressure, and idempotent consumers.
+5. **Does the prompt demand `O(1)` / `O(log N)` lookups, hierarchical trees, or an order book?**
+   - **Yes:** Route to **Family 5 (In-Memory Data Structures)**. Prioritize hash maps paired with doubly linked lists, tries, or balanced trees under reader-writer locks.
+6. **Are we fanning out to flaky external APIs or dispatching across Email, SMS, and Push?**
+   - **Yes:** Route to **Family 6 (Gateway & Resilience)**. Prioritize adapters, decorators for retries/circuit breakers, and bounded timeouts.
 
 ---
 
@@ -153,36 +153,57 @@ flowchart TD
 
 ### Concrete Code Walkthrough: Allocation Engine Evolution (V1 -> V4)
 
+To see how this works in practice, let us evolve a **Parking Lot Allocation Engine** from a naive single-threaded prototype to a thread-safe, `O(1)` production design in both **C#** and **Python**.
+
 #### Stage V1: Naive Working Baseline
-Linear scan over a flat collection:
+Start with a simple linear scan over a flat collection to prove the core happy path works before optimizing:
+
 ```csharp
-// V1: Simple working list with O(N) scan
+// V1 (C#): Simple working list with O(N) linear scan
 public class NaiveParkingLot
 {
     private readonly List<ParkingSpot> _spots = new();
 
     public ParkingSpot? Park(Vehicle vehicle)
     {
+        // Linear scan is acceptable in V1 to validate basic matching rules first
         var spot = _spots.FirstOrDefault(s => !s.IsOccupied && s.Size >= vehicle.Size);
-        if (spot != null) spot.IsOccupied = true;
+        if (spot != null) spot.MarkOccupied();
         return spot;
     }
 }
 ```
 
+```python
+# V1 (Python): Simple working list with O(N) linear scan
+class NaiveParkingLot:
+    def __init__(self, spots: list["ParkingSpot"]) -> None:
+        self._spots = spots
+
+    def park(self, vehicle: "Vehicle") -> "ParkingSpot | None":
+        # Linear scan validates the core matching rule before premature optimization
+        for spot in self._spots:
+            if not spot.is_occupied and spot.size >= vehicle.size:
+                spot.mark_occupied()
+                return spot
+        return None
+```
+
 #### Stage V2: Pattern Decoupling & Invariant Protection
-Extract strategy and protect spot state:
+Isolate the spot-selection rule behind a Strategy interface so new policies (Nearest-to-Exit, Best-Fit, VIP-First) can be added without modifying the parking lot class:
+
 ```csharp
-// V2: Decoupled via Strategy Pattern & Rich Invariants
+// V2 (C#): Decoupled via Strategy Pattern so allocation rules vary independently
 public interface IParkingStrategy
 {
     ParkingSpot? FindSpot(IEnumerable<ParkingSpot> spots, Vehicle vehicle);
 }
 
-public class BestFitParkingStrategy : IParkingStrategy
+public sealed class BestFitParkingStrategy : IParkingStrategy
 {
     public ParkingSpot? FindSpot(IEnumerable<ParkingSpot> spots, Vehicle vehicle)
     {
+        // Pick the smallest available spot that fits to preserve larger spots for bigger vehicles
         return spots
             .Where(s => !s.IsOccupied && s.Size >= vehicle.Size)
             .OrderBy(s => s.Size)
@@ -191,13 +212,30 @@ public class BestFitParkingStrategy : IParkingStrategy
 }
 ```
 
+```python
+# V2 (Python): Decoupled via Strategy Pattern using abc.ABC
+from abc import ABC, abstractmethod
+
+class ParkingStrategy(ABC):
+    @abstractmethod
+    def find_spot(self, spots: list["ParkingSpot"], vehicle: "Vehicle") -> "ParkingSpot | None":
+        ...
+
+class BestFitParkingStrategy(ParkingStrategy):
+    def find_spot(self, spots: list["ParkingSpot"], vehicle: "Vehicle") -> "ParkingSpot | None":
+        # Pick the smallest available spot that fits to preserve larger spots
+        candidates = [s for s in spots if not s.is_occupied and s.size >= vehicle.size]
+        return min(candidates, key=lambda s: s.size, default=None)
+```
+
 #### Stage V3: Algorithmic Scalability (`O(1)` Bucketing)
-Replace the `O(N)` scan with indexed buckets:
+Replace the `O(N)` scan with pre-indexed queues grouped by `SpotSize` so every spot acquisition and release runs in `O(1)` amortized time:
+
 ```csharp
-// V3: O(1) Spot Lookups by Spot Size
+// V3 (C#): O(1) Spot Lookups by SpotSize
 public class ScalableParkingLot
 {
-    // Indexed by SpotSize for O(1) slot retrieval
+    // Indexed by SpotSize so we never scan occupied spots during peak traffic
     private readonly Dictionary<SpotSize, Queue<ParkingSpot>> _availableBuckets = new();
 
     public ParkingSpot? AcquireSpot(SpotSize size)
@@ -212,30 +250,168 @@ public class ScalableParkingLot
 }
 ```
 
-#### Stage V4: Production Concurrency & Fault Tolerance
-Multi-threaded safety with fine-grained lock striping and Result pattern:
+```python
+# V3 (Python): O(1) Spot Lookups using collections.deque per SpotSize
+from collections import defaultdict, deque
+
+class ScalableParkingLot:
+    def __init__(self) -> None:
+        # Pre-partitioned queues eliminate O(N) scans across occupied spots
+        self._available_buckets: dict["SpotSize", deque["ParkingSpot"]] = defaultdict(deque)
+
+    def acquire_spot(self, size: "SpotSize") -> "ParkingSpot | None":
+        bucket = self._available_buckets.get(size)
+        if bucket:
+            spot = bucket.popleft()
+            spot.mark_occupied()
+            return spot
+        return None
+```
+
+#### Stage V4: Complete Production Implementation (Concurrency & Fault Tolerance)
+In the final stage, we combine `O(1)` bucketing with **fine-grained lock striping** (one lock per `SpotSize` bucket instead of a global lock), **explicit `Result` error handling**, and **idempotent release guards** so two concurrent threads can never double-book or corrupt a spot.
+
+##### Complete C# (.NET 8/9) Implementation
+
 ```csharp
-// V4: Thread-Safe with Fine-Grained Locks and Result<T>
-public class ConcurrentParkingLot
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace ParkingLotEvolution;
+
+public enum SpotSize
 {
+    Compact = 1,
+    Regular = 2,
+    Large = 3
+}
+
+public sealed record Vehicle(string LicensePlate, SpotSize Size);
+
+public sealed record ParkingTicket(Guid TicketId, string SpotId, SpotSize AllocatedSize, DateTimeOffset IssuedAt);
+
+public sealed class Result<T>
+{
+    public bool IsSuccess { get; }
+    public T? Value { get; }
+    public string? Error { get; }
+
+    private Result(bool isSuccess, T? value, string? error)
+    {
+        IsSuccess = isSuccess;
+        Value = value;
+        Error = error;
+    }
+
+    public static Result<T> Success(T value) => new(true, value, null);
+    public static Result<T> Failure(string error) => new(false, default, error);
+}
+
+public sealed class ParkingSpot
+{
+    public string Id { get; }
+    public SpotSize Size { get; }
+    public bool IsOccupied { get; private set; }
+
+    public ParkingSpot(string id, SpotSize size)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            throw new ArgumentException("Spot ID cannot be empty.", nameof(id));
+        Id = id;
+        Size = size;
+    }
+
+    // Encapsulated state transitions prevent external callers from corrupting occupancy invariants
+    public void MarkOccupied()
+    {
+        if (IsOccupied)
+            throw new InvalidOperationException($"Spot {Id} is already occupied.");
+        IsOccupied = true;
+    }
+
+    public void MarkAvailable()
+    {
+        if (!IsOccupied)
+            throw new InvalidOperationException($"Spot {Id} is already available.");
+        IsOccupied = false;
+    }
+}
+
+public sealed class ConcurrentParkingLot
+{
+    // O(1) available spot queues partitioned by size
     private readonly ConcurrentDictionary<SpotSize, ConcurrentQueue<ParkingSpot>> _buckets = new();
-    private readonly ConcurrentDictionary<SpotSize, SemaphoreSlim> _locks = new();
+    // Fine-grained lock per SpotSize so Compact and Large vehicles never block each other
+    private readonly ConcurrentDictionary<SpotSize, SemaphoreSlim> _sizeLocks = new();
+    // Active tickets tracked for O(1) exit and double-release protection
+    private readonly ConcurrentDictionary<Guid, ParkingSpot> _activeTickets = new();
+
+    public ConcurrentParkingLot(IEnumerable<ParkingSpot> initialSpots)
+    {
+        ArgumentNullException.ThrowIfNull(initialSpots);
+
+        foreach (SpotSize size in Enum.GetValues<SpotSize>())
+        {
+            _buckets[size] = new ConcurrentQueue<ParkingSpot>();
+            _sizeLocks[size] = new SemaphoreSlim(1, 1);
+        }
+
+        foreach (var spot in initialSpots)
+        {
+            _buckets[spot.Size].Enqueue(spot);
+        }
+    }
 
     public async Task<Result<ParkingTicket>> ParkVehicleAsync(
-        Vehicle vehicle, CancellationToken ct = default)
+        Vehicle vehicle,
+        CancellationToken ct = default)
     {
-        var gateLock = _locks.GetOrAdd(vehicle.Size, _ => new SemaphoreSlim(1, 1));
+        ArgumentNullException.ThrowIfNull(vehicle);
+
+        // Best-fit search: try exact size first, then larger sizes so big vehicles aren't starved
+        foreach (SpotSize candidateSize in Enum.GetValues<SpotSize>())
+        {
+            if (candidateSize < vehicle.Size) continue;
+
+            var gateLock = _sizeLocks[candidateSize];
+            await gateLock.WaitAsync(ct);
+            try
+            {
+                if (_buckets[candidateSize].TryDequeue(out var spot))
+                {
+                    spot.MarkOccupied();
+                    var ticket = new ParkingTicket(Guid.NewGuid(), spot.Id, candidateSize, DateTimeOffset.UtcNow);
+                    _activeTickets[ticket.TicketId] = spot;
+                    return Result<ParkingTicket>.Success(ticket);
+                }
+            }
+            finally
+            {
+                gateLock.Release();
+            }
+        }
+
+        return Result<ParkingTicket>.Failure($"No parking spots available for size {vehicle.Size}.");
+    }
+
+    public async Task<Result<string>> ReleaseSpotAsync(Guid ticketId, CancellationToken ct = default)
+    {
+        // Atomic removal guarantees two concurrent exit requests cannot double-enqueue the same spot
+        if (!_activeTickets.TryRemove(ticketId, out var spot))
+        {
+            return Result<string>.Failure($"Ticket {ticketId} is invalid or already closed.");
+        }
+
+        var gateLock = _sizeLocks[spot.Size];
         await gateLock.WaitAsync(ct);
         try
         {
-            if (_buckets.TryGetValue(vehicle.Size, out var queue) && queue.TryDequeue(out var spot))
-            {
-                spot.MarkOccupied();
-                var ticket = new ParkingTicket(Guid.NewGuid(), spot.Id, DateTimeOffset.UtcNow);
-                return Result<ParkingTicket>.Success(ticket);
-            }
-
-            return Result<ParkingTicket>.Failure("No parking spots available for the requested size.");
+            spot.MarkAvailable();
+            _buckets[spot.Size].Enqueue(spot);
+            return Result<string>.Success(spot.Id);
         }
         finally
         {
@@ -243,6 +419,144 @@ public class ConcurrentParkingLot
         }
     }
 }
+```
+
+##### Complete Python (3.11+) Implementation
+
+```python
+from __future__ import annotations
+
+from collections import defaultdict, deque
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from enum import IntEnum
+import threading
+from typing import Generic, TypeVar
+import uuid
+
+T = TypeVar("T")
+
+
+class SpotSize(IntEnum):
+    COMPACT = 1
+    REGULAR = 2
+    LARGE = 3
+
+
+@dataclass(frozen=True)
+class Vehicle:
+    license_plate: str
+    size: SpotSize
+
+
+@dataclass(frozen=True)
+class ParkingTicket:
+    ticket_id: uuid.UUID
+    spot_id: str
+    allocated_size: SpotSize
+    issued_at: datetime
+
+
+@dataclass(frozen=True)
+class Result(Generic[T]):
+    is_success: bool
+    value: T | None = None
+    error: str | None = None
+
+    @classmethod
+    def success(cls, value: T) -> Result[T]:
+        return cls(is_success=True, value=value)
+
+    @classmethod
+    def failure(cls, error: str) -> Result[T]:
+        return cls(is_success=False, error=error)
+
+
+class ParkingSpot:
+    def __init__(self, spot_id: str, size: SpotSize) -> None:
+        if not spot_id or not spot_id.strip():
+            raise ValueError("Spot ID cannot be empty.")
+        self.spot_id = spot_id
+        self.size = size
+        self._is_occupied = False
+
+    @property
+    def is_occupied(self) -> bool:
+        return self._is_occupied
+
+    # Encapsulated transitions prevent callers from mutating occupancy directly
+    def mark_occupied(self) -> None:
+        if self._is_occupied:
+            raise RuntimeError(f"Spot {self.spot_id} is already occupied.")
+        self._is_occupied = True
+
+    def mark_available(self) -> None:
+        if not self._is_occupied:
+            raise RuntimeError(f"Spot {self.spot_id} is already available.")
+        self._is_occupied = False
+
+
+class ConcurrentParkingLot:
+    def __init__(self, initial_spots: list[ParkingSpot]) -> None:
+        # O(1) available queues partitioned by SpotSize
+        self._buckets: dict[SpotSize, deque[ParkingSpot]] = defaultdict(deque)
+        # Fine-grained lock per SpotSize avoids global contention across unrelated vehicle sizes
+        self._size_locks: dict[SpotSize, threading.Lock] = {
+            size: threading.Lock() for size in SpotSize
+        }
+        # Lock protecting active ticket lookup/removal so a ticket can only be closed once
+        self._tickets_lock = threading.Lock()
+        self._active_tickets: dict[uuid.UUID, ParkingSpot] = {}
+
+        for spot in initial_spots:
+            self._buckets[spot.size].append(spot)
+
+    def park_vehicle(self, vehicle: Vehicle) -> Result[ParkingTicket]:
+        # Best-fit search: try exact size first, then larger sizes
+        for candidate_size in SpotSize:
+            if candidate_size < vehicle.size:
+                continue
+
+            with self._size_locks[candidate_size]:
+                bucket = self._buckets[candidate_size]
+                if bucket:
+                    spot = bucket.popleft()
+                    spot.mark_occupied()
+                    ticket = ParkingTicket(
+                        ticket_id=uuid.uuid4(),
+                        spot_id=spot.spot_id,
+                        allocated_size=candidate_size,
+                        issued_at=datetime.now(timezone.utc),
+                    )
+                    with self._tickets_lock:
+                        self._active_tickets[ticket.ticket_id] = spot
+                    return Result.success(ticket)
+
+        return Result.failure(f"No parking spots available for size {vehicle.size.name}.")
+
+    def release_spot(self, ticket_id: uuid.UUID) -> Result[str]:
+        # Pop atomically under _tickets_lock so duplicate exit requests cannot double-release
+        with self._tickets_lock:
+            spot = self._active_tickets.pop(ticket_id, None)
+
+        if spot is None:
+            return Result.failure(f"Ticket {ticket_id} is invalid or already closed.")
+
+        with self._size_locks[spot.size]:
+            spot.mark_available()
+            self._buckets[spot.size].append(spot)
+            return Result.success(spot.spot_id)
+
+
+if __name__ == "__main__":
+    lot = ConcurrentParkingLot([
+        ParkingSpot("C1", SpotSize.COMPACT),
+        ParkingSpot("L1", SpotSize.LARGE),
+    ])
+    park_res = lot.park_vehicle(Vehicle("KA-01-1234", SpotSize.COMPACT))
+    assert park_res.is_success and park_res.value is not None
+    release_res = lot.release_spot(park_res.value.ticket_id)
+    assert release_res.is_success and release_res.value == "C1"
 ```
 
 ---

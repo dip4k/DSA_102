@@ -29,28 +29,17 @@
 
 ### Learning Arc
 
-```
-                    WEEK 10 CURRICULUM ARC
-                    
-Week 9 (Prior):   Understand recursion       |  Prerequisite
-                  & backtracking patterns     |
-                            |                |
-                            ▼                |
-Day 1 (This):     Overlapping subproblems    |  DP Foundation
-                  Optimal substructure       |
-                  Memoization patterns       |
-                            |                |
-                            ▼                |
-Day 2-3:          1D & 2D DP patterns       |  Core Patterns
-                  Sequences & Grids         |
-                            |                |
-                            ▼                |
-Day 4-5:          Advanced DP               |  Mastery
-                  Story-driven problems     |
-                            |                |
-                            ▼                |
-Week 11 (Future): Interval DP                |  Advanced Applications
-                  Tree DP, Game DP           |
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    classDef prev fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c,stroke-width:2px
+    classDef curr fill:#e1f5fe,stroke:#0288d1,color:#01579b,stroke-width:2px
+    classDef next fill:#e8f5e9,stroke:#388e3c,color:#1b5e20,stroke-width:2px
+
+    W9["🔁 Week 9<br/>Recursion &<br/>Backtracking"]:::prev --> D1["🧠 Day 1<br/>Overlapping Subproblems<br/>& Memoization"]:::curr
+    D1 --> D23["📊 Days 2–3<br/>1D & 2D DP<br/>Knapsack, Grids, Strings"]:::curr
+    D23 --> D45["🚀 Days 4–5<br/>Sequences &<br/>Story-Driven DP"]:::curr
+    D45 --> W11["🏆 Week 11<br/>Interval, Tree &<br/>Game DP"]:::next
 ```
 
 ### Weekly Outcomes
@@ -393,6 +382,96 @@ Time: O(n)
 Space: O(n) (can optimize to O(1) by keeping only last 2 values)
 ```
 
+**Complete Implementations (C# & Python):**
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class ClimbingStairsSolver
+{
+    /// <summary>
+    /// Top-down DP with memoization: O(N) time, O(N) space (memo + call stack).
+    /// </summary>
+    public static long ClimbStairsTopDown(int n)
+    {
+        if (n < 0) throw new ArgumentOutOfRangeException(nameof(n), "Stairs count cannot be negative.");
+        if (n <= 1) return 1;
+
+        var memo = new Dictionary<int, long>();
+        return Solve(n, memo);
+    }
+
+    private static long Solve(int step, Dictionary<int, long> memo)
+    {
+        if (step <= 1) return 1;
+        if (memo.TryGetValue(step, out long cached)) return cached;
+
+        // Cache the transition sum so each subproblem is computed at most once.
+        long ways = Solve(step - 1, memo) + Solve(step - 2, memo);
+        memo[step] = ways;
+        return ways;
+    }
+
+    /// <summary>
+    /// Space-optimized bottom-up DP: O(N) time, O(1) auxiliary space.
+    /// </summary>
+    public static long ClimbStairsOptimal(int n)
+    {
+        if (n < 0) throw new ArgumentOutOfRangeException(nameof(n), "Stairs count cannot be negative.");
+        if (n <= 1) return 1;
+
+        long twoBack = 1; // ways(0)
+        long oneBack = 1; // ways(1)
+
+        for (int i = 2; i <= n; i++)
+        {
+            long current = oneBack + twoBack;
+            twoBack = oneBack;
+            oneBack = current;
+        }
+
+        return oneBack;
+    }
+}
+```
+
+```python
+from functools import lru_cache
+
+
+def climb_stairs_top_down(n: int) -> int:
+    """Top-down DP with memoization: O(N) time, O(N) space."""
+    if n < 0:
+        raise ValueError("Stairs count cannot be negative.")
+
+    @lru_cache(maxsize=None)
+    def solve(step: int) -> int:
+        if step <= 1:
+            return 1
+        # Each step can be reached from one step below or two steps below.
+        return solve(step - 1) + solve(step - 2)
+
+    return solve(n)
+
+
+def climb_stairs_optimal(n: int) -> int:
+    """Space-optimized bottom-up DP: O(N) time, O(1) auxiliary space."""
+    if n < 0:
+        raise ValueError("Stairs count cannot be negative.")
+    if n <= 1:
+        return 1
+
+    two_back = 1  # ways(0)
+    one_back = 1  # ways(1)
+
+    for _ in range(2, n + 1):
+        current = one_back + two_back
+        two_back, one_back = one_back, current
+
+    return one_back
+```
+
 ### Visual: DP State Definition
 
 ```
@@ -480,6 +559,54 @@ Time: O(n)
 Space: O(n) optimizable to O(1) by keeping only last 2 values
 ```
 
+**Complete Implementations (C# & Python):**
+
+```csharp
+using System;
+
+public static class HouseRobberSolver
+{
+    /// <summary>
+    /// Space-optimized 1D DP: O(N) time, O(1) auxiliary space.
+    /// </summary>
+    public static int Rob(int[] nums)
+    {
+        if (nums == null || nums.Length == 0) return 0;
+        if (nums.Length == 1) return nums[0];
+
+        int prevTwo = 0; // Best total up to i - 2
+        int prevOne = 0; // Best total up to i - 1
+
+        foreach (int money in nums)
+        {
+            // Either rob current house (+ prevTwo) or skip it (keep prevOne).
+            int current = Math.Max(prevOne, prevTwo + money);
+            prevTwo = prevOne;
+            prevOne = current;
+        }
+
+        return prevOne;
+    }
+}
+```
+
+```python
+def rob(nums: list[int]) -> int:
+    """Space-optimized 1D DP: O(N) time, O(1) auxiliary space."""
+    if not nums:
+        return 0
+
+    prev_two = 0  # Best total up to i - 2
+    prev_one = 0  # Best total up to i - 1
+
+    for money in nums:
+        # Either rob current house (+ prev_two) or skip it (keep prev_one).
+        current = max(prev_one, prev_two + money)
+        prev_two, prev_one = prev_one, current
+
+    return prev_one
+```
+
 ### Core Pattern 2: Coin Change (Minimum Coins)
 
 **Problem:** Given coin denominations and target amount, find minimum coins needed.
@@ -534,6 +661,66 @@ Trace for coins=[1,2,5], amount=5:
 
 Time: O(amount × coins)
 Space: O(amount)
+```
+
+**Complete Implementations (C# & Python):**
+
+```csharp
+using System;
+
+public static class CoinChangeSolver
+{
+    /// <summary>
+    /// Unbounded knapsack (minimum coins): O(amount * coins) time, O(amount) space.
+    /// </summary>
+    public static int CoinChange(int[] coins, int amount)
+    {
+        if (amount < 0) return -1;
+        if (amount == 0) return 0;
+        if (coins == null || coins.Length == 0) return -1;
+
+        int sentinel = amount + 1;
+        int[] dp = new int[amount + 1];
+        Array.Fill(dp, sentinel);
+        dp[0] = 0;
+
+        for (int i = 1; i <= amount; i++)
+        {
+            foreach (int coin in coins)
+            {
+                // Guard against invalid/oversized coins and sentinel overflow.
+                if (coin > 0 && coin <= i && dp[i - coin] != sentinel)
+                {
+                    dp[i] = Math.Min(dp[i], dp[i - coin] + 1);
+                }
+            }
+        }
+
+        return dp[amount] == sentinel ? -1 : dp[amount];
+    }
+}
+```
+
+```python
+def coin_change(coins: list[int], amount: int) -> int:
+    """Unbounded knapsack (minimum coins): O(amount * coins) time, O(amount) space."""
+    if amount < 0:
+        return -1
+    if amount == 0:
+        return 0
+    if not coins:
+        return -1
+
+    sentinel = amount + 1
+    dp = [sentinel] * (amount + 1)
+    dp[0] = 0
+
+    for i in range(1, amount + 1):
+        for coin in coins:
+            if 0 < coin <= i and dp[i - coin] != sentinel:
+                dp[i] = min(dp[i], dp[i - coin] + 1)
+
+    return -1 if dp[amount] == sentinel else dp[amount]
 ```
 
 ### Core Pattern 3: 0/1 Knapsack (Classic)
@@ -592,6 +779,60 @@ Answer: dp[1][5] = 7 ✓
 
 Time: O(n × W)
 Space: O(n × W) optimizable to O(W)
+```
+
+**Complete Implementations (C# & Python):**
+
+```csharp
+using System;
+
+public static class Knapsack01Solver
+{
+    /// <summary>
+    /// Space-optimized 0/1 Knapsack: O(N * W) time, O(W) auxiliary space.
+    /// Iterates capacity backwards so each item is used at most once.
+    /// </summary>
+    public static int MaxValue(int[] weights, int[] values, int capacity)
+    {
+        if (weights == null || values == null || weights.Length != values.Length || capacity <= 0)
+            return 0;
+
+        int[] dp = new int[capacity + 1];
+
+        for (int i = 0; i < weights.Length; i++)
+        {
+            int w = weights[i];
+            int v = values[i];
+            if (w <= 0 || w > capacity) continue;
+
+            // Iterate backwards to read dp[c - w] from the previous item's state.
+            for (int c = capacity; c >= w; c--)
+            {
+                dp[c] = Math.Max(dp[c], dp[c - w] + v);
+            }
+        }
+
+        return dp[capacity];
+    }
+}
+```
+
+```python
+def knapsack_01(weights: list[int], values: list[int], capacity: int) -> int:
+    """Space-optimized 0/1 Knapsack: O(N * W) time, O(W) auxiliary space."""
+    if not weights or len(weights) != len(values) or capacity <= 0:
+        return 0
+
+    dp = [0] * (capacity + 1)
+
+    for w, v in zip(weights, values):
+        if w <= 0 or w > capacity:
+            continue
+        # Iterate backwards so each item is considered at most once.
+        for c in range(capacity, w - 1, -1):
+            dp[c] = max(dp[c], dp[c - w] + v)
+
+    return dp[capacity]
 ```
 
 ### Core Pattern 4: Unbounded Knapsack (Infinite Items)
@@ -877,6 +1118,76 @@ Time: O(m × n)
 Space: O(m × n) or O(min(m,n)) with rolling array
 ```
 
+**Complete Implementations (C# & Python):**
+
+```csharp
+using System;
+
+public static class EditDistanceSolver
+{
+    /// <summary>
+    /// Space-optimized Levenshtein Edit Distance: O(M * N) time, O(N) auxiliary space.
+    /// </summary>
+    public static int MinDistance(string word1, string word2)
+    {
+        word1 ??= string.Empty;
+        word2 ??= string.Empty;
+
+        int m = word1.Length;
+        int n = word2.Length;
+        int[] prev = new int[n + 1];
+        int[] curr = new int[n + 1];
+
+        for (int j = 0; j <= n; j++)
+            prev[j] = j; // Base case: insert j characters into empty word1.
+
+        for (int i = 1; i <= m; i++)
+        {
+            curr[0] = i; // Base case: delete i characters from word1.
+            for (int j = 1; j <= n; j++)
+            {
+                if (word1[i - 1] == word2[j - 1])
+                {
+                    curr[j] = prev[j - 1];
+                }
+                else
+                {
+                    int deleteCost = prev[j];
+                    int insertCost = curr[j - 1];
+                    int replaceCost = prev[j - 1];
+                    curr[j] = 1 + Math.Min(deleteCost, Math.Min(insertCost, replaceCost));
+                }
+            }
+            (prev, curr) = (curr, prev);
+        }
+
+        return prev[n];
+    }
+}
+```
+
+```python
+def min_distance(word1: str, word2: str) -> int:
+    """Space-optimized Levenshtein Edit Distance: O(M * N) time, O(N) auxiliary space."""
+    m, n = len(word1), len(word2)
+    prev = list(range(n + 1))  # Base case: insert j chars into empty word1
+
+    for i in range(1, m + 1):
+        curr = [i] + [0] * n  # Base case: delete i chars from word1
+        for j in range(1, n + 1):
+            if word1[i - 1] == word2[j - 1]:
+                curr[j] = prev[j - 1]
+            else:
+                curr[j] = 1 + min(
+                    prev[j],      # Delete
+                    curr[j - 1],  # Insert
+                    prev[j - 1],  # Replace
+                )
+        prev = curr
+
+    return prev[n]
+```
+
 ### Core Pattern 3: Longest Common Subsequence (LCS)
 
 **Problem:** Find longest sequence present in both strings (not necessarily contiguous).
@@ -1104,6 +1415,106 @@ Answer: Length = tails.length = 3 ✓
 
 Time: O(n log n) because binary search is O(log n) per element
 Space: O(n)
+```
+
+**Complete Implementations (C# & Python):**
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class LisAndKadaneSolver
+{
+    /// <summary>
+    /// Longest Increasing Subsequence (Patience Sorting + Binary Search):
+    /// O(N log N) time, O(N) auxiliary space.
+    /// </summary>
+    public static int LengthOfLis(int[] nums)
+    {
+        if (nums == null || nums.Length == 0) return 0;
+
+        // tails[k] holds the smallest possible tail of an increasing subsequence of length k + 1.
+        var tails = new List<int>(nums.Length);
+
+        foreach (int num in nums)
+        {
+            int left = 0, right = tails.Count;
+            while (left < right)
+            {
+                int mid = left + (right - left) / 2;
+                if (tails[mid] < num)
+                    left = mid + 1;
+                else
+                    right = mid;
+            }
+
+            if (left == tails.Count)
+                tails.Add(num);
+            else
+                tails[left] = num;
+        }
+
+        return tails.Count;
+    }
+
+    /// <summary>
+    /// Kadane's Algorithm for Maximum Subarray Sum: O(N) time, O(1) auxiliary space.
+    /// </summary>
+    public static int MaxSubArray(int[] nums)
+    {
+        if (nums == null || nums.Length == 0)
+            throw new ArgumentException("Input array must be non-empty.", nameof(nums));
+
+        int currentSum = nums[0];
+        int bestSum = nums[0];
+
+        for (int i = 1; i < nums.Length; i++)
+        {
+            // Either start a new subarray at nums[i] or extend the previous subarray.
+            currentSum = Math.Max(nums[i], currentSum + nums[i]);
+            bestSum = Math.Max(bestSum, currentSum);
+        }
+
+        return bestSum;
+    }
+}
+```
+
+```python
+from bisect import bisect_left
+
+
+def length_of_lis(nums: list[int]) -> int:
+    """Longest Increasing Subsequence via binary search: O(N log N) time, O(N) space."""
+    if not nums:
+        return 0
+
+    # tails[k] stores the smallest tail of all increasing subsequences of length k + 1.
+    tails: list[int] = []
+    for num in nums:
+        idx = bisect_left(tails, num)
+        if idx == len(tails):
+            tails.append(num)
+        else:
+            tails[idx] = num
+
+    return len(tails)
+
+
+def max_sub_array(nums: list[int]) -> int:
+    """Kadane's Algorithm for Maximum Subarray Sum: O(N) time, O(1) space."""
+    if not nums:
+        raise ValueError("Input array must be non-empty.")
+
+    current_sum = nums[0]
+    best_sum = nums[0]
+
+    for num in nums[1:]:
+        # Start fresh at num or extend the running subarray.
+        current_sum = max(num, current_sum + num)
+        best_sum = max(best_sum, current_sum)
+
+    return best_sum
 ```
 
 ### Core Pattern 2: Maximum Subarray Sum (Kadane)
@@ -1939,12 +2350,12 @@ flowchart TD
 
     R["🎯<br/>Algorithmic<br/>Paradigm<br/>Recognition"]:::start
     R --> D1{"Optimal<br/>Substructure?<br/>(Solution contains<br/>sub-solutions)"}:::decision
-    D1 -->|No| Other["Backtracking /<br/>Brute<br/>Force Search"]
-    D1 -->|Yes| D2{"Overlapping<br/>Subproblems?<br/>(Same states<br/>recomputed<br/>repeatedly)"}:::decision
-    D2 -->|No| DC["⚡ Divide &<br/>Conquer<br/>(e.g. Merge Sort,<br/>Binary<br/>Search)"]:::algo
-    D2 -->|Yes| D3{"Greedy Choice<br/>Property?<br/>(Local greedy pick<br/>always<br/>globally optimal)"}:::decision
-    D3 -->|Yes| GR["⚡ Greedy<br/>Approach<br/>(e.g. Dijkstra,<br/>Huffman,<br/>Interval<br/>Scheduling)"]:::algo
-    D3 -->|No| DP["⚡ Dynamic<br/>Programming<br/>(Memoization /<br/>Tabulation)"]:::algo
+    D1 -->|"No"| Other["Backtracking /<br/>Brute<br/>Force Search"]
+    D1 -->|"Yes"| D2{"Overlapping<br/>Subproblems?<br/>(Same states<br/>recomputed<br/>repeatedly)"}:::decision
+    D2 -->|"No"| DC["⚡ Divide &<br/>Conquer<br/>(e.g. Merge Sort,<br/>Binary<br/>Search)"]:::algo
+    D2 -->|"Yes"| D3{"Greedy Choice<br/>Property?<br/>(Local greedy pick<br/>always<br/>globally optimal)"}:::decision
+    D3 -->|"Yes"| GR["⚡ Greedy<br/>Approach<br/>(e.g. Dijkstra,<br/>Huffman,<br/>Interval<br/>Scheduling)"]:::algo
+    D3 -->|"No"| DP["⚡ Dynamic<br/>Programming<br/>(Memoization /<br/>Tabulation)"]:::algo
 ```
 
 

@@ -29,13 +29,13 @@ The candidate froze. The greedy solution took **6 lines of clean code** and ran 
 
 Follow this structured delivery timeline to avoid getting trapped:
 
-```
-[ Minutes 0 - 5 ]   Clarify inputs, check bounds, and announce candidate paradigm.
-[ Minutes 5 - 12 ]  Walk through a visual napkin trace with 3 real numbers.
-[ Minutes 12 - 30 ] Write clean, idiomatic C# / Python code with guard clauses.
-[ Minutes 30 - 40 ] Dry-run edge cases (empty, single element, duplicates, negative).
-[ Minutes 40 - 45 ] Discuss production trade-offs and complexity deconstruction.
-```
+| Time Window | Phase | What to Deliver |
+| :--- | :--- | :--- |
+| **Minutes 0 – 5** | Clarify & Commit | Clarify inputs, check bounds, and announce candidate paradigm. |
+| **Minutes 5 – 12** | Napkin Trace | Walk through a visual trace with 3 real numbers to prove your logic. |
+| **Minutes 12 – 30** | Idiomatic Code | Write clean, idiomatic C# / Python code with guard clauses. |
+| **Minutes 30 – 40** | Edge-Case Dry Run | Trace empty input, single element, duplicates, and boundary values. |
+| **Minutes 40 – 45** | Wrap-Up | Discuss production trade-offs and explicit complexity deconstruction. |
 
 ---
 
@@ -94,3 +94,143 @@ flowchart TD
 3. **Praise the Self-Correction:** Say: *"Since greedy fails on this counterexample, we have overlapping choices. That clearly indicates Dynamic Programming is required."*
 4. **Identify the State:** State what the DP array index represents: *"Let `dp[i]` represent the minimum cost to reach state `i`."*
 5. **Code with Confidence:** Build the base cases first, then the loop.
+
+---
+
+## 💻 5. Reference Implementation: The War Story Solved (C# & Python)
+
+Let's put the framework into action on the exact Google interview problem from the War Story: **finding the maximum number of non-overlapping video streams a single encoder can process**.
+
+- **Why Greedy Works:** Sorting streams by their **finish time** (`End`) ensures each chosen stream frees up the encoder as early as possible, leaving maximum open time for all remaining streams.
+- **Complexity Deconstruction:**
+  - **Time Complexity:** `O(N log N)` dominated by sorting `N` intervals; the single linear scan takes `O(N)`.
+  - **Auxiliary Space:** `O(N)` if we copy the input to avoid mutating the caller's collection (or `O(log N)` stack space for an in-place sort).
+  - **Output Space:** `O(1)` (returns a single integer count).
+
+### C# (.NET 8/9)
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public readonly record struct StreamInterval(int Start, int End);
+
+public static class StreamScheduler
+{
+    /// <summary>
+    /// Returns the maximum number of non-overlapping video streams
+    /// a single encoder can process (half-open/touching boundaries allowed: next.Start >= prev.End).
+    /// </summary>
+    public static int MaxNonOverlappingStreams(IReadOnlyList<StreamInterval> streams)
+    {
+        // Guard clause: null or empty input cannot schedule any streams.
+        if (streams is null || streams.Count == 0)
+        {
+            return 0;
+        }
+
+        // Copy into a mutable array so we do not mutate the caller's collection.
+        var sorted = new StreamInterval[streams.Count];
+        for (int i = 0; i < streams.Count; i++)
+        {
+            sorted[i] = streams[i];
+        }
+
+        // Core greedy invariant: sort by earliest finish time first.
+        // Tie-break by Start for deterministic ordering.
+        Array.Sort(sorted, static (a, b) =>
+        {
+            int endCmp = a.End.CompareTo(b.End);
+            return endCmp != 0 ? endCmp : a.Start.CompareTo(b.Start);
+        });
+
+        int count = 1;
+        int lastEnd = sorted[0].End;
+
+        // Greedily accept every stream that starts at or after the previous stream finishes.
+        for (int i = 1; i < sorted.Length; i++)
+        {
+            if (sorted[i].Start >= lastEnd)
+            {
+                count++;
+                lastEnd = sorted[i].End;
+            }
+        }
+
+        return count;
+    }
+
+    public static void Main()
+    {
+        // Classic trap: [1, 10] spans the whole range, while [2, 4] and [5, 8] fit inside.
+        var streams = new StreamInterval[]
+        {
+            new(1, 10),
+            new(2, 4),
+            new(5, 8),
+            new(4, 6)
+        };
+        Console.WriteLine($"Max streams (expect 2): {MaxNonOverlappingStreams(streams)}");
+
+        // Touching boundaries: [1, 3] followed immediately by [3, 5] is non-overlapping.
+        var touching = new StreamInterval[] { new(1, 3), new(3, 5), new(5, 7) };
+        Console.WriteLine($"Touching boundaries (expect 3): {MaxNonOverlappingStreams(touching)}");
+
+        // Empty input guard.
+        Console.WriteLine($"Empty input (expect 0): {MaxNonOverlappingStreams(Array.Empty<StreamInterval>())}");
+    }
+}
+```
+
+### Python (3.11+)
+
+```python
+from typing import Sequence
+
+
+def max_non_overlapping_streams(streams: Sequence[tuple[int, int]]) -> int:
+    """
+    Returns the maximum number of non-overlapping video streams
+    a single encoder can process (touching boundaries allowed: next_start >= prev_end).
+    """
+    # Guard clause: empty input cannot schedule any streams.
+    if not streams:
+        return 0
+
+    # Core greedy invariant: sort by earliest finish time (index 1),
+    # tie-breaking by start time (index 0). sorted() preserves the caller's list.
+    ordered = sorted(streams, key=lambda interval: (interval[1], interval[0]))
+
+    count = 1
+    last_end = ordered[0][1]
+
+    # Greedily accept every stream that starts at or after the previous stream finishes.
+    for start, end in ordered[1:]:
+        if start >= last_end:
+            count += 1
+            last_end = end
+
+    return count
+
+
+if __name__ == "__main__":
+    # Classic trap: (1, 10) spans the whole range, while (2, 4) and (5, 8) fit inside.
+    assert max_non_overlapping_streams([(1, 10), (2, 4), (5, 8), (4, 6)]) == 2
+
+    # Touching boundaries: (1, 3) followed immediately by (3, 5) is non-overlapping.
+    assert max_non_overlapping_streams([(1, 3), (3, 5), (5, 7)]) == 3
+
+    # Single element and empty edge cases.
+    assert max_non_overlapping_streams([(0, 5)]) == 1
+    assert max_non_overlapping_streams([]) == 0
+    print("All stream scheduling checks passed.")
+```
+
+### Edge-Case Dry Run
+
+| Case | Input | Expected | Why It Works |
+| :--- | :--- | :--- | :--- |
+| **Empty input** | `[]` | `0` | Caught immediately by the guard clause before indexing `0`. |
+| **Single stream** | `[(0, 5)]` | `1` | Initialized with `count = 1`; loop does not execute. |
+| **Long spanning trap** | `[(1, 10), (2, 4), (5, 8)]` | `2` | Sorting by `End` puts `(2, 4)` first, discarding `(1, 10)`. |
+| **Touching boundaries** | `[(1, 3), (3, 5)]` | `2` | `start >= last_end` allows back-to-back handoff at `t = 3`. |

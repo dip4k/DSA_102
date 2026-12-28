@@ -1,6 +1,6 @@
 # Phase 14: Greedy
 
-> **Focus:** Local Optimal Decisions, Max-Reach Envelopes, Running Deficit Invariants in Circular Topologies, Last-Occurrence Substring Partitioning, and Layered Horizon Jumping.  
+> **Focus:** Making smart local choices that lock in a global win—tracking how far you can reach, resetting when a circular fuel tank runs dry, stretching substring boundaries to their last appearance, and counting minimum jumps layer by layer.  
 > **Source Curriculum:** [`Senior_dsa_question_list.md`](../Senior_dsa_question_list.md) — Phase 14 (Problems #75–#78)
 
 ---
@@ -26,7 +26,7 @@
   - Huge jump capacities (nums[0] = 10^5 immediately covers the array).
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Maintain a dynamic accessible horizon `maxReach`. As long as cursor i <= maxReach, the position is accessible, and the horizon expands to max(maxReach, i + nums[i]). If cursor i > maxReach, we have stepped into an unreachable void, so return `false`.
+- **Conceptual Essence:** You maintain a moving reach boundary called `maxReach`. As you walk from left to right, as long as your current index `i` is within `maxReach`, you know you can stand there and expand your reach to `max(maxReach, i + nums[i])`. If you ever reach an index `i` that sits beyond `maxReach`, there is a gap you cannot cross, so you immediately return `false`.
 - **Sample 1:**
   - **Input:** `nums = [2, 3, 1, 1, 4]` => `true`
 - **Sample 2:**
@@ -39,26 +39,28 @@
   - Recursive backtracking tries every jump length from 1 to nums[i], leading to O(2^N) overlapping paths.
   - 1D Dynamic Programming checks if any previous reachable index can jump to i, requiring O(N^2) nested loops.
   - The Greedy insight observes that we do not need to know *which* specific sequence of jumps got us to index i; as long as i <= maxReach, index i is guaranteed reachable by some valid sequence. This reduces O(N^2) to a single O(N) pass with O(1) memory.
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **Accessible Horizon Invariant:**
-    for all j <= maxReach: Index j is reachable from index 0
-    If cursor i <= maxReach, i is reachable. Standing at i, we can jump to any index in [i, i + nums[i]].
-    Hence, the updated reachable boundary is:
-    maxReach <- max(maxReach, i + nums[i])
-  - **Backward Goal Shift Invariant:**
-    Alternatively, working backwards: set goal = N - 1. Scan backwards from N - 2 down to 0. If i + nums[i] >= goal, then index i can reach the current goal, so we shift goal = i. A valid path exists if and only if goal == 0 at the end.
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  Forward Horizon Partition:
-  +-------------------------------------+-------------------------------------+
-  |   Accessible Territory              |   Unreachable Void                  |
-  |   Indices 0 ... maxReach            |   Indices maxReach + 1 ... N - 1    |
-  +-------------------------------------+-------------------------------------+
-       ^
-       Cursor i advances here.
-       If i > maxReach  ===> FATAL: Stepped into the Void! Return false.
-       If maxReach >= N-1 ===> VICTORY: Exit reached! Return true.
-  ```
+- **3.3 The Breakthrough Insight (Why It Works):**
+  - **Forward Max-Reach:** Think of `maxReach` as the farthest stone your flashlight has lit up so far. When you arrive at index `i` and see that `i <= maxReach`, you know for sure that some sequence of earlier jumps can land you on `i`—you do not need to remember *which* exact stones you stepped on. From stone `i`, you can reach up to `i + nums[i]`, so you simply stretch `maxReach` to `max(maxReach, i + nums[i])`.
+  - **Backward Goal Shift:** You can also work backward from the finish line. Start with `goal = N - 1`, and walk backward from `N - 2` down to `0`. Whenever you find a stone `i` that can reach or pass your current `goal` (`i + nums[i] >= goal`), reaching `i` is now enough to guarantee you can reach the end, so you pull `goal` back to `i`. If `goal` makes it all the way back to `0`, the jump chain is valid.
+- **3.4 Decision Flow & Horizon Gate (Mermaid):**
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    S["🚶 Visit index i"] --> G1{"i &lt;= maxReach?"}
+    G1 -->|"❌ No (Void)"| R1["🛑 Return false"]
+    G1 -->|"✅ Yes"| E["🔦 maxReach = max(maxReach, i + nums["i"])"]
+    E --> G2{"maxReach &gt;= N - 1?"}
+    G2 -->|"🎯 Yes"| R2["✅ Return true"]
+    G2 -->|"➡️ No"| N["Advance to i + 1"]
+
+    style S fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style G1 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style E fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style G2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style R1 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style R2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+```
 - **3.5 State Transition Triggers & Decision Gates:**
   - Void Gate: `if (i > maxReach) return false;`
   - Horizon Expansion: `maxReach = Math.Max(maxReach, i + nums[i]);`
@@ -81,17 +83,30 @@
   | 3 | 0 | 3 + 0 = 3 | 3 <= 3 (OK) | 3 | Continue |
   | 4 | 4 | - | 4 <= 3 (**FAIL**) | - | **Void Breach**: Return `false` |
 
+  - *Edge-Case Dry Runs:*
+    - **Single-Element Array (`nums = [0]`):** You start at index `0`, which is already the last index (`nums.Length == 1`), so the guard clause returns `true` immediately with zero jumps.
+    - **Leading Zero (`nums = [0, 2, 3]`):** At `i = 0`, `0 <= 0` passes and `maxReach` stays `0 + 0 = 0`. Next, at `i = 1`, `1 > maxReach` triggers the void check and returns `false` right away.
+
+- **3.7 How to Recognize This Pattern (Interview Trigger Cues):**
+  - Look for problems asking *whether* you can reach the end of an array or timeline where each position gives you a forward reach `[i, i + jump[i]]`.
+  - Notice that landing on an earlier stone never hurts your future options, which means you do not need to track every possible path—only the single farthest boundary `maxReach` you can reach so far.
+
+- **3.8 What to Say Out Loud (Live Interview Talk Track):**
+  - **Naive Baseline:** *"A straightforward brute-force approach would use recursion or 1D Dynamic Programming, checking from each reachable index `i` whether we can jump to any `i + step`, which takes `O(N^2)` time."*
+  - **Spotting the Bottleneck:** *"The bottleneck is that we keep re-checking the same downstream indices from multiple starting stones, even though we only care whether an index is reachable, not how many ways we can get there."*
+  - **The Greedy Pivot:** *"Instead of tracking a boolean `dp` array, I can track a single integer `maxReach`—the farthest index reachable so far. As I scan left to right, if `i > maxReach`, I'm stuck and return `false`. Otherwise, I update `maxReach = max(maxReach, i + nums[i])` and return `true` as soon as `maxReach >= N - 1`. That drops time to `O(N)` and space to `O(1)`."*
+
 ### 4. Approach & Complexity Deconstruction
 - **4.1 Anchor Points & Approach Selection Criteria:**
-  - **Approach 1 (Forward Max-Reach Expansion):** Preferred in production. Allows immediate early exit as soon as `maxReach >= n - 1` without processing the rest of the array.
-  - **Approach 2 (Backward Goal Shift):** Mathematically elegant inductive proof. Scans backwards from target to origin.
+  - **Approach 1 (Forward Max-Reach Expansion):** This is the preferred choice in production and interviews because it can exit early the moment `maxReach >= n - 1` without scanning the rest of the array.
+  - **Approach 2 (Backward Goal Shift):** This alternative scans backward from the end toward index `0` and is great if an interviewer asks you to explain the intuition from the finish line back to the start.
 - **4.2 Step-by-Step Natural Progression Flow:**
-  - *Step 1:* Initialize `maxReach = 0`.
-  - *Step 2:* Loop `i` from 0 to n - 1.
-  - *Step 3:* If `i > maxReach`, return `false`. Expand `maxReach`. If `maxReach >= n - 1`, return `true`.
-  - *Step 4:* Return `true` if loop finishes.
+  - *Step 1:* Start by handling small arrays (`nums.Length == 1` returns `true` immediately) and initialize `maxReach = 0`.
+  - *Step 2:* Walk through each index `i` from `0` to `n - 1`.
+  - *Step 3:* First check if `i > maxReach`; if so, you have hit an unreachable gap and must return `false`. Otherwise, expand `maxReach` to `max(maxReach, i + nums[i])`, and return `true` early if `maxReach >= n - 1`.
+  - *Step 4:* If the loop completes without hitting any gap, return `true`.
 - **4.3 Alternative Approaches Analysis:**
-  - 1D Dynamic Programming: `bool[] dp = new bool[n]`. `dp[0] = true`. For each i, if dp[i], mark all reachable i + j as true. O(N^2) time, O(N) space—sub-optimal.
+  - You could solve this with 1D Dynamic Programming by maintaining a `bool[] dp` array where `dp[0] = true` and marking every reachable `i + step` as `true`. While easy to reason about, it requires `O(N^2)` time and `O(N)` space, making it much slower than the greedy pass.
 - **4.4 Multi-Dimensional Complexity & Trade-Off Matrix:**
 
 | Approach | Time (Best) | Time (Avg/Worst) | Auxiliary Space | Early Termination |
@@ -100,7 +115,9 @@
 | **Backward Goal Shift**| O(N) | O(N) | O(1) | No (Full backward scan) |
 | **1D Dynamic Programming**| O(N) | O(N^2) | O(N) | Moderate |
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 // ============================================================================
@@ -172,6 +189,60 @@ public class SolutionBackward
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import List
+
+
+class Solution:
+    def can_jump(self, nums: List[int]) -> bool:
+        """
+        Determines whether the last index is reachable using a forward max-reach horizon.
+        Time: O(N) | Auxiliary Space: O(1)
+        """
+        if not nums:
+            return False
+        if len(nums) == 1:
+            return True
+
+        max_reach = 0
+        target = len(nums) - 1
+
+        for i, jump in enumerate(nums):
+            # Void Breach Gate: we cannot even reach index i from any earlier stone
+            if i > max_reach:
+                return False
+
+            # Expand the illuminated horizon from index i
+            max_reach = max(max_reach, i + jump)
+
+            # Early Exit Gate: the final index is already within reach
+            if max_reach >= target:
+                return True
+
+        return True
+
+
+class SolutionBackward:
+    def can_jump(self, nums: List[int]) -> bool:
+        """
+        Pulls the target goal backward from the end toward index 0.
+        Time: O(N) | Auxiliary Space: O(1)
+        """
+        if not nums:
+            return False
+
+        goal = len(nums) - 1
+
+        # If index i can reach the current goal, i becomes the new goal
+        for i in range(len(nums) - 2, -1, -1):
+            if i + nums[i] >= goal:
+                goal = i
+
+        return goal == 0
+```
+
 ---
 
 ## 76. Gas Station (LeetCode #134)
@@ -194,7 +265,7 @@ public class SolutionBackward
   - Massive deficit at station 0, followed by huge surpluses later in the circuit.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Global Feasibility + Local Deficit Reset: If Sum gas >= Sum cost, a solution is mathematically guaranteed to exist. If the tank drops below 0 when traveling from candidate start to i, no intermediate station in [start, i] could possibly succeed either; jump candidate start directly to i + 1.
+- **Conceptual Essence:** You combine a global fuel check with a local reset rule. If total gas across all stations is at least total cost, a valid starting point is guaranteed to exist. As you drive from a candidate `start`, if your `currentTank` ever drops below `0` at station `i`, none of the stations from `start` through `i` can succeed either—so you reset your tank to `0` and jump your candidate `start` directly to `i + 1`.
 - **Sample 1:**
   - **Input:** `gas = [1, 2, 3, 4, 5]`, `cost = [3, 4, 5, 1, 2]`
   - **Output:** `3`
@@ -211,26 +282,30 @@ public class SolutionBackward
 - **3.2 The Naive Bottleneck & Redundant Computation:**
   - Simulating a full circuit starting from each station i in [0, n - 1] takes O(N^2) time.
   - The deficit reset pruning eliminates re-testing disqualified candidate stations, reducing exploration to a single O(N) pass.
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **Formal Candidate Disqualification Proof:**
-    Let candidate start be S. Suppose Sum(k=S..j) diff[k] >= 0 for all j in [S, i - 1], but drops below zero at j = i:
-    Sum(k=S..i) diff[k] < 0
-    For any intermediate station C in [S + 1, i]:
-    Sum(k=C..i) diff[k] = Sum(k=S..i) diff[k] - Sum(k=S..C - 1) diff[k]
-    Since S successfully reached C, Sum(k=S..C - 1) diff[k] >= 0. Subtracting a non-negative value from a negative value yields a strictly negative result:
-    Sum(k=C..i) diff[k] < 0
-    Hence, starting at C with tank 0 is guaranteed to run dry at or before station i. It is provably safe to discard all stations in [S, i] and set candidate start = i + 1.
-  - **Global Solvability Theorem:** If Sum(i=0..n-1) diff[i] >= 0, then the last surviving candidate station start is guaranteed to complete the entire circular lap!
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  Circular Array Sweep:
-  +--------------------------------+--------------------+-------------------------------+
-  |   Disproved Candidates         |   Candidate Start  |   Unexplored Stations         |
-  |   Indices 0 ... i              |   Index i + 1      |   Indices i + 2 ... n - 1     |
-  +--------------------------------+--------------------+-------------------------------+
-                                   ^
-  Reset currentTank = 0, candidateStart = i + 1
-  ```
+- **3.3 The Breakthrough Insight (Why It Works):**
+  - **Why Skipping `[start .. i]` Is Safe:** Suppose you start at station `start` with an empty tank and make it through some middle station `C` before finally running out of gas at station `i`. Because you didn't stall at `C`, you arrived at `C` with zero or more gallons of leftover gas in your tank. Now ask yourself: if you couldn't survive to station `i` even with that extra fuel cushion, could you possibly survive if you started fresh at `C` with an empty tank? Of course not—you would run dry even sooner. That is why we can safely throw away every station from `start` through `i` in one jump and try `i + 1` next.
+  - **Why One Pass Is Enough:** As long as the entire circuit has at least as much total gas as total cost (`totalSurplus >= 0`), any surplus waiting in the remaining stations is guaranteed to cover the deficits we hit earlier. So the last surviving candidate `startingStation` is guaranteed to make it all the way around.
+- **3.4 Deficit Reset & Candidate Pruning Flow (Mermaid):**
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    S["⛽ Station i: net = gas["i"] - cost["i"]"] --> A["totalSurplus += net<br/>currentTank += net"]
+    A --> G1{"currentTank &lt; 0?"}
+    G1 -->|"❌ Yes (Empty)"| R["🔄 Discard [start..i]<br/>start = i + 1, tank = 0"]
+    G1 -->|"✅ No (OK)"| K["Keep current start"]
+    R --> E{"End of circuit?"}
+    K --> E
+    E -->|"Yes"| F{"totalSurplus &gt;= 0?"}
+    F -->|"✅ Yes"| OK["🎯 Return start"]
+    F -->|"❌ No"| NO["🛑 Return -1"]
+
+    style S fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style G1 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style R fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style OK fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style NO fill:#ffebee,stroke:#c62828,color:#b71c1c
+```
 - **3.5 State Transition Triggers & Decision Gates:**
   - Accumulation: `totalSurplus += diff; currentTank += diff;`
   - Deficit Reset Gate:
@@ -256,17 +331,30 @@ public class SolutionBackward
 
   *Termination Check:* `totalSurplus == 0 >= 0` => Return `startingStation = 3`.
 
+  - *Edge-Case Dry Runs:*
+    - **Single Station Deficit (`gas = [2]`, `cost = [3]`):** At `i = 0`, `net = -1`, `totalSurplus = -1`, and `currentTank = -1 < 0`, which sets `startingStation = 1` and `currentTank = 0`. After the loop, `totalSurplus < 0` returns `-1`.
+    - **Single Station Break-Even (`gas = [4]`, `cost = [4]`):** At `i = 0`, `net = 0`, `totalSurplus = 0`, and `currentTank = 0 >= 0`. Since `totalSurplus >= 0`, it returns `0`.
+
+- **3.7 How to Recognize This Pattern (Interview Trigger Cues):**
+  - Look for circular array problems where each step adds a gain and subtracts a cost (`gas[i] - cost[i]`), and you need to find a starting index that keeps a running total non-negative.
+  - Whenever running into a negative balance at index `i` disqualifies the entire prefix `[start .. i]`, you can combine a global sum check with a single-pass greedy reset.
+
+- **3.8 What to Say Out Loud (Live Interview Talk Track):**
+  - **Naive Baseline:** *"The brute-force approach is to try starting at every station from `0` to `n - 1` and simulate a full lap around the circle, which takes `O(N^2)` time."*
+  - **Spotting the Bottleneck:** *"We're doing a lot of repeated work by re-testing intermediate stations that we already drove through and failed from."*
+  - **The Greedy Pivot:** *"If I start at `A` and run out of gas at `B`, I had non-negative gas when I passed any station `C` in between. Starting fresh at `C` with zero gas would give me even less fuel, so `C` can't succeed either. That lets me skip the whole `[A .. B]` range and set my next candidate to `B + 1`. As long as total gas is at least total cost, that surviving candidate is guaranteed to finish the loop in `O(N)` time and `O(1)` space."*
+
 ### 4. Approach & Complexity Deconstruction
 - **4.1 Anchor Points & Approach Selection Criteria:**
-  - **Approach 1 (Single-Pass Greedy Deficit Jump):** Optimal standard approach. Tracks running tank and total surplus in a single pass. O(N) time, O(1) auxiliary space.
-  - **Approach 2 (Minimum Valley Prefix Sum):** Identifies the global minimum of the cumulative prefix sum curve. The station immediately following the deepest deficit valley is mathematically guaranteed to be the optimal starting station.
+  - **Approach 1 (Single-Pass Greedy Deficit Jump):** This is the standard optimal approach for interviews. It tracks both the running tank and the total surplus in one linear pass using `O(N)` time and `O(1)` auxiliary space.
+  - **Approach 2 (Minimum Valley Prefix Sum):** This alternative tracks the deepest dip in the cumulative fuel curve. Starting right after that lowest valley ensures your tank never dips below zero for the rest of the lap.
 - **4.2 Step-by-Step Natural Progression Flow:**
-  - *Step 1: Setup & Initialization:* Initialize `totalSurplus = 0`, `currentTank = 0`, `startingStation = 0`.
-  - *Step 2: Exploration Loop:* For each station i, compute `diff = gas[i] - cost[i]`. Add to both accumulators.
-  - *Step 3: Invariant Maintenance:* If `currentTank < 0`, reset `startingStation = i + 1` and `currentTank = 0`.
-  - *Step 4: Resolution & Return:* If `totalSurplus >= 0`, return `startingStation`; else return `-1`.
+  - *Step 1:* Initialize `totalSurplus = 0`, `currentTank = 0`, and `startingStation = 0`.
+  - *Step 2:* Loop through each station `i`, compute `netGain = gas[i] - cost[i]`, and add it to both `totalSurplus` and `currentTank`.
+  - *Step 3:* Whenever `currentTank < 0`, discard the current prefix by setting `startingStation = i + 1` and resetting `currentTank = 0`.
+  - *Step 4:* After the loop, return `startingStation` if `totalSurplus >= 0`; otherwise, return `-1`.
 - **4.3 Alternative Approaches Analysis:**
-  - Brute Force Circuit Simulation: Nested loops simulating up to N steps for each start index. Takes O(N^2) time.
+  - The brute-force alternative simulates a full `N`-step circular lap from each of the `N` possible starting stations. While easy to verify, it takes `O(N^2)` time and times out on `N = 10^5` inputs.
 - **4.4 Multi-Dimensional Complexity & Trade-Off Matrix:**
 
 | Approach | Time Complexity | Auxiliary Space | Pass Count | Mathematical Foundation |
@@ -275,7 +363,9 @@ public class SolutionBackward
 | **Min Valley Prefix Sum** | O(N) | O(1) | 1 Pass | Cumulative Inflection Point |
 | **Brute Force Simulation** | O(N^2) | O(1) | N Passes | Direct Verification |
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 // ============================================================================
@@ -351,6 +441,55 @@ public class SolutionValley
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import List
+
+
+class Solution:
+    def can_complete_circuit(self, gas: List[int], cost: List[int]) -> int:
+        """
+        Finds the unique valid starting station in one pass using greedy deficit resets.
+        Time: O(N) | Auxiliary Space: O(1)
+        """
+        total_surplus = 0
+        current_tank = 0
+        starting_station = 0
+
+        for i in range(len(gas)):
+            net_gain = gas[i] - cost[i]
+            total_surplus += net_gain
+            current_tank += net_gain
+
+            # If the tank drops below 0, no station in [starting_station, i] can succeed
+            if current_tank < 0:
+                starting_station = i + 1
+                current_tank = 0
+
+        # Total gas must be at least total cost for any valid circuit to exist
+        return starting_station if total_surplus >= 0 else -1
+
+
+class SolutionValley:
+    def can_complete_circuit(self, gas: List[int], cost: List[int]) -> int:
+        """
+        Starts immediately after the deepest cumulative fuel deficit valley.
+        Time: O(N) | Auxiliary Space: O(1)
+        """
+        total_surplus = 0
+        min_surplus = float("inf")
+        min_index = -1
+
+        for i in range(len(gas)):
+            total_surplus += gas[i] - cost[i]
+            if total_surplus < min_surplus:
+                min_surplus = total_surplus
+                min_index = i
+
+        return (min_index + 1) % len(gas) if total_surplus >= 0 else -1
+```
+
 ---
 
 ## 77. Partition Labels (LeetCode #763)
@@ -373,7 +512,7 @@ public class SolutionValley
   - Interlocking characters extending across the entire string.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Precompute the last occurrence index of each character. Greedily stretch the active partition boundary end = max(end, last[s[i]]). The instant cursor i == end, every character seen so far is strictly confined inside [start, end]; seal the partition and reset.
+- **Conceptual Essence:** First, record the last index where each character appears in `s`. Then sweep left to right, stretching your active partition boundary `end = max(end, last[s[i]])` to cover every character you have seen so far. The moment your cursor `i` catches up to `end`, none of those characters appear again later, so you can safely close the partition and start a new one.
 - **Sample 1:**
   - **Input:** `s = "ababcbacadefegdehijhklij"`
   - **Output:** `[9, 7, 8]` (partitions: `"ababcbaca"`, `"defegde"`, `"hijhklij"`)
@@ -391,21 +530,23 @@ public class SolutionValley
 - **3.2 The Naive Bottleneck & Redundant Computation:**
   - Repeatedly scanning forward to find the remaining occurrences of characters takes O(N^2) time.
   - A pre-computation pass records the last occurrence of all 26 lowercase English letters in O(N) time and O(1) fixed auxiliary memory (26 integers).
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **Partition Sealing Invariant:**
-    i = end <=> for all c in s[start ... i]: LastOccurrence(c) <= end
-  - Because we seal the partition at the *earliest* index i where i == end, the resulting partition is as short as possible, which mathematically maximizes the total number of partitions!
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  String Scanning Partition:
-  +---------------------------+-----------------------------------------------+------------------------+
-  |   Sealed Partitions       |   Active Chunk: start ... i ... end           |   Unexplored Suffix    |
-  |   Length committed        |   end = max(last[s[start]], ..., last[s[i]])  |   Not yet scanned      |
-  +---------------------------+-----------------------------------------------+------------------------+
-                              ^                                               ^
-                       start cursor                                    end boundary
-  When i == end: Commit chunk length (end - start + 1), set start = i + 1
-  ```
+- **3.3 The Breakthrough Insight (Why It Works):**
+  - **Why Cutting at `i == end` Is Always Optimal:** As you scan from left to right, `end` tracks the farthest last-appearance of every character you have picked up in the current chunk. The moment your cursor `i` catches up to `end`, you know for certain that none of the characters inside `[start ... i]` ever appear again later in the string. That makes `i` the *earliest* safe place to cut—and cutting as early as possible keeps each piece as short as it can be, which maximizes the total number of parts.
+- **3.4 Partition Sealing Flow (Mermaid):**
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    S["🔤 Read char s[i]"] --> E["📏 end = max(end, last[s[i]])"]
+    E --> G{"i == end?"}
+    G -->|"✅ Yes (All leashes end)"| C["✂️ Commit end - start + 1<br/>start = i + 1"]
+    G -->|"➡️ No (Extend chunk)"| N["Advance to i + 1"]
+
+    style S fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style E fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style G fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style C fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+```
 - **3.5 State Transition Triggers & Decision Gates:**
   - Leash Expansion: `end = Math.Max(end, lastOccurrence[s[i] - 'a']);`
   - Sealing Gate:
@@ -431,25 +572,42 @@ public class SolutionValley
   | ... | ... | ... | 15 | 15 | ... | - |
   | 15 | 'e' | 15 | 15 | 15 | **15 == 15 (YES)**| Add 15 - 9 + 1 = 7; `start = 16` |
 
+  - *Edge-Case Dry Runs:*
+    - **All-Identical Characters (`s = "aaaa"`):** `last['a'] = 3`. At `i = 0`, `end` jumps to `3`. At `i = 1` and `i = 2`, `i != end` so we keep walking. Only at `i = 3 == end` do we commit `3 - 0 + 1 = 4`, returning `[4]`.
+    - **All-Unique Characters (`s = "abc"`):** Every character's last occurrence is its own index (`last['a'] = 0`, `last['b'] = 1`, `last['c'] = 2`). At each step, `i == end`, so we cut after every single character and return `[1, 1, 1]`.
+
+- **3.7 How to Recognize This Pattern (Interview Trigger Cues):**
+  - Look for problems that ask you to split a string or sequence into the *maximum* number of contiguous parts such that identical items (or coupled elements) never cross a partition boundary.
+  - Precomputing the last index of each item turns the problem into a single boundary-stretching sweep where you cut whenever `i == end`.
+
+- **3.8 What to Say Out Loud (Live Interview Talk Track):**
+  - **Naive Baseline:** *"A naive approach would check at each index whether any character seen so far appears later in the string by scanning forward, which takes `O(N^2)` time."*
+  - **Spotting the Bottleneck:** *"Repeatedly scanning the rest of the string to check if a character appears again is redundant—we can find every character's final index once upfront."*
+  - **The Greedy Pivot:** *"I'll do a quick `O(N)` pass to record the last occurrence of each of the 26 letters. Then in a second pass, I'll track a partition's `start` and stretch `end = max(end, last[s[i]])`. Whenever `i == end`, every character in the current window ends at or before `i`, so I can greedily cut right there and maximize the number of parts in `O(N)` time and `O(1)` auxiliary space."*
+
 ### 4. Approach & Complexity Deconstruction
 - **4.1 Anchor Points & Approach Selection Criteria:**
-  - **Approach 1 (Last Occurrence Array + Two Pointers):** Optimal C# implementation. Uses `stackalloc int[26]` for zero GC heap allocations and optimal L1 CPU cache performance.
-  - **Approach 2 (Interval Merging Formulation):** Computes first and last occurrence of each character as an interval [first_c, last_c], then applies Merge Intervals. Conceptually unifying, but requires sorting up to 26 intervals.
+  - **Approach 1 (Last Occurrence Array + Two Pointers):** This is the optimal C# and Python approach. In C#, using `stackalloc int[26]` keeps the lookup table on the stack with zero GC heap allocations and great L1 CPU cache locality.
+  - **Approach 2 (Interval Merging Formulation):** You can also record the `[first, last]` span for each character and merge overlapping intervals. It gives the exact same result, though it requires sorting up to 26 intervals.
 - **4.2 Step-by-Step Natural Progression Flow:**
-  - *Step 1: First Pass:* Record last occurrence of each character in a 26-element array.
-  - *Step 2: Second Pass:* Initialize `start = 0`, `end = 0`.
-  - *Step 3: Horizon Expansion:* For each index i, update `end = Math.Max(end, last[s[i] - 'a'])`.
-  - *Step 4: Sealing:* If i == end, commit length, set `start = i + 1`.
+  - *Step 1:* Make a first pass over `s` to record the last index of each lowercase letter in a fixed 26-element array or map.
+  - *Step 2:* Initialize `start = 0` and `end = 0` for the second pass.
+  - *Step 3:* For each index `i`, stretch `end` to `max(end, last[s[i]])`.
+  - *Step 4:* Whenever `i == end`, append `end - start + 1` to the result list and advance `start = i + 1`.
 - **4.3 Alternative Approaches Analysis:**
-  - Interval Merging: Map each letter to its span [first, last]. Sort the resulting 26 intervals and merge them. Produces identical partition sizes.
+  - Mapping each letter to its `[first, last]` span and running Merge Intervals is a great conceptual bridge if you already recognize interval problems, but it adds unnecessary sorting work compared to the direct two-pass sweep.
 - **4.4 Multi-Dimensional Complexity & Trade-Off Matrix:**
 
-| Approach | Time Complexity | Auxiliary Space | Heap Allocations |
-| :--- | :--- | :--- | :--- |
-| **Last Occurrence + Two Pointers** | O(N) | O(1) (26 ints via stackalloc) | Zero (excluding result list) |
-| **Interval Merging** | O(N + Sigma log Sigma) | O(Sigma) where Sigma = 26 | Allocates interval array |
+Note that we explicitly separate **Auxiliary Space** (working memory used by the algorithm) from **Output Space** (the returned list of partition lengths, which grows to `O(N)` when every character in `s` is unique).
 
-### 5. Production C# Implementations
+| Approach | Time Complexity | Auxiliary Space | Output Space | Heap Allocations |
+| :--- | :--- | :--- | :--- | :--- |
+| **Last Occurrence + Two Pointers** | O(N) | O(1) (26 ints via `stackalloc`) | O(N) worst-case (all unique chars) | Zero (excluding result list) |
+| **Interval Merging** | O(N + 26 log 26) = O(N) | O(1) (at most 26 intervals) | O(N) worst-case (all unique chars) | Allocates interval array |
+
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 // ============================================================================
@@ -502,6 +660,40 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import List
+
+
+class Solution:
+    def partition_labels(self, s: str) -> List[int]:
+        """
+        Partitions string into as many parts as possible so each letter appears in at most one part.
+        Time: O(N) | Auxiliary Space: O(1) (at most 26 lowercase letters)
+        """
+        if not s:
+            return []
+
+        # Pass 1: Record the last index where each character appears
+        last_occurrence = {ch: idx for idx, ch in enumerate(s)}
+
+        result: List[int] = []
+        start = 0
+        end = 0
+
+        # Pass 2: Stretch the active boundary to cover every seen character's last occurrence
+        for i, ch in enumerate(s):
+            end = max(end, last_occurrence[ch])
+
+            # All characters in [start, i] end at or before i, so we can safely cut here
+            if i == end:
+                result.append(end - start + 1)
+                start = i + 1
+
+        return result
+```
+
 ---
 
 ## 78. Jump Game II (LeetCode #45)
@@ -525,7 +717,7 @@ public class Solution
   - Intermediate zeros that must be bypassed by earlier jumps.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Implicit Layered BFS Horizons without a Queue: Each jump level k spans an accessible interval [currStart, currEnd]. The next jump level k+1 spans [currEnd + 1, farthestReachable]. Advance jump count only when cursor i reaches `currEnd`.
+- **Conceptual Essence:** You simulate Breadth-First Search (BFS) layers without needing a queue. Each jump level covers a contiguous range `[currStart, currEnd]`, and while scanning through that range, you track the `farthest` index reachable for the next jump. The moment your cursor `i` reaches `currEnd`, you increment `jumps` and advance `currEnd` to `farthest`.
 - **Sample 1:**
   - **Input:** `nums = [2, 3, 1, 1, 4]`
   - **Output:** `2` (jump 1 step from 0 to 1, then 3 steps from 1 to 4)
@@ -544,21 +736,27 @@ public class Solution
   - 1D Dynamic Programming: `dp[i]` represents min jumps to reach i. For each i, update all reachable forward neighbors => O(N^2) time.
   - An explicit BFS queue pushes overlapping intervals, requiring visited sets and O(N) queue memory.
   - Greedy horizon tracking runs in optimal O(N) time with O(1) auxiliary memory.
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **BFS Generation Boundary Invariant:**
-    - `currEnd`: Farthest index reachable with current count of `jumps`.
-    - `farthest`: Farthest index reachable with `jumps + 1`.
-    - As long as cursor i <= currEnd, we are still exploring the current BFS level; update `farthest = max(farthest, i + nums[i])`.
-    - The instant i == currEnd, we have completely exhausted the current jump generation. We are forced to expend another jump:
-      jumps <- jumps + 1, currEnd <- farthest
-    - Loop only needs to run up to n - 2 because once we reach n - 1, no further jump is required!
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  BFS Horizon Architecture:
-  [ Jump 0: 0 ] -> [ Jump 1: 1 ... nums[0] ] -> [ Jump 2: currEnd + 1 ... farthest ]
-                    ^                         ^
-                    cursor i scans inside     When i == currEnd: jumps++, currEnd = farthest
-  ```
+- **3.3 The Breakthrough Insight (Why It Works):**
+  - **How Two Pointers Replace a BFS Queue:** Think of `currEnd` as the edge of the area you can reach using your current number of `jumps`, and `farthest` as the farthest spot you have scouted for your *next* jump. While your cursor `i` is still inside your current layer (`i <= currEnd`), you are just checking every stone in that layer and pushing `farthest` forward. The moment `i` hits `currEnd`, you have finished scanning the entire layer, so you commit one more jump (`jumps++`) and move your boundary out to `farthest` (`currEnd = farthest`). Notice that the loop stops at `N - 2` because once you land on `N - 1`, you have already arrived—you never need to spend another jump from the finish line.
+- **3.4 Layered BFS Horizon Flow (Mermaid):**
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    S["🔍 Scan i in 0..N-2"] --> F["⚡ farthest = max(farthest, i + nums["i"])"]
+    F --> G1{"i == currEnd?"}
+    G1 -->|"➡️ No"| S
+    G1 -->|"✅ Yes (Layer done)"| J["🦘 jumps++<br/>currEnd = farthest"]
+    J --> G2{"currEnd &gt;= N - 1?"}
+    G2 -->|"🎯 Yes"| B["🛑 Break & return jumps"]
+    G2 -->|"➡️ No"| S
+
+    style S fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style F fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style G1 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style J fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style B fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+```
 - **3.5 State Transition Triggers & Decision Gates:**
   - Exploration Gate: `farthest = Math.Max(farthest, i + nums[i]);`
   - Generation Exhaustion Gate:
@@ -582,17 +780,30 @@ public class Solution
 
   *Result:* `jumps = 2`.
 
+  - *Edge-Case Dry Runs:*
+    - **Single-Element Array (`nums = [0]`):** Since `nums.Length <= 1`, you are already at the last index, so the guard clause returns `0` immediately.
+    - **First Jump Covers Everything (`nums = [5, 1, 1, 1]`):** At `i = 0`, `farthest` becomes `0 + 5 = 5`. Since `i == currEnd` (`0 == 0`), `jumps` becomes `1` and `currEnd` becomes `5`. Because `currEnd >= 3`, the loop breaks early and returns `1`.
+
+- **3.7 How to Recognize This Pattern (Interview Trigger Cues):**
+  - Look for problems asking for the *minimum* number of jumps or steps to cross a 1D array where each position lets you reach a contiguous forward interval `[i + 1, i + nums[i]]`.
+  - Because every BFS layer on a 1D line is a contiguous interval, you can replace an `O(N)` queue with two boundary pointers (`currEnd` and `farthest`).
+
+- **3.8 What to Say Out Loud (Live Interview Talk Track):**
+  - **Naive Baseline:** *"To find the minimum jumps, I could use 1D Dynamic Programming where `dp[i]` stores the fewest jumps to reach `i`, updating all forward neighbors in `O(N^2)` time, or run an explicit BFS queue in `O(N)` space."*
+  - **Spotting the Bottleneck:** *"DP updates the same downstream indices over and over, and an explicit BFS queue allocates extra memory even though every BFS level here is just a contiguous range on the array."*
+  - **The Greedy Pivot:** *"Instead of a queue, I can track two pointers: `currEnd` for the boundary of my current jump layer, and `farthest` for the farthest reach of the next layer. As I scan up to `n - 2`, I update `farthest = max(farthest, i + nums[i])`. Whenever `i == currEnd`, I've finished exploring the current layer, so I increment `jumps` and set `currEnd = farthest`. That gives us optimal `O(N)` time and `O(1)` space."*
+
 ### 4. Approach & Complexity Deconstruction
 - **4.1 Anchor Points & Approach Selection Criteria:**
-  - **Approach 1 (Greedy Horizon BFS):** The gold standard for Jump Game II. Linear O(N) single pass, O(1) space.
-  - **Approach 2 (1D Dynamic Programming):** Classical DP tabulation. O(N^2) time, O(N) space.
+  - **Approach 1 (Greedy Horizon BFS):** This is the gold standard for Jump Game II, delivering optimal `O(N)` single-pass time and `O(1)` auxiliary space.
+  - **Approach 2 (1D Dynamic Programming):** This classic tabulation approach is helpful as a baseline to explain in an interview before pivoting to the greedy layer optimization, though it takes `O(N^2)` time and `O(N)` space.
 - **4.2 Step-by-Step Natural Progression Flow:**
-  - *Step 1: Setup & Boundaries:* If n <= 1, return 0. Initialize `jumps = 0`, `currEnd = 0`, `farthest = 0`.
-  - *Step 2: Exploration Loop:* Iterate i from 0 to n - 2.
-  - *Step 3: Invariant Maintenance:* Update `farthest`. If i == currEnd, increment `jumps` and update `currEnd = farthest`. Early break if currEnd >= n - 1.
-  - *Step 4: Resolution & Return:* Return `jumps`.
+  - *Step 1:* Handle arrays of length `<= 1` by returning `0`, and initialize `jumps = 0`, `currEnd = 0`, and `farthest = 0`.
+  - *Step 2:* Loop `i` from `0` to `n - 2` (stopping before the last index because no jump is needed once you arrive there).
+  - *Step 3:* Update `farthest = max(farthest, i + nums[i])`. Whenever `i == currEnd`, increment `jumps`, set `currEnd = farthest`, and break early if `currEnd >= n - 1`.
+  - *Step 4:* Return `jumps`.
 - **4.3 Alternative Approaches Analysis:**
-  - DP: `dp[j] = Math.Min(dp[j], dp[i] + 1)` for all j in [i+1, i+nums[i]]. Simple to reason about, but does extensive redundant work.
+  - A 1D DP solution (`dp[i + step] = min(dp[i + step], dp[i] + 1)`) is straightforward to write, but it repeatedly relaxes the same indices. An explicit BFS queue achieves `O(N)` time, yet still wastes `O(N)` space that two pointers eliminate.
 - **4.4 Multi-Dimensional Complexity & Trade-Off Matrix:**
 
 | Approach | Time Complexity | Auxiliary Space | Redundant Checks |
@@ -601,7 +812,9 @@ public class Solution
 | **1D Dynamic Programming** | O(N^2) | O(N) | Heavy (Updates same indices repeatedly) |
 | **Explicit Queue BFS** | O(N) with visited set | O(N) queue | Minor queue overhead |
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 // ============================================================================
@@ -680,4 +893,60 @@ public class SolutionDp
         return dp[n - 1];
     }
 }
+```
+
+#### Python (3.11+)
+
+```python
+from typing import List
+
+
+class Solution:
+    def jump(self, nums: List[int]) -> int:
+        """
+        Computes minimum jumps to reach the last index using implicit BFS layers.
+        Time: O(N) | Auxiliary Space: O(1)
+        """
+        if not nums or len(nums) <= 1:
+            return 0
+
+        jumps = 0
+        curr_end = 0
+        farthest = 0
+
+        # Stop at len(nums) - 2 because arriving at the last index requires no further jump
+        for i in range(len(nums) - 1):
+            farthest = max(farthest, i + nums[i])
+
+            # Finished scanning the current jump layer; commit the next jump
+            if i == curr_end:
+                jumps += 1
+                curr_end = farthest
+
+                # Early exit once the final index falls within the new horizon
+                if curr_end >= len(nums) - 1:
+                    break
+
+        return jumps
+
+
+class SolutionDp:
+    def jump(self, nums: List[int]) -> int:
+        """
+        1D Dynamic Programming alternative for comparison.
+        Time: O(N^2) | Auxiliary Space: O(N)
+        """
+        n = len(nums)
+        dp = [float("inf")] * n
+        dp[0] = 0
+
+        for i in range(n):
+            if dp[i] == float("inf"):
+                continue
+            for step in range(1, nums[i] + 1):
+                if i + step >= n:
+                    break
+                dp[i + step] = min(dp[i + step], dp[i] + 1)
+
+        return int(dp[-1])
 ```

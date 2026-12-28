@@ -512,12 +512,12 @@ public int[] MinSlidingWindow(int[] nums, int k)
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    A["Need next<br/>greater/smaller<br/>element?"] -->|Yes| B["L1: Monotonic<br/>Stack"]
-    A -->|No| C["Need area/volume<br/>between<br/>boundaries?"]
-    C -->|Yes| D["L2: Stack as<br/>Boundary<br/>Tracker"]
-    C -->|No| E["Need max/min in<br/>sliding<br/>window?"]
-    E -->|Yes| F["L3: Monotonic<br/>Deque"]
-    E -->|No| G["Consider other<br/>patterns"]
+    A["Need next<br/>greater/smaller<br/>element?"] -->|"Yes"| B["L1: Monotonic<br/>Stack"]
+    A -->|"No"| C["Need area/volume<br/>between<br/>boundaries?"]
+    C -->|"Yes"| D["L2: Stack as<br/>Boundary<br/>Tracker"]
+    C -->|"No"| E["Need max/min in<br/>sliding<br/>window?"]
+    E -->|"Yes"| F["L3: Monotonic<br/>Deque"]
+    E -->|"No"| G["Consider other<br/>patterns"]
     B --> B1["Decreasing stack →<br/>next<br/>greater"]
     B --> B2["Increasing stack →<br/>next<br/>smaller"]
     D --> D1["Increasing stack →<br/>rectangle area"]

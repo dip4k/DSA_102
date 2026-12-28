@@ -186,20 +186,20 @@ flowchart TD
     Start["🚀 Initialize Max-PriorityQueue<br/>Push Root (Level 0, Bound = RelaxedBound)"] --> PopNode["✂️ Pop Node with HIGHEST Bound"]
     
     PopNode --> PruneCheck{"Bound &le; maxProfit?"}
-    PruneCheck -->|Yes| PruneSubtree["🛑 PRUNE SUBTREE<br/>Cannot beat global best"]
+    PruneCheck -->|"Yes"| PruneSubtree["🛑 PRUNE SUBTREE<br/>Cannot beat global best"]
     PruneSubtree --> QueueCheck{"Queue Empty?"}
     
-    PruneCheck -->|No| LeafCheck{"All items evaluated?<br/>(Level == N)"}
-    LeafCheck -->|Yes| UpdateProfit["🎯 Update maxProfit if Value &gt; maxProfit"]
+    PruneCheck -->|"No"| LeafCheck{"All items evaluated?<br/>(Level == N)"}
+    LeafCheck -->|"Yes"| UpdateProfit["🎯 Update maxProfit if Value &gt; maxProfit"]
     UpdateProfit --> QueueCheck
     
-    LeafCheck -->|No| Branch["🌿 Branch Two Children:<br/>1. INCLUDE Item (if capacity permits)<br/>2. EXCLUDE Item"]
+    LeafCheck -->|"No"| Branch["🌿 Branch Two Children:<br/>1. INCLUDE Item (if capacity permits)<br/>2. EXCLUDE Item"]
     Branch --> CalcBounds["📐 Calculate Admissible Bounds<br/>for both children via Fractional Knapsack"]
     CalcBounds --> EnqueueChildren["📥 Enqueue Children with Bound &gt; maxProfit"]
     EnqueueChildren --> QueueCheck
     
-    QueueCheck -->|No| PopNode
-    QueueCheck -->|Yes| Terminate["👑 Return maxProfit<br/>(Provably Globally Optimal)"]
+    QueueCheck -->|"No"| PopNode
+    QueueCheck -->|"Yes"| Terminate["👑 Return maxProfit<br/>(Provably Globally Optimal)"]
 
     classDef default fill:#f8f9fa,stroke:#37474f,stroke-width:2px,color:#263238
     classDef checkNode fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c

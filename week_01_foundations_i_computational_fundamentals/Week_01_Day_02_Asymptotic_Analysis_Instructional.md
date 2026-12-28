@@ -296,15 +296,15 @@ In a high-pressure interview, never guess the complexity. Follow this exact 3-st
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start["🚀 Step 1: Analyze Search Space<br/>Does it shrink geometrically?"] -->|Yes: Halves each step| Divide["⚡ Logarithmic Branch<br/>Work per level?"]
-    Start -->|No: Inspects sequentially| Loops["🔍 Step 2: Loop Topology<br/>How are loops structured?"]
+    Start["🚀 Step 1: Analyze Search Space<br/>Does it shrink geometrically?"] -->|"Yes: Halves each step"| Divide["⚡ Logarithmic Branch<br/>Work per level?"]
+    Start -->|"No: Inspects sequentially"| Loops["🔍 Step 2: Loop Topology<br/>How are loops structured?"]
     
-    Divide -->|Processes 1 element| LogN["🟢 O(log N)<br/>Binary Search, BST Lookup"]
-    Divide -->|Processes all N elements| NLogN["🟡 O(N log N)<br/>MergeSort, HeapSort, Divide & Conquer"]
+    Divide -->|"Processes 1 element"| LogN["🟢 O(log N)<br/>Binary Search, BST Lookup"]
+    Divide -->|"Processes all N elements"| NLogN["🟡 O(N log N)<br/>MergeSort, HeapSort, Divide & Conquer"]
     
-    Loops -->|Single pass through N| Lin["🟢 O(N)<br/>Two Pointers, Sliding Window, Prefix Sum"]
-    Loops -->|Nested passes N * N| Quad["🔴 O(N^2)<br/>Brute Force Pairs, Bubble Sort"]
-    Loops -->|Branching 2^N choices| Exp["💥 O(2^N)<br/>Subsets, Power Set, Backtracking"]
+    Loops -->|"Single pass through N"| Lin["🟢 O(N)<br/>Two Pointers, Sliding Window, Prefix Sum"]
+    Loops -->|"Nested passes N * N"| Quad["🔴 O(N^2)<br/>Brute Force Pairs, Bubble Sort"]
+    Loops -->|"Branching 2^N choices"| Exp["💥 O(2^N)<br/>Subsets, Power Set, Backtracking"]
     
     style Start fill:#e1f5fe,stroke:#0288d1,color:#01579b,stroke-width:2px
     style Divide fill:#ede7f6,stroke:#5e35b1,color:#311b92,stroke-width:2px

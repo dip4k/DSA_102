@@ -78,26 +78,26 @@ A naive attempt employs Depth-First Search (DFS):
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-CARTESIAN COLUMN PROJECTION VIA BFS:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    N3["🌳 3 (row 0, col 0)"] --> N9["9 (row 1, col -1)"]
+    N3 --> N20["20 (row 1, col +1)"]
+    N20 --> N15["15 (row 2, col 0)"]
+    N20 --> N7["7 (row 2, col +2)"]
 
-        Coordinates: (row, col)
-                 (0, 0)
-                  [3]
-                /     \\
-       (-1, 1)        (1, 1)
-         [9]           [20]
-                     /      \\
-                  (0, 2)    (2, 2)
-                   [15]       [7]
+    style N3 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N9 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style N20 fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style N15 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N7 fill:#fff3e0,stroke:#f57c00,color:#e65100
+```
 
 Column Buckets Projection:
-  Col -1          Col 0           Col 1          Col 2
-+---------+    +---------+    +---------+    +---------+
-|   [9]   |    |   [3]   |    |  [20]   |    |   [7]   |
-+---------+    |  [15]   |    +---------+    +---------+
-               +---------+
-```
+- **Col -1:** `[9]`
+- **Col 0:** `[3, 15]`
+- **Col 1:** `[20]`
+- **Col 2:** `[7]`
 
 BFS Queue State Invariant:
 - `queue`: Holds elements as value tuples `(TreeNode Node, int Col)`.
@@ -162,7 +162,9 @@ Final Result: `[[9], [3, 15], [20], [7]]`.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -266,6 +268,59 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from collections import defaultdict, deque
+from typing import Optional
+
+
+class TreeNode:
+    def __init__(
+        self,
+        val: int = 0,
+        left: Optional["TreeNode"] = None,
+        right: Optional["TreeNode"] = None,
+    ) -> None:
+        self.val = val
+        self.left = left
+        self.right = right
+
+
+class Solution:
+    def vertical_order(self, root: Optional[TreeNode]) -> list[list[int]]:
+        """
+        Computes the vertical order traversal of a binary tree in O(N) time.
+        BFS guarantees top-to-bottom and left-to-right tie-breaking naturally.
+        """
+        if root is None:
+            return []
+
+        column_map: dict[int, list[int]] = defaultdict(list)
+        # Queue stores (node, column_index)
+        queue: deque[tuple[TreeNode, int]] = deque([(root, 0)])
+        min_col = 0
+        max_col = 0
+
+        while queue:
+            node, col = queue.popleft()
+            column_map[col].append(node.val)
+
+            # Track contiguous column bounds to avoid O(K log K) sorting
+            if col < min_col:
+                min_col = col
+            if col > max_col:
+                max_col = col
+
+            if node.left is not None:
+                queue.append((node.left, col - 1))
+            if node.right is not None:
+                queue.append((node.right, col + 1))
+
+        # Assemble columns in strictly ascending order from min_col to max_col
+        return [column_map[c] for c in range(min_col, max_col + 1)]
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -347,24 +402,24 @@ Think of opening parentheses `'('` as issuing loan vouchers, and closing parenth
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-MARK-AND-SWEEP STACK INVARIANT:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    C["🔍 Scan char s["i"]"] -->|"(" | Push["Push index i to stack"]
+    C -->|")" | Check{"Stack non-empty?"}
+    Check -->|"Yes"| Pop["✅ Pop matching '('"]
+    Check -->|"No"| Mark["❌ Mark s["i"] invalid"]
+    C -->|"[a-z]"| Keep["Keep letter"]
 
-Input:   l  e  e  (  t  (  c  )  o  )  d  e  )
-Index:   0  1  2  3  4  5  6  7  8  9 10 11 12
-
-Pass 1 (Forward Scan):
-i = 3:  '(' -> Push index 3 to stack. Stack: [3]
-i = 5:  '(' -> Push index 5 to stack. Stack: [3, 5]
-i = 7:  ')' -> Match found! Pop stack. Stack: [3]
-i = 9:  ')' -> Match found! Pop stack. Stack: []
-i = 12: ')' -> Stack empty! Illegal ')'. Mark index 12 as INVALID.
-
-Pass 2 (Builder Sweep):
-Collect all chars whose indices are NOT in (Stack + InvalidSet):
-Indices to exclude: { 12 }
-Output: "lee(t(c)o)de"
+    style C fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Check fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Pop fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style Mark fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
+
+Step-by-step mark-and-sweep on `"lee(t(c)o)de)"`:
+- **Pass 1 (Forward Scan):** Push `'('` at indices `3` and `5`. Pop `5` at index `7` and `3` at index `9`. At index `12`, `')'` finds an empty stack, so index `12` is marked invalid.
+- **Pass 2 (Flush Stack & Rebuild):** Any remaining indices in the stack are marked invalid. Collect all unmarked characters to produce `"lee(t(c)o)de"`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Character Discriminator Gate:**
@@ -423,7 +478,9 @@ Filter pass drops index 1: `'a'`, `'b'`, `'('`, `'c'`, `')'`, `'d'` => `"ab(c)d"
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -516,6 +573,40 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+class Solution:
+    def min_remove_to_make_valid(self, s: str) -> str:
+        """
+        Removes the minimum number of parentheses to make the string valid
+        using an index stack and in-place sentinel marking in O(N) time.
+        """
+        if not s:
+            return ""
+
+        chars = list(s)
+        open_stack: list[int] = []
+
+        # Pass 1: Track unmatched '(' indices and mark invalid ')' with empty string
+        for i, ch in enumerate(chars):
+            if ch == "(":
+                open_stack.append(i)
+            elif ch == ")":
+                if open_stack:
+                    open_stack.pop()
+                else:
+                    # Unmatched ')' cannot be repaired later; mark for removal
+                    chars[i] = ""
+
+        # Pass 2: Any '(' left on the stack has no matching ')'
+        while open_stack:
+            chars[open_stack.pop()] = ""
+
+        # Pass 3: Join surviving characters in a single linear pass
+        return "".join(chars)
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -602,28 +693,13 @@ When Track 2 encounters an explicit sound note (letter), both heads must play id
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-DUAL-POINTER ALIGNMENT ARCHITECTURE:
-
-word:  i  n  t  e  r  n  a  t  i  o  n  a  l  i  z  a  t  i  o  n
-       ^
-      wPtr = 0
-
-abbr:  i  1  2  i  z  4  n
-       ^
-      aPtr = 0
-
-Step 1: 'i' == 'i' -> wPtr = 1, aPtr = 1
-Step 2: Parse "12" -> skip = 12.
-        wPtr += 12  -> wPtr = 13 ('i')
-        aPtr += 2   -> aPtr = 3 ('i')
-Step 3: 'i' == 'i' -> wPtr = 14, aPtr = 4
-Step 4: 'z' == 'z' -> wPtr = 15, aPtr = 5
-Step 5: Parse "4"  -> skip = 4.
-        wPtr += 4   -> wPtr = 19 ('n')
-        aPtr += 1   -> aPtr = 6 ('n')
-Step 6: 'n' == 'n' -> wPtr = 20, aPtr = 7. Both at EOF!
-```
+Step-by-step dual-pointer alignment for `word = "internationalization"` and `abbr = "i12iz4n"`:
+- **Step 1:** `abbr[0] = 'i'` matches `word[0] = 'i'` -> `wPtr = 1`, `aPtr = 1`.
+- **Step 2:** Parse `"12"` (`skip = 12`) -> `wPtr += 12` (`13`, at `'i'`), `aPtr += 2` (`3`, at `'i'`).
+- **Step 3:** `'i' == 'i'` -> `wPtr = 14`, `aPtr = 4`.
+- **Step 4:** `'z' == 'z'` -> `wPtr = 15`, `aPtr = 5`.
+- **Step 5:** Parse `"4"` (`skip = 4`) -> `wPtr += 4` (`19`, at `'n'`), `aPtr += 1` (`6`, at `'n'`).
+- **Step 6:** `'n' == 'n'` -> `wPtr = 20`, `aPtr = 7`. Both cursors reach EOF simultaneously.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Letter Matching Gate:**
@@ -680,7 +756,9 @@ Input: `word = "apple"`, `abbr = "a2e"`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -775,6 +853,51 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+class Solution:
+    def valid_word_abbreviation(self, word: str, abbr: str) -> bool:
+        """
+        Validates whether an abbreviation matches the original word
+        using dual pointers in O(N + M) time and O(1) auxiliary space.
+        """
+        if not word or not abbr:
+            return False
+
+        w_ptr = 0
+        a_ptr = 0
+        word_len = len(word)
+        abbr_len = len(abbr)
+
+        while w_ptr < word_len and a_ptr < abbr_len:
+            ch = abbr[a_ptr]
+
+            if ch.isalpha():
+                if word[w_ptr] != ch:
+                    return False
+                w_ptr += 1
+                a_ptr += 1
+            elif ch.isdigit():
+                # Leading zeros (e.g., "01" or "0") are strictly invalid
+                if ch == "0":
+                    return False
+
+                skip = 0
+                while a_ptr < abbr_len and abbr[a_ptr].isdigit():
+                    skip = skip * 10 + (ord(abbr[a_ptr]) - ord("0"))
+                    # Early exit if skip already overshoots remaining word length
+                    if w_ptr + skip > word_len:
+                        return False
+                    a_ptr += 1
+
+                w_ptr += skip
+            else:
+                return False
+
+        return w_ptr == word_len and a_ptr == abbr_len
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -857,26 +980,26 @@ If either alternative produces a flawless span, the bridge is saved. If both alt
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-TWO-POINTER CONVERGENCE & BRANCHING:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    M["🔍 Compare s["left"] vs s["right"]"] -->|"Equal"| Adv["left++, right--"]
+    M -->|"Mismatch"| B1["Branch 1: Skip left<br/>Check s["left+1 ... right"]"]
+    M -->|"Mismatch"| B2["Branch 2: Skip right<br/>Check s["left ... right-1"]"]
+    B1 --> OR{"Either branch<br/>strict palindrome?"}
+    B2 --> OR
+    OR -->|"Yes"| True["✅ Return true"]
+    OR -->|"No"| False["❌ Return false"]
 
-String:     r  a  d  [a]  r  x  d  a  r
-Indices:    0  1  2   3   4  5  6  7  8
-            ^                         ^
-           left                      right
-
-Step 1: s[0] == s[8] ('r' == 'r') -> left=1, right=7
-Step 2: s[1] == s[7] ('a' == 'a') -> left=2, right=6
-Step 3: s[2] == s[6] ('d' == 'd') -> left=3, right=5
-Step 4: s[3] != s[5] ('a' != 'x') -> MISMATCH!
-
-Branch 1 (Delete Left):
-Test substring s[4...5]: "rx" -> 'r' != 'x' -> False
-
-Branch 2 (Delete Right):
-Test substring s[3...4]: "ar" -> 'a' != 'r' -> False
-Result: False (cannot form palindrome with 1 deletion)
+    style M fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style OR fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style True fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style False fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
+
+Trace on `"radarxdar"` (`left = 0`, `right = 8`):
+- **Steps 1–3:** `'r' == 'r'`, `'a' == 'a'`, `'d' == 'd'` advance inward to `left = 3`, `right = 5`.
+- **Step 4:** `s[3] = 'a'` != `s[5] = 'x'` triggers both branches: `"rx"` (false) and `"ar"` (false) -> returns `false`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Convergence Loop Gate:** While `left < right`:
@@ -933,7 +1056,9 @@ Overall Result: `true` (deleting `'u'` at index 5 yields `"cupuc"`, a palindrome
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -1011,6 +1136,39 @@ public class Solution
         return true;
     }
 }
+```
+
+#### Python (3.11+)
+
+```python
+class Solution:
+    def valid_palindrome(self, s: str) -> bool:
+        """
+        Determines whether s can become a palindrome after deleting at most
+        one character in O(N) time and O(1) auxiliary space.
+        """
+        def is_palindrome_range(low: int, high: int) -> bool:
+            while low < high:
+                if s[low] != s[high]:
+                    return False
+                low += 1
+                high -= 1
+            return True
+
+        left = 0
+        right = len(s) - 1
+
+        while left < right:
+            if s[left] == s[right]:
+                left += 1
+                right -= 1
+            else:
+                # At the first mismatch, try skipping either left or right
+                return is_palindrome_range(left + 1, right) or is_palindrome_range(
+                    left, right - 1
+                )
+
+        return True
 ```
 
 ---
@@ -1101,21 +1259,12 @@ By walking backwards from the ocean towards the inland mountains, we only need t
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-RIGHT-TO-LEFT SUFFIX MAX SWEEP:
-
-Heights:     [ 4 ,   2 ,   3 ,   1 ]   Ocean ===>
-Indices:       0     1     2     3
-
-Scan Direction: <=================== (Right to Left)
-
-i = 3: heights[3] = 1 > 0  --> HAS VIEW!  maxHeight = 1. Candidates: [3]
-i = 2: heights[2] = 3 > 1  --> HAS VIEW!  maxHeight = 3. Candidates: [3, 2]
-i = 1: heights[1] = 2 <= 3 --> BLOCKED!   maxHeight = 3. Candidates: [3, 2]
-i = 0: heights[0] = 4 > 3  --> HAS VIEW!  maxHeight = 4. Candidates: [3, 2, 0]
-
-Reverse Candidates to restore ascending order: [0, 2, 3]
-```
+Right-to-left suffix max sweep on `heights = [4, 2, 3, 1]` (ocean on the right):
+- **Index 3 (`height = 1`):** `1 > 0` -> Has view! `maxHeight = 1`, candidates: `[3]`.
+- **Index 2 (`height = 3`):** `3 > 1` -> Has view! `maxHeight = 3`, candidates: `[3, 2]`.
+- **Index 1 (`height = 2`):** `2 <= 3` -> Blocked! `maxHeight = 3`, candidates: `[3, 2]`.
+- **Index 0 (`height = 4`):** `4 > 3` -> Has view! `maxHeight = 4`, candidates: `[3, 2, 0]`.
+- **Reverse candidates** to restore ascending order: `[0, 2, 3]`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Backward Iteration Gate:** Set `maxHeight = 0`. Iterate i = n - 1 down to 0:
@@ -1167,7 +1316,9 @@ Reverse result buffer: `[0, 2, 3]`.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -1276,6 +1427,50 @@ public class SolutionStreaming
 }
 ```
 
+#### Python (3.11+)
+
+```python
+class Solution:
+    def find_buildings(self, heights: list[int]) -> list[int]:
+        """
+        Finds all building indices with an ocean view using a right-to-left
+        running maximum sweep in O(N) time and O(1) auxiliary space.
+        """
+        if not heights:
+            return []
+
+        view_indices: list[int] = []
+        max_height = 0
+
+        # Scan from the ocean (right) inland (left)
+        for i in range(len(heights) - 1, -1, -1):
+            if heights[i] > max_height:
+                view_indices.append(i)
+                max_height = heights[i]
+
+        # Reverse to return indices in strictly ascending order
+        view_indices.reverse()
+        return view_indices
+```
+
+```python
+class SolutionStreaming:
+    def find_buildings(self, heights: list[int]) -> list[int]:
+        """
+        Streaming alternative using a monotonic decreasing stack (left-to-right)
+        in O(N) amortized time and O(N) space.
+        """
+        stack: list[int] = []
+
+        for i, h in enumerate(heights):
+            # Pop any western building whose view is blocked by current building
+            while stack and heights[stack[-1]] <= h:
+                stack.pop()
+            stack.append(i)
+
+        return stack
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1301,7 +1496,7 @@ public class SolutionStreaming
 
 ### 1. Problem Detail & Constraints
 - **Formal Statement:** You are given a 0-indexed array of positive integers `w` where `w[i]` describes the weight of the i-th index. You need to implement the function `PickIndex()`, which randomly picks an index in the range [0, w.Length - 1] (inclusive) and returns it. The probability of picking an index i is proportional to its weight:
-  P(index i) = frac{w[i]}{Sum(j=0..n-1) w[j]}
+  P(index i) = w[i] / sum(w)
 - **Assumptions & Contracts:**
   - All weights are strictly positive integers: w[i] >= 1.
   - Multiple calls to `PickIndex()` must maintain the theoretical probability distribution across large sample sizes.
@@ -1313,8 +1508,8 @@ public class SolutionStreaming
   - The maximum sum of weights can reach 10^4 x 10^5 = 10^9, which safely fits within a 32-bit signed integer (`int.MaxValue` ~ 2.14 x 10^9).
 - **Senior Edge Cases to Defend:**
   - Single weight: `w = [5]` => `PickIndex()` must always return index 0 with probability 1.0.
-  - Highly skewed distribution: `w = [1, 99999]` => index 0 picked with 0.001\% chance, index 1 with 99.999\% chance.
-  - Identical weights: `w = [1, 1, 1, 1]` => uniform random selection (25\% each).
+  - Highly skewed distribution: `w = [1, 99999]` => index 0 picked with 0.001% chance, index 1 with 99.999% chance.
+  - Identical weights: `w = [1, 1, 1, 1]` => uniform random selection (25% each).
   - Off-by-one errors in random number generation: selecting target in range [1, totalWeight] vs [0, totalWeight - 1].
   - Thread-safety in concurrent environments: `System.Random` is NOT thread-safe and can enter infinite zero-loops under multi-threaded contention.
 
@@ -1328,8 +1523,8 @@ public class SolutionStreaming
   - **Input:** `["Solution", "pickIndex", "pickIndex", "pickIndex"], [[[1, 3]], [], [], []]`
   - **Output:** `[null, 1, 1, 0]` (probabilistic sample)
   - **Explanation:** Total weight = 4. Target drawn uniformly from [1, 4].
-    - If target = 1 => index 0 (prob = 1/4 = 25\%).
-    - If target in {2, 3, 4} => index 1 (prob = 3/4 = 75\%).
+    - If target = 1 => index 0 (prob = 1/4 = 25%).
+    - If target in {2, 3, 4} => index 1 (prob = 3/4 = 75%).
 
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
@@ -1364,23 +1559,15 @@ Imagine a continuous meter-long ribbon.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-CUMULATIVE DISTRIBUTION FUNCTION (CDF) RIBBON:
+For `w = [2, 5, 3]`, prefix sums are `P = [2, 7, 10]` (total sum `10`):
 
-Weights:        w = [ 2 ,   5 ,   3 ]
-Prefix Sums:    P = [ 2 ,   7 ,  10 ]
-Total Sum:      10
+| Index | Weight | Owned Interval (`[1, 10]`) | Prefix Boundary `P[i]` |
+| :---: | :---: | :---: | :---: |
+| **0** | `2` | `[1, 2]` | `2` |
+| **1** | `5` | `[3, 7]` | `7` |
+| **2** | `3` | `[8, 10]` | `10` |
 
-Interval Mapping for T in [1, 10]:
-   1   2   |   3   4   5   6   7   |   8   9   10
-+----------+-----------------------+--------------+
-| Index 0  |        Index 1        |   Index 2    |
-| (len 2)  |        (len 5)        |   (len 3)    |
-+----------+-----------------------+--------------+
-            ^
-       Random Target T = 4
-       First P[k] >= 4 is P[1] = 7  ===> Return Index 1
-```
+When a random target `T = 4` is drawn, binary search locates the first `P[k] >= 4`, which is `P[1] = 7`, returning index `1`.
 
 Binary Search Invariant:
 - `low = 0, high = n - 1`
@@ -1442,7 +1629,9 @@ Weights: `w = [2, 5, 3]`, Prefix Sums: `P = [2, 7, 10]`. Drawn `target = 6`.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -1537,6 +1726,37 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+import bisect
+import random
+
+
+class Solution:
+    def __init__(self, w: list[int]) -> None:
+        """
+        Pre-computes prefix sums (CDF) in O(N) time and O(N) space.
+        """
+        if not w:
+            raise ValueError("Weight array must contain at least one positive weight.")
+
+        self._prefix_sums: list[int] = []
+        running_sum = 0
+        for weight in w:
+            running_sum += weight
+            self._prefix_sums.append(running_sum)
+        self._total_weight = running_sum
+
+    def pick_index(self) -> int:
+        """
+        Uniformly samples a target in [1, total_weight] and returns the
+        first prefix sum index >= target in O(log N) time.
+        """
+        target = random.randint(1, self._total_weight)
+        return bisect.bisect_left(self._prefix_sums, target)
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1608,7 +1828,7 @@ The senior engineer only looks at their pocket datebooks. Two bookmarks step thr
 - Dense Array Representation:
   - Space: O(N) per vector.
   - Dot Product Time: O(N).
-  - Bottleneck: For N = 10^7 with 10 non-zeros, dense storage requires 40 MB per vector and 10 million multiplication operations, 99.999\% of which multiply by zero.
+  - Bottleneck: For N = 10^7 with 10 non-zeros, dense storage requires 40 MB per vector and 10 million multiplication operations, 99.999% of which multiply by zero.
 - Hash Map Representation:
   - Store `{ index -> value }` in a `Dictionary<int, int>`.
   - Iterate over the smaller dictionary: for each key, probe the larger dictionary in O(1) amortized time.
@@ -1632,23 +1852,22 @@ The senior engineer only looks at their pocket datebooks. Two bookmarks step thr
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-TWO-POINTER SPARSE INTERSECTION:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    S["📊 Sparse Vectors (L1 &lt;= L2)"] -->|"L1 * 16 &lt; L2"| BS["🔍 Binary Search each L1 index in L2<br/>O(L1 log L2)"]
+    S -->|"Balanced"| TP["👉 Two-Pointer Merge<br/>O(L1 + L2)"]
 
-v1.Pairs:  [ (0, 1) ,  (3, 2) ,  (4, 3) ]   (L1 = 3)
-               ^
-               p1
-
-v2.Pairs:  [ (1, 3) ,  (3, 4) ]             (L2 = 2)
-               ^
-               p2
-
-Step 1: idx1(0) < idx2(1)  ===> p1++
-Step 2: idx1(3) > idx2(1)  ===> p2++
-Step 3: idx1(3) == idx2(3) ===> MATCH! sum += 2 * 4 = 8. p1++, p2++
-Step 4: p2 reaches end of v2. Loop terminates.
-Total Result = 8.
+    style S fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style BS fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style TP fill:#fff3e0,stroke:#f57c00,color:#e65100
 ```
+
+Two-pointer sparse intersection for `v1 = [(0, 1), (3, 2), (4, 3)]` and `v2 = [(1, 3), (3, 4)]`:
+- **Step 1:** `idx1(0) < idx2(1)` -> advance `p1` to `1`.
+- **Step 2:** `idx1(3) > idx2(1)` -> advance `p2` to `1`.
+- **Step 3:** `idx1(3) == idx2(3)` -> match! `sum += 2 * 4 = 8`, advance `p1` and `p2`.
+- **Step 4:** `p2` reaches end of `v2`. Loop terminates with result `8`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Dimension Parity Gate:** If either vector has 0 non-zero elements, return 0 immediately.
@@ -1702,7 +1921,9 @@ Vector 2: `[(1, 3), (3, 4)]`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -1878,6 +2099,62 @@ public class SparseVector
 }
 ```
 
+#### Python (3.11+)
+
+```python
+import bisect
+
+
+class SparseVector:
+    def __init__(self, nums: list[int]) -> None:
+        """
+        Compresses dense vector into a sorted list of (index, value) pairs
+        containing only non-zero entries in O(N) time and O(L) space.
+        """
+        self.pairs: list[tuple[int, int]] = [
+            (i, val) for i, val in enumerate(nums) if val != 0
+        ]
+
+    def dot_product(self, vec: "SparseVector") -> int:
+        """
+        Computes dot product using adaptive Binary Search when L1 << L2,
+        or Two-Pointer Merge otherwise.
+        """
+        a, b = self.pairs, vec.pairs
+        if not a or not b:
+            return 0
+
+        if len(a) > len(b):
+            a, b = b, a
+
+        # Adaptive optimization for extreme sparsity asymmetry
+        if len(a) * 16 < len(b):
+            total = 0
+            b_indices = [idx for idx, _ in b]
+            for idx, val in a:
+                pos = bisect.bisect_left(b_indices, idx)
+                if pos < len(b) and b[pos][0] == idx:
+                    total += val * b[pos][1]
+            return total
+
+        # Standard Two-Pointer Merge: O(L1 + L2)
+        p1 = p2 = 0
+        total = 0
+        while p1 < len(a) and p2 < len(b):
+            idx1, val1 = a[p1]
+            idx2, val2 = b[p2]
+            if idx1 == idx2:
+                total += val1 * val2
+                p1 += 1
+                p2 += 1
+            elif idx1 < idx2:
+                p1 += 1
+            else:
+                p2 += 1
+
+        return total
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1979,26 +2256,26 @@ Because their speeds are identical, they will walk into the ridge shelter at the
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-PATH EQUALIZATION TOPOLOGY:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    R["🌳 3 (Root)"] --> N5["🎯 5 (LCA / q)"]
+    R --> N1["1"]
+    N5 --> N6["6"]
+    N5 --> N2["2"]
+    N2 --> N7["7"]
+    N2 --> N4["👉 4 (p)"]
 
-               Root (3)
-                /   \
-              [5]   [1]
-             /   \
-            6    [2]
-                /   \
-               7    [4]
-
-Ascending Parent Paths:
-p = 4:  4 -> 2 -> 5 -> 3 -> null   (len = 4)
-q = 5:  5 -> 3 -> null             (len = 2)
-
-Cursor A: 4 -> 2 -> 5 -> 3 -> null -> [Switch to q=5] -> 5
-Cursor B: 5 -> 3 -> null -> [Switch to p=4] -> 4 -> 2 -> 5
-Both cursors arrive at Node 5 simultaneously!
-Node 5 is the LCA!
+    style R fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N5 fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style N4 fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style N2 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
+
+Ascending parent paths for `p = 4` and `q = 5`:
+- **Cursor A:** `4 -> 2 -> 5 -> 3 -> null -> [switch to q=5] -> 5`
+- **Cursor B:** `5 -> 3 -> null -> [switch to p=4] -> 4 -> 2 -> 5`
+- Both cursors arrive at **Node 5** simultaneously, which is the LCA.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. Initialize `currA = p, currB = q`.
@@ -2053,7 +2330,9 @@ Tree: `p = 4`, `q = 5`, LCA = `5`. Path from 4: `4 -> 2 -> 5 -> 3 -> null`. Path
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -2167,6 +2446,39 @@ public class SolutionDepthNormalization
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import Optional
+
+
+class Node:
+    def __init__(self, val: int) -> None:
+        self.val = val
+        self.left: Optional["Node"] = None
+        self.right: Optional["Node"] = None
+        self.parent: Optional["Node"] = None
+
+
+class Solution:
+    def lowest_common_ancestor(self, p: Optional[Node], q: Optional[Node]) -> Optional[Node]:
+        """
+        Finds the LCA of two nodes with parent pointers in O(H) time and O(1) space
+        using linked-list path equalization.
+        """
+        if p is None or q is None:
+            return None
+        if p is q:
+            return p
+
+        curr_a, curr_b = p, q
+        while curr_a is not curr_b:
+            curr_a = q if curr_a is None else curr_a.parent
+            curr_b = p if curr_b is None else curr_b.parent
+
+        return curr_a
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -2273,25 +2585,24 @@ WeightSum(x.GetList(), d + 1) otherwise
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-RECURSION TREE / LEVEL-ORDER DECOMPOSITION:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Root["📦 [1, [4, [6]]] (Depth 1)"] --> L1["1 * 1 = 1"]
+    Root --> LA["📦 [4, [6]] (Depth 2)"]
+    LA --> L2["4 * 2 = 8"]
+    LA --> LB["📦 [6] (Depth 3)"]
+    LB --> L3["6 * 3 = 18"]
 
-Input: [ 1 , [ 4 , [ 6 ] ] ]
-
-Depth 1:  [1]           [ List A ]
-          val = 1       children: [4, List B]
-          sum += 1 * 1
-
-Depth 2:                [4]           [ List B ]
-                        val = 4       children: [6]
-                        sum += 4 * 2
-
-Depth 3:                              [6]
-                                      val = 6
-                                      sum += 6 * 3
-
-Final Sum: 1 + 8 + 18 = 27
+    style Root fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style LA fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style LB fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style L1 fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style L2 fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style L3 fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
 ```
+
+Final Sum: `1 + 8 + 18 = 27`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **DFS Transition Gates:**
@@ -2353,7 +2664,9 @@ Input: `[[1, 1], 2, [1, 1]]`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -2485,6 +2798,57 @@ public class SolutionBfs
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from collections import deque
+from typing import Protocol
+
+
+class NestedInteger(Protocol):
+    def isInteger(self) -> bool: ...
+    def getInteger(self) -> int: ...
+    def getList(self) -> list["NestedInteger"]: ...
+
+
+class Solution:
+    def depth_sum(self, nested_list: list[NestedInteger]) -> int:
+        """
+        Computes depth-weighted sum using recursive DFS in O(N) time and O(D) space.
+        """
+        def dfs(items: list[NestedInteger], depth: int) -> int:
+            total = 0
+            for item in items:
+                if item.isInteger():
+                    total += item.getInteger() * depth
+                else:
+                    total += dfs(item.getList(), depth + 1)
+            return total
+
+        return dfs(nested_list, 1)
+
+
+class SolutionBfs:
+    def depth_sum(self, nested_list: list[NestedInteger]) -> int:
+        """
+        Iterative level-order BFS alternative (stack-safe for arbitrary nesting depth).
+        """
+        queue: deque[NestedInteger] = deque(nested_list)
+        depth = 1
+        total = 0
+
+        while queue:
+            for _ in range(len(queue)):
+                curr = queue.popleft()
+                if curr.isInteger():
+                    total += curr.getInteger() * depth
+                else:
+                    queue.extend(curr.getList())
+            depth += 1
+
+        return total
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -2580,24 +2944,12 @@ Because you are filling the garage from the back, you will never crush a car tha
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-REVERSE THREE-POINTER ARCHITECTURE:
-
-nums1: [ 1 ,  2 ,  3 ,  0 ,  0 ,  0 ]    m = 3
-                   ^              ^
-                   p1 = 2         write = 5
-
-nums2: [ 2 ,  5 ,  6 ]                   n = 3
-                   ^
-                   p2 = 2
-
-Step 1: nums2[2] (6) > nums1[2] (3)  ===> nums1[5] = 6, p2=1, write=4
-Step 2: nums2[1] (5) > nums1[2] (3)  ===> nums1[4] = 5, p2=0, write=3
-Step 3: nums1[2] (3) > nums2[0] (2)  ===> nums1[3] = 3, p1=1, write=2
-Step 4: nums1[1] (2) == nums2[0] (2) ===> nums1[2] = 2, p2=-1, write=1
-p2 < 0: nums2 exhausted. Elements [1, 2] in nums1 are already in place!
-Merged: [ 1 ,  2 ,  2 ,  3 ,  5 ,  6 ]
-```
+Reverse three-pointer trace on `nums1 = [1, 2, 3, 0, 0, 0]`, `m = 3`, `nums2 = [2, 5, 6]`, `n = 3` (`p1 = 2`, `p2 = 2`, `write = 5`):
+- **Step 1:** `nums2[2] (6) > nums1[2] (3)` -> `nums1[5] = 6`, `p2 = 1`, `write = 4`.
+- **Step 2:** `nums2[1] (5) > nums1[2] (3)` -> `nums1[4] = 5`, `p2 = 0`, `write = 3`.
+- **Step 3:** `nums1[2] (3) > nums2[0] (2)` -> `nums1[3] = 3`, `p1 = 1`, `write = 2`.
+- **Step 4:** `nums1[1] (2) == nums2[0] (2)` -> `nums1[2] = 2`, `p2 = -1`, `write = 1`.
+- **Exit:** `p2 < 0` means `nums2` is exhausted and `[1, 2]` in `nums1` are already in place. Final `nums1 = [1, 2, 2, 3, 5, 6]`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Convergence Loop Gate:** While `p2 >= 0`:
@@ -2648,7 +3000,9 @@ Input: `nums1 = [1, 2, 3, 0, 0, 0], m = 3`, `nums2 = [2, 5, 6], n = 3`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -2714,6 +3068,30 @@ public class Solution
         // in nums1[0...p1] are already in their correct sorted positions.
     }
 }
+```
+
+#### Python (3.11+)
+
+```python
+class Solution:
+    def merge(self, nums1: list[int], m: int, nums2: list[int], n: int) -> None:
+        """
+        Merges nums2 into nums1 in-place from the rear using three pointers
+        in O(M + N) time and O(1) auxiliary space.
+        """
+        p1 = m - 1
+        p2 = n - 1
+        write = m + n - 1
+
+        # Drive loop by p2 >= 0; once nums2 is exhausted, remaining nums1 is already sorted
+        while p2 >= 0:
+            if p1 >= 0 and nums1[p1] > nums2[p2]:
+                nums1[write] = nums1[p1]
+                p1 -= 1
+            else:
+                nums1[write] = nums2[p2]
+                p2 -= 1
+            write -= 1
 ```
 
 ---

@@ -138,10 +138,10 @@ Sorting `nums[L ... R]` for each query takes `O((R - L) log (R - L))` -> `O(Q * 
 flowchart TD
     Start["Update(prevNode, low, high, targetVal)"] --> NewNode["1. Allocate newNode<br/>count = prevNode.count + 1"]
     NewNode --> Base{"Is low == high?<br/>Leaf reached?"}
-    Base -->|Yes| Ret["Return newNode"]
-    Base -->|No| Check{"Is targetVal &le; mid?"}
-    Check -->|Left Branch| L["newNode.left = Update(prev.left, low, mid)<br/>newNode.right = prev.right (Shared!)"]
-    Check -->|Right Branch| R["newNode.left = prev.left (Shared!)<br/>newNode.right = Update(prev.right, mid+1, high)"]
+    Base -->|"Yes"| Ret["Return newNode"]
+    Base -->|"No"| Check{"Is targetVal &le; mid?"}
+    Check -->|"Left Branch"| L["newNode.left = Update(prev.left, low, mid)<br/>newNode.right = prev.right (Shared!)"]
+    Check -->|"Right Branch"| R["newNode.left = prev.left (Shared!)<br/>newNode.right = Update(prev.right, mid+1, high)"]
     L --> Ret
     R --> Ret
 

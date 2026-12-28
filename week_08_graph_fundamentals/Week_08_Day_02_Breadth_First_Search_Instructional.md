@@ -28,18 +28,15 @@ Imagine you are standing on the shore of a glassy, mirror-still mountain lake on
 
 What happens the instant the pebble breaks the surface?
 
-```
-Concentric Ripple Waves Expanding Outward:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    S["💧 Splash (t = 0)<br/>Distance = 0"] --> R1["🌊 Ring 1 (t = 1)<br/>Distance = 1"]
+    R1 --> R2["🌊 Ring 2 (t = 2)<br/>Distance = 2"]
 
-              ~ ~ ~ ( Ring 2: dist = 2 ) ~ ~ ~
-          ~ ~                                 ~ ~
-        ~          ( Ring 1: dist = 1 )           ~
-       ~        ~                       ~          ~
-      ~        ~       ( Splash: 0 )     ~          ~
-       ~        ~                       ~          ~
-        ~          ( Ring 1: dist = 1 )           ~
-          ~ ~                                 ~ ~
-              ~ ~ ~ ( Ring 2: dist = 2 ) ~ ~ ~
+    style S fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style R1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style R2 fill:#fff3e0,stroke:#e65100,color:#bf360c
 ```
 
 A circular ripple explodes outward in concentric rings.
@@ -60,16 +57,21 @@ This is **Breadth-First Search (BFS)** in its purest physical form.
 
 Now consider a telecommunications network during an emergency broadcast:
 
-```
-Cell Tower Alert Transmission (1 Hop per Broadcast Cycle):
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    S["📡 Tower S<br/>(Origin: 0 hops)"] --> B["📶 Tower B<br/>(1 hop)"]
+    S --> C["📶 Tower C<br/>(1 hop)"]
+    B --> E["📶 Tower E<br/>(2 hops)"]
+    C --> F["📶 Tower F<br/>(2 hops)"]
+    F --> G["📶 Tower G<br/>(3 hops)"]
 
-      [ Tower B ] (1 hop) ─────────── [ Tower E ] (2 hops)
-     /
-[ Tower S ] (Origin)
-     \
-      [ Tower C ] (1 hop) ─────────── [ Tower F ] (2 hops)
-                                     /
-                                [ Tower G ] (3 hops)
+    style S fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style B fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style C fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style E fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style F fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style G fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
 
 Tower `S` transmits an alert packet. In the first transmission cycle, all towers directly connected to `S` receive the message (1 hop). In the second cycle, those towers retransmit to their unvisited neighbors (2 hops). Tower `G` (3 hops away) cannot possibly receive the broadcast before Tower `E` or Tower `F` (2 hops away).
@@ -82,10 +84,12 @@ When every edge in a graph represents a uniform unit cost (exactly 1 hop), findi
 
 Why? Because a **First-In, First-Out (FIFO) Queue** mechanically enforces that vertices are processed in strictly non-decreasing order of their distance from the source:
 
-```
-Distance:   0           1,  1,  1           2,  2,  2,  2           3,  3, ...
-Queue:   [ S ]  -->  [ A,  B,  C ]  -->  [ D,  E,  F,  G ]  -->  [ H, ... ]
-```
+| Distance Layer | FIFO Queue Wavefront |
+| :---: | :--- |
+| **0 hops** | `[ S ]` |
+| **1 hop** | `[ A, B, C ]` |
+| **2 hops** | `[ D, E, F, G ]` |
+| **3 hops** | `[ H, ... ]` |
 
 > [!IMPORTANT]
 > **The Shortest Path Invariant:**
@@ -102,21 +106,25 @@ Here is the difference between a Junior Developer who fails the interview and a 
 
 Look at what happens in a dense network or a 2D grid if you wait to mark visited upon dequeue:
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    A["📦 A"] --> X["❌ Target X<br/>Enqueued 4 Times!"]
+    B["📦 B"] --> X
+    C["📦 C"] --> X
+    D["📦 D"] --> X
+
+    style A fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style B fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style C fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style D fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style X fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
-THE DEFERRED MARKING DISASTER (Marking on Dequeue):
 
-Four neighbors (A, B, C, D) all share a common neighbor (X):
-
-  ( A ) ──┐
-  ( B ) ──┼──> [ X ]
-  ( C ) ──┤
-  ( D ) ──┘
-
-Time t=1: A is dequeued. It sees X is unvisited. It pushes X into Queue.  Queue: [ X ]
-Time t=2: B is dequeued. X is STILL not marked visited! B pushes X.     Queue: [ X, X ]
-Time t=3: C is dequeued. X is STILL not marked visited! C pushes X.     Queue: [ X, X, X ]
-Time t=4: D is dequeued. X is STILL not marked visited! D pushes X.     Queue: [ X, X, X, X ]
-```
+1. **Step 1 (`t = 1`):** `A` is dequeued, sees `X` is unvisited, and pushes `X`. `Queue: [ X ]`
+2. **Step 2 (`t = 2`):** `B` is dequeued. `X` is still not marked visited, so `B` pushes `X`. `Queue: [ X, X ]`
+3. **Step 3 (`t = 3`):** `C` is dequeued. `X` is still not marked visited, so `C` pushes `X`. `Queue: [ X, X, X ]`
+4. **Step 4 (`t = 4`):** `D` is dequeued. `X` is still not marked visited, so `D` pushes `X`. `Queue: [ X, X, X, X ]`
 
 In a grid where every cell has 4 neighbors, deferring the visited mark causes the queue to re-enqueue identical coordinates repeatedly. At depth `D`, the queue size explodes by a branching factor of 4:
 `4^1, 4^2, 4^3, ..., 4^D`!
@@ -132,17 +140,12 @@ When you mark on **enqueue**:
 
 ## 🪜 PILLAR 2: THE SCAFFOLDING LADDER & TOY NAPKIN TRACE
 
-We will ascend our algorithmic ladder step-by-step, starting with a napkin trace on a simple 5-node graph, advancing through multi-source grid expansions, and reaching complex state-space word ladders.
+We will ascend our algorithmic ladder step-by-step, starting with a napkin trace on a simple 5-node graph, advancing through multi-source grid expansions, and reaching complex state-space word ladders:
 
-```
-       [ Level 4: Implicit State Spaces & Bidirectional BFS ] <-- Word Ladder (LeetCode 127)
-                      ^
-       [ Level 3: Multi-Source Grid Wavefront Expansion ]     <-- Rotting Oranges (LeetCode 994)
-                      ^
-       [ Level 2: Shortest Path with Parent Reconstruction ]   <-- Full path retrieval backwards
-                      ^
-       [ Level 1: The 5-Node Toy Napkin Trace ]                <-- 0 -> 1,2; 1 -> 3; 2 -> 3,4
-```
+1. **Level 1: The 5-Node Toy Napkin Trace** — `0 -> 1,2`; `1 -> 3`; `2 -> 3,4`
+2. **Level 2: Shortest Path with Parent Reconstruction** — Full path retrieval backwards
+3. **Level 3: Multi-Source Grid Wavefront Expansion** — Rotting Oranges (LeetCode 994)
+4. **Level 4: Implicit State Spaces & Bidirectional BFS** — Word Ladder (LeetCode 127)
 
 ---
 
@@ -158,16 +161,20 @@ Let us execute BFS on a simple 5-node directed graph:
   - `3 -> (none)`
   - `4 -> (none)`
 
-```
-5-Node Directed Trace Graph:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    N0["🎯 0 (Source)"] --> N1["1"]
+    N0 --> N2["2"]
+    N1 --> N3["3"]
+    N2 --> N3
+    N2 --> N4["4"]
 
-          ( 0 ) [Source]
-         /     \
-        v       v
-      ( 1 )   ( 2 )
-        |    /     \
-        v   v       v
-        ( 3 )     ( 4 )
+    style N0 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style N2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style N3 fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style N4 fill:#fff3e0,stroke:#e65100,color:#bf360c
 ```
 
 Notice the convergence: Node `3` can be reached from both Node `1` and Node `2`. Watch how the visited check handles this convergence without duplicate processing.
@@ -177,79 +184,26 @@ Notice the convergence: Node `3` can be reached from both Node `1` and Node `2`.
 - `parent` array of size 5 initialized to `[-1, -1, -1, -1, -1]`
 - `visited` status tracked by `dist[v] != -1`
 - Seed Source `0`: `dist[0] = 0`, `Queue = [ 0 ]`
-
-```
-Initial Memory State:
-Queue:    [ 0 ]
-dist:     [  0, -1, -1, -1, -1 ]
-parent:   [ -1, -1, -1, -1, -1 ]
-             0   1   2   3   4
-```
+- Initial `dist`: `[ 0, -1, -1, -1, -1 ]` (indices `0..4`)
+- Initial `parent`: `[ -1, -1, -1, -1, -1 ]` (indices `0..4`)
 
 #### Step-by-Step Execution Trace
 
-```
-========================================================================================================
-STEP 1: Dequeue 0 (dist[0] = 0)
---------------------------------------------------------------------------------------------------------
-Inspect Neighbor 1:
-  Check: dist[1] == -1? -> YES (Unvisited)
-  Action: dist[1] = dist[0] + 1 = 1, parent[1] = 0, Enqueue 1
-  Queue: [ 1 ]
-
-Inspect Neighbor 2:
-  Check: dist[2] == -1? -> YES (Unvisited)
-  Action: dist[2] = dist[0] + 1 = 1, parent[2] = 0, Enqueue 2
-  Queue: [ 1, 2 ]
-
-End of Step 1:
-  Queue:  [ 1, 2 ]
-  dist:   [ 0,  1,  1, -1, -1 ]
-  parent: [-1,  0,  0, -1, -1 ]
-========================================================================================================
-
-STEP 2: Dequeue 1 (dist[1] = 1)
---------------------------------------------------------------------------------------------------------
-Inspect Neighbor 3:
-  Check: dist[3] == -1? -> YES (Unvisited)
-  Action: dist[3] = dist[1] + 1 = 2, parent[3] = 1, Enqueue 3
-  Queue: [ 2, 3 ]
-
-End of Step 2:
-  Queue:  [ 2, 3 ]
-  dist:   [ 0,  1,  1,  2, -1 ]
-  parent: [-1,  0,  0,  1, -1 ]
-========================================================================================================
-
-STEP 3: Dequeue 2 (dist[2] = 1)
---------------------------------------------------------------------------------------------------------
-Inspect Neighbor 3:
-  Check: dist[3] == -1? -> NO! (dist[3] is ALREADY 2, visited via node 1!)
-  Action: 🔥 SKIP! Do NOT enqueue 3 again! No duplicate work!
-
-Inspect Neighbor 4:
-  Check: dist[4] == -1? -> YES (Unvisited)
-  Action: dist[4] = dist[2] + 1 = 2, parent[4] = 2, Enqueue 4
-  Queue: [ 3, 4 ]
-
-End of Step 3:
-  Queue:  [ 3, 4 ]
-  dist:   [ 0,  1,  1,  2,  2 ]
-  parent: [-1,  0,  0,  1,  2 ]
-========================================================================================================
-
-STEP 4: Dequeue 3 (dist[3] = 2)
---------------------------------------------------------------------------------------------------------
-Neighbors of 3: None.
-Queue: [ 4 ]
-========================================================================================================
-
-STEP 5: Dequeue 4 (dist[4] = 2)
---------------------------------------------------------------------------------------------------------
-Neighbors of 4: None.
-Queue: [ ] (Empty -> Algorithm terminates)
-========================================================================================================
-```
+1. **Step 1 — Dequeue `0` (`dist[0] = 0`):**
+   - Inspect Neighbor `1`: `dist[1] == -1` (Unvisited) -> set `dist[1] = 1`, `parent[1] = 0`, enqueue `1`. Queue: `[ 1 ]`.
+   - Inspect Neighbor `2`: `dist[2] == -1` (Unvisited) -> set `dist[2] = 1`, `parent[2] = 0`, enqueue `2`. Queue: `[ 1, 2 ]`.
+   - End of Step 1: `dist = [ 0, 1, 1, -1, -1 ]`, `parent = [ -1, 0, 0, -1, -1 ]`.
+2. **Step 2 — Dequeue `1` (`dist[1] = 1`):**
+   - Inspect Neighbor `3`: `dist[3] == -1` (Unvisited) -> set `dist[3] = 2`, `parent[3] = 1`, enqueue `3`. Queue: `[ 2, 3 ]`.
+   - End of Step 2: `dist = [ 0, 1, 1, 2, -1 ]`, `parent = [ -1, 0, 0, 1, -1 ]`.
+3. **Step 3 — Dequeue `2` (`dist[2] = 1`):**
+   - Inspect Neighbor `3`: `dist[3] == 2` (Already visited via node `1`) -> **SKIP**! Do not enqueue `3` again.
+   - Inspect Neighbor `4`: `dist[4] == -1` (Unvisited) -> set `dist[4] = 2`, `parent[4] = 2`, enqueue `4`. Queue: `[ 3, 4 ]`.
+   - End of Step 3: `dist = [ 0, 1, 1, 2, 2 ]`, `parent = [ -1, 0, 0, 1, 2 ]`.
+4. **Step 4 — Dequeue `3` (`dist[3] = 2`):**
+   - Neighbors of `3`: None. Queue: `[ 4 ]`.
+5. **Step 5 — Dequeue `4` (`dist[4] = 2`):**
+   - Neighbors of `4`: None. Queue: `[ ]` (Empty -> Algorithm terminates).
 
 #### Complete Trace Table Summary
 
@@ -303,73 +257,37 @@ Consider a 3x3 grid where:
 - `1` = Fresh Orange
 - `0` = Empty Cell
 
-```
-Grid at Time t = 0 Minutes:
-     Col 0   Col 1   Col 2
-Row 0 [ 2  |   1   |   0   ]   <-- Rotten orange at (0, 0)
-Row 1 [ 1  |   1   |   0   ]
-Row 2 [ 0  |   1   |   2   ]   <-- Rotten orange at (2, 2)
+**Grid at Time `t = 0` Minutes** (Fresh oranges count = `4`, at `(0,1)`, `(1,0)`, `(1,1)`, `(2,1)`):
 
-Fresh oranges count = 4: at (0,1), (1,0), (1,1), (2,1)
-```
+| | Col 0 | Col 1 | Col 2 |
+| :---: | :---: | :---: | :---: |
+| **Row 0** | `2` (Rotten) | `1` (Fresh) | `0` (Empty) |
+| **Row 1** | `1` (Fresh) | `1` (Fresh) | `0` (Empty) |
+| **Row 2** | `0` (Empty) | `1` (Fresh) | `2` (Rotten) |
 
 #### The Multi-Source Secret
 Instead of running BFS from `(0, 0)` and then running BFS from `(2, 2)` separately, **we seed BOTH rotten oranges into the queue at Minute 0 before starting the loop!**
 
-```
-Queue at t = 0: [ (0, 0), (2, 2) ]
-Fresh Count = 4
-```
+- `Queue at t = 0`: `[ (0, 0), (2, 2) ]`
+- `Fresh Count`: `4`
 
 Now watch the simultaneous wavefront propagate minute by minute:
 
-```
-========================================================================================================
-MINUTE 1 (Processing level 0: size = 2)
---------------------------------------------------------------------------------------------------------
-- Pop (0, 0):
-    Infects neighbor (0, 1): grid[0][1] = 2, freshCount = 3, Enqueue (0, 1)
-    Infects neighbor (1, 0): grid[1][0] = 2, freshCount = 2, Enqueue (1, 0)
-- Pop (2, 2):
-    Infects neighbor (2, 1): grid[2][1] = 2, freshCount = 1, Enqueue (2, 1)
-
-Queue after Minute 1: [ (0, 1), (1, 0), (2, 1) ]
-Fresh Count Remaining = 1 (only cell (1, 1) remains fresh!)
-
-Grid at t = 1:
-[ 2 , 2 , 0 ]
-[ 2 , 1 , 0 ]
-[ 0 , 2 , 2 ]
-========================================================================================================
-
-MINUTE 2 (Processing level 1: size = 3)
---------------------------------------------------------------------------------------------------------
-- Pop (0, 1):
-    Neighbor (1, 1) is fresh! Infect: grid[1][1] = 2, freshCount = 0, Enqueue (1, 1)
-- Pop (1, 0):
-    Neighbor (1, 1) is ALREADY rotten (grid[1][1] == 2)! SKIP!
-- Pop (2, 1):
-    Neighbor (1, 1) is ALREADY rotten (grid[1][1] == 2)! SKIP!
-
-Queue after Minute 2: [ (1, 1) ]
-Fresh Count Remaining = 0 (ALL ORANGES ROTTED!)
-
-Grid at t = 2:
-[ 2 , 2 , 0 ]
-[ 2 , 2 , 0 ]
-[ 0 , 2 , 2 ]
-========================================================================================================
-
-MINUTE 3 (Processing level 2: size = 1)
---------------------------------------------------------------------------------------------------------
-- Pop (1, 1):
-    All 4 neighbors are either out of bounds, empty, or already rotten. No new cells enqueued.
-
-Queue after Minute 3: [ ] (Empty)
-Algorithm terminates!
-========================================================================================================
-Total Minutes Required: 2
-```
+1. **Minute 1 (Processing level 0: `size = 2`):**
+   - Pop `(0, 0)`: Infects `(0, 1)` (`freshCount = 3`) and `(1, 0)` (`freshCount = 2`), enqueues both.
+   - Pop `(2, 2)`: Infects `(2, 1)` (`freshCount = 1`), enqueues `(2, 1)`.
+   - Queue after Minute 1: `[ (0, 1), (1, 0), (2, 1) ]`. Fresh Count Remaining: `1` (`(1, 1)`).
+   - Grid at `t = 1`: Row 0 `[2, 2, 0]`, Row 1 `[2, 1, 0]`, Row 2 `[0, 2, 2]`.
+2. **Minute 2 (Processing level 1: `size = 3`):**
+   - Pop `(0, 1)`: Neighbor `(1, 1)` is fresh -> infects `(1, 1)`, `freshCount = 0`, enqueues `(1, 1)`.
+   - Pop `(1, 0)`: Neighbor `(1, 1)` is already rotten (`2`) -> skip.
+   - Pop `(2, 1)`: Neighbor `(1, 1)` is already rotten (`2`) -> skip.
+   - Queue after Minute 2: `[ (1, 1) ]`. Fresh Count Remaining: `0` (all oranges rotted!).
+   - Grid at `t = 2`: Row 0 `[2, 2, 0]`, Row 1 `[2, 2, 0]`, Row 2 `[0, 2, 2]`.
+3. **Minute 3 (Processing level 2: `size = 1`):**
+   - Pop `(1, 1)`: All 4 neighbors are out of bounds, empty, or already rotten.
+   - Queue after Minute 3: `[ ]` (Empty) -> Algorithm terminates!
+   - **Total Minutes Required:** `2`.
 
 ---
 
@@ -393,39 +311,31 @@ Total Minutes Required: 2
 
 ## 🎨 PILLAR 3: PRAGMATIC VISUAL MODELS
 
-### 1. ASCII Concentric Distance Wavefronts
+### 1. Concentric Distance Wavefronts & The Two-Distance Queue Invariant
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    D0["🎯 Origin (dist = 0)<br/>Node 0"] --> D1A["Node 1<br/>(dist = 1)"]
+    D0 --> D1B["Node 2<br/>(dist = 1)"]
+    D1A --> D2A["Node 3<br/>(dist = 2, Discovered First)"]
+    D1B -. "Skipped (Already Visited)" .-> D2A
+    D1B --> D2B["Node 4<br/>(dist = 2)"]
+
+    style D0 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style D1A fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style D1B fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style D2A fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style D2B fill:#fff3e0,stroke:#e65100,color:#bf360c
 ```
-Radial Wavefront Distance Contours:
 
-                Distance 0 (Origin)
-                       ( 0 )
-                      /     \
-             Distance 1      Distance 1
-                ( 1 )           ( 2 )
-                 |             /     \
-             Distance 2   Distance 2  Distance 2
-                ( 3 )        ( 3 )       ( 4 )
-                              ^
-                              |
-                    [Discovered via 1 first;
-                     skipped when scanned via 2!]
-```
+| Queue Position | Head (`1, d=1`) | `(2, d=1)` | `(3, d=2)` | Tail (`4, d=2`) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Wavefront Layer** | Layer `d` | Layer `d` | Layer `d + 1` | Layer `d + 1` |
 
-```
-Physical FIFO Queue Memory Slice:
-
-Queue Buffer:
-Head ──> [ (1, d=1) | (2, d=1) | (3, d=2) | (4, d=2) ] <── Tail
-         │<────── Layer d ─────>│<──── Layer d+1 ────>│
-
-===================================================================================
-THE TWO-DISTANCE QUEUE INVARIANT:
-At any given moment during BFS execution, all vertices residing in the queue
-have distance values differing by AT MOST 1:
-               { d, d, ..., d,  d+1, d+1, ..., d+1 }
-===================================================================================
-```
+> [!IMPORTANT]
+> **The Two-Distance Queue Invariant:**
+> At any given moment during BFS execution, all vertices residing in the queue have distance values differing by **at most 1**: `{ d, d, ..., d, d+1, d+1, ..., d+1 }`.
 
 ---
 
@@ -434,20 +344,20 @@ have distance values differing by AT MOST 1:
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start["🚀 Initialize BFS<br/><code>dist(source) = 0</code><br/><code>queue.Enqueue(source)</code>"] --> LoopCheck{"Is Queue<br/>Empty?"}
+    Start["🚀 Initialize BFS<br/>&lt;code&gt;dist(source) = 0&lt;/code&gt;<br/>&lt;code&gt;queue.Enqueue(source)&lt;/code&gt;"] --> LoopCheck{"Is Queue<br/>Empty?"}
     
-    LoopCheck -- "Yes (Drained)" --> Terminate["🛑 Terminate Search<br/>Return <code>dist()</code> or <code>-1</code>"]
-    LoopCheck -- "No (Nodes Pending)" --> DequeueNode["📦 Dequeue vertex <code>u</code>"]
+    LoopCheck -- "Yes (Drained)" --> Terminate["🛑 Terminate Search<br/>Return &lt;code&gt;dist()&lt;/code&gt; or &lt;code&gt;-1&lt;/code&gt;"]
+    LoopCheck -- "No (Nodes Pending)" --> DequeueNode["📦 Dequeue vertex &lt;code&gt;u&lt;/code&gt;"]
     
-    DequeueNode --> TargetCheck{"Is <code>u == target</code>?"}
-    TargetCheck -- "Yes" --> Reconstruct["🎯 Target Reached!<br/>Reconstruct path via <code>parent()</code>"]
+    DequeueNode --> TargetCheck{"Is &lt;code&gt;u == target&lt;/code&gt;?"}
+    TargetCheck -- "Yes" --> Reconstruct["🎯 Target Reached!<br/>Reconstruct path via &lt;code&gt;parent()&lt;/code&gt;"]
     
-    TargetCheck -- "No" --> ForEachNeighbor["🔄 Inspect Each Neighbor <code>v</code> of <code>u</code>"]
+    TargetCheck -- "No" --> ForEachNeighbor["🔄 Inspect Each Neighbor &lt;code&gt;v&lt;/code&gt; of &lt;code&gt;u&lt;/code&gt;"]
     
-    ForEachNeighbor --> VisitedCheck{"Is <code>dist(v) == -1</code>?<br/><i>(Unvisited?)</i>"}
+    ForEachNeighbor --> VisitedCheck{"Is &lt;code&gt;dist(v) == -1&lt;/code&gt;?<br/>&lt;i&gt;(Unvisited?)&lt;/i&gt;"}
     
-    VisitedCheck -- "❌ Already Visited" --> SkipNeighbor["⏭️ Skip <code>v</code><br/><i>(Prune duplicate)</i>"]
-    VisitedCheck -- "✅ Unvisited" --> EnqueueNeighbor["⚡ Mark on ENQUEUE:<br/><code>dist(v) = dist(u) + 1</code><br/><code>parent(v) = u</code><br/><code>queue.Enqueue(v)</code>"]
+    VisitedCheck -- "❌ Already Visited" --> SkipNeighbor["⏭️ Skip &lt;code&gt;v&lt;/code&gt;<br/>&lt;i&gt;(Prune duplicate)&lt;/i&gt;"]
+    VisitedCheck -- "✅ Unvisited" --> EnqueueNeighbor["⚡ Mark on ENQUEUE:<br/>&lt;code&gt;dist(v) = dist(u) + 1&lt;/code&gt;<br/>&lt;code&gt;parent(v) = u&lt;/code&gt;<br/>&lt;code&gt;queue.Enqueue(v)&lt;/code&gt;"]
     
     EnqueueNeighbor --> ForEachNeighbor
     SkipNeighbor --> ForEachNeighbor
@@ -602,24 +512,22 @@ public int CountConnectedComponentsGood(List<int>[] adj)
 
 Candidates frequently attempt to use BFS for shortest paths on weighted graphs because BFS is `O(V + E)`.
 
-```
-Why BFS Fails on Weighted Graphs:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    S["🚀 0 (Source)"] -- "w = 1" --> N1["1 (cost = 1)"]
+    S -- "w = 10" --> N2["❌ 2 (BFS claims cost = 10!)"]
+    N1 -- "w = 1" --> N2True["✅ 2 (True Shortest = 2)"]
 
-        ( 0 ) [Source]
-       /     \
-  w=1 /       \ w=10
-     v         v
-   ( 1 )     ( 2 ) [Target]
-     |
- w=1 |
-     v
-   ( 2 ) [Target reached via 0 -> 1 -> 2 with cost 1 + 1 = 2]
-
-BFS Exploration Order:
-1. Pop 0: Enqueues 1 (cost 1) and 2 (cost 10) in the SAME wave (1 hop)!
-2. Pop 2: BFS claims shortest path to 2 is cost 10 (1 hop)!
-3. REALITY: Path 0 -> 1 -> 2 takes 2 hops, but costs only 2!
+    style S fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style N2 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style N2True fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
+
+1. **Pop `0`:** Enqueues `1` (cost `1`) and `2` (cost `10`) in the **same** 1-hop wave.
+2. **Pop `2`:** BFS claims the shortest path to `2` is cost `10` (1 hop).
+3. **Reality:** Path `0 -> 1 -> 2` takes `2` hops, but costs only `2`!
 
 > [!CAUTION]
 > **The Algorithmic Selection Rule:**

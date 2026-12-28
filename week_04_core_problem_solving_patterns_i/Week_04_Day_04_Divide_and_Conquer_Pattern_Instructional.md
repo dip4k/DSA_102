@@ -28,19 +28,27 @@ If you've ever felt intimidated by recursive trees or the Master Theorem, take a
 
 Imagine you are tasked with constructing a 100-story skyscraper. 
 
-```
-                                  [ 🏢 CEO: Build 100-Story Tower ]
-                                                  |
-                         +------------------------+------------------------+
-                         |                                                 |
-             [ 🏗️ VP West Wing: Floors 1-50 ]                 [ 🏗️ VP East Wing: Floors 51-100 ]
-                         |                                                 |
-             +-----------+-----------+                         +-----------+-----------+
-             |                       |                         |                       |
-       [ Floors 1-25 ]        [ Floors 26-50 ]           [ Floors 51-75 ]       [ Floors 76-100 ]
-             |                       |                         |                       |
-             v                       v                         v                       v
-      (Down to Floor Managers -> Sub-contractors -> Workers laying 1 brick = BASE CASE!)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    CEO["🏢 CEO: Build 100-Story Tower"] --> West["🏗️ VP West Wing: Floors 1-50"]
+    CEO --> East["🏗️ VP East Wing: Floors 51-100"]
+    West --> F1["🔨 Floors 1-25"]
+    West --> F2["🔨 Floors 26-50"]
+    East --> F3["🔨 Floors 51-75"]
+    East --> F4["🔨 Floors 76-100"]
+    F1 --> Base["🧱 Workers: Lay 1 Brick (O(1) Base Case)"]
+    F2 --> Base
+    F3 --> Base
+    F4 --> Base
+
+    classDef rootNode fill:#ede7f6,stroke:#512da8,stroke-width:2px,color:#311b92
+    classDef midNode fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    classDef leafNode fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+
+    class CEO rootNode
+    class West,East,F1,F2,F3,F4 midNode
+    class Base leafNode
 ```
 
 No single human being can lay 10 million bricks alone. A naive worker laying bricks sequentially one by one would take centuries. 
@@ -55,11 +63,9 @@ Instead, what happens?
 
 Every single Divide & Conquer algorithm follows this exact three-beat rhythm:
 
-```
-1. ✂️ DIVIDE:  Slice the big problem into smaller, completely independent subproblems.
-2. 🔁 CONQUER: Recurse on the subproblems. If the subproblem is rock-bottom trivial (size 1 or 0), solve it immediately (Base Case).
-3. 🔗 COMBINE: The real secret sauce! Stitch the solved subproblems together to construct the global answer.
-```
+1. **✂️ DIVIDE:** Slice the big problem into smaller, completely independent subproblems.
+2. **🔁 CONQUER:** Recurse on the subproblems. If the subproblem is rock-bottom trivial (size 1 or 0), solve it immediately (Base Case).
+3. **🔗 COMBINE:** The real secret sauce! Stitch the solved subproblems together to construct the global answer.
 
 > **💡 The Architectural Secret:** The speedup of Divide & Conquer does **not** come from doing less total work; it comes from **structuring comparisons hierarchically**. Instead of comparing an element against all `N - 1` other elements (`O(N^2)` work), each element participates in only `log_2(N)` hierarchical combine stages.
 
@@ -71,14 +77,23 @@ In textbooks, you'll see dense academic formulas for the Master Theorem: `T(N) =
 
 Let's throw away the academic jargon. The Master Theorem is simply asking one intuitive question: **Where is the bulk of the work being done in your recursion tree?**
 
-```
-                                  ROOT (Combine Step)
-                                     /    |    \
-                                    O     O     O
-                                   / \   / \   / \
-                                  o   o o   o o   o  ...
-                                 ====================
-                                  LEAVES (Base Cases)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Root["🌳 Root (Combine Step: O(N^d))"] --> S1["📦 Subproblem 1 (N/b)"]
+    Root --> S2["📦 Subproblem 2 (N/b)"]
+    S1 --> L1["🍃 Leaf (Base Case)"]
+    S1 --> L2["🍃 Leaf (Base Case)"]
+    S2 --> L3["🍃 Leaf (Base Case)"]
+    S2 --> L4["🍃 Leaf (Base Case)"]
+
+    classDef rootNode fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c
+    classDef midNode fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    classDef leafNode fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+
+    class Root rootNode
+    class S1,S2 midNode
+    class L1,L2,L3,L4 leafNode
 ```
 
 Look at the tree. There are only three physical possibilities for where CPU cycles are spent:
@@ -110,22 +125,17 @@ Suppose you need to compute `2^10 = 1024`.
 If `N = 1,000,000,000`, your system hangs for seconds.
 
 #### The Divide & Conquer Way
-Notice the algebraic symmetry:
+Notice the built-in shortcut: both halves are identical!
 `2^10 = (2^5) * (2^5) = (2^5)^2`
 
 We do **not** need to compute `2^5` twice! We compute it **once**, cache the result in a local variable, and square it!
 
-```
-Trace Tree:
-pow(2, 10)
-   └── Compute half = pow(2, 5)
-          └── 5 is odd: 2 * (pow(2, 2))^2
-                 └── Compute half = pow(2, 2)
-                        └── 2 is even: (pow(2, 1))^2
-                               └── Compute half = pow(2, 1)
-                                      └── 1 is odd: 2 * (pow(2, 0))^2
-                                             └── pow(2, 0) = 1.0 (BASE CASE)
-```
+**Step-by-step recursive breakdown:**
+1. **Step 1:** `pow(2, 10)` -> `10` is even, so compute `half = pow(2, 5)` once and square it.
+2. **Step 2:** `pow(2, 5)` -> `5` is odd, so compute `half = pow(2, 2)` once and return `2 * half * half`.
+3. **Step 3:** `pow(2, 2)` -> `2` is even, so compute `half = pow(2, 1)` once and square it.
+4. **Step 4:** `pow(2, 1)` -> `1` is odd, so compute `half = pow(2, 0)` once and return `2 * half * half`.
+5. **Step 5 (Base Case):** `pow(2, 0) = 1.0`.
 
 Now trace the values bubbling back up:
 1. `pow(2, 0) = 1.0` (Base case)
@@ -158,14 +168,12 @@ The maximum contiguous subarray can only reside in one of **three possible locat
 2. Entirely inside the right half.
 3. **Straddling the boundary across `mid`!**
 
-```
-Indices:    0    1    2    3      4      5    6    7    8
-Values:   [-2,   1,  -3,   4] | [-1] |  [2,   1,  -5,   4]
-          [--- Left Half ---]   mid   [--- Right Half ---]
-                                  
-                        CROSS-BOUNDARY WINDOW
-                        [      4,  -1,   2,   1      ] -> Sum = 6!
-```
+| Region | Indices | Values | Role |
+| :--- | :--- | :--- | :--- |
+| **Left Half** | `0 .. 3` | `[-2, 1, -3, 4]` | Recursive left subproblem |
+| **Midpoint** | `4` | `[-1]` | Split boundary (`mid`) |
+| **Right Half** | `5 .. 8` | `[2, 1, -5, 4]` | Recursive right subproblem |
+| **Cross-Boundary Window** | `3 .. 6` | `[4, -1, 2, 1]` | Best crossing subarray (`Sum = 6`) |
 
 #### How the Cross-Boundary Combine Step Works:
 To find the best subarray crossing the middle in `O(N)` time:
@@ -207,11 +215,8 @@ Suppose we are merging two already-sorted subarrays:
 - `Left  = [3, 8]` (indices `i`)
 - `Right = [1, 5]` (indices `j`)
 
-```
-Left:  [ 3,  8 ]           Right: [ 1,  5 ]
-         ^                          ^
-         i                          j
-```
+- `Left = [3, 8]` (pointer `i = 0` at `3`)
+- `Right = [1, 5]` (pointer `j = 0` at `1`)
 
 1. **Compare `Left[i] = 3` vs `Right[j] = 1`:**
    - Clearly, `3 > 1`.
@@ -241,32 +246,33 @@ In a single linear pass of the merge step, we counted all cross-boundary inversi
 
 ### Visual Model 1: The Recurrence Tree Split & Combine
 
-Here is the exact mechanical execution flow of Merge Sort on an 8-element array. Notice how division happens top-down, and synthesis happens bottom-up:
+Here is the exact mechanical execution flow of Merge Sort on a 4-element array (`[38, 27, 43, 3]`). Notice how division happens top-down, and synthesis happens bottom-up:
 
-```
-                            [ 38, 27, 43, 3, 9, 82, 10, 1 ]
-                                           |
-                                  DIVIDE (Split at Mid)
-                                           v
-                       +-------------------+-------------------+
-                       |                                       |
-              [ 38, 27, 43, 3 ]                       [ 9, 82, 10, 1 ]
-                       |                                       |
-               +-------+-------+                       +-------+-------+
-               |               |                       |               |
-           [ 38, 27 ]      [ 43, 3 ]               [ 9, 82 ]       [ 10, 1 ]
-               |               |                       |               |
-            +--+--+         +--+--+                 +--+--+         +--+--+
-            |     |         |     |                 |     |         |     |
-          [38]   [27]     [43]   [3]               [9]   [82]      [10]   [1]   <-- BASE CASES (Size 1)
-           |      |        |      |                 |     |         |      |
-================================ BOTTOM-UP COMBINE ================================
-           \      /        \      /                 \     /         \      /
-          [ 27, 38 ]      [ 3, 43 ]                [ 9, 82 ]       [ 1, 10 ]  <-- Level 1 Merged
-               \               /                       \               /
-              [ 3, 27, 38, 43 ]                       [ 1, 9, 10, 82 ]        <-- Level 2 Merged
-                       \                                       /
-                            [ 1, 3, 9, 10, 27, 38, 43, 82 ]                   <-- FULLY SORTED
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Root["📦 [38, 27, 43, 3]"] --> L["✂️ [38, 27]"]
+    Root --> R["✂️ [43, 3]"]
+    L --> B1["🛑 [38]"]
+    L --> B2["🛑 [27]"]
+    R --> B3["🛑 [43]"]
+    R --> B4["🛑 [3]"]
+    B1 --> ML["🔗 [27, 38]"]
+    B2 --> ML
+    B3 --> MR["🔗 [3, 43]"]
+    B4 --> MR
+    ML --> Done["🎯 [3, 27, 38, 43]"]
+    MR --> Done
+
+    classDef rootNode fill:#ede7f6,stroke:#512da8,stroke-width:2px,color:#311b92
+    classDef splitNode fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    classDef baseNode fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c
+    classDef mergeNode fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+
+    class Root rootNode
+    class L,R splitNode
+    class B1,B2,B3,B4 baseNode
+    class ML,MR,Done mergeNode
 ```
 
 ---
@@ -280,9 +286,9 @@ Below is the standard execution lifecycle followed by every production Divide & 
 flowchart TD
     Start["📦 Input Range (left .. right)"] --> Check{"🛑 Base Case Check<br/>left &ge; right?"}
     
-    Check -->|Yes: Size &le; 1| Base["⚡ Immediate Solution<br/>Trivial Base Case (O(1))"]
+    Check -->|"Yes: Size &le; 1"| Base["⚡ Immediate Solution<br/>Trivial Base Case (O(1))"]
     
-    Check -->|No: Size &gt; 1| Divide["✂️ DIVIDE<br/>Calculate Mid = left + (right - left) / 2"]
+    Check -->|"No: Size &gt; 1"| Divide["✂️ DIVIDE<br/>Calculate Mid = left + (right - left) / 2"]
     
     Divide --> RecurseLeft["🔁 CONQUER Left Half<br/>Solve((left .. mid))"]
     Divide --> RecurseRight["🔁 CONQUER Right Half<br/>Solve((mid + 1 .. right))"]
@@ -311,15 +317,12 @@ flowchart TD
 
 When executing Divide & Conquer recursively, candidates often forget about the **Call Stack** memory footprint:
 
-```
-[Stack Frame 0]: Solve(left = 0, right = 7)
-    ├── [Stack Frame 1]: Solve(left = 0, right = 3)
-    │       ├── [Stack Frame 2]: Solve(left = 0, right = 1)
-    │       │       ├── [Stack Frame 3]: Solve(left = 0, right = 0) -> Returns [38]
-    │       │       └── [Stack Frame 3]: Solve(left = 1, right = 1) -> Returns [27]
-    │       └── Merges into [27, 38]
-    └── Continues...
-```
+| Stack Depth | Active Call Frame | Work Performed |
+| :--- | :--- | :--- |
+| **Depth 0** | `Solve(left = 0, right = 7)` | Splits into `(0, 3)` and `(4, 7)`, then merges both halves |
+| **Depth 1** | `Solve(left = 0, right = 3)` | Splits into `(0, 1)` and `(2, 3)`, then merges both halves |
+| **Depth 2** | `Solve(left = 0, right = 1)` | Splits into `(0, 0)` and `(1, 1)`, then merges into `[27, 38]` |
+| **Depth 3** | `Solve(left = 0, right = 0)` & `Solve(left = 1, right = 1)` | Base cases: return `[38]` and `[27]` immediately |
 
 - **Maximum Call Stack Depth:** Exactly `log_2(N)`. For `N = 10^6`, stack depth is only 20 frames—well within the standard 1 MB stack limit.
 - **Scratch Buffer Space:** If you allocate `new int[N]` inside every stack frame, you allocate `O(N log N)` total heap memory and trigger severe Garbage Collection pressure!
@@ -404,21 +407,12 @@ void EfficientCombine(Span<int> arr, int left, int mid, int right, Span<int> aux
 
 #### ⚠️ Trap 3: Using D&C When a Linear Scan or Greedy Approach Exists
 
-```
-Comparison: Maximum Subarray (LeetCode 53)
+**Comparison: Maximum Subarray (LeetCode 53)**
 
-Approach 1: Divide & Conquer
-- Time Complexity: O(N log N)
-- Space Complexity: O(log N) stack frames
-- Lines of code: ~45 lines
-- When to use: When parallelizing on Apache Spark across multiple GPU/CPU nodes.
-
-Approach 2: Kadane's Algorithm (Greedy / DP)
-- Time Complexity: O(N)
-- Space Complexity: O(1) auxiliary
-- Lines of code: ~8 lines
-- When to use: Single-machine in-memory processing.
-```
+| Approach | Time Complexity | Space Complexity | Code Footprint | When to Use |
+| :--- | :--- | :--- | :--- | :--- |
+| **Divide & Conquer** | `O(N log N)` | `O(log N)` stack frames | ~45 lines | When parallelizing across multiple CPU/GPU nodes or distributed partitions. |
+| **Kadane's Algorithm (Greedy / DP)** | `O(N)` | `O(1)` auxiliary | ~8 lines | Single-machine in-memory processing (strictly optimal). |
 
 > **Interview Pro-Tip:** If an interviewer asks you LeetCode 53, **always propose Kadane's `O(N)` first**! State: *"I can solve this in `O(N)` time and `O(1)` space using Kadane's algorithm. However, if this dataset is partitioned across a distributed map-reduce cluster or we want to explore a divide-and-conquer recurrence, we can decompose it into `O(N log N)` with independent cross-boundary combines."* This demonstrates principal-level breadth.
 
@@ -462,9 +456,9 @@ public static class FastPowerSolver
     /// </summary>
     public static double MyPow(double x, int n)
     {
-        // Edge case: base is 0 or 1
-        if (x == 1.0) return 1.0;
-        if (x == 0.0) return 0.0;
+        // Edge cases: exponent 0 always yields 1.0 (including 0^0); base 1 always yields 1.0
+        if (n == 0 || x == 1.0) return 1.0;
+        if (x == 0.0) return n > 0 ? 0.0 : double.PositiveInfinity;
 
         // ⚠️ CRITICAL ROOKIE TRAP: In C# and Java, -int.MinValue overflows!
         // int.MinValue is -2,147,483,648. Negating it exceeds int.MaxValue (2,147,483,647).
@@ -507,10 +501,10 @@ def my_pow(x: float, n: int) -> float:
     
     Time Complexity: O(log |n|) | Auxiliary Space: O(log |n|) call stack
     """
-    if x == 1.0:
+    if n == 0 or x == 1.0:
         return 1.0
     if x == 0.0:
-        return 0.0
+        return 0.0 if n > 0 else float("inf")
 
     exp = n
     if exp < 0:
@@ -783,7 +777,7 @@ def max_sub_array_dc(nums: list[int]) -> int:
 
 ---
 
-### Problem 4: Canonical In-Place Merge Sort
+### Problem 4: Canonical Merge Sort
 
 #### C# Primary Implementation (.NET 8/9 — Single Reusable Scratch Buffer with Early Exit Optimization)
 ```csharp
@@ -896,6 +890,11 @@ def merge_sort(nums: list[int]) -> list[int]:
     sort_range(0, len(nums) - 1)
     return nums
 ```
+
+#### 📊 Explicit Complexity Deconstruction
+* **Time Complexity:** `O(N log N)` — Tree depth is `log_2(N)`, and each level performs `O(N)` merge work. Best case drops to `O(N)` on already-sorted inputs thanks to the `array[mid] <= array[mid + 1]` early-exit check.
+* **Auxiliary Space:** `O(N)` — Single reusable scratch buffer of size `N` allocated once at entry, plus `O(log N)` call stack depth.
+* **Output Space:** `O(1)` — Sorts the input span/list in-place without allocating a new output collection.
 
 ---
 

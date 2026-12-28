@@ -40,16 +40,8 @@ Imagine packing a backpack for a hike from a selection of N unique items. For ea
 Alternatively, view this as a **Prefix Expansion Tree**: Start with the empty bag `[]`. At each step, choose any item nums[i] from the remaining available pool (i >= start), add it to the bag, take a snapshot of the bag's current contents, and recurse with remaining pool starting at i + 1. Because every intermediate state is a valid subset, snapshots are taken at **every single node of the tree**, not just the leaves!
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A naive permutation-style backtracking algorithm would explore all choices from index 0 to N - 1 at every level:
-```text
-                  []
-           /       |       \
-         [1]      [2]      [3]
-        /   \    /   \    /   \
-      [1,2] [1,3] [2,1] [2,3] ...
-```
-This generates duplicate subset configurations like `[1, 2]` and `[2, 1]`, requiring an expensive `HashSet` or canonical sorting to deduplicate, blowing up complexity to O(N! * N).
-By strictly enforcing **ascending index selection** via a `start` cursor, `[2, 1]` is never generated because 1 appears before 2 in the source array.
+A naive permutation-style backtracking algorithm would explore all choices from index `0` to `N - 1` at every level (picking `1`, `2`, or `3` first, then picking any remaining element). This generates duplicate subset configurations like `[1, 2]` and `[2, 1]`, requiring an expensive `HashSet` or canonical sorting to deduplicate and blowing up complexity to `O(N! * N)`.
+By strictly enforcing **ascending index selection** via a `start` cursor, `[2, 1]` is never generated because `1` appears before `2` in the source array.
 
 #### 3.3 The Breakthrough Insight & Mathematical Invariant
 **Strict Index Ordering Invariant:**
@@ -63,19 +55,26 @@ for all k_1 < k_2, Index(subset[k_1]) < Index(subset[k_2])
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-STATE-SPACE SUBSET DECISION TREE:
-                                 []  <-- Snapshot []
-                  ┌──────────────┼──────────────┐
-                 [1]            [2]            [3]  <-- Snapshots [1], [2], [3]
-             ┌────┴────┐         │
-           [1,2]     [1,3]     [2,3]               <-- Snapshots [1,2], [1,3], [2,3]
-             │
-          [1,2,3]                                  <-- Snapshot [1,2,3]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    R["📦 [] (Snapshot)"] --> N1["📦 [1] (Snapshot)"]
+    R --> N2["📦 [2] (Snapshot)"]
+    R --> N3["📦 [3] (Snapshot)"]
+    N1 --> N12["📦 [1, 2] (Snapshot)"]
+    N1 --> N13["📦 [1, 3] (Snapshot)"]
+    N2 --> N23["📦 [2, 3] (Snapshot)"]
+    N12 --> N123["📦 [1, 2, 3] (Snapshot)"]
 
-Current Selection: [ nums[c_1], nums[c_2] ]
-Candidate Pool:    i in [ start ... N - 1 ]
+    style R fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N1 fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style N2 fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style N3 fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style N123 fill:#fff3e0,stroke:#f57c00,color:#e65100
 ```
+
+- **Current Selection:** `[nums[c_1], nums[c_2]]`
+- **Candidate Pool:** `i` in `[start ... N - 1]`
 
 - `start`: The lower bound index of candidates permitted to be added to `current`.
 - `current`: The dynamic accumulator tracking the subset path along the current branch.
@@ -144,7 +143,7 @@ Total subsets collected: 8.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -238,6 +237,62 @@ public class SolutionBitmask
 }
 ```
 
+#### Python Implementation: Backtracking & Bitmask Enumeration
+```python
+from typing import List
+
+
+class Solution:
+    def subsets(self, nums: List[int]) -> List[List[int]]:
+        """
+        Generate all 2^N unique subsets using Choose-Explore-Undo backtracking.
+        Enforces ascending index order via `start` to avoid duplicate subsets.
+        """
+        if not nums:
+            return [[]]
+
+        result: List[List[int]] = []
+        current: List[int] = []
+
+        def backtrack(start: int) -> None:
+            # Snapshot Invariant: Every node in the decision tree is a valid subset.
+            # Copy `current` so subsequent mutations do not corrupt saved results.
+            result.append(current.copy())
+
+            for i in range(start, len(nums)):
+                # 1. Choose: Include nums[i] in the active subset
+                current.append(nums[i])
+
+                # 2. Explore: Advance `start` to i + 1 to enforce strict index ordering
+                backtrack(i + 1)
+
+                # 3. Undo: Remove nums[i] before exploring the next candidate branch
+                current.pop()
+
+        backtrack(0)
+        return result
+
+
+class SolutionBitmask:
+    def subsets(self, nums: List[int]) -> List[List[int]]:
+        """
+        Iterative bitmask enumeration: integers 0 .. (2^N - 1) map 1-to-1 to subsets.
+        """
+        if not nums:
+            return [[]]
+
+        n = len(nums)
+        total_subsets = 1 << n
+        result: List[List[int]] = []
+
+        for mask in range(total_subsets):
+            # Include nums[i] whenever the i-th bit of `mask` is set
+            subset = [nums[i] for i in range(n) if (mask & (1 << i)) != 0]
+            result.append(subset)
+
+        return result
+```
+
 ---
 
 ## 94. Permutations (LeetCode #46)
@@ -297,17 +352,25 @@ Divide `nums` into two virtual zones:
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-IN-PLACE SWAP PARTITION ARCHITECTURE:
-nums array:
-[ 0 ................... first - 1 ]  |  [ first ]  |  [ first + 1 ............ N - 1 ]
-└──────────────┬──────────────────┘     └───┬───┘     └──────────────┬────────────────┘
-     Fixed & Settled Positions             Active        Unplaced Candidate Pool
-                                            Slot
+| Zone | Index Range | Role |
+| :--- | :--- | :--- |
+| **Fixed & Settled Positions** | `[0 ... first - 1]` | Elements already locked into their final permutation slots |
+| **Active Slot** | `[first]` | Current position being filled by swapping in `nums[i]` (`i >= first`) |
+| **Unplaced Candidate Pool** | `[first + 1 ... N - 1]` | Remaining available elements to explore in deeper calls |
 
-Swap nums[first] with nums[i] (where i >= first)
-Recurse: Backtrack(first + 1)
-Undo: Swap nums[first] with nums[i]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    S["🔍 Check first == N?"] -->|"Yes"| B["📸 Snapshot nums"]
+    S -->|"No"| C["🔄 Swap(first, i)"]
+    C --> E["⬇️ Backtrack(first + 1)"]
+    E --> U["↩️ Swap(first, i) Undo"]
+    U --> C
+
+    style S fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style B fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style C fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style U fill:#fce4ec,stroke:#c2185b,color:#880e4f
 ```
 
 - `first`: The active slot index currently being filled (0 <= first <= N).
@@ -375,7 +438,7 @@ Total permutations generated: 3! = 6.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -480,6 +543,75 @@ public class SolutionVisited
 }
 ```
 
+#### Python Implementation: In-Place Swapping & Visited Array
+```python
+from typing import List
+
+
+class Solution:
+    def permute(self, nums: List[int]) -> List[List[int]]:
+        """
+        Generate all N! permutations in-place by partitioning `nums` into:
+        - Settled prefix: nums[0 .. first - 1]
+        - Candidate pool: nums[first .. N - 1]
+        """
+        if not nums:
+            return []
+
+        result: List[List[int]] = []
+        n = len(nums)
+
+        def backtrack(first: int) -> None:
+            # Base Case: All N positions are settled
+            if first == n:
+                result.append(nums.copy())
+                return
+
+            for i in range(first, n):
+                # 1. Choose: Swap candidate nums[i] into the active slot `first`
+                nums[first], nums[i] = nums[i], nums[first]
+
+                # 2. Explore: Recurse to settle the remaining positions
+                backtrack(first + 1)
+
+                # 3. Undo: Restore original positions before trying the next candidate
+                nums[first], nums[i] = nums[i], nums[first]
+
+        backtrack(0)
+        return result
+
+
+class SolutionVisited:
+    def permute(self, nums: List[int]) -> List[List[int]]:
+        """
+        Boolean visited array variant: preserves lexicographical order if `nums` is sorted.
+        """
+        if not nums:
+            return []
+
+        n = len(nums)
+        result: List[List[int]] = []
+        current: List[int] = []
+        used = [False] * n
+
+        def backtrack() -> None:
+            if len(current) == n:
+                result.append(current.copy())
+                return
+
+            for i in range(n):
+                if used[i]:
+                    continue
+                used[i] = True
+                current.append(nums[i])
+                backtrack()
+                current.pop()
+                used[i] = False
+
+        backtrack()
+        return result
+```
+
 ---
 
 ## 95. Combination Sum (LeetCode #39)
@@ -537,15 +669,24 @@ Pruning via ascending sort drops execution time by orders of magnitude.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-SORTED CANDIDATE PRUNING ARCHITECTURE:
-candidates: [ 2 , 3 , 6 , 7 ],  remaining = 4
-Loop index i:
-i = 0 (val 2): 2 <= 4  ==> Valid branch. Recurse with remaining = 2, start = 0
-i = 1 (val 3): 3 <= 4  ==> Valid branch. Recurse with remaining = 1, start = 1
-i = 2 (val 6): 6 > 4   ==> VIOLATION!
-                           Break loop immediately! (Prunes 6 and 7)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    G{"🎯 remaining == 0?"} -->|"Yes"| Hit["✅ Snapshot current"]
+    G -->|"No"| Loop["🔍 Scan i from start to N-1"]
+    Loop --> Prune{"candidate &gt; remaining?"}
+    Prune -->|"Yes"| Break["❌ Break Loop (Prunes Tail)"]
+    Prune -->|"No"| Choose["➕ Add candidate, Recurse(i)"]
+
+    style G fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Hit fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style Break fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
+
+For `candidates = [2, 3, 6, 7]` and `remaining = 4`:
+- `i = 0 (val 2)`: `2 <= 4` -> Valid branch. Recurse with `remaining = 2`, `start = 0`.
+- `i = 1 (val 3)`: `3 <= 4` -> Valid branch. Recurse with `remaining = 1`, `start = 1`.
+- `i = 2 (val 6)`: `6 > 4` -> Violation! Break loop immediately (prunes `6` and `7`).
 
 - `remaining`: Active deficit remaining to reach target. Decreases with each candidate choice.
 - `start`: Lower bound index of candidate selection to avoid backward permutation duplicates.
@@ -614,7 +755,7 @@ Final result: `[[2, 2, 3], [7]]`.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -684,6 +825,50 @@ public class Solution
 }
 ```
 
+#### Python Implementation: Sorted Backtracking with Early Break
+```python
+from typing import List
+
+
+class Solution:
+    def combinationSum(self, candidates: List[int], target: int) -> List[List[int]]:
+        """
+        Unbounded combination sum with ascending sort pruning.
+        Passing `start = i` allows unlimited reuse of candidates[i] without permutations.
+        """
+        if not candidates or target <= 0:
+            return []
+
+        # Critical pruning step: sorting allows breaking as soon as candidate > remaining
+        candidates.sort()
+        result: List[List[int]] = []
+        current: List[int] = []
+
+        def backtrack(remaining: int, start: int) -> None:
+            if remaining == 0:
+                result.append(current.copy())
+                return
+
+            for i in range(start, len(candidates)):
+                candidate = candidates[i]
+
+                # Early-break pruning: all subsequent candidates are >= candidate > remaining
+                if candidate > remaining:
+                    break
+
+                # 1. Choose
+                current.append(candidate)
+
+                # 2. Explore: Pass `i` (not `i + 1`) to allow reusing the same element
+                backtrack(remaining - candidate, i)
+
+                # 3. Undo
+                current.pop()
+
+        backtrack(target, 0)
+        return result
+```
+
 ---
 
 ## 96. Letter Combinations of a Phone Number (LeetCode #17)
@@ -722,12 +907,7 @@ Product(i=0..N-1) |Keypad(digits[i])|
 Because the tree depth is strictly bounded by N <= 4, we can eliminate all dynamic heap memory churn by writing characters directly into a stack-allocated buffer (`stackalloc char[N]`).
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-Naive recursive string concatenation generates immutable string instances at every intermediate edge:
-```text
-level 0: "a"
-level 1: "a" + "d" = "ad"
-```
-For deep trees or larger alphabets, creating throwaway strings generates heavy Garbage Collection (GC) pressure. Using an in-place mutable character buffer (or `Span<char>`) completely eliminates intermediate string churn.
+Naive recursive string concatenation generates immutable string instances at every intermediate edge (e.g., level 0 creates `"a"`, level 1 creates `"a" + "d" = "ad"`). For deep trees or larger alphabets, creating throwaway strings generates heavy Garbage Collection (GC) pressure. Using an in-place mutable character buffer (or `Span<char>`) completely eliminates intermediate string churn.
 
 #### 3.3 The Breakthrough Insight & Mathematical Invariant
 **Fixed-Depth Stack-Allocated Buffer Invariant:**
@@ -740,17 +920,10 @@ For deep trees or larger alphabets, creating throwaway strings generates heavy G
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-STACK-ALLOCATED SPAN TRAVERSAL:
-digits = "23"
-Span<char> current (on thread stack):
-[ index 0: 'a' ] [ index 1: 'd' ]
-        ^               ^
-   Level 0 ('2')    Level 1 ('3')
-
-At index == digits.Length:
-Add new string(current) to result list
-```
+For `digits = "23"`, we allocate a fixed-size stack buffer `current` of length `2`:
+- **Level 0 (`'2'`):** Writes `'a'`, `'b'`, or `'c'` into `current[0]`.
+- **Level 1 (`'3'`):** Writes `'d'`, `'e'`, or `'f'` into `current[1]`.
+- **Base Case (`index == digits.Length`):** Materializes `new string(current)` once and appends it to `result`.
 
 - `index`: The active digit position being resolved (0 <= index <= digits.Length).
 - `current`: A mutable `Span<char>` of fixed size N residing strictly on the execution stack frame.
@@ -819,7 +992,7 @@ Total output: 9 combinations.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -933,6 +1106,68 @@ public class SolutionBfs
 }
 ```
 
+#### Python Implementation: Mutable Character Buffer & Iterative BFS
+```python
+from collections import deque
+from typing import List
+
+
+class Solution:
+    KEYPAD = {
+        "2": "abc", "3": "def", "4": "ghi", "5": "jkl",
+        "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz",
+    }
+
+    def letterCombinations(self, digits: str) -> List[str]:
+        """
+        Fixed-depth Cartesian product DFS using a pre-allocated mutable character list
+        to avoid intermediate string allocations during traversal.
+        """
+        if not digits:
+            return []
+
+        n = len(digits)
+        result: List[str] = []
+        current = [""] * n
+
+        def backtrack(index: int) -> None:
+            # Base Case: All digit positions filled; join buffer into final string once
+            if index == n:
+                result.append("".join(current))
+                return
+
+            for ch in self.KEYPAD[digits[index]]:
+                current[index] = ch
+                backtrack(index + 1)
+
+        backtrack(0)
+        return result
+
+
+class SolutionBfs:
+    KEYPAD = {
+        "2": "abc", "3": "def", "4": "ghi", "5": "jkl",
+        "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz",
+    }
+
+    def letterCombinations(self, digits: str) -> List[str]:
+        """
+        Iterative level-by-level BFS queue expansion.
+        """
+        if not digits:
+            return []
+
+        queue = deque([""])
+        for d in digits:
+            letters = self.KEYPAD[d]
+            for _ in range(len(queue)):
+                prefix = queue.popleft()
+                for ch in letters:
+                    queue.append(prefix + ch)
+
+        return list(queue)
+```
+
 ---
 
 ## 97. Word Search (LeetCode #79)
@@ -952,7 +1187,7 @@ public class SolutionBfs
   - `board` and `word` consist of only lowercase and uppercase English letters.
 - **Senior Edge Cases to Defend:**
   - Board character frequency deficit: If `word` requires 5 'A's and board only has 4, return `false` in O(M x N) before launching DFS.
-  - Directional pruning: If `word[0]` occurs 50 times in `board` but `word[^1]` occurs only once, searching `word` in reverse prunes the search tree by 50*!
+  - Directional pruning: If `word[0]` occurs 50 times in `board` but `word[^1]` occurs only once, searching `word` in reverse prunes the search tree by 50x!
 
 ### 2. Summary & Sample Input / Output
 - **Conceptual Essence:** 2D Grid DFS Backtracking: At each matching letter, temporarily mask the cell `board[r][c] = '#'`, explore 4 directions, and restore the original character during the undo phase.
@@ -985,18 +1220,22 @@ Furthermore, without **frequency-based pre-filtering**, a board filled with `'A'
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-2D GRID IN-PLACE MASKING:
-       (r - 1, c)
-           ▲
-(r, c-1) ◄ [ # ] ► (r, c+1)
-           ▼
-       (r + 1, c)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Check{"🔍 In bounds &<br/>board["r"][c] == word["idx"]?"} -->|"No"| Fail["❌ Return false"]
+    Check -->|"Yes"| Mask["🍞 Mask board["r"][c] = '#'"]
+    Mask --> Explore["🧭 Probe 4 Neighbors<br/>(r±1, c) & (r, c±1)"]
+    Explore --> Restore["↩️ Restore original char"]
+    Restore --> Ret["✅ Return found"]
 
-Active cell (r, c) masked with '#'
-4 orthogonal recursive exploration probes
-Restored to original char on backtrack unwind
+    style Check fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Fail fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style Mask fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Ret fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
 ```
+
+Active cell `(r, c)` is temporarily masked with `'#'` while probing `(r - 1, c)`, `(r + 1, c)`, `(r, c - 1)`, and `(r, c + 1)`, then unconditionally restored on unwind.
 
 - `r, c`: Grid row and column coordinates.
 - `charIdx`: The target character position in `word` currently being matched (0 <= charIdx <= word.Length).
@@ -1056,7 +1295,7 @@ Trace input: `board = [["A","B"],["C","D"]], word = "ABDC"`.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -1218,6 +1457,105 @@ public class SolutionReadOnly
 }
 ```
 
+#### Python Implementation: In-Place Masking & Read-Only Visited Set
+```python
+from collections import Counter
+from typing import List
+
+
+class Solution:
+    def exist(self, board: List[List[str]], word: str) -> bool:
+        """
+        2D grid DFS with in-place '#' breadcrumb masking and pre-filtering:
+        1. Rejects immediately if board lacks required character frequencies.
+        2. Reverses `word` when the trailing character is rarer than the leading one.
+        """
+        if not board or not board[0] or not word:
+            return False
+
+        rows, cols = len(board), len(board[0])
+        if len(word) > rows * cols:
+            return False
+
+        # Pre-filter 1: Character frequency deficit check in O(M * N)
+        board_counts = Counter(ch for row in board for ch in row)
+        word_counts = Counter(word)
+        for ch, needed in word_counts.items():
+            if board_counts[ch] < needed:
+                return False
+
+        # Pre-filter 2: Start from whichever end of `word` appears less often on the board
+        if board_counts[word[-1]] < board_counts[word[0]]:
+            word = word[::-1]
+
+        def dfs(r: int, c: int, idx: int) -> bool:
+            if idx == len(word):
+                return True
+            if r < 0 or r >= rows or c < 0 or c >= cols or board[r][c] != word[idx]:
+                return False
+
+            # 1. Choose: Mask cell in-place to block revisiting on the active path
+            original = board[r][c]
+            board[r][c] = "#"
+
+            # 2. Explore: Short-circuit across 4 orthogonal neighbors
+            found = (
+                dfs(r + 1, c, idx + 1)
+                or dfs(r - 1, c, idx + 1)
+                or dfs(r, c + 1, idx + 1)
+                or dfs(r, c - 1, idx + 1)
+            )
+
+            # 3. Undo: Restore original character before returning
+            board[r][c] = original
+            return found
+
+        for r in range(rows):
+            for c in range(cols):
+                if board[r][c] == word[0] and dfs(r, c, 0):
+                    return True
+
+        return False
+
+
+class SolutionReadOnly:
+    def exist(self, board: List[List[str]], word: str) -> bool:
+        """
+        Non-destructive variant using a `visited` set when `board` must not be mutated.
+        """
+        if not board or not board[0] or not word:
+            return False
+
+        rows, cols = len(board), len(board[0])
+        visited = set()
+
+        def dfs(r: int, c: int, idx: int) -> bool:
+            if idx == len(word):
+                return True
+            if (
+                r < 0 or r >= rows or c < 0 or c >= cols
+                or (r, c) in visited or board[r][c] != word[idx]
+            ):
+                return False
+
+            visited.add((r, c))
+            found = (
+                dfs(r + 1, c, idx + 1)
+                or dfs(r - 1, c, idx + 1)
+                or dfs(r, c + 1, idx + 1)
+                or dfs(r, c - 1, idx + 1)
+            )
+            visited.remove((r, c))
+            return found
+
+        for r in range(rows):
+            for c in range(cols):
+                if board[r][c] == word[0] and dfs(r, c, 0):
+                    return True
+
+        return False
+```
+
 ---
 
 ## 98. N-Queens (LeetCode #51)
@@ -1272,23 +1610,44 @@ We can represent columns, anti-diagonals, and main diagonals as integer bitmasks
 - `cols`: Bit c indicates column c is threatened.
 - `diag1`: Bit (r + c) indicates anti-diagonal is threatened. Shifted left by 1 when advancing row (r -> r + 1).
 - `diag2`: Bit (r - c) indicates main diagonal is threatened. Shifted right by 1 when advancing row (r -> r + 1).
-- Available columns in row r are computed in a single bitwise CPU operation:
-  available = ((1 << n) - 1) \ \& \ ~(cols | diag1 | diag2)
+- Available columns in row `r` are computed in a single bitwise CPU operation:
+  `available = ((1 << n) - 1) & ~(cols | diag1 | diag2)`
 - Extract candidate column via lowest set bit: `bit = available & -available`.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-DIAGONAL GEOMETRY & BITWISE CONSTRAINT PROPAGATION:
-Anti-Diagonal (/) : r + c = const    Main Diagonal (\) : r - c = const
-   0   1   2   3                         0   1   2   3
-0 [0] [1] [2] [3]                     0 [3] [2] [1] [0]
-1 [1] [2] [3] [4]                     1 [4] [3] [2] [1]
-2 [2] [3] [4] [5]                     2 [5] [4] [3] [2]
-3 [3] [4] [5] [6]                     3 [6] [5] [4] [3]
+**Anti-Diagonal (`/`) Index (`r + c`):**
 
-Bitwise Union: threatened = (cols | diag1 | diag2)
-Available:     available  = ((1 << n) - 1) & ~threatened
+| Row \ Col | `c = 0` | `c = 1` | `c = 2` | `c = 3` |
+| :---: | :---: | :---: | :---: | :---: |
+| **`r = 0`** | `0` | `1` | `2` | `3` |
+| **`r = 1`** | `1` | `2` | `3` | `4` |
+| **`r = 2`** | `2` | `3` | `4` | `5` |
+| **`r = 3`** | `3` | `4` | `5` | `6` |
+
+**Main Diagonal (`\`) Index (`r - c + n - 1`):**
+
+| Row \ Col | `c = 0` | `c = 1` | `c = 2` | `c = 3` |
+| :---: | :---: | :---: | :---: | :---: |
+| **`r = 0`** | `3` | `2` | `1` | `0` |
+| **`r = 1`** | `4` | `3` | `2` | `1` |
+| **`r = 2`** | `5` | `4` | `3` | `2` |
+| **`r = 3`** | `6` | `5` | `4` | `3` |
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    R{"👑 row == n?"} -->|"Yes"| F["✅ Format & Save Board"]
+    R -->|"No"| C{"🛡️ Col or Diag Conflict?"}
+    C -->|"Yes"| Skip["⏭️ Skip Column"]
+    C -->|"No"| Place["📌 Place Queen & Mark Beams"]
+    Place --> Next["⬇️ Backtrack(row + 1)"]
+    Next --> Undo["↩️ Unmark Beams"]
+
+    style R fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style F fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style Skip fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style Place fill:#fff3e0,stroke:#f57c00,color:#e65100
 ```
 
 - `row`: Active row cursor advancing from 0 to n - 1.
@@ -1329,7 +1688,7 @@ Formatted Solution 1: `[".Q..", "...Q", "Q...", "..Q."]`.
 
 #### 4.1 Anchor Points & Approach Selection Criteria
 - **Approach 1 (Boolean Constraint Arrays):** Recommended for senior interviews. Extremely readable, trivial to explain, avoids bit manipulation edge cases, and executes with optimal O(1) check time.
-- **Approach 2 (Bitwise Integer Masks):** World-class performance optimization. Replaces arrays with 3 integers (`cols`, `diag1`, `diag2`), utilizing CPU bitwise shifts and trailing zero counts to run 5* faster.
+- **Approach 2 (Bitwise Integer Masks):** World-class performance optimization. Replaces arrays with 3 integers (`cols`, `diag1`, `diag2`), utilizing CPU bitwise shifts and trailing zero counts to run 5x faster.
 
 #### 4.2 Step-by-Step Natural Progression Flow
 - **Step 1: Setup & Allocations:** Allocate boolean arrays `cols[n]`, `diag1[2n]`, `diag2[2n]`, and integer array `queens[n]`.
@@ -1357,7 +1716,7 @@ Formatted Solution 1: `[".Q..", "...Q", "Q...", "..Q."]`.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -1504,4 +1863,91 @@ public class SolutionBitwise
         }
     }
 }
+```
+
+#### Python Implementation: Boolean/Set Constraint Tracking & Bitwise Masks
+```python
+from typing import List
+
+
+class Solution:
+    def solveNQueens(self, n: int) -> List[List[str]]:
+        """
+        Row-by-row N-Queens constraint satisfaction using O(1) lookup arrays
+        for columns, anti-diagonals (r + c), and main diagonals (r - c + n - 1).
+        """
+        if n <= 0:
+            return []
+
+        result: List[List[str]] = []
+        cols = [False] * n
+        diag1 = [False] * (2 * n)
+        diag2 = [False] * (2 * n)
+        queens = [-1] * n
+
+        def format_board() -> List[str]:
+            return ["." * c + "Q" + "." * (n - c - 1) for c in queens]
+
+        def backtrack(row: int) -> None:
+            if row == n:
+                result.append(format_board())
+                return
+
+            for col in range(n):
+                d1 = row + col
+                d2 = row - col + n - 1
+
+                # O(1) conflict gate across column and both diagonal axes
+                if cols[col] or diag1[d1] or diag2[d2]:
+                    continue
+
+                # 1. Choose: Place queen and activate attack beams
+                queens[row] = col
+                cols[col] = diag1[d1] = diag2[d2] = True
+
+                # 2. Explore: Advance to the next row
+                backtrack(row + 1)
+
+                # 3. Undo: Deactivate attack beams before testing the next column
+                cols[col] = diag1[d1] = diag2[d2] = False
+
+        backtrack(0)
+        return result
+
+
+class SolutionBitwise:
+    def solveNQueens(self, n: int) -> List[List[str]]:
+        """
+        Bitwise N-Queens optimization: tracks threatened columns and diagonals
+        with three integers, shifting diagonals by 1 bit per row.
+        """
+        if n <= 0:
+            return []
+
+        result: List[List[str]] = []
+        queens = [-1] * n
+        full_mask = (1 << n) - 1
+
+        def backtrack(row: int, cols: int, diag1: int, diag2: int) -> None:
+            if row == n:
+                result.append(["." * c + "Q" + "." * (n - c - 1) for c in queens])
+                return
+
+            # 1-bits mark safe, unthreatened columns in the current row
+            available = full_mask & ~(cols | diag1 | diag2)
+
+            while available:
+                # Isolate lowest set bit and convert bit position to column index
+                bit = available & -available
+                col = bit.bit_length() - 1
+                queens[row] = col
+
+                # Shift anti-diagonal left and main diagonal right for row + 1
+                backtrack(row + 1, cols | bit, (diag1 | bit) << 1, (diag2 | bit) >> 1)
+
+                # Clear the lowest set bit
+                available &= available - 1
+
+        backtrack(0, 0, 0, 0)
+        return result
 ```

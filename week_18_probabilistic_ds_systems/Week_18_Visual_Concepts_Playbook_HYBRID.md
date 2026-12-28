@@ -126,18 +126,18 @@ flowchart TD
     R["Root (sz=10)"]:::heavy
     A["Node A (sz=7)<br/>(Heavy<br/>Child)"]:::heavy
     B["Node B (sz=2)<br/>(Light<br/>Child)"]:::light
-    R -->|Heavy| A
-    R -.->|Light| B
+    R -->|"Heavy"| A
+    R -.->|"Light"| B
 
     C["Node C (sz=5)<br/>(Heavy<br/>Child)"]:::heavy
     D["Node D (sz=1)<br/>(Light<br/>Child)"]:::light
-    A -->|Heavy| C
-    A -.->|Light| D
+    A -->|"Heavy"| C
+    A -.->|"Light"| D
 
     E["Node E (sz=3)<br/>(Heavy<br/>Child)"]:::heavy
     F["Node F (sz=1)<br/>(Light<br/>Child)"]:::light
-    C -->|Heavy| E
-    C -.->|Light| F
+    C -->|"Heavy"| E
+    C -.->|"Light"| F
 ```
 
 ---

@@ -125,12 +125,12 @@ How you handle a hint determines your senior rating:
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Fail["Interview Stumble or Failed Mock"] --> Q1{"Did you recognize the<br/>algorithmic pattern<br/>within 5 minutes?"}
-    Q1 -->|No| Cause1["ROOT CAUSE 1: PATTERN BLINDNESS<br/>Fix: Review Pattern Triggers & Invariant Sheets<br/>Add to Red Spaced Repetition queue"]
-    Q1 -->|Yes| Q2{"Did you write working code<br/>within 25 minutes?"}
-    Q2 -->|No| Cause2["ROOT CAUSE 2: CODING FRICTION<br/>Fix: Speed-drill template implementation<br/>Master pointer syntax & flat arrays"]
-    Q2 -->|Yes| Q3{"Did you finish all edge cases<br/>and speak the talk track?"}
-    Q3 -->|No| Cause3["ROOT CAUSE 3: TIME MANAGEMENT<br/>Fix: Cap brute-force discussion to 3 minutes<br/>Use strict 45-min pacing stopwatch"]
-    Q3 -->|Yes: Soft Rejection| Cause4["ROOT CAUSE 4: COMMUNICATION PANIC<br/>Fix: Practice speaking aloud while typing<br/>State invariants before touching code"]
+    Q1 -->|"No"| Cause1["ROOT CAUSE 1: PATTERN BLINDNESS<br/>Fix: Review Pattern Triggers & Invariant Sheets<br/>Add to Red Spaced Repetition queue"]
+    Q1 -->|"Yes"| Q2{"Did you write working code<br/>within 25 minutes?"}
+    Q2 -->|"No"| Cause2["ROOT CAUSE 2: CODING FRICTION<br/>Fix: Speed-drill template implementation<br/>Master pointer syntax & flat arrays"]
+    Q2 -->|"Yes"| Q3{"Did you finish all edge cases<br/>and speak the talk track?"}
+    Q3 -->|"No"| Cause3["ROOT CAUSE 3: TIME MANAGEMENT<br/>Fix: Cap brute-force discussion to 3 minutes<br/>Use strict 45-min pacing stopwatch"]
+    Q3 -->|"Yes: Soft Rejection"| Cause4["ROOT CAUSE 4: COMMUNICATION PANIC<br/>Fix: Practice speaking aloud while typing<br/>State invariants before touching code"]
 
     style Fail fill:#ffebee,stroke:#c62828,color:#b71c1c
     style Q1 fill:#fff3e0,stroke:#ef6c00,color:#e65100

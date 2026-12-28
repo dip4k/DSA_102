@@ -229,10 +229,10 @@ When should data live on the stack versus the heap? Follow this architecture dec
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Q1{"Does the object lifetime need to<br/>outlive the current function scope?"}
-    Q1 -- "Yes" --> H1["📦 Allocate on HEAP<br/><i>(Class instance, returned object, GC managed)</i>"]
+    Q1 -- "Yes" --> H1["📦 Allocate on HEAP<br/>&lt;i&gt;(Class instance, returned object, GC managed)&lt;/i&gt;"]
     Q1 -- "No" --> Q2{"Is payload size known at compile-time<br/>and relatively small (&lt; 1 MB)?"}
-    Q2 -- "Yes" --> S1["⚡ Allocate on STACK<br/><i>(readonly struct, Span&lt;T&gt;, local primitive)</i>"]
-    Q2 -- "No" --> H2["📦 Allocate on HEAP<br/><i>(Large buffer, dynamic array to prevent StackOverflow)</i>"]
+    Q2 -- "Yes" --> S1["⚡ Allocate on STACK<br/>&lt;i&gt;(readonly struct, Span&lt;T&gt;, local primitive)&lt;/i&gt;"]
+    Q2 -- "No" --> H2["📦 Allocate on HEAP<br/>&lt;i&gt;(Large buffer, dynamic array to prevent StackOverflow)&lt;/i&gt;"]
 
     style Q1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
     style Q2 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1

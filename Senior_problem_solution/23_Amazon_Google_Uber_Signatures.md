@@ -1,6 +1,6 @@
 # Phase 23: Amazon, Google & Uber Signature Questions
 
-> **Focus:** Multi-Source BFS wavefronts, binary search on continuous answer spaces, nested stack state-machines, dual-graph route hyper-edges, LCA path compression, monotonic contribution calculus, lexicographical prefix search, combinatorial tuple aggregation, and pointer interweaving.  
+> **Focus:** Simultaneous multi-start BFS waves, binary search on a range of answers, dual-stack nested string parsing, route-level transit BFS, tree path prefix matching, monotonic stack subarray contributions, sorted two-pointer autocomplete, chronological user journey counting, and in-place pointer weaving.  
 > **Source Curriculum:** Senior Algorithmic Mastery Curriculum — Phase 23 (Problems #133–#141)
 
 ---
@@ -66,43 +66,34 @@ A naive approach might run an independent single-source BFS from each rotten ora
 Time = O(R * (M x N))
 where R is the count of rotten oranges. When R = O(M x N), this degrades to O((M x N)^2). Moreover, tracking per-cell minimum distances across multiple passes introduces unnecessary auxiliary storage and complex book-keeping.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-By enqueuing **all initial rotten oranges simultaneously** into the BFS queue prior to advancing the clock, we establish the **Equidistant Wavefront Invariant**:
-for all u in Queue at level k: dist(Sources, u) = k
-Because BFS explores nodes in non-decreasing order of distance from the source set, the first time any fresh orange is visited by the wavefront is guaranteed to be its globally earliest infection timestamp. Each cell is touched at most once, reducing the runtime from O((M x N)^2) to strictly O(M x N).
+#### 3.3 The Breakthrough Insight & Why It Works
+If we drop **all initially rotten oranges into the queue together** before we start the clock, every orange in the queue at round `k` is guaranteed to be exactly `k` steps away from the nearest starting rotten orange. Because BFS explores layer by layer, the very first time a fresh orange is reached by any wave, that moment is guaranteed to be its earliest possible infection time. Each cell is visited at most once, bringing the runtime down from `O((M * N)^2)` to a clean `O(M * N)`.
+
+#### 3.3.1 How to Recognize This Pattern in Unseen Problems
+Look for problems on a grid or graph where **multiple starting points** spread something simultaneously at a constant rate (one step per minute or unit of time), and you are asked for the **minimum time until everything is reached** or the **shortest distance from any source**. Whenever you hear "simultaneously," "every minute adjacent cells," or "nearest exit/gate/source," think **Multi-Source BFS**: seed the queue with every starting point at distance `0` and let the waves race outward together.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Multi-Source BFS Level Architecture:
-Queue at Minute t: [ Rotten Node A, Rotten Node B, Rotten Node C ] (Count = K)
-                      │               │               │
-                      ▼               ▼               ▼
-           Infect 4-Neighbors   Infect 4-Neighbors   Infect 4-Neighbors
-                      │               │               │
-                      └───────┬───────┴───────┬───────┘
-                              ▼               ▼
-Queue at Minute t+1: [ Newly Infected Fresh Oranges ] (Count = K')
-In-Place Mutation  : grid[r][c] = 2 immediately upon enqueue
-Invariant          : freshCount decremented immediately upon enqueue
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Q0["🕒 Minute t Queue: Rotten A, Rotten B, Rotten C"] --> N["🔍 Inspect 4-Directional Neighbors"]
+    N --> C{"Fresh Orange (grid["nr"][nc] == 1)?"}
+    C -->|"Yes"| M["✅ Mutate grid["nr"][nc] = 2 & freshCount--"]
+    M --> Q1["🕒 Minute t+1 Queue: Newly Infected Oranges"]
+    C -->|"No"| S["⏭️ Skip Empty (0) or Already Rotten (2)"]
+
+    style Q0 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style C fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style M fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Q1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Initialization Gate:** Scan grid once. For every cell:
-   - If grid[r][c] == 2: `queue.Enqueue((r, c))`
-   - If grid[r][c] == 1: `freshCount++`
-2. **Pre-Flight Short Circuit:** If `freshCount == 0`, return `0` immediately.
-3. **Wavefront Loop:** While `queue.Count > 0 && freshCount > 0`:
-   - Let `levelSize = queue.Count`.
-   - Iterate `levelSize` times:
-     - Dequeue `(r, c)`.
-     - For each neighbor `(nr, nc)` in `[(-1,0), (1,0), (0,-1), (0,1)]`:
-       - If `0 <= nr < m && 0 <= nc < n && grid[nr][nc] == 1`:
-         - `grid[nr][nc] = 2` (Mark rotten to prevent duplicate enqueuing)
-         - `freshCount--`
-         - `queue.Enqueue((nr, nc))`
-   - `minutesElapsed++`
-4. **Terminal Evaluation:** Return `freshCount == 0 ? minutesElapsed : -1`.
+1. **Scan and Seed:** We walk through the entire grid once. Whenever we see a `2` (rotten orange), we enqueue its coordinates `(r, c)` so it joins the starting wave. Whenever we see a `1` (fresh orange), we increment `freshCount`.
+2. **Immediate Short-Circuit:** If `freshCount` is already `0` after the scan, there is nothing left to rot, so we return `0` right away.
+3. **Layer-by-Layer Wave Expansion:** While the queue is non-empty and `freshCount > 0`, we snapshot `levelSize = queue.Count` so we only process the current minute's oranges. For each orange in this layer, we check its 4 cardinal neighbors (`(-1,0), (1,0), (0,-1), (0,1)`). If a neighbor is inside the grid and holds a `1`, we immediately flip it to `2` (so no other orange enqueues it again), decrement `freshCount`, and enqueue it for the next minute. After finishing the layer, we increment `minutesElapsed`.
+4. **Final Check:** Once the loop ends, if `freshCount == 0`, every orange rotted and we return `minutesElapsed`; otherwise, at least one fresh orange was isolated, so we return `-1`.
 
 #### 3.6 Concrete Step-by-Step State Trace
 Input: `grid = [[2,1,1],[1,1,0],[0,1,1]]`, m=3, n=3.
@@ -118,6 +109,10 @@ Input: `grid = [[2,1,1],[1,1,0],[0,1,1]]`, m=3, n=3.
 
 Final result: `freshCount == 0` => return `4`.
 
+**Edge-Case Dry Runs:**
+- **Isolated Fresh Orange (`grid = [[2,1,1],[0,1,1],[1,0,1]]`):** The queue starts with `(0,0)` and `freshCount = 6`. After 4 minutes, all connected fresh oranges at `(0,1)`, `(0,2)`, `(1,1)`, `(1,2)`, and `(2,2)` are rotted, leaving `freshCount = 1` (cell `(2,0)` is walled off by `0`s). The queue empties, `freshCount > 0`, and we return `-1`.
+- **No Fresh Oranges (`grid = [[0,2]]`):** Initial scan finds `freshCount = 0`. The pre-flight check triggers immediately and returns `0` without entering the BFS loop.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
@@ -127,10 +122,13 @@ Final result: `freshCount == 0` => return `4`.
 - **Why BFS over DFS:** DFS explores deep single branches, which fails to capture the simultaneous, uniform physical time expansion of the rot. Finding minimum time via DFS requires calculating all-pairs shortest paths or tracking minimal global timestamps per cell, causing redundant work.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. Scan the grid to seed the queue with all initial sources and count total fresh oranges.
-2. If fresh count is 0, exit immediately with 0.
-3. Process the queue level-by-level (each level = 1 minute). Only increment minutes if at least one fresh orange was infected.
-4. Return time if all fresh oranges rotted; otherwise return -1.
+1. We first scan the grid once to drop every initially rotten orange into the BFS queue and count how many fresh oranges exist.
+2. If there are zero fresh oranges to begin with, we return `0` immediately so we do not waste any time.
+3. We then process the queue one level at a time, where each level represents one minute, and we stop as soon as `freshCount` hits `0` so we never count an extra empty minute.
+4. Finally, we return `minutesElapsed` if `freshCount` reached `0`, or `-1` if any fresh orange remained unreachable.
+
+#### 4.2.1 What to Say Out Loud (45-Minute Interview Talk Track)
+> "Since rot spreads simultaneously from every rotten orange at the same speed—one step per minute—this is a shortest-path problem on an unweighted grid with multiple starting points. Running a separate BFS from each rotten orange would repeat work across the grid, so instead I'll seed a single BFS queue with *all* rotten oranges at minute 0. That way, each level of the queue corresponds to one elapsed minute, and the first time any fresh orange is reached is guaranteed to be its earliest infection time. I'll also track `freshCount` so I can return `0` immediately if there are no fresh oranges, stop the loop the instant the last fresh orange rots, and mark cells as `2` the moment I enqueue them so we never enqueue the same cell twice."
 
 #### 4.3 Alternative Approaches Analysis
 - **Independent Single-Source BFS:** Run BFS from each rotten orange, taking cell-wise minimum over all sources. Runtime O(R * M * N), Space O(M * N). Strictly inferior to multi-source BFS.
@@ -146,7 +144,9 @@ Final result: `freshCount == 0` => return `4`.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -251,6 +251,57 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from collections import deque
+
+
+class Solution:
+    def orangesRotting(self, grid: list[list[int]]) -> int:
+        """
+        Computes the minimum minutes until no fresh oranges remain using Multi-Source BFS.
+        Time: O(M * N) | Space: O(M * N)
+        """
+        if not grid or not grid[0]:
+            return 0
+
+        rows, cols = len(grid), len(grid[0])
+        fresh_count = 0
+        queue: deque[tuple[int, int]] = deque()
+
+        # Phase 1: Seed queue with all initially rotten oranges and count fresh ones
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 2:
+                    queue.append((r, c))
+                elif grid[r][c] == 1:
+                    fresh_count += 1
+
+        # Short-circuit if there are no fresh oranges to begin with
+        if fresh_count == 0:
+            return 0
+
+        minutes_elapsed = 0
+        directions = ((-1, 0), (1, 0), (0, -1), (0, 1))
+
+        # Phase 2: Level-order wavefront propagation; stop early once fresh_count hits 0
+        while queue and fresh_count > 0:
+            for _ in range(len(queue)):
+                curr_r, curr_c = queue.popleft()
+                for dr, dc in directions:
+                    next_r, next_c = curr_r + dr, curr_c + dc
+                    if 0 <= next_r < rows and 0 <= next_c < cols and grid[next_r][next_c] == 1:
+                        # Mark rotten immediately upon enqueue to prevent duplicate visits
+                        grid[next_r][next_c] = 2
+                        fresh_count -= 1
+                        queue.append((next_r, next_c))
+
+            minutes_elapsed += 1
+
+        return minutes_elapsed if fresh_count == 0 else -1
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -317,44 +368,29 @@ DP[i][j] = min_p < i max(DP[p][j-1], Sum(m=p+1..i) nums[m])
 - Transition Cost: O(N) to evaluate all possible split points p.
 - Total Time: O(k * N^2). For N = 1000, k = 50, k * N^2 = 5 x 10^7 operations. While it passes, it uses O(k * N) memory and is far slower than binary search.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Monotonicity of Predicate P(S):**
-  Let P(S) be the boolean predicate: *"Can `nums` be split into <= k contiguous subarrays, each with sum <= S?"*
-  If P(S) is True, then for all S' > S, P(S') is True.
-  If P(S) is False, then for all S' < S, P(S') is False.
-- **Exact Search Range:**
-  low = max_i(nums[i]) (no subarray can have sum less than its largest element)
-  high = Sum(i) nums[i] (all elements in 1 subarray)
-- The answer space is partitioned into [False, False, ..., False, True, True, ..., True]. We seek the **first True index**.
+#### 3.3 The Breakthrough Insight & Why It Works
+Instead of trying every way to cut the array, flip the question around: **"If I pick a maximum allowed subarray sum `S`, can I split `nums` into `k` or fewer pieces without any piece exceeding `S`?"**
+Notice how predictable this yes/no check is: if a limit `S` works, then any larger limit will also work because giving each container more room only makes packing easier. Conversely, if `S` is too small and forces more than `k` subarrays, any smaller limit will fail too. That gives us a clean `[False, False, ..., False, True, True, ..., True]` pattern where binary search can lock onto the very first `True`.
+
+Our search bounds are exact:
+- **Lowest possible limit (`low`):** The largest single number in `nums`, because no subarray can have a sum smaller than its own biggest element.
+- **Highest possible limit (`high`):** The sum of the entire array, which corresponds to putting everything into a single subarray (`k = 1`).
+
+#### 3.3.1 How to Recognize This Pattern in Unseen Problems
+Whenever a problem asks you to **"minimize the maximum"** or **"maximize the minimum"** over contiguous partitions, capacities, or speeds, think **Binary Search on the Answer**. If you can't easily construct the optimal split directly, ask yourself: *"If someone gave me a candidate answer `X`, could I greedily verify whether `X` is feasible in `O(N)` time?"* If the answer is yes and feasibility flips monotonically from impossible to possible (or vice versa), binary search will find the exact boundary.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Answer Space Monotonicity:
-Target Value (Minimal S where P(S) == True)
-                         ▼
-S : [ low ... mid_1 ... mid_target ... mid_2 ... high ]
-P : [  F        F            T            T        T  ]
-      └─────────┬─────────┘  └────────────┬───────────┘
-         Too Small:                  Feasible:
-      Requires > k cuts           Requires <= k cuts
-      low = mid + 1               high = mid
-```
+| Search Region | Candidate Sums `S` | Predicate `P(S)` | Interpretation & Pointer Update |
+| :--- | :--- | :---: | :--- |
+| **Too Small** | `[low ... mid_1]` | `False` | Requires `> k` subarrays; discard left half (`low = mid + 1`) |
+| **Optimal Boundary** | `mid_target` | `True` (first) | Minimal feasible capacity |
+| **Feasible** | `[mid_target ... high]` | `True` | Requires `<= k` subarrays; preserve candidate (`high = mid`) |
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Feasibility Predicate `CanSplit(nums, k, maxLimit)`:**
-   - Initialize `subarraysNeeded = 1`, `runningSum = 0`.
-   - For each `num` in `nums`:
-     - If `runningSum + num <= maxLimit`: `runningSum += num`.
-     - Else: `subarraysNeeded++`, `runningSum = num`.
-   - Return `subarraysNeeded <= k`.
-2. **Binary Search Loop (`low < high`):**
-   - `mid = low + (high - low) / 2`.
-   - If `CanSplit(nums, k, mid)` is True:
-     - Feasible! Target could be `mid` or smaller => high = mid.
-   - Else:
-     - Infeasible! Target must be strictly larger than `mid` => low = mid + 1.
-3. **Termination:** When low == high, return low.
+1. **Greedy Feasibility Check (`CanSplit(nums, k, maxLimit)`):** We start with `subarraysNeeded = 1` and `runningSum = 0`, then walk through `nums` from left to right. If adding the current `num` keeps `runningSum + num <= maxLimit`, we add it to the current subarray. Otherwise, the current subarray is full, so we seal it, increment `subarraysNeeded`, and start a new subarray with `runningSum = num`. At the end, we return `true` if `subarraysNeeded <= k`.
+2. **Binary Search Loop (`low < high`):** In each step, we test the midpoint `mid = low + (high - low) / 2`. If `CanSplit(nums, k, mid)` returns `true`, then `mid` is a valid answer—and an even smaller limit might still work—so we keep `mid` in our range by setting `high = mid`. If it returns `false`, `mid` is too tight, so we discard it and everything below it by setting `low = mid + 1`.
+3. **Termination:** When `low` and `high` converge (`low == high`), `low` is guaranteed to be the smallest feasible maximum subarray sum.
 
 #### 3.6 Concrete Step-by-Step State Trace
 Input: `nums = [7, 2, 5, 10, 8]`, k = 2.
@@ -369,6 +405,10 @@ Input: `nums = [7, 2, 5, 10, 8]`, k = 2.
 | **4** | 16 | 18 | 17 | `[7,2,5] (14)`, `[10] (10)`, `[8] (8)` | 3 | **False** | low = 18 |
 | **End** | 18 | 18 | - | Terminated (low == high) | - | - | Return `18` |
 
+**Edge-Case Dry Runs:**
+- **All Zeros (`nums = [0, 0, 0], k = 2`):** Here `low = max(nums) = 0` and `high = sum(nums) = 0`. Since `low == high`, the loop does not even execute and we immediately return `0`.
+- **Every Element in Its Own Subarray (`nums = [1, 4, 4], k = 3`):** Here `low = 4` and `high = 9`. At `mid = 6`, greedy splitting gives `[1,4]` and `[4]` (`2 <= 3`, feasible, `high = 6`). At `mid = 5`, `[1,4]` and `[4]` (`2 <= 3`, `high = 5`). At `mid = 4`, `[1]`, `[4]`, `[4]` (`3 <= 3`, `high = 4`). Loop ends with `low = 4`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
@@ -378,11 +418,14 @@ Input: `nums = [7, 2, 5, 10, 8]`, k = 2.
 - **Dynamic Programming (Suboptimal):** Useful only if required to output all split indices or when arbitrary non-contiguous partitions are permitted.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. Compute low = max(nums) and high = Sum nums.
-2. While low < high, calculate midpoint.
-3. Test feasibility in linear time O(N) using greedy accumulation.
-4. Adjust binary search boundaries according to predicate outcome.
-5. Return low.
+1. First, we establish our exact search boundaries: `low` is the largest single element in `nums`, and `high` is the total sum of all elements.
+2. While `low < high`, we pick the midpoint `mid` as our candidate maximum subarray sum.
+3. We run a linear `O(N)` greedy pass to see if we can pack `nums` into `k` or fewer subarrays without any subarray exceeding `mid`.
+4. If `mid` works, we pull `high` down to `mid` to see if an even smaller limit is possible; if it fails, we push `low` up to `mid + 1`.
+5. Once `low == high`, we return `low` as the minimized largest sum.
+
+#### 4.2.1 What to Say Out Loud (45-Minute Interview Talk Track)
+> "A Dynamic Programming solution here would take `O(k * N^2)` time, but notice the structure of what we're optimizing: we want to minimize the largest subarray sum. Whenever I see 'minimize the maximum' over contiguous partitions, I check if I can binary search on the answer instead. If I guess a maximum capacity `S`, I can greedily pack elements left-to-right in `O(N)` time to check whether `k` subarrays are enough. Because a larger capacity only ever makes packing easier, the feasibility check is monotonic—`False` for small limits and `True` for large ones. So I'll binary search between `max(nums)` and `sum(nums)` using 64-bit integers to avoid overflow, keeping `high = mid` when feasible so I land on the exact smallest valid limit."
 
 #### 4.3 Alternative Approaches Analysis
 - **Top-Down Memoized DP:** DP(index, splitsLeft). Memoization table of size 1000 x 50. Evaluates splits recursively. Memory overhead O(N * k) and high recursion call stack overhead.
@@ -398,7 +441,9 @@ Input: `nums = [7, 2, 5, 10, 8]`, k = 2.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -507,6 +552,48 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+class Solution:
+    def splitArray(self, nums: list[int], k: int) -> int:
+        """
+        Minimizes the largest subarray sum when splitting nums into k contiguous subarrays.
+        Time: O(N * log(Sum - Max)) | Space: O(1)
+        """
+        if not nums:
+            raise ValueError("Array cannot be empty.")
+        if k <= 0 or k > len(nums):
+            raise ValueError("k must be between 1 and len(nums).")
+
+        def can_split(max_subarray_sum: int) -> bool:
+            required_subarrays = 1
+            current_sum = 0
+            for num in nums:
+                if current_sum + num <= max_subarray_sum:
+                    current_sum += num
+                else:
+                    # Seal current subarray and start a new one with num
+                    required_subarrays += 1
+                    current_sum = num
+                    if required_subarrays > k:
+                        return False
+            return True
+
+        # Search space is bounded by [max(nums), sum(nums)]
+        low, high = max(nums), sum(nums)
+        while low < high:
+            mid = low + (high - low) // 2
+            if can_split(mid):
+                # mid is feasible; try to find a smaller valid limit
+                high = mid
+            else:
+                # mid is too small; must increase lower bound
+                low = mid + 1
+
+        return low
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -571,37 +658,45 @@ Attempting to evaluate inner brackets using repeated regex replacements or subst
 Scan string -> Locate innermost brackets -> Replace -> Repeat
 Each replacement re-allocates strings and scans the entire string from scratch, resulting in O(D * L^2) time where D is nesting depth and L is string length. In contrast, a stack processes the token stream in a single linear pass O(N + OutputLength).
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Grammar Definition:**
-  String -> (Char | Count '[' String ']' )^*
-- **Dual Stack Invariant:**
-  At any cursor index i, `countStack` holds the repetition factors for all enclosing parent scopes, and `stringStack` holds the partial strings accumulated in those scopes prior to opening their corresponding `[` bracket.
+#### 3.3 The Breakthrough Insight & Why It Works
+Every encoded string is built from plain letters and nested `count[inner_string]` blocks. Because brackets can nest inside other brackets, we need a way to pause what we are currently building, solve the inner block, and then stitch it back onto the outer string.
+
+Using two parallel stacks gives us that exact pause-and-resume mechanism: at any character index `i`, `countStack` remembers the repeat counts for every open outer bracket we are still inside, while `stringStack` remembers the partial text we had already built in each of those outer scopes before the `[` opened.
+
+#### 3.3.1 How to Recognize This Pattern in Unseen Problems
+Look for problems with **nested brackets, parentheses, or expressions** where an outer context must be suspended while an inner sub-expression is evaluated and then merged back—such as `k[encoded_string]`, nested calculators, or HTML/XML tag validation. Whenever you see opening and closing delimiters that can nest arbitrarily deep, think **Stack-Based Context Switching** (either an explicit iterative stack or call-stack recursion).
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Parsing State Machine:
-Current State: (currK : int, currString : StringBuilder)
-
-Token 'digit': currK = currK * 10 + (c - '0')
-Token '['    : countStack.Push(currK); stringStack.Push(currString);
-               currK = 0; currString = new StringBuilder();
-Token 'char' : currString.Append(c)
-Token ']'    : k = countStack.Pop(); prev = stringStack.Pop();
-               prev.Append(currString repeated k times);
-               currString = prev;
-```
+| Token Type | State Mutation | Stack Action |
+| :--- | :--- | :--- |
+| **`digit`** | `currK = currK * 10 + (c - '0')` | None |
+| **`'['`** | Reset `currK = 0`, `currString = ""` | Push `currK` to `countStack`; push `currString` to `stringStack` |
+| **`'char'`** | `currString.Append(c)` | None |
+| **`']'`** | `currString = prev + (currString * k)` | Pop `k` from `countStack`; pop `prev` from `stringStack` |
 
 #### 3.5 State Transition Triggers & Decision Gates
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    CharInput{"Character c"} -->|isDigit| G1["currK = currK * 10 + (c - '0')"]
-    CharInput -->|"is '['"| G2["Push currK to<br/>countStack<br/>Push currStr to<br/>strStack<br/>currK = 0; currStr<br/&ge;<br/>empty"]
-    CharInput -->|isLetter| G3["currStr.Append(c)"]
-    CharInput -->|"is ']'"| G4["k =<br/>countStack.Pop()<br/>prevStr =<br/>strStack.Pop()<br/>prevStr.Append(currStr<br/>*<br/>k)<br/>currStr = prevStr"]
+    CharInput{"🔍 Character c"} -->|"isDigit"| G1["🔢 currK = currK * 10 + (c - '0')"]
+    CharInput -->|"is '['"| G2["📥 Push currK & currStr<br/>Reset currK = 0, currStr = empty"]
+    CharInput -->|"isLetter"| G3["✏️ currStr.Append(c)"]
+    CharInput -->|"is ']'"| G4["📤 Pop k & prevStr<br/>currStr = prevStr + (currStr * k)"]
+
+    style CharInput fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style G1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style G2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style G3 fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    style G4 fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
+
+We scan the input string one character `c` at a time and route it through four simple rules:
+1. **Digit (`'0'`–`'9'`):** We shift our current multiplier `currK` by base 10 and add the new digit (`currK = currK * 10 + (c - '0')`) so multi-digit numbers like `100` are parsed cleanly.
+2. **Opening Bracket (`'['`):** We are entering a deeper nested scope, so we push `currK` onto `countStack` and `currString` onto `stringStack` to save our place, then reset both to `0` and an empty buffer for the inner block.
+3. **Letter (`'a'`–`'z'`):** We simply append the character to `currString`.
+4. **Closing Bracket (`']'`):** The inner block is complete, so we pop `k` from `countStack` and `prevStr` from `stringStack`, append `currString` to `prevStr` `k` times, and make that merged result our active `currString`.
 
 #### 3.6 Concrete Step-by-Step State Trace
 Input: `s = "3[a2[c]]"`
@@ -619,6 +714,10 @@ Input: `s = "3[a2[c]]"`
 
 Final Output: `"accaccacc"`.
 
+**Edge-Case Dry Runs:**
+- **Multi-Digit Multiplier & Bare Characters (`s = "ab10[c]d"`):** `'a'` and `'b'` build `currString = "ab"`. `'1'` and `'0'` accumulate `currK = 10`. At `'['`, `10` and `"ab"` are pushed, and we start fresh. `'c'` builds `"c"`. At `']'`, we pop `10` and `"ab"`, yielding `"abcccccccccc"`. Finally, `'d'` appends directly to give `"abccccccccccd"`.
+- **Single Repeat (`s = "1[a]"`):** `currK = 1` and `""` are pushed at `'['`, `'a'` is appended, and `']'` pops `1` and `""` to return `"a"`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
@@ -631,12 +730,15 @@ Final Output: `"accaccacc"`.
   - Maintains state implicitly on the OS call stack. Elegant, but uses recursion stack space and requires passing an index pointer by reference.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. Initialize `currK = 0`, `currString = new StringBuilder()`, and the two stacks.
-2. Iterate through string characters, firing transition gates.
-3. Upon loop completion, `currString.ToString()` contains the decoded text.
+1. We initialize `currK = 0`, an empty mutable buffer `currString`, and our two stacks (`countStack` and `stringStack`).
+2. As we scan each character from left to right, we either build up `currK`, append a letter, push the current context onto the stacks on `'['`, or pop and expand on `']'`.
+3. Once the single linear pass finishes, `currString` holds the completely decoded string, which we return.
+
+#### 4.2.1 What to Say Out Loud (45-Minute Interview Talk Track)
+> "Because encoded blocks can nest inside one another like `3[a2[c]]`, repeatedly finding and replacing innermost brackets would re-scan and re-allocate strings over and over. Instead, I can decode this in a single pass using two stacks—one for repeat counts and one for the partial string built before each `'['`. Whenever I hit `'['`, I save my current count and string onto the stacks and start a fresh buffer. When I hit `']'`, I pop the previous string and repeat count, append my finished inner buffer `k` times, and keep going. I'll also make sure to accumulate multi-digit numbers with `currK * 10 + digit` and use a `StringBuilder` in C# (or list join in Python) so string concatenation doesn't degrade performance."
 
 #### 4.3 Alternative Approaches Analysis
-- **Regex Expansion:** Repeatedly find `(\d+)\[([a-z]+)\]` and replace with repeated string. Highly inefficient (O(N^2) string copy operations) and fragile under complex recursion.
+- **Regex Expansion:** Repeatedly find the innermost `number[letters]` pattern using a regular expression and replace it with the repeated string. Highly inefficient (`O(N^2)` string copy operations) and fragile under complex recursion.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -648,14 +750,16 @@ Final Output: `"accaccacc"`.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
  * ============================================================================
  * HEADER ANCHOR BLOCK: LeetCode #394 - Decode String
  * ============================================================================
- * Core Pattern      : Dual Stack Parsing Automaton (Iterative Pushdown)
+ * Core Pattern      : Iterative Dual-Stack Parser
  * Time Complexity   : O(Output Length + S.Length) - Each char parsed once, builders expanded
  * Space Complexity  : O(N) Auxiliary Space - Stack depth bounded by nesting depth
  * Selection Rule    : Nested structure evaluation with variable multiplier tokens.
@@ -730,6 +834,45 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+class Solution:
+    def decodeString(self, s: str) -> str:
+        """
+        Decodes an encoded string with nested k[encoded_string] patterns using dual stacks.
+        Time: O(Output Length + len(s)) | Space: O(len(s))
+        """
+        if not s:
+            return ""
+
+        count_stack: list[int] = []
+        string_stack: list[list[str]] = []
+        current_chars: list[str] = []
+        current_k = 0
+
+        for ch in s:
+            if ch.isdigit():
+                # Accumulate multi-digit repeat counts
+                current_k = current_k * 10 + int(ch)
+            elif ch == "[":
+                # Save outer scope and start a fresh inner frame
+                count_stack.append(current_k)
+                string_stack.append(current_chars)
+                current_k = 0
+                current_chars = []
+            elif ch == "]":
+                # Pop outer scope and append repeated inner substring
+                repeat_times = count_stack.pop()
+                prev_chars = string_stack.pop()
+                prev_chars.extend(current_chars * repeat_times)
+                current_chars = prev_chars
+            else:
+                current_chars.append(ch)
+
+        return "".join(current_chars)
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -794,49 +937,36 @@ Imagine a traveler holding a transit pass. You do not care about walking between
   Treat each **bus route** as a node (N <= 500). An undirected edge connects Bus i and Bus j if they share at least one stop.
   - Maximum vertices = 500. Maximum edges = C(500, 2) ~ 125,000. Search completes in under 15ms.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Inverted Stop Index:**
-  Construct a mapping:
-  stopToBuses : StopID -> List of Bus IDs passing through this stop
-- **Bipartite Level BFS Invariant:**
-  BFS depth d represents taking exactly d buses. When visiting Bus i, we inspect all its stops. For each unvisited stop, we expand to all unvisited buses servicing that stop.
-- **Dual Visited Sets:**
-  1. `visitedBuses` (`bool[]` of size 500): Prevents re-evaluating the same bus route.
-  2. `visitedStops` (`HashSet<int>`): Prevents iterating through the same stop's bus list multiple times.
+#### 3.3 The Breakthrough Insight & Why It Works
+Instead of connecting stops to stops, we flip the graph around and build a lookup map from each stop to the list of bus routes that visit it (`stop -> list of bus IDs`).
+Now each BFS layer represents **how many buses we have boarded so far**. At depth `d`, we have taken `d` buses. When we pop a bus from the queue, we scan every stop on its route: if we hit `target`, we immediately return `d`. Otherwise, for any stop we have not expanded yet, we enqueue all unvisited buses that pass through that stop for depth `d + 1`.
+Tracking **both** `visitedBuses` (a boolean array of size up to 500) and `visitedStops` (a hash set) guarantees we never re-scan a bus route or re-examine a busy transfer hub twice.
+
+#### 3.3.1 How to Recognize This Pattern in Unseen Problems
+Look for shortest-path problems where **groups of nodes are connected for free**—like bus routes, subway lines, airline alliances, or word-group buckets—and the cost is measured in **switches or transfers between groups** rather than individual steps. Whenever expanding node-to-node edges would blow up into `O(K^2)` cliques, group the nodes by route or bucket and run BFS on the **groups** instead.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Dual Graph Bipartite BFS Expansion:
-[ Source Stop ]
-      │
-      ▼ (via stopToBuses map)
-[ Initial Buses Enqueued: Level 1 ] (visitedBuses[bus] = true)
-      │
-      ├───────────────────────┐
-      ▼                       ▼
-  [ Bus 0 Stops ]         [ Bus 2 Stops ] (visitedStops.Add(stop))
-      │                       │
-      └───────────┬───────────┘
-                  ▼ (via stopToBuses map)
-     [ Transfer Buses: Level 2 ]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    S["🚏 Source Stop"] -->|"stopToBuses map"| B1["🚌 Level 1 Buses (visitedBuses = true)"]
+    B1 --> S0["🔍 Inspect All Stops on Bus (visitedStops.Add)"]
+    S0 -->|"stop == target"| T["🎯 Return busesTaken"]
+    S0 -->|"stopToBuses map"| B2["🚌 Level 2 Transfer Buses"]
+
+    style S fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style B1 fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style T fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style B2 fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Trivial Check:** If `source == target`, return `0`.
-2. **Index Building:** Populate `Dictionary<int, List<int>> stopToBuses`. If `source` or `target` is missing from map, return `-1`.
-3. **Queue Seeding:** Enqueue all buses passing through `source`. Mark them in `visitedBuses`. Set `busesTaken = 1`.
-4. **Level-Order Expansion:**
-   - For each bus in current queue level:
-     - For each `stop` in `routes[bus]`:
-       - If `stop == target`, return `busesTaken`.
-       - If `visitedStops.Add(stop)` succeeds:
-         - For each `nextBus` in `stopToBuses[stop]`:
-           - If `!visitedBuses[nextBus]`:
-             - `visitedBuses[nextBus] = true`
-             - `queue.Enqueue(nextBus)`
-   - `busesTaken++`
-5. **Queue Exhaustion:** Target was unreachable => return `-1`.
+1. **Same-Stop Short-Circuit:** If `source == target`, we do not need to board any bus at all, so we return `0` immediately.
+2. **Build the Stop-to-Bus Map:** We iterate through every route and record which bus IDs visit each stop. If either `source` or `target` never appears in this map, reaching the destination is impossible, so we return `-1`.
+3. **Seed the First Bus Layer:** We enqueue every bus that passes through `source`, mark those buses as visited in `visitedBuses`, add `source` to `visitedStops`, and set `busesTaken = 1`.
+4. **Expand Bus-by-Bus:** While the queue is non-empty, we process all buses in the current layer. For each stop along the current bus's route, if `stop == target`, we return `busesTaken`. Otherwise, if `visitedStops.Add(stop)` succeeds, we enqueue every unvisited bus serving that stop and mark it visited. After finishing the layer, we increment `busesTaken`.
+5. **Unreachable Fallback:** If the queue empties without ever seeing `target`, we return `-1`.
 
 #### 3.6 Concrete Step-by-Step State Trace
 Input: `routes = [[1, 2, 7], [3, 6, 7]]`, `source = 1`, `target = 6`.
@@ -848,6 +978,10 @@ Input: `routes = [[1, 2, 7], [3, 6, 7]]`, `source = 1`, `target = 6`.
 | **1** | Bus 0 | Stop 1, Stop 2, Stop 7 | No | `{1, 2, 7}` | Via Stop 7: Bus 1 is enqueued (`visitedBuses[1] = true`) |
 | **2** | Bus 1 | Stop 3, Stop 6, Stop 7 | **Yes! (Stop 6 == target)** | - | **Terminate and return 2** |
 
+**Edge-Case Dry Runs:**
+- **`source == target` (`routes = [[1,2,7]], source = 1, target = 1`):** The upfront guard triggers before any map is built and returns `0` immediately.
+- **Disconnected Components (`routes = [[7,12],[4,5,15],[6],[15,19],[9,12,13]], source = 15, target = 12`):** `stopToBuses[15]` seeds Bus 1 and Bus 3. They reach stops `4, 5, 19`, none of which connect to Bus 0 or Bus 4. The queue empties and we return `-1`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
@@ -857,33 +991,38 @@ Input: `routes = [[1, 2, 7], [3, 6, 7]]`, `source = 1`, `target = 6`.
 - **Why not Stop-Level BFS:** As demonstrated in section 3.2, building edges between stops is quadratic in the route size, which is completely intractable.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. Check `source == target`.
-2. Construct inverted index `stopToBuses`.
-3. Seed queue with all buses servicing `source`.
-4. Run level-order BFS over bus routes. Check each stop of the active route for `target`.
-5. Return depth if target reached; `-1` if queue empties.
+1. First, we handle the `source == target` edge case by returning `0` right away.
+2. Next, we build a reverse lookup map from each stop to all bus IDs that visit it, returning `-1` if either `source` or `target` is absent.
+3. We seed the BFS queue with every bus that stops at `source` and set `busesTaken = 1`.
+4. We expand the BFS one bus-transfer layer at a time, checking every stop on each popped bus for `target` and using `visitedStops` plus `visitedBuses` so no stop or bus is ever expanded twice.
+5. If we find `target`, we return `busesTaken`; if the queue runs dry, we return `-1`.
+
+#### 4.2.1 What to Say Out Loud (45-Minute Interview Talk Track)
+> "If we treat every bus stop as a graph node and connect stops on the same route, a single route of `10^5` stops would create billions of edges. Instead, notice there are at most `500` bus routes, and moving between stops on the *same* bus costs zero transfers. So I'll model the graph with **bus routes as the nodes** and run BFS where each level equals one bus taken. I'll build a `stop -> buses` map, seed the queue with all buses visiting `source`, and track both `visitedBuses` and `visitedStops` so a busy transfer station is never scanned repeatedly."
 
 #### 4.3 Alternative Approaches Analysis
 - **Explicit Route-to-Route Adjacency Graph:** Pre-build an adjacency matrix `bool[500, 500]` where `adj[i, j] = true` if routes i and j share a stop. Then run standard BFS from source-buses to target-buses. Valid and clean, but computing the intersection takes O(N^2 * L) upfront. The bipartite on-the-fly expansion avoids checking pairs that are never reached.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
-| Approach | Time Complexity | Aux Space | Bus Limit Scalability | Stop Limit Scalability |
-| :--- | :--- | :--- | :--- | :--- |
-| **Dual BFS (On-the-Fly)** | O(Sum |routes[i]|) | O(Sum |routes[i]|) | Up to 10^4 buses | Up to 10^6 stops |
-| **Precomputed Bus Adjacency**| O(N^2 * L) | O(N^2 + Sum L) | N <= 1000 | Up to 10^6 stops |
-| **Stop-Level Graph BFS** | O(Sum |routes[i]|^2) | O(Sum |routes[i]|^2) | Fails (> 10^9 edges) | Fails |
+| Approach | Time Complexity | Aux Space | Output Space | Bus Limit Scalability | Stop Limit Scalability |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Dual BFS (On-the-Fly)** | O(Sum |routes[i]|) | O(Sum |routes[i]|) | O(1) | Up to 10^4 buses | Up to 10^6 stops |
+| **Precomputed Bus Adjacency**| O(N^2 * L) | O(N^2 + Sum L) | O(1) | N <= 1000 | Up to 10^6 stops |
+| **Stop-Level Graph BFS** | O(Sum |routes[i]|^2) | O(Sum |routes[i]|^2) | O(1) | Fails (> 10^9 edges) | Fails |
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
  * ============================================================================
  * HEADER ANCHOR BLOCK: LeetCode #815 - Bus Routes
  * ============================================================================
- * Core Pattern      : Dual-Graph Bipartite BFS (Bus-Level Hyper-Edge Traversal)
+ * Core Pattern      : Route-Level BFS (Bus-to-Bus Transfer Graph)
  * Time Complexity   : O(Sum of routes[i].Length) - Each stop and route processed once
  * Space Complexity  : O(Sum of routes[i].Length) - Storage for inverted stop-to-bus map
  * Selection Rule    : Shortest transfer path on routes where stops within a route have 0 cost.
@@ -994,6 +1133,62 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from collections import defaultdict, deque
+
+
+class Solution:
+    def numBusesToDestination(self, routes: list[list[int]], source: int, target: int) -> int:
+        """
+        Computes the minimum number of buses needed to travel from source to target.
+        Time: O(Sum of len(route)) | Space: O(Sum of len(route))
+        """
+        if source == target:
+            return 0
+        if not routes:
+            return -1
+
+        # Phase 1: Build inverted index mapping each stop to the buses servicing it
+        stop_to_buses: dict[int, list[int]] = defaultdict(list)
+        for bus_id, route in enumerate(routes):
+            for stop in route:
+                stop_to_buses[stop].append(bus_id)
+
+        if source not in stop_to_buses or target not in stop_to_buses:
+            return -1
+
+        # Phase 2: Seed BFS queue with all buses reachable from source
+        queue: deque[int] = deque()
+        visited_buses = [False] * len(routes)
+        visited_stops: set[int] = {source}
+
+        for bus_id in stop_to_buses[source]:
+            visited_buses[bus_id] = True
+            queue.append(bus_id)
+
+        buses_taken = 1
+
+        # Phase 3: Level-order BFS over bus hyper-edges
+        while queue:
+            for _ in range(len(queue)):
+                curr_bus = queue.popleft()
+                for stop in routes[curr_bus]:
+                    if stop == target:
+                        return buses_taken
+                    if stop not in visited_stops:
+                        visited_stops.add(stop)
+                        for next_bus in stop_to_buses[stop]:
+                            if not visited_buses[next_bus]:
+                                visited_buses[next_bus] = True
+                                queue.append(next_bus)
+
+            buses_taken += 1
+
+        return -1
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1068,48 +1263,44 @@ A common naive approach:
 3. Run a third DFS pass from the LCA to find `destValue`.
 This requires 3 distinct tree traversals, complex tree node references, and building node-parent pointer maps with O(N) hash tables.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Root-to-Node Path Duality:**
-  Any node's location in a binary tree is uniquely identified by its string of left/right branch decisions from the root:
-  P_start = Path(Root -> startValue)
-  P_dest = Path(Root -> destValue)
-- **LCA as Common Prefix:**
-  The path from the root to LCA(start, dest) is precisely the longest common prefix of P_start and P_dest:
-  L = max { k | P_start[0 ... k-1] == P_dest[0 ... k-1] }
-- **Exact Path Formula:**
-  Final Path = underbrace{'U' * (|P_start| - L)}_Ascend to LCA + underbrace{P_dest[L ... |P_dest|-1]}_Descend to Dest
-  This requires only **two root-to-node path searches** (which can be done concurrently or sequentially in a single pass), completely eliminating the need for an explicit LCA subroutine!
+#### 3.3 The Breakthrough Insight & Why It Works
+Every node in a binary tree has one unique trail of `'L'` and `'R'` turns starting from the `root`. If we record the path from `root` to `startValue` and the path from `root` to `destValue`, any shared steps at the very beginning of both strings trace the exact path down to their Lowest Common Ancestor (LCA)—the fork in the road where the two paths split apart.
+
+Once we strip away that shared prefix, the shortest path between the two nodes is just two halves stitched together:
+1. **Climb up to the fork:** Every remaining step in the `start` path becomes a `'U'` (moving up to a parent).
+2. **Walk down to the target:** Every remaining step in the `dest` path stays as `'L'` or `'R'`.
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    R["🌳 Root (Shared Prefix)"] -->|"Shared Path"| LCA["🔀 LCA Fork (Prefix Ends)"]
+    LCA -->|"Remaining Start Steps -&gt; 'U'"| S["📍 Start Node"]
+    LCA -->|"Remaining Dest Steps -&gt; 'L'/'R'"| D["🎯 Dest Node"]
+
+    style R fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    style LCA fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style S fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style D fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+```
+
+This means we only need two simple root-to-node DFS searches—no explicit LCA function and no parent-pointer hash map required.
+
+#### 3.3.1 How to Recognize This Pattern in Unseen Problems
+Look for tree problems asking for the **shortest path, distance, or step-by-step directions between two arbitrary nodes** where edges don't have parent pointers. Whenever you hear "path from node A to node B in a binary tree," remember that every path bounces off their LCA—and comparing the two `root -> node` paths lets you find that LCA by simply cancelling out their matching prefix.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Path Prefix Cancellation:
-Root-to-Start : [ L , R , L ] + [ L , R ]   (Total: "LRL" + "LR")
-Root-to-Dest  : [ L , R , L ] + [ R , L ]   (Total: "LRL" + "RL")
-                └─────┬─────┘
-             Common Ancestor Path
-               (Length L = 3)
-
-Ascent Steps  : Length(Root-to-Start) - L = 5 - 3 = 2  ===> "UU"
-Descent Steps : Root-to-Dest substring from index L    ===> "RL"
-Result        : "UU" + "RL" = "UURL"
-```
+| Path Segment | Example (`Root -> Start` vs `Root -> Dest`) | Meaning | Resulting Output |
+| :--- | :--- | :--- | :--- |
+| **Common Prefix (`L = 3`)** | `"LRL"` in both paths | Shared ancestor path from root to LCA | Discarded |
+| **Remaining Start Suffix** | `"LR"` (length `5 - 3 = 2`) | Steps to climb up from `start` to LCA | `"UU"` |
+| **Remaining Dest Suffix** | `"RL"` (from index `3`) | Steps to descend from LCA to `dest` | `"RL"` |
+| **Combined Path** | — | Full shortest path `start -> LCA -> dest` | `"UURL"` |
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **DFS Path Finder `FindPath(node, target, pathBuilder)`:**
-   - If `node == null`, return `false`.
-   - If `node.val == target`, return `true`.
-   - **Left Branch Gate:**
-     - `pathBuilder.Append('L')`
-     - If `FindPath(node.left, target, pathBuilder)` is true, return `true`.
-     - `pathBuilder.Length--` (Backtrack)
-   - **Right Branch Gate:**
-     - `pathBuilder.Append('R')`
-     - If `FindPath(node.right, target, pathBuilder)` is true, return `true`.
-     - `pathBuilder.Length--` (Backtrack)
-   - Return `false`.
-2. **Prefix Comparison:** Find first index i where startPath[i] != destPath[i].
-3. **Assembly:** Construct string with (startPath.Length - i) `'U'`s followed by destPath.Substring(i).
+1. **Backtracking Path Search (`FindPath(node, target, pathBuilder)`):** Starting from `root`, if `node` is `null` we return `false`, and if `node.val == target` we return `true`. Otherwise, we append `'L'` and recurse left; if that misses, we pop `'L'` off the builder (`pathBuilder.Length--`), append `'R'`, and recurse right. If neither subtree contains `target`, we pop `'R'` and return `false`.
+2. **Cancel the Shared Prefix:** Once we have both `startPath` and `destPath`, we walk an index `i` forward from `0` while `i` is within both strings and `startPath[i] == destPath[i]`. Where this loop stops is the exact LCA fork.
+3. **Stitch the Final Directions:** Every character left in `startPath` from index `i` onward becomes a `'U'`, and we append the remaining slice of `destPath` from index `i` onward as-is.
 
 #### 3.6 Concrete Step-by-Step State Trace
 Tree: `5` with left `1 (left: 3)`, right `2 (left: 6, right: 4)`. `start = 3`, `dest = 6`.
@@ -1124,6 +1315,10 @@ Tree: `5` with left `1 (left: 3)`, right `2 (left: 6, right: 4)`. `start = 3`, `
 - Suffix of P_dest from index 0: `"RL"`.
 - Final Path: `"UU" + "RL" = "UURL"`.
 
+**Edge-Case Dry Runs:**
+- **Start Is an Ancestor of Dest (`root = [2,1], start = 2, dest = 1`):** `startPath = ""` and `destPath = "L"`. The common prefix length is `0`, so we need `0 - 0 = 0` `'U'` moves and keep `"L"`, returning `"L"`.
+- **Dest Is an Ancestor of Start (`root = [2,1], start = 1, dest = 2`):** `startPath = "L"` and `destPath = ""`. The common prefix length is `0`, so we emit `1 - 0 = 1` `'U'` move and `""` down moves, returning `"U"`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
@@ -1133,25 +1328,30 @@ Tree: `5` with left `1 (left: 3)`, right `2 (left: 6, right: 4)`. `start = 3`, `
 - **Avoid string concatenation during DFS:** Passing immutable strings `path + "L"` creates O(H^2) garbage string allocations during deep recursion.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. Run `FindPath(root, startValue, startPath)`.
-2. Run `FindPath(root, destValue, destPath)`.
-3. Compare both paths character by character from the beginning to compute common prefix length L.
-4. Allocate output string of exact length (startPath.Length - L) + (destPath.Length - L) using string constructor and slice.
+1. We run `FindPath` with a mutable `StringBuilder` (or list in Python) to record the `'L'`/`'R'` path from `root` to `startValue`.
+2. We run `FindPath` a second time to record the `'L'`/`'R'` path from `root` to `destValue`.
+3. We scan both paths from index `0` to count how many leading characters match, which tells us where their Lowest Common Ancestor sits.
+4. Finally, we build the output by emitting one `'U'` for every remaining character in `startPath` followed by the unshared suffix of `destPath`.
+
+#### 4.2.1 What to Say Out Loud (45-Minute Interview Talk Track)
+> "Rather than converting the tree into an undirected graph with parent pointers and running BFS, I can use the fact that every node in a binary tree has a unique `'L'`/`'R'` path from the root. If I find the path to `startValue` and the path to `destValue`, any matching prefix at the start of both strings is the shared path down to their Lowest Common Ancestor. Once I strip that shared prefix, every remaining step in the start path becomes `'U'` to climb up to the LCA, and every remaining step in the destination path stays `'L'` or `'R'` to walk down. I'll use a single mutable `StringBuilder` with backtracking during DFS so we don't allocate `O(H^2)` intermediate strings."
 
 #### 4.3 Alternative Approaches Analysis
 - **Graph Transformation + BFS:** Convert binary tree into an undirected graph by adding parent pointers, then run standard BFS from `startValue` to `destValue`. Time: O(N), but memory is O(N) for graph edges, node lookups, and visited sets. Far more complex and high constant factor overhead.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
-| Approach | Time Complexity | Aux Space | GC Allocations | Tree Mutability |
-| :--- | :--- | :--- | :--- | :--- |
-| **DFS Path + Prefix Cancellation** | O(N) | O(H) | Minimal (2 builders) | Non-mutating |
-| **Tree to Graph + BFS** | O(N) | O(N) (High) | Heavy (nodes/lists) | Non-mutating |
-| **Explicit LCA + Dual DFS** | O(N) | O(H) | Moderate | Non-mutating |
+| Approach | Time Complexity | Aux Space | Output Space | GC Allocations | Tree Mutability |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **DFS Path + Prefix Cancellation** | O(N) | O(H) | O(H) | Minimal (2 builders) | Non-mutating |
+| **Tree to Graph + BFS** | O(N) | O(N) (High) | O(H) | Heavy (nodes/lists) | Non-mutating |
+| **Explicit LCA + Dual DFS** | O(N) | O(H) | O(H) | Moderate | Non-mutating |
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -1273,6 +1473,69 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import Optional
+
+
+class TreeNode:
+    def __init__(
+        self,
+        val: int = 0,
+        left: Optional["TreeNode"] = None,
+        right: Optional["TreeNode"] = None,
+    ) -> None:
+        self.val = val
+        self.left = left
+        self.right = right
+
+
+class Solution:
+    def getDirections(self, root: Optional[TreeNode], startValue: int, destValue: int) -> str:
+        """
+        Finds the shortest step-by-step directions ('U', 'L', 'R') from startValue to destValue.
+        Time: O(N) | Space: O(H)
+        """
+        if root is None:
+            raise ValueError("Root cannot be None.")
+        if startValue == destValue:
+            return ""
+
+        def find_path(node: Optional[TreeNode], target: int, path: list[str]) -> bool:
+            if node is None:
+                return False
+            if node.val == target:
+                return True
+
+            path.append("L")
+            if find_path(node.left, target, path):
+                return True
+            path.pop()  # Backtrack
+
+            path.append("R")
+            if find_path(node.right, target, path):
+                return True
+            path.pop()  # Backtrack
+
+            return False
+
+        start_path: list[str] = []
+        dest_path: list[str] = []
+        find_path(root, startValue, start_path)
+        find_path(root, destValue, dest_path)
+
+        # Strip the shared root-to-LCA prefix
+        prefix_len = 0
+        limit = min(len(start_path), len(dest_path))
+        while prefix_len < limit and start_path[prefix_len] == dest_path[prefix_len]:
+            prefix_len += 1
+
+        up_moves = "U" * (len(start_path) - prefix_len)
+        down_moves = "".join(dest_path[prefix_len:])
+        return up_moves + down_moves
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1339,43 +1602,31 @@ Imagine a marketplace where every possible group of people compares the tallest 
   - Operations: (N(N-1)) / (2). For N = 1000, ~ 5 x 10^5 operations.
   - While acceptable for N = 1000, if N = 10^5 (as in LeetCode #907), O(N^2) takes hours and triggers TLE. The senior standard demands the optimal O(N) Monotonic Stack approach.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Linearity of Summation:**
-  Sum(i <= j) (max(nums[i ... j]) - min(nums[i ... j])) = Sum(k=0..N-1) nums[k] * C_max(k) - Sum(k=0..N-1) nums[k] * C_min(k)
-  where C_max(k) is the number of subarrays in which nums[k] is the maximum element.
-- **Span Calculation (Combinatorial Product):**
-  For index k:
-  - Let L be the distance to the **Previous Greater Element (PGE)**.
-  - Let R be the distance to the **Next Greater or Equal Element (NGEE)**.
-  C_max(k) = L x R = (k - PGE[k]) * (NGEE[k] - k)
-- **Defensive Duplicate Invariant (Strict vs Non-Strict):**
-  To ensure a subarray with duplicate maximums (e.g., `[3, 3]`) attributes its maximum to **exactly one** instance:
-  - Left boundary: Strictly greater (`>`)
-  - Right boundary: Greater or equal (`>=`)
+#### 3.3 The Breakthrough Insight & Why It Works
+Instead of looping over every subarray, we can split the total sum into two separate questions:
+**Total Range Sum = (Sum of every subarray's maximum) - (Sum of every subarray's minimum).**
+
+Now look at one element `nums[k]` and ask: *In how many subarrays is `nums[k]` the maximum?*
+If we find the nearest element to the left that is strictly bigger than `nums[k]` (call its index `leftBound`) and the nearest element to the right that is bigger than or equal to `nums[k]` (call its index `rightBound`), then any subarray starting between `leftBound + 1` and `k` and ending between `k` and `rightBound - 1` has `nums[k]` as its maximum. Multiplying those two choices `(k - leftBound) * (rightBound - k)` gives the exact number of subarrays `nums[k]` dominates.
+Using **strictly greater (`>`)** on the left and **greater or equal (`>=`)** on the right is the key tie-breaker: if a subarray contains duplicate maximums like `[3, 3]`, only one of them claims that subarray so nothing gets double-counted.
+
+#### 3.3.1 How to Recognize This Pattern in Unseen Problems
+Look for problems asking for the **sum of minimums, maximums, or ranges across all subarrays** (like Sum of Subarray Minimums or Largest Rectangle in Histogram). Whenever `O(N^2)` subarray enumeration is too slow and the answer only depends on each element's min/max role, think **Monotonic Stack + Element Contribution**: flip the loop from "for each subarray, find its min/max" to "for each element, count how many subarrays it owns."
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Monotonic Stack Dominance Span for nums[k]:
-Indices:  ...  [ PGE ]  ...  ...  [ k ]  ...  ...  [ NGEE ]  ...
-                 │                  ▲                 │
-                 └──── L choices ───┴─── R choices ───┘
-               Total Subarrays where nums[k] is Max = L * R
-```
+| Boundary / Metric | Meaning | Formula |
+| :--- | :--- | :--- |
+| **Left Boundary (`PGE`)** | Nearest index to the left strictly greater than `nums[k]` (`-1` if none) | `L = k - PGE[k]` left endpoint choices |
+| **Right Boundary (`NGEE`)** | Nearest index to the right greater than or equal to `nums[k]` (`N` if none) | `R = NGEE[k] - k` right endpoint choices |
+| **Dominance Count** | Total subarrays where `nums[k]` is the chosen maximum | `L * R` |
 
 #### 3.5 State Transition Triggers & Decision Gates
-To compute Sum max in O(N):
-1. Use a monotonic decreasing stack of indices.
-2. For each element nums[i] from 0 to N:
-   - While stack is not empty and (i == N or nums[stack.Peek()] < nums[i]):
-     - `mid = stack.Pop()`
-     - `leftBound = stack.Count == 0 ? -1 : stack.Peek()`
-     - `rightBound = i`
-     - `count = (long)(mid - leftBound) * (rightBound - mid)`
-     - `totalMax += nums[mid] * count`
-   - `stack.Push(i)`
-3. Mirror the exact same logic with monotonic increasing stack for Sum min.
-4. Return `totalMax - totalMin`.
+To compute the total sum of subarray maximums in `O(N)` time:
+1. We maintain a stack of indices whose values are strictly decreasing from bottom to top.
+2. We loop `i` from `0` through `N` (using `i == N` as a virtual flush step at the end). While the stack is non-empty and either `i == N` or `nums[i] >= nums[stack.Peek()]`, the element `mid = stack.Pop()` has just found its right boundary at `i`.
+3. Its left boundary is the new stack top (or `-1` if the stack is empty), so `mid` is the maximum in `(long)(mid - leftBound) * (i - mid)` subarrays, and we add `nums[mid] * count` to `totalMax`. Then we push `i`.
+4. We run the exact same pass with a monotonically increasing stack (popping when `nums[i] <= nums[stack.Peek()]`) to compute `totalMin`, and return `totalMax - totalMin`.
 
 #### 3.6 Concrete Step-by-Step State Trace
 Input: `nums = [1, 2, 3]`, N = 3. Computing Sum max:
@@ -1391,6 +1642,10 @@ Total Max = 1 + 4 + 9 = 14.
 Mirror for Min gives Total Min = 1 x 3 * 1 + 1 x 2 * 2 + 1 x 1 * 3 = 3 + 4 + 3 = 10.
 Total Range Sum = 14 - 10 = 4.
 
+**Edge-Case Dry Runs:**
+- **Duplicate Maximums (`nums = [1, 3, 3]`):** At `i = 2` (`nums[2] = 3`), `nums[2] >= nums[1]` (`3 >= 3`), so index `1` pops with `leftBound = -1, rightBound = 2`, claiming `(1 - (-1)) * (2 - 1) = 2` subarrays (`[3]` and `[1, 3]`). At the flush `i = 3`, index `2` pops with `leftBound = -1, rightBound = 3`, claiming `3 * 1 = 3` subarrays (`[3]`, `[3, 3]`, `[1, 3, 3]`). Notice `[1, 3, 3]` and `[3, 3]` are counted **only once**, giving `totalMax = 1 + 6 + 9 = 16`, `totalMin = 12`, and `16 - 12 = 4`.
+- **Single Element (`nums = [5]`):** The guard `nums.Length <= 1` returns `0` immediately because a length-1 subarray has range `5 - 5 = 0`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
@@ -1403,31 +1658,37 @@ Total Range Sum = 14 - 10 = 4.
   - O(N^2) time and O(1) space. Simple, but fails Senior expectations if scale increases to N = 10^5.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. Compute total max contributions using monotonic stack.
-2. Compute total min contributions using monotonic stack.
-3. Return `totalMax - totalMin`.
+1. First, we check if `nums` has 0 or 1 elements and return `0` immediately, since single-element subarrays have zero range.
+2. Next, we run a monotonic decreasing stack pass to sum up every element's contribution as a subarray maximum.
+3. Then, we run a monotonic increasing stack pass to sum up every element's contribution as a subarray minimum.
+4. Finally, we subtract `totalMin` from `totalMax` using 64-bit `long` arithmetic and return the difference.
+
+#### 4.2.1 What to Say Out Loud (45-Minute Interview Talk Track)
+> "The brute-force `O(N^2)` solution tracks running min and max for every `(i, j)` pair, which works for `N = 1000` but won't scale to `10^5`. To hit `O(N)`, I can split the problem into `(sum of all subarray maximums) - (sum of all subarray minimums)`. Instead of iterating over subarrays, I'll ask each element how many subarrays it's the maximum of using a monotonic stack to find its previous strictly greater element and next greater-or-equal element. That asymmetric `>` vs `>=` rule prevents double-counting duplicates like `[3, 3]`, and I'll cast the span product to `long` so intermediate multiplications never overflow 32-bit integers."
 
 #### 4.3 Alternative Approaches Analysis
 - **Segment Tree / Sparse Table:** Query range minimum and maximum for all (N(N+1)) / (2) pairs in O(1) per query after O(N log N) preprocessing. Total time remains O(N^2). Strictly inferior to Monotonic Stack.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
-| Approach | Time Complexity | Aux Space | 64-bit Overflow Safe | Scale N = 10^5 Ready |
-| :--- | :--- | :--- | :--- | :--- |
-| **Monotonic Stack (Optimal)** | O(N) | O(N) | Yes (explicit `long`) | Yes (~ 20ms) |
-| **Running Min/Max Scan** | O(N^2) | O(1) | Yes | TLE (> 10s) |
-| **Sparse Table RMQ** | O(N^2) | O(N log N) | Yes | TLE |
+| Approach | Time Complexity | Aux Space | Output Space | 64-bit Overflow Safe | Scale N = 10^5 Ready |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Monotonic Stack (Optimal)** | O(N) | O(N) | O(1) | Yes (explicit `long`) | Yes (~ 20ms) |
+| **Running Min/Max Scan** | O(N^2) | O(1) | O(1) | Yes | TLE (> 10s) |
+| **Sparse Table RMQ** | O(N^2) | O(N log N) | O(1) | Yes | TLE |
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
  * ============================================================================
  * HEADER ANCHOR BLOCK: LeetCode #2104 - Sum of Subarray Ranges
  * ============================================================================
- * Core Pattern      : Monotonic Stack Contribution Calculus (Linearity of Summation)
+ * Core Pattern      : Monotonic Stack Element Contribution (Max Sum - Min Sum)
  * Time Complexity   : O(N) - Every element pushed and popped from stack at most once
  * Space Complexity  : O(N) Auxiliary Space - Stack stores indices
  * Selection Rule    : Sum of min/max over all contiguous subarrays in optimal linear time.
@@ -1511,6 +1772,42 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+class Solution:
+    def subArrayRanges(self, nums: list[int]) -> int:
+        """
+        Computes the sum of all subarray ranges in O(N) time using monotonic stacks.
+        Time: O(N) | Space: O(N)
+        """
+        if len(nums) <= 1:
+            return 0
+
+        def compute_contribution(is_max: bool) -> int:
+            n = len(nums)
+            total = 0
+            stack: list[int] = []
+
+            # Iterate to n inclusive using index n as a sentinel to flush the stack
+            for i in range(n + 1):
+                while stack and (
+                    i == n
+                    or (nums[i] >= nums[stack[-1]] if is_max else nums[i] <= nums[stack[-1]])
+                ):
+                    mid = stack.pop()
+                    left_bound = stack[-1] if stack else -1
+                    right_bound = i
+                    count = (mid - left_bound) * (right_bound - mid)
+                    total += nums[mid] * count
+
+                stack.append(i)
+
+            return total
+
+        return compute_contribution(True) - compute_contribution(False)
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1579,39 +1876,29 @@ Filtering all N products from scratch for every character prefix:
 - For a query of length M, doing a full scan across N strings takes O(M * N * L) time.
 - If N = 1000, M = 1000, this performs 10^6 string comparisons and repeated sorting operations.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Contiguous Window Invariant:**
-  Because `products` is sorted lexicographically:
-  for all i <= j <= k: If products[i] and products[k] share prefix P, then products[j] shares prefix P.
-  Therefore, all words matching prefix searchWord[0 ... t] form a **contiguous range** [left_t, right_t].
-- **Monotonic Window Shrinking:**
-  left_0 <= left_1 <= left_2 ... <= right_2 <= right_1 <= right_0
-  As t increases from 0 to M-1:
-  - Advance left while products[left] does not match searchWord[t] at index t.
-  - Decrement right while products[right] does not match searchWord[t] at index t.
-  - The suggestions are simply elements at indices left, left+1, left+2 (up to right).
+#### 3.3 The Breakthrough Insight & Why It Works
+Once `products` is sorted alphabetically, every product that shares a given prefix sits together in one unbroken block—if the first and last words in a range start with `"mou"`, every word between them must start with `"mou"` too.
+As you type one more letter of `searchWord`, that valid `[left, right]` window can only stay the same size or shrink inward:
+- We nudge `left` forward past any product that is too short or does not match the new letter at index `i`.
+- We nudge `right` backward past any product that is too short or does not match at index `i`.
+- Because the window stays sorted, the first 3 items starting at `left` (up to `right`) are automatically the 3 lexicographically smallest suggestions.
+
+#### 3.3.1 How to Recognize This Pattern in Unseen Problems
+Look for **autocomplete, dictionary prefix search, or top-K lexicographical matching** over a static list of strings. While a Trie is great for multi-query services, sorting the list once and contracting a `[left, right]` window with two pointers gives you `O(1)` extra space and much simpler code for a single search session.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Sorted Products Array:
-[ ... Out of Scope ... ] [ left ................... right ] [ ... Out of Scope ... ]
-                               │      │        │
-                               ▼      ▼        ▼
-                          Pick 1st,  2nd,     3rd  ===> Current Suggestions
-```
+| Partition Segment | Indices | State | Action |
+| :--- | :--- | :--- | :--- |
+| **Discarded Left** | `[0 ... left - 1]` | Does not match `searchWord[0..i]` | `left` advances monotonically rightward |
+| **Active Window** | `[left ... right]` | All products share prefix `searchWord[0..i]` | Harvest `products[left .. min(left + 2, right)]` |
+| **Discarded Right** | `[right + 1 ... N - 1]` | Does not match `searchWord[0..i]` | `right` retreats monotonically leftward |
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Sort:** `Array.Sort(products, StringComparer.Ordinal)`.
-2. **Initialize Cursors:** `left = 0`, `right = products.Length - 1`.
-3. **Prefix Loop (i = 0 ... searchWord.Length - 1):**
-   - Char c = searchWord[i].
-   - While left <= right and (products[left].Length <= i or products[left][i] != c):
-     - `left++`
-   - While left <= right and (products[right].Length <= i or products[right][i] != c):
-     - `right--`
-   - Collect up to 3 elements from left to min(left + 2, right).
-   - Add list to result.
+1. **Sort Alphabetically:** We sort `products` once upfront using standard ASCII ordinal comparison (`StringComparer.Ordinal` in C#, default `.sort()` in Python).
+2. **Initialize the Window:** We set `left = 0` and `right = products.Length - 1` so the entire sorted catalog is initially in play.
+3. **Contract per Typed Character:** For each index `i` and character `c = searchWord[i]`, we advance `left` while `left <= right` and `products[left]` is either too short (`Length <= i`) or mismatches `c` at position `i`. Then we retreat `right` under the same condition.
+4. **Collect Up to 3 Matches:** We take `Math.Min(3, right - left + 1)` items starting from `left` (if `right >= left`, otherwise an empty list) and append them to our answer.
 
 #### 3.6 Concrete Step-by-Step State Trace
 Input: `products = ["mobile","moneypot","monitor","mouse","mousepad"]` (Sorted), `searchWord = "mouse"`.
@@ -1623,6 +1910,10 @@ Input: `products = ["mobile","moneypot","monitor","mouse","mousepad"]` (Sorted),
 | **2** (`'u'`) | `"mou"` | [3, 4] (`left` shifted past `mobile`, `moneypot`, `monitor`) | `["mouse", "mousepad"]` | `["mouse", "mousepad"]` |
 | **3** (`'s'`) | `"mous"` | [3, 4] | `["mouse", "mousepad"]` | `["mouse", "mousepad"]` |
 | **4** (`'e'`) | `"mouse"` | [3, 4] | `["mouse", "mousepad"]` | `["mouse", "mousepad"]` |
+
+**Edge-Case Dry Runs:**
+- **`searchWord` Longer Than All Products (`products = ["cat"], searchWord = "catch"`):** For indices `0, 1, 2` (`"c"`, `"ca"`, `"cat"`), `[left, right] = [0, 0]` returns `["cat"]`. At index `3` (`'c'`), `products[0].Length <= 3` triggers, so `left` advances to `1` (`left > right`). For indices `3` and `4`, `right - left + 1 <= 0`, so we safely emit `[]` without any out-of-bounds crash.
+- **No Matching Prefix at All (`products = ["bag"], searchWord = "car"`):** On the first character `'c'`, `left` crosses `right`, so every prefix returns `[]`.
 
 ---
 
@@ -1639,25 +1930,30 @@ Input: `products = ["mobile","moneypot","monitor","mouse","mousepad"]` (Sorted),
   - Better for streaming / real-time search backends serving millions of queries over static catalogs.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. Sort `products` array lexicographically.
-2. Initialize `left = 0, right = products.Length - 1`.
-3. Iterate i through searchWord; shrink left and right.
-4. Take slice of up to 3 items and append to result list.
+1. First, we sort the `products` array lexicographically using ordinal string comparison.
+2. We initialize `left = 0` and `right = products.Length - 1` to represent the full range of candidate products.
+3. For each typed character in `searchWord`, we shrink `left` rightward and `right` leftward until every product inside `[left, right]` shares the current prefix.
+4. Finally, we copy at most 3 products starting from `left` into the output list for that keystroke.
+
+#### 4.2.1 What to Say Out Loud (45-Minute Interview Talk Track)
+> "A Trie with top-3 caching at every node is great if we're serving millions of queries against a static catalog, because each lookup is `O(M)`. However, for a single `searchWord` query, sorting `products` once and using two pointers is cleaner and uses `O(1)` auxiliary space. Once sorted, all products matching any prefix form a single contiguous range `[left, right]`, and as the user types more characters, that range only ever shrinks. At each character index `i`, I'll guard against short strings (`len <= i`), tighten `left` and `right`, and grab the first up to 3 items starting at `left`."
 
 #### 4.3 Alternative Approaches Analysis
 - **Binary Search Per Prefix:** For each prefix, run `BinarySearch` to find lower bound of prefix, then check next 3 items. Time O(M * L log N). Excellent, but Two Pointers achieves O(N) total amortized checks without re-searching from index 0.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
-| Approach | Preprocessing Time | Query Time | Auxiliary Space | Read/Write Flexibility |
-| :--- | :--- | :--- | :--- | :--- |
-| **Two Pointers (Approach 1)** | O(N log N * L) | O(N + M) | O(1) | Optimal for single user session |
-| **Trie with Top-3 (Approach 2)** | O(N * L) | O(M) | O(N * L) | Optimal for multi-query service |
-| **Full Scan Filter** | 0 | O(M * N * L) | O(1) | Poor |
+| Approach | Preprocessing Time | Query Time | Auxiliary Space | Output Space | Read/Write Flexibility |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Two Pointers (Approach 1)** | O(N log N * L) | O(N + M) | O(1) | O(M) (up to 3 strings per char) | Optimal for single user session |
+| **Trie with Top-3 (Approach 2)** | O(N * L) | O(M) | O(N * L) | O(M) | Optimal for multi-query service |
+| **Full Scan Filter** | 0 | O(M * N * L) | O(1) | O(M) | Poor |
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -1728,6 +2024,38 @@ public class Solution
         return result;
     }
 }
+```
+
+#### Python (3.11+)
+
+```python
+class Solution:
+    def suggestedProducts(self, products: list[str], searchWord: str) -> list[list[str]]:
+        """
+        Returns up to 3 lexicographically smallest product suggestions after each typed character.
+        Time: O(N log N * L + M) | Space: O(1) auxiliary
+        """
+        if not products or not searchWord:
+            return []
+
+        products.sort()
+        result: list[list[str]] = []
+        left, right = 0, len(products) - 1
+
+        for i, ch in enumerate(searchWord):
+            # Shrink left boundary past products that are too short or mismatch at index i
+            while left <= right and (len(products[left]) <= i or products[left][i] != ch):
+                left += 1
+
+            # Shrink right boundary past products that are too short or mismatch at index i
+            while left <= right and (len(products[right]) <= i or products[right][i] != ch):
+                right -= 1
+
+            # Take up to 3 smallest matching products from the left of the active window
+            available = min(3, right - left + 1)
+            result.append([products[left + k] for k in range(max(0, available))])
+
+        return result
 ```
 
 ---
@@ -1804,52 +2132,26 @@ Think of an analytics dashboard for an e-commerce platform tracking customer jou
 - Without user-level deduplication sets, tracking scores requires a matrix of user-to-sequence maps.
 - Because N <= 50, total combinations per user with K visits is C(K, 3) <= C(50, 3) = 19,600, easily executable in milliseconds.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Chronological Linearization:**
-  Sorting by `timestamp` once upfront guarantees that for any user's website list, any index triple i < j < k automatically satisfies timestamp_i < timestamp_j < timestamp_k.
-- **Per-User Set Invariant:**
-  For user u, generate all combinations:
-  UserPatterns_u = { (W_i, W_j, W_k) | 0 <= i < j < k < Visits_u.Count }
-  Using a `HashSet<(string, string, string)>` ensures |W| counts each distinct pattern at most once per user.
-- **Global Histogram:**
-  GlobalScore[P] = Sum(u) 1_{P in UserPatterns_u}
+#### 3.3 The Breakthrough Insight & Why It Works
+Two simple steps make the counting clean and bug-free:
+1. **Sort by timestamp first:** Once we bundle `(username, timestamp, website)` records and sort them chronologically, every user's visit list is automatically in time order. Any three indices `i < j < k` in a user's list are guaranteed to be a valid chronological 3-sequence.
+2. **One vote per user per pattern:** For each user, we generate all 3-website combinations and drop them into a local `HashSet`. That way, even if a user visits the same 3 pages in order five different times, that pattern only gets **one** vote from this user in the global score table.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+#### 3.3.1 How to Recognize This Pattern in Unseen Problems
+Look for analytics or log-aggregation problems asking for the **most popular sequence or pattern across distinct users** where the input events arrive out of order. Whenever you see parallel arrays `(user, timestamp, action)` and a rule like "count distinct users who performed X," immediately think: **zip and sort by timestamp -> group by user -> deduplicate per user with a `Set` -> aggregate global counts**.
 
-```text
-Data Pipeline Architecture:
-Raw Arrays: (User, Time, Web)
-      │
-      ▼ Step 1: Zip & Chronological Sort by Timestamp
-Sorted Event Log: [ (u1, t1, w1), (u2, t2, w2), ... ]
-      │
-      ▼ Step 2: Group by User
-User Journeys: { "joe" -> [w1, w2, w3], "james" -> [w1, w4, w5, w1] }
-      │
-      ▼ Step 3: Combination Generator + Local Dedup Set per User
-Distinct User Triples: User "james" yields Set { (w1,w4,w5), (w1,w4,w1), ... }
-      │
-      ▼ Step 4: Global Frequency Aggregation
-Score Map: { Pattern -> Count }
-      │
-      ▼ Step 5: ArgMax with Lexicographical Tie-Breaker
-Optimal 3-Sequence
-```
+#### 3.4 Cursor Semantics & End-to-End Flow
+1. **Step 1 — Zip & Sort:** Combine `(username[i], timestamp[i], website[i])` into records and sort ascending by `timestamp`.
+2. **Step 2 — Group by User:** Append each website to that user's chronological visit list.
+3. **Step 3 — Deduplicate Per User:** For each user with at least 3 visits, insert all `(W1, W2, W3)` index triples into a per-user `HashSet` so each user votes at most once per pattern.
+4. **Step 4 — Aggregate Global Scores:** Increment a global frequency map for every unique pattern in each user's set.
+5. **Step 5 — Pick Winner:** Select the pattern with the highest score, breaking ties by comparing `W1`, then `W2`, then `W3` lexicographically.
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Combine & Sort:** Create array of records `(user, time, site)` and sort by `time`.
-2. **User Partitioning:** Populate `Dictionary<string, List<string>> userToSites`.
-3. **Combinatorial Generation:**
-   - For each user with `sites.Count >= 3`:
-     - Initialize `userPatterns = new HashSet<(string, string, string)>()`.
-     - 3 nested loops: i from 0 to len - 3, j from i + 1 to len - 2, k from j + 1 to len - 1.
-     - `userPatterns.Add((sites[i], sites[j], sites[k]))`.
-     - For each pattern in `userPatterns`: `patternCounts[p] = patternCounts.GetValueOrDefault(p) + 1`.
-4. **ArgMax Extraction:**
-   - Track `maxScore` and `bestPattern`.
-   - For each `(pattern, score)`:
-     - If `score > maxScore` or (`score == maxScore` and `pattern < bestPattern`):
-       - `maxScore = score; bestPattern = pattern;`
+1. **Combine and Sort Chronologically:** We pair each `(username[i], timestamp[i], website[i])` into a lightweight record and sort the array by `timestamp` ascending so out-of-order logs are linearized.
+2. **Group Visits by User:** We walk the sorted records and append each `website` to `userToSites[user]`.
+3. **Generate Unique User Votes:** For each user whose visit list has `>= 3` sites, we run three nested loops (`0 <= i < j < k < sites.Count`) and insert `(sites[i], sites[j], sites[k])` into a fresh `HashSet`. After the loops finish, we add `1` to `patternCounts` for each unique tuple in that user's set.
+4. **Select Best Pattern with Tie-Breaking:** We scan `patternCounts` once to find the highest score; whenever two patterns tie on score, we compare `W1`, then `W2`, then `W3` with ordinal string comparison and keep the lexicographically smaller tuple.
 
 #### 3.6 Concrete Step-by-Step State Trace
 User "joe": `["home", "about", "career"]` => C(3, 3) = 1 combination: `("home", "about", "career")`.
@@ -1860,6 +2162,10 @@ User "mary": `["home", "about", "career"]` => C(3, 3) = 1 combination: `("home",
 | **joe** | `(home, about, career)` | `{(home, about, career)}` | `{(home, about, career): 1}` | `(home, about, career)` (Score: 1) |
 | **mary** | `(home, about, career)` | `{(home, about, career)}` | `{(home, about, career): 2}` | `(home, about, career)` (Score: 2) |
 
+**Edge-Case Dry Runs:**
+- **Unsorted Timestamps & Repeat User Visits (`u1` visits `["b", "a", "b", "a"]` at times `[4, 1, 2, 3]`):** Sorting by timestamp reorders `u1`'s visits to `["a", "b", "a", "b"]`. The 3-combinations are `("a","b","a")`, `("a","b","b")`, `("a","a","b")`, and `("b","a","b")`—each appears once in `u1`'s `HashSet`.
+- **Lexicographical Tie-Break (`("a", "bc", "d")` vs `("ab", "c", "d")` both with score 2):** Comparing element-by-element checks `"a"` vs `"ab"` first, so `("a", "bc", "d")` wins cleanly (whereas concatenating strings would falsely treat both as `"abcd"`).
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
@@ -1869,25 +2175,29 @@ User "mary": `["home", "about", "career"]` => C(3, 3) = 1 combination: `("home",
 - **ValueTuple `(string, string, string)`:** In .NET 8/9, `ValueTuple` implements structural equality and hash codes out of the box, making it the zero-boilerplate key for `Dictionary` and `HashSet`.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. Bundle input arrays into a struct/tuple array and sort by timestamp.
-2. Group ordered websites by username.
-3. Generate distinct 3-combinations per user into a local `HashSet`.
-4. Aggregate counts in a global dictionary.
-5. Determine the winner using a single pass with tuple lexicographical comparison.
+1. First, we zip `username`, `timestamp`, and `website` together and sort them by `timestamp` ascending.
+2. Next, we group each user's websites into a per-user chronological list.
+3. For every user with at least 3 visits, we collect all distinct 3-website tuples into a local `HashSet` and increment each pattern's global score by `1`.
+4. Finally, we scan the global score map to pick the pattern with the maximum distinct-user count, breaking ties tuple-element by tuple-element.
+
+#### 4.2.1 What to Say Out Loud (45-Minute Interview Talk Track)
+> "There are three subtle traps in this problem that I'll handle right away. First, the input arrays aren't guaranteed to be sorted by timestamp, so I'll zip `(timestamp, username, website)` and sort chronologically first. Second, a single user visiting the same 3-sequence multiple times only counts as 1 vote, so I'll deduplicate each user's 3-combinations in a local `HashSet` before updating the global counter. Third, when breaking ties, I'll compare `(W1, W2, W3)` element-by-element as a tuple rather than concatenating strings with a delimiter. With `N <= 50`, generating combinations per user is fast and clean."
 
 #### 4.3 Alternative Approaches Analysis
 - **String Delimited Keys:** Storing `"site1#site2#site3"` as a string key. Inefficient because delimiter escaping is required (what if site contains `#`?), plus continuous string formatting allocations generate massive GC churn.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
-| Approach | Time Complexity | Aux Space | Type Safety | Delimiter Collision Risk |
-| :--- | :--- | :--- | :--- | :--- |
-| **ValueTuple Grouping (Optimal)** | O(N log N + U * K^3) | O(N + U * K^3) | Strong | None |
-| **String Delimited Key Map** | O(N log N + U * K^3) | O(N + U * K^3 * L) | Weak | High |
+| Approach | Time Complexity | Aux Space | Output Space | Type Safety | Delimiter Collision Risk |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **ValueTuple Grouping (Optimal)** | O(N log N + U * K^3) | O(N + U * K^3) | O(1) (3-element list) | Strong | None |
+| **String Delimited Key Map** | O(N log N + U * K^3) | O(N + U * K^3 * L) | O(1) | Weak | High |
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -2020,6 +2330,38 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from collections import Counter, defaultdict
+from itertools import combinations
+
+
+class Solution:
+    def mostVisitedPattern(
+        self, username: list[str], timestamp: list[int], website: list[str]
+    ) -> list[str]:
+        """
+        Finds the 3-website visit sequence with the highest distinct-user score.
+        Time: O(N log N + U * K^3) | Space: O(N + U * K^3)
+        """
+        # Phase 1: Sort visits chronologically, then group websites per user
+        user_visits: dict[str, list[str]] = defaultdict(list)
+        for _, user, site in sorted(zip(timestamp, username, website)):
+            user_visits[user].append(site)
+
+        # Phase 2: Count each distinct 3-sequence at most once per user
+        pattern_scores: Counter[tuple[str, str, str]] = Counter()
+        for sites in user_visits.values():
+            if len(sites) >= 3:
+                for pattern in set(combinations(sites, 3)):
+                    pattern_scores[pattern] += 1
+
+        # Phase 3: Maximize score, breaking ties by lexicographically smallest tuple
+        best_pattern = min(pattern_scores, key=lambda p: (-pattern_scores[p], p))
+        return list(best_pattern)
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -2080,55 +2422,46 @@ Imagine a paper document where various paragraphs have sticky arrows pointing to
 - A naive clone that traverses `random` pointers recursively without a visited registry will cycle infinitely on cyclic pointer graphs.
 - While the O(N) hash table solution is standard, in memory-constrained systems (e.g., embedded firmware, Linux kernel memory managers), allocating an O(N) hash table with node reference hashes and GC overhead is unacceptable. The interweaving algorithm achieves O(1) extra space.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **The Interweaving Association Invariant:**
-  By mutating the original list such that:
-  for all u: u.next = u' and u'.next = originalNext(u)
-  the copy of any node u is physically stored at u.next.
-- **Zero-Lookup Random Pointer Wiring:**
-  u'.random = (u.random != null) \ ? \ u.random.next : null
-  Because u.random is an original node, u.random.next is guaranteed to be its exact clone! This eliminates the hash map entirely.
+#### 3.3 The Breakthrough Insight & Why It Works
+If we weave each cloned node `u'` directly into the original list right after its original node `u` (turning `A -> B -> C` into `A -> A' -> B -> B' -> C -> C'`), then every original node `u` knows exactly where its clone lives: it is always `u.next`.
+
+That physical placement gives us `O(1)` random-pointer wiring with zero extra memory:
+- For any original node `u`, if `u.random` points to some original node `r`, then `r`'s clone is sitting right at `r.next`.
+- So we simply set `u.next.random = u.random.next`!
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    A["📦 A"] --> Ap["🆕 A'"]
+    Ap --> B["📦 B"]
+    B --> Bp["🆕 B'"]
+    A -. "random" .-> B
+    Ap -. "A'.random = A.random.next" .-> Bp
+
+    style A fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style B fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Ap fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Bp fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+```
+
+Once all `random` pointers are wired, a third pass unzips the interleaved chain back into the untouched original list and the brand-new cloned list.
+
+#### 3.3.1 How to Recognize This Pattern in Unseen Problems
+Look for **deep-copying linked structures with arbitrary cross-pointers** (like `next` + `random`) when the interviewer asks: *"Can you do this in `O(1)` extra space without a HashMap?"* Whenever you need a 1-to-1 mapping from original nodes to cloned nodes and can temporarily modify `.next`, interleaving `u -> u'` lets `.next` act as your free lookup table.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Phase 1: Node Interweaving
-Original:  [ A ] ───────────────────────► [ B ] ───────────────────────► [ C ]
-             │                              │                              │
-             ▼                              ▼                              ▼
-Weaved:    [ A ] ──► [ A' ] ────────────► [ B ] ──► [ B' ] ────────────► [ C ] ──► [ C' ]
-
-Phase 2: Random Pointer Cross-Wiring
-If A.random points to C:
-Then A'.random (which is A.next.random) = A.random.next (which is C')!
-
-Phase 3: Decoupling (Restoring Original & Extracting Clone)
-Original:  [ A ] ────────► [ B ] ────────► [ C ]
-Clone   :  [ A' ] ───────► [ B' ] ───────► [ C' ]
-```
+| Pass | List Topology | Pointer Invariant |
+| :--- | :--- | :--- |
+| **Pass 1: Interweave** | `A -> A' -> B -> B' -> C -> C'` | Clone `u'` sits immediately after original `u` (`u.next == u'`) |
+| **Pass 2: Wire Random** | `A'.random = A.random.next` | Every `u.random.next` resolves to the cloned target in `O(1)` |
+| **Pass 3: Decouple** | Original: `A -> B -> C`, Clone: `A' -> B' -> C'` | Original list is fully restored; cloned list is extracted |
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Guard Clause:** If `head == null`, return `null`.
-2. **Pass 1 (Interweave):**
-   - Cursor `curr = head`.
-   - While `curr != null`:
-     - `copy = new Node(curr.val)`
-     - `copy.next = curr.next`
-     - `curr.next = copy`
-     - `curr = copy.next`
-3. **Pass 2 (Wire Random):**
-   - Cursor `curr = head`.
-   - While `curr != null`:
-     - If `curr.random != null`: `curr.next.random = curr.random.next`.
-     - `curr = curr.next.next`.
-4. **Pass 3 (Decouple Lists):**
-   - `copyHead = head.next`, `curr = head`, `copyCurr = copyHead`.
-   - While `curr != null`:
-     - `curr.next = curr.next.next`
-     - `copyCurr.next = copyCurr.next != null ? copyCurr.next.next : null`
-     - `curr = curr.next`
-     - `copyCurr = copyCurr.next`
-   - Return `copyHead`.
+1. **Empty-List Guard:** If `head == null`, there is nothing to clone, so we return `null` immediately.
+2. **Pass 1 (Interweave Clones):** Starting at `curr = head`, we create a `copy` node for each original node, splice `copy` right after `curr` (`copy.next = curr.next; curr.next = copy`), and advance `curr` to `copy.next`.
+3. **Pass 2 (Wire Random Pointers):** Resetting `curr = head`, for each original node where `curr.random != null`, we point its clone's random reference to the clone of the target (`curr.next.random = curr.random.next`), then step two hops (`curr = curr.next.next`).
+4. **Pass 3 (Unzip Both Lists):** We save `copyHead = head.next`, then walk `curr` and `copyCurr` together in lockstep: `curr.next = curr.next.next` restores the original list while `copyCurr.next = copyCurr.next != null ? copyCurr.next.next : null` links the cloned list. Finally, we return `copyHead`.
 
 #### 3.6 Concrete Step-by-Step State Trace
 Input: `A(1, random: B) -> B(2, random: B) -> null`
@@ -2141,6 +2474,10 @@ Input: `A(1, random: B) -> B(2, random: B) -> null`
 | | `curr = B` | `B.random = B` => B'.random = B.next = B' | Wire B'.random -> B' (Self-loop) |
 | **Pass 3** | Unweaving | Original: `A -> B -> null`<br>Clone: `A' -> B' -> null` | Restores original pointers and detaches clone |
 
+**Edge-Case Dry Runs:**
+- **Empty List (`head = null`):** The upfront guard returns `null` before any pointer dereference occurs.
+- **Self-Referential Random Pointer (`A(1, random: A) -> null`):** Pass 1 creates `A -> A' -> null`. Pass 2 sees `A.random == A`, so it sets `A'.random = A.random.next = A'`, giving `A'` its own self-loop without touching `A`. Pass 3 restores `A -> null` and returns `A' -> null`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
@@ -2152,25 +2489,29 @@ Input: `A(1, random: B) -> B(2, random: B) -> null`
   - Practical, clean, easier to debug, but consumes O(N) heap memory for dictionary buckets.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. Interweave cloned nodes into original list.
-2. Traverse list setting clone random pointers via `curr.random.next`.
-3. Separate the merged list back into the original list and the clone list.
-4. Return cloned head.
+1. First, we splice a newly allocated clone right after each original node so `original.next` always points to its clone.
+2. Next, we walk the interleaved list and wire every clone's `random` pointer using `curr.next.random = curr.random.next` whenever `curr.random` is non-null.
+3. Finally, we unzip the interleaved chain into two separate lists—restoring every original `next` pointer—and return the cloned head.
+
+#### 4.2.1 What to Say Out Loud (45-Minute Interview Talk Track)
+> "The standard `O(N)` space approach uses a hash map from each original node to its clone, which is clean and easy to reason about. To hit the optimal `O(1)` auxiliary space bar, I can use the original list's own `.next` pointers as the mapping instead. In Pass 1, I'll interleave each clone `u'` right after `u` (`A -> A' -> B -> B'`). In Pass 2, any non-null `u.random` lets me wire `u'.random = u.random.next` in `O(1)` time. In Pass 3, I'll unzip the two lists so the caller's original list is completely restored and return the cloned head."
 
 #### 4.3 Alternative Approaches Analysis
 - **Recursive DFS with Visited Map:** Treats linked list as a general directed graph. Works, but uses O(N) stack frames and O(N) hash table storage.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
-| Approach | Time Complexity | Aux Space | Mutates Original Temporarily | GC Allocation Pressure |
-| :--- | :--- | :--- | :--- | :--- |
-| **In-Place Interweaving** | O(N) | O(1) | Yes (Restored at exit) | Zero (only clone nodes) |
-| **Hash Map Iterative** | O(N) | O(N) | No | Moderate (hash table) |
-| **Recursive Graph DFS** | O(N) | O(N) | No | High (stack + table) |
+| Approach | Time Complexity | Aux Space | Output Space | Mutates Original Temporarily | GC Allocation Pressure |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **In-Place Interweaving** | O(N) | O(1) | O(N) (cloned nodes) | Yes (Restored at exit) | Zero (only clone nodes) |
+| **Hash Map Iterative** | O(N) | O(N) | O(N) | No | Moderate (hash table) |
+| **Recursive Graph DFS** | O(N) | O(N) | O(N) | No | High (stack + table) |
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
+
+#### C# (.NET 8/9)
 
 ```csharp
 /*
@@ -2316,6 +2657,61 @@ public class SolutionHashMap
         return map[head];
     }
 }
+```
+
+#### Python (3.11+)
+
+```python
+from typing import Optional
+
+
+class Node:
+    def __init__(
+        self,
+        x: int,
+        next: Optional["Node"] = None,
+        random: Optional["Node"] = None,
+    ) -> None:
+        self.val = int(x)
+        self.next = next
+        self.random = random
+
+
+class Solution:
+    def copyRandomList(self, head: Optional[Node]) -> Optional[Node]:
+        """
+        Deep-copies a linked list with random pointers using O(1) auxiliary space.
+        Time: O(N) | Space: O(1) auxiliary
+        """
+        if head is None:
+            return None
+
+        # Pass 1: Interweave each cloned node immediately after its original node
+        curr = head
+        while curr is not None:
+            clone = Node(curr.val, next=curr.next)
+            curr.next = clone
+            curr = clone.next
+
+        # Pass 2: Wire random pointers on the cloned nodes via curr.random.next
+        curr = head
+        while curr is not None:
+            if curr.random is not None and curr.next is not None:
+                curr.next.random = curr.random.next
+            curr = curr.next.next if curr.next is not None else None
+
+        # Pass 3: Decouple interwoven lists to restore original and extract clone
+        curr = head
+        clone_head = head.next
+        clone_curr = clone_head
+
+        while curr is not None and clone_curr is not None:
+            curr.next = curr.next.next if curr.next is not None else None
+            clone_curr.next = clone_curr.next.next if clone_curr.next is not None else None
+            curr = curr.next
+            clone_curr = clone_curr.next
+
+        return clone_head
 ```
 
 ---

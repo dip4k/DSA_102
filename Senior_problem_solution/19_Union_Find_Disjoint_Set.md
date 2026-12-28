@@ -1,7 +1,18 @@
 # Phase 19: Union-Find / Disjoint Set
 
-> **Focus:** Dynamic Equivalence Relations, Path Compression, Union by Rank/Size, Amortized Inverse Ackermann Complexity alpha(N), Integer Account Indexing, and Spanning Tree Invariants.  
+> **Focus:** Dynamic Grouping & Connectivity, Path Compression, Union by Rank/Size, Near-Constant Amortized Time (`O(alpha(N))`), Integer Account Indexing, and Valid Tree Rules.  
 > **Source Curriculum:** [`Senior_dsa_question_list.md`](../Senior_dsa_question_list.md) — Phase 19 (Problems #102–#105)
+
+## How to Spot Union-Find in Unseen Interview Problems
+
+Before we dive into the four problems, let's build your pattern-recognition radar. In a 45-minute interview, you rarely hear the phrase "use Union-Find." Instead, you will hear clues like:
+- **"Dynamic connectivity" or streaming edges:** Connections arrive one by one, and you need to merge groups or answer "are A and B connected?" on the fly without rebuilding a graph every time.
+- **"Grouping" or "equivalence classes":** Items belong to the same group if they share a trait (like two accounts sharing an email, or two cities linked by a road), and membership is transitive (if A matches B and B matches C, then A, B, and C belong together).
+- **"Cycle detection in an undirected graph":** You want to know the exact moment a new undirected edge connects two nodes that already have a path between them.
+
+**When to choose Union-Find vs. DFS/BFS:**
+- Reach for **Union-Find** when edges are given as a stream or flat edge list, when you only care about *which group* a node belongs to (not the shortest path or actual route), or when you need to detect cycles incrementally as edges arrive.
+- Reach for **DFS/BFS** when you need the actual path, shortest distance (BFS), or topological order in a *directed* graph (Union-Find does not model directed reachability).
 
 ---
 
@@ -27,41 +38,46 @@
   - Multi-city linear chain (0-1-2-...-n-1 => 1 province).
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Dynamic Equivalence Partitioning. Initialize n disjoint sets. For each upper-triangular edge (i, j) where isConnected[i][j] == 1, merge their sets; each successful merge of previously disjoint sets decrements the total province counter by 1.
+- **Conceptual Essence:** Think of each city as starting in its own independent group. We scan the upper triangle of the `isConnected` matrix (`j > i`) so we only inspect each undirected road once, and whenever two cities are directly connected, we merge their groups. Every time we merge two previously separate groups, the total province count drops by 1.
 - **Sample 1:**
   - **Input:** `isConnected = [[1,1,0],[1,1,0],[0,0,1]]`
-  - **Output:** `2` (Province 1: {0, 1}, Province 2: {2}).
+  - **Output:** `2` (Province 1: `{0, 1}`, Province 2: `{2}`).
 
 ---
 
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine n independent city-states at the dawn of civilization. Each city-state hoists its own distinct flag and declares itself an independent province (total provinces = n). Diplomats read through a list of bilateral treaties (`isConnected`). When a treaty connects City i and City j, the heralds check whether City i and City j already swear fealty to the same high king (the canonical root). If they already belong to the same alliance, the treaty changes nothing. If they belong to different kingdoms, the smaller kingdom lowers its flag and pledges fealty to the larger kingdom's monarch. With this single unification pact, the total number of independent sovereign realms on the continent decreases by exactly 1.
+Imagine `n` independent city-states at the dawn of civilization. Each city-state hoists its own flag and starts as its own province, so `total provinces = n`. As diplomats read through bilateral treaties (`isConnected`), whenever a treaty connects City `i` and City `j`, we check whether they already swear fealty to the same high king (their group root). If they already belong to the same alliance, the treaty changes nothing. If they belong to different kingdoms, the smaller kingdom lowers its flag and joins the larger kingdom, reducing the number of independent provinces by 1.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A brute-force approach might compute the transitive closure matrix using the Floyd-Warshall algorithm (O(N^3) time), or repeatedly perform broad searches across the matrix to compute connected components. In an adjacency matrix, scanning all pairs requires O(N^2) checks. Disjoint Set Union optimizes this by checking each undirected edge once (upper triangle j > i) and executing union-find operations in near O(1) amortized time (O(alpha(N))).
+A brute-force approach might repeatedly run a full BFS or DFS from every city to discover all reachable pairs, or check every pair of cities over and over to build a full reachability table (`O(N^3)` time). Even in an adjacency matrix, scanning all `N^2` cells without tracking merged groups leads to redundant work. With Disjoint Set Union, we only check each undirected pair once (the upper triangle where `j > i`) and merge groups in near-constant amortized time (`O(alpha(N))`).
 
 #### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Inverse Ackermann Complexity alpha(N):** By combining two optimizations:
-  1. **Path Compression** in `Find`: Flattens the tree so that every node on the lookup path points directly to the root.
-  2. **Union by Rank** in `Union`: Always attaches the root of the shallower tree under the root of the deeper tree, preventing tall degenerative linear tree chains.
-  The amortized time per operation is O(alpha(N)), where alpha(N) <= 4 for any input size up to 10^80 (the number of atoms in the observable universe).
-- **Component Decrement Invariant:** Start with `Count = n`. For any pair (i, j), if Find(i) != Find(j), executing `Union(i, j)` unifies two distinct trees into one and decrements `Count` by 1. If Find(i) == Find(j), the edge is redundant and `Count` remains unchanged.
+- **Why Union-Find is Near `O(1)` (`O(alpha(N))`):** Two simple tricks keep the trees almost completely flat:
+  1. **Path Compression** in `Find`: Whenever we walk up to find a node's root, we point every node along that path directly to the root so future lookups take a single hop.
+  2. **Union by Rank** in `Union`: When merging two groups, we always attach the shallower tree under the deeper tree's root so chains never grow tall.
+  Together, these give an amortized cost of `O(alpha(N))` per operation, where `alpha(N) <= 4` for any practical input size.
+- **Component Decrement Rule:** We start with `Count = n`. Whenever `isConnected[i][j] == 1` and `Find(i) != Find(j)`, `Union(i, j)` merges two distinct groups into one and decrements `Count` by 1. If `Find(i) == Find(j)`, they are already in the same province, so `Count` stays the same.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+#### 3.4 Union-Find Decision & Compression Flow
 
-```text
-DSU Forest State:
-Initially:  {0}  {1}  {2}  ...  {n-1}     (Count = n)
+```mermaid
+flowchart TD
+    E["🔍 Check Pair (i, j): isConnected["i"][j] == 1?"] -->|"No"| S["⏭️ Skip Pair"]
+    E -->|"Yes"| F["🌳 Find(i) & Find(j) with Path Compression"]
+    F --> C{"🤔 Same Root? rootI == rootJ"}
+    C -->|"Yes"| R["✅ Already Connected (No-Op)"]
+    C -->|"No"| U["🔗 Attach Shallower Tree Under Deeper Root"]
+    U --> D["📉 Decrement Province Count (-1)"]
 
-Upper-Triangular Scan (i: 0 -> n-1, j: i+1 -> n-1):
-  Gate: isConnected[i][j] == 1
-    rootI = Find(i)
-    rootJ = Find(j)
-    If rootI != rootJ:
-      Attach shallower root under deeper root
-      Count--
+    style E fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style F fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style C fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style R fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style U fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style D fill:#fce4ec,stroke:#c2185b,color:#880e4f
+    style S fill:#f5f5f5,stroke:#616161,color:#212121
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -75,19 +91,27 @@ Upper-Triangular Scan (i: 0 -> n-1, j: i+1 -> n-1):
         - `Count--`.
 
 #### 3.6 Concrete Step-by-Step State Trace
-Input: `isConnected = [[1,1,0],[1,1,0],[0,0,1]]` (n = 3).
-- Initial: `parent = [0, 1, 2]`, `rank = [0, 0, 0]`, `Count = 3`.
-- Upper triangle pairs to check: (0, 1), (0, 2), (1, 2).
-- **Pair (0, 1):**
-  - `isConnected[0][1] == 1`.
-  - `Find(0) = 0`, `Find(1) = 1`. Roots differ!
-  - `rank[0] == rank[1] => parent[1] = 0, rank[0] = 1`.
-  - `Count` decreases from 3 to 2.
-- **Pair (0, 2):**
-  - `isConnected[0][2] == 0`. Skip.
-- **Pair (1, 2):**
-  - `isConnected[1][2] == 0`. Skip.
-- Loops complete. Final `Count = 2`.
+
+**Main Trace (`isConnected = [[1,1,0],[1,1,0],[0,0,1]]`, `n = 3`):**
+Initial state: `parent = [0, 1, 2]`, `rank = [0, 0, 0]`, `Count = 3`. We only scan upper-triangle pairs `(i, j)` with `j > i`.
+
+| Step | Pair `(i, j)` | `isConnected[i][j]` | `Find(i)` vs `Find(j)` | Action & `parent` / `rank` Update | `Count` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `(0, 1)` | `1` | `0 != 1` (different roots) | `rank[0] == rank[1]`, so set `parent[1] = 0`, `rank[0] = 1` | `2` |
+| 2 | `(0, 2)` | `0` | — | No direct road; skip | `2` |
+| 3 | `(1, 2)` | `0` | — | No direct road; skip | `2` |
+
+Loops complete. Final `Count = 2`.
+
+**Edge-Case Dry Run: Disconnected `n = 3` Identity Matrix (`[[1,0,0],[0,1,0],[0,0,1]]`):**
+- Initial state: `parent = [0, 1, 2]`, `Count = 3`.
+- Step 1: Pair `(0, 1)` has `isConnected[0][1] == 0` -> skip.
+- Step 2: Pair `(0, 2)` has `isConnected[0][2] == 0` -> skip.
+- Step 3: Pair `(1, 2)` has `isConnected[1][2] == 0` -> skip.
+- Result: No unions occur, so `Count` stays `3`, correctly returning `3` isolated provinces.
+
+#### 3.7 What to Say Out Loud (Interview Talk Track)
+> "Since `isConnected` is an undirected adjacency matrix, I only need to check the upper triangle (`j > i`) to inspect each road once. I can start with `n` separate provinces in a Union-Find structure, and every time I find a `1` between two cities in different groups, I union them and decrement my province counter by 1. That takes `O(N^2 * alpha(N))` time—essentially `O(N^2)`—and `O(N)` auxiliary space. If the graph were static and we wanted the shortest possible code, a simple DFS over a `visited` array also runs in `O(N^2)` time and `O(N)` space, so I can walk through either—Union-Find shines if edges ever arrive dynamically."
 
 ---
 
@@ -106,19 +130,21 @@ Input: `isConnected = [[1,1,0],[1,1,0],[0,0,1]]` (n = 3).
 #### 4.3 Alternative Approaches Analysis
 - **DFS Component Flood-Fill:** An array `bool[] visited = new bool[n]`. For each unvisited i, increment province count and recursively mark all j where isConnected[i][j] == 1. Takes O(N^2) time and O(N) stack space.
 
-#### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
+#### 4.4 Complexity & Trade-Off Matrix
+
+Let `N` be the number of cities (`isConnected.Length`).
 
 | Metric | Approach 1: Disjoint Set Union (DSU) | Approach 2: DFS Matrix Traversal |
 | :--- | :--- | :--- |
-| **Time Complexity** | O(N^2 * alpha(N)) ~ O(N^2) | O(N^2) strictly |
-| **Auxiliary Space** | O(N) (parent + rank) | O(N) (visited array + stack) |
-| **Dynamic Streaming** | High (handles new edges in O(alpha(N))) | Poor (requires re-running DFS) |
-| **Pair Scanning** | N(N-1)/2 upper triangle pairs | Up to N^2 full row scans |
-| **Cache Locality** | High | High |
+| **Time Complexity** | `O(N^2 * alpha(N))` (effectively `O(N^2)`) | `O(N^2)` |
+| **Auxiliary Space** | `O(N)` (`parent` and `rank` arrays) | `O(N)` (`visited` array + recursion stack) |
+| **Output Space** | `O(1)` (returns a single integer) | `O(1)` (returns a single integer) |
+| **Dynamic Streaming** | High (handles new edges in `O(alpha(N))`) | Poor (requires re-running DFS) |
+| **Pair Scanning** | `N * (N - 1) / 2` upper-triangle pairs | Up to `N^2` full row scans |
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
 
 ```csharp
 // ============================================================================
@@ -139,7 +165,7 @@ public class Solution
         int n = isConnected.Length;
         var dsu = new DisjointSet(n);
 
-        // Scan strictly the upper triangle to avoid redundant symmetric evaluations
+        // Scan strictly the upper triangle (j > i) to avoid redundant symmetric evaluations
         for (int i = 0; i < n; i++)
         {
             for (int j = i + 1; j < n; j++)
@@ -248,6 +274,80 @@ public class SolutionDfs
 }
 ```
 
+#### Python Implementation (DSU + DFS)
+```python
+from typing import List
+
+
+class DisjointSet:
+    def __init__(self, n: int) -> None:
+        # Initially, every city is its own independent province
+        self.parent = list(range(n))
+        self.rank = [0] * n
+        self.count = n
+
+    def find(self, x: int) -> int:
+        # Path compression: rewire nodes directly to the root on unwind
+        if self.parent[x] != x:
+            self.parent[x] = self.find(self.parent[x])
+        return self.parent[x]
+
+    def union(self, x: int, y: int) -> bool:
+        root_x = self.find(x)
+        root_y = self.find(y)
+
+        # Already in the same province; no merge needed
+        if root_x == root_y:
+            return False
+
+        # Union by rank: attach the shallower tree under the deeper tree
+        if self.rank[root_x] < self.rank[root_y]:
+            self.parent[root_x] = root_y
+        elif self.rank[root_x] > self.rank[root_y]:
+            self.parent[root_y] = root_x
+        else:
+            self.parent[root_y] = root_x
+            self.rank[root_x] += 1
+
+        # Merging two distinct provinces reduces the total count by 1
+        self.count -= 1
+        return True
+
+
+class Solution:
+    def findCircleNum(self, isConnected: List[List[int]]) -> int:
+        n = len(isConnected)
+        dsu = DisjointSet(n)
+
+        # Scan only pairs where j > i because the matrix is symmetric
+        for i in range(n):
+            for j in range(i + 1, n):
+                if isConnected[i][j] == 1:
+                    dsu.union(i, j)
+
+        return dsu.count
+
+
+class SolutionDfs:
+    def findCircleNum(self, isConnected: List[List[int]]) -> int:
+        n = len(isConnected)
+        visited = [False] * n
+        provinces = 0
+
+        def dfs(city: int) -> None:
+            visited[city] = True
+            for neighbor in range(n):
+                if isConnected[city][neighbor] == 1 and not visited[neighbor]:
+                    dfs(neighbor)
+
+        for i in range(n):
+            if not visited[i]:
+                provinces += 1
+                dfs(i)
+
+        return provinces
+```
+
 ---
 
 ## 103. Redundant Connection (LeetCode #684)
@@ -270,7 +370,7 @@ public class SolutionDfs
   - Discarding the correct edge: If multiple cycle edges exist, the problem explicitly demands the edge that appears **last** in the input array. Processing edges chronologically with DSU naturally identifies the exact edge that closes the cycle.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Fundamental Cycle Detection. In a tree of n vertices, adding an n-th edge creates exactly one cycle. As edges are streamed into a DSU, the first edge whose endpoints already share the same canonical root closes the cycle.
+- **Conceptual Essence:** A valid tree with `n` nodes always has `n - 1` edges, so adding one extra edge creates a single loop. If we process the edges in order using Union-Find, the very first edge whose two endpoints already share the same group root is the one that closes the loop—and because we scan left to right, it is guaranteed to be the last edge in that cycle.
 - **Sample 1:**
   - **Input:** `edges = [[1, 2], [1, 3], [2, 3]]`
   - **Output:** `[2, 3]`
@@ -280,25 +380,29 @@ public class SolutionDfs
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine assembling a suspension bridge using modular steel trusses. You are bolting trusses into place one after another. Your goal is to form a single rigid tree structure. Each truss connects two joints. If you attempt to install a truss between Joint u and Joint v, and your laser scanner shows that Joint u and Joint v are already rigidly connected through a sequence of previously bolted trusses, this new truss creates a redundant closed loop (a cycle). Because you install trusses in strict order of delivery, the moment a truss bridges two points already in the same rigid structure, you immediately flag it as redundant.
+Imagine assembling a suspension bridge using modular steel trusses. You bolt trusses into place one after another to form a single rigid tree structure. Each truss connects two joints. If you try to install a truss between Joint `u` and Joint `v`, and you see that Joint `u` and Joint `v` are already linked through previously bolted trusses, this new truss creates a redundant closed loop (a cycle). Because you install trusses in the exact order they are given, the first truss that bridges two already-connected points is the redundant one.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A brute-force approach would remove each edge from last to first, and run a full BFS or DFS across the remaining edges to verify if the graph remains connected. This takes O(N^2) time. DSU solves this in a single pass of near-constant amortized operations (O(N * alpha(N))).
+A brute-force approach would remove each edge from last to first and run a full BFS or DFS across the remaining edges to check if the graph stays connected. That takes `O(N^2)` time. Union-Find solves this in a single pass of near-constant amortized operations (`O(N * alpha(N))`).
 
 #### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Single Fundamental Cycle:** A connected graph with V vertices and V edges has cyclomatic complexity M = E - V + 1 = 1. It contains exactly one fundamental cycle.
-- **Chronological Detection Invariant:** All edges preceding the cycle-closing edge connect previously disconnected components, acting as tree edges. The cycle-closing edge is the unique edge (u, v) for which Find(u) == Find(v) at the moment of evaluation.
+- **Why Only One Loop Exists:** A tree of `N` nodes has `N - 1` edges, so adding 1 extra edge connects two nodes that already have a path between them and creates exactly one loop.
+- **Chronological Detection Rule:** Every edge before the cycle-closing edge connects two separate components. The moment we see an edge `[u, v]` where `Find(u) == Find(v)`, both endpoints are already in the same component, so `[u, v]` closes the loop and must be the answer.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+#### 3.4 Cycle Detection Decision Flow
 
-```text
-Streamed Edge Processing:
-edges = [e_0, e_1, ..., e_{k-1}, e_k, ...]
-For each edge e_k = [u, v]:
-  rootU = Find(u)
-  rootV = Find(v)
-  - If rootU != rootV: Union(rootU, rootV) --> Safe tree edge
-  - If rootU == rootV: CYCLE DETECTED! --> Return e_k immediately
+```mermaid
+flowchart LR
+    E["📦 Next Edge [u, v]"] --> F["🔍 rootU = Find(u), rootV = Find(v)"]
+    F --> G{"🤔 rootU == rootV?"}
+    G -->|"No"| U["🔗 Union(rootU, rootV) — Safe Tree Edge"]
+    G -->|"Yes"| C["🛑 Cycle Closed! Return [u, v]"]
+
+    style E fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style F fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style G fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style U fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style C fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -309,13 +413,26 @@ For each edge e_k = [u, v]:
   - **Union Gate:** If `rootU != rootV`, perform union by rank and proceed.
 
 #### 3.6 Concrete Step-by-Step State Trace
-Input: `edges = [[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]`.
-- Initial: `parent = [0, 1, 2, 3, 4, 5]`.
-- `[1, 2]`: `Find(1) != Find(2) => Union(1, 2)`.
-- `[2, 3]`: `Find(2) == 1 != Find(3) == 3 => Union(1, 3)`.
-- `[3, 4]`: `Find(3) == 1 != Find(4) == 4 => Union(1, 4)`.
-- `[1, 4]`: `Find(1) = 1`, `Find(4) = 1`. Equal roots! Cycle detected!
-- Return `[1, 4]`. Edge `[1, 5]` is never even processed.
+
+**Main Trace (`edges = [[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]`):**
+Initial state (1-indexed, size `n + 1 = 6`): `parent = [0, 1, 2, 3, 4, 5]`, `rank = [0, 0, 0, 0, 0, 0]`.
+
+| Step | Edge `[u, v]` | `Find(u)` vs `Find(v)` | Action |
+| :--- | :--- | :--- | :--- |
+| 1 | `[1, 2]` | `1 != 2` | `Union(1, 2)` -> `parent[2] = 1, rank[1] = 1` |
+| 2 | `[2, 3]` | `1 != 3` | `Union(2, 3)` -> `parent[3] = 1` |
+| 3 | `[3, 4]` | `1 != 4` | `Union(3, 4)` -> `parent[4] = 1` |
+| 4 | `[1, 4]` | `1 == 1` | **Cycle detected!** Return `[1, 4]` immediately (`[1, 5]` is not needed) |
+
+**Edge-Case Dry Run: 1-Indexed Bounds & Last Cycle Edge Wins (`edges = [[1, 2], [1, 3], [2, 3]]`):**
+- Notice the node labels are `1..3` (1-indexed), so allocating `parent` and `rank` with size `n + 1 = 4` prevents `IndexOutOfRangeException` on node `3`.
+- Step 1: `[1, 2]` -> `Find(1) = 1 != Find(2) = 2` -> `Union(1, 2)`.
+- Step 2: `[1, 3]` -> `Find(1) = 1 != Find(3) = 3` -> `Union(1, 3)`.
+- Step 3: `[2, 3]` -> `Find(2) = 1 == Find(3) = 1` -> Cycle closed!
+- Even though removing `[1, 2]`, `[1, 3]`, or `[2, 3]` would all leave a valid tree, processing edges in order guarantees we return `[2, 3]`, which is the one that occurs last in the input.
+
+#### 3.7 What to Say Out Loud (Interview Talk Track)
+> "Because the graph started as a tree of `n` nodes and got one extra edge, there is guaranteed to be one cycle, and any edge in that cycle could be removed—except the prompt asks for the one that appears *last* in `edges`. If I process the edges from left to right with Union-Find, the first edge whose endpoints already share the same root is the exact edge that completes the cycle, which means it's also the last cycle edge in the input. Note that nodes are 1-indexed (`1..n`), so I'll size my `parent` and `rank` arrays to `n + 1`. That gives `O(N * alpha(N))` time—effectively `O(N)`—and `O(N)` auxiliary space."
 
 ---
 
@@ -333,18 +450,19 @@ Input: `edges = [[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]`.
 #### 4.3 Alternative Approaches Analysis
 - **Incremental DFS Cycle Search:** Maintain an adjacency list. Before adding edge (u, v), run DFS from u searching for v. If v is reachable, (u, v) creates a cycle. Time: O(N^2).
 
-#### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
+#### 4.4 Complexity & Trade-Off Matrix
+
+Let `N` be the number of edges (which equals the number of nodes in this problem).
 
 | Metric | Approach 1: Disjoint Set Union (DSU) | Approach 2: Incremental DFS Cycle Search |
 | :--- | :--- | :--- |
-| **Time Complexity** | O(N * alpha(N)) ~ O(N) | O(N^2) |
-| **Auxiliary Space** | O(N) (parent + rank) | O(N) (adjacency list + visited) |
-| **Cache Locality** | Exceptional (contiguous flat arrays) | Moderate (pointer-based lists) |
-| **Code Footprint** | Extremely compact (~25 lines) | Moderate (~45 lines) |
+| **Time Complexity** | `O(N * alpha(N))` (effectively `O(N)`) | `O(N^2)` |
+| **Auxiliary Space** | `O(N)` (`parent` and `rank` arrays of size `N + 1`) | `O(N)` (adjacency list + `visited` set) |
+| **Output Space** | `O(1)` (returns a 2-element array `int[2]`) | `O(1)` (returns a 2-element array `int[2]`) |
 
 ---
 
-### 5. Production C# Implementation
+### 5. Production C# & Python Implementations
 
 ```csharp
 // ============================================================================
@@ -410,6 +528,43 @@ public class Solution
 }
 ```
 
+#### Python Implementation (DSU Cycle Detection)
+```python
+from typing import List
+
+
+class Solution:
+    def findRedundantConnection(self, edges: List[List[int]]) -> List[int]:
+        n = len(edges)
+        # Allocate n + 1 slots because node labels are 1-indexed (1 .. n)
+        parent = list(range(n + 1))
+        rank = [0] * (n + 1)
+
+        def find(x: int) -> int:
+            if parent[x] != x:
+                parent[x] = find(parent[x])
+            return parent[x]
+
+        for u, v in edges:
+            root_u = find(u)
+            root_v = find(v)
+
+            # Both endpoints are already connected; this edge closes the cycle
+            if root_u == root_v:
+                return [u, v]
+
+            # Union by rank to keep trees shallow
+            if rank[root_u] < rank[root_v]:
+                parent[root_u] = root_v
+            elif rank[root_u] > rank[root_v]:
+                parent[root_v] = root_u
+            else:
+                parent[root_v] = root_u
+                rank[root_u] += 1
+
+        return []
+```
+
 ---
 
 ## 104. Accounts Merge (LeetCode #721)
@@ -434,7 +589,7 @@ public class Solution
   - Duplicate emails within the same account: Must be deduplicated.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Connected Component Partitioning via Integer-Indexed DSU. Map each email to an account index. Union account indices directly rather than strings to minimize heap allocations and hashing overhead.
+- **Conceptual Essence:** Instead of unioning thousands of email strings directly, we treat each account index (`0 .. n - 1`) as a node in our Union-Find structure. As we scan each email, we record the first account index that owns it; if we see that email again in another account, we union the two account indices, then gather, deduplicate, and sort all emails per root account.
 - **Sample 1:**
   - **Input:** `accounts = [["John","johnsmith@mail.com","john_newyork@mail.com"],["John","johnsmith@mail.com","john00@mail.com"],["Mary","mary@mail.com"],["John","johnnybravo@mail.com"]]`
   - **Output:** `[["John","john00@mail.com","john_newyork@mail.com","johnsmith@mail.com"],["Mary","mary@mail.com"],["John","johnnybravo@mail.com"]]`
@@ -456,23 +611,23 @@ A naive implementation treats each unique email string as a DSU node, maintainin
   - Otherwise, record `emailToAccount[email] = i`.
 - **Component Root Grouping:** After unioning, every email in account i belongs to the component identified by `dsu.Find(i)`. We group emails into `Dictionary<int, HashSet<string>>` keyed by the component root index.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+#### 3.4 Three-Stage Account Merging Pipeline
 
-```text
-3-Stage Architecture Pipeline:
-Stage 1: Integer DSU Union via Email Lookup
-  Account 0 [John]: {johnsmith, john_newyork}  --> emailToAccount[johnsmith] = 0, emailToAccount[john_newyork] = 0
-  Account 1 [John]: {johnsmith, john00}        --> "johnsmith" seen at 0 ==> DSU.Union(1, 0)
-  Account 2 [Mary]: {mary}                     --> emailToAccount[mary] = 2
+```mermaid
+flowchart TD
+    S1["1️⃣ Scan Accounts & Emails"] --> G{"🤔 Email Seen Before?"}
+    G -->|"No"| M["📝 Record emailToAccount["email"] = i"]
+    G -->|"Yes"| U["🔗 DSU.Union(i, prevAccount)"]
+    M --> S2["2️⃣ Group Emails by dsu.Find(i)"]
+    U --> S2
+    S2 --> S3["3️⃣ Sort Emails & Prepend Name"]
 
-Stage 2: Bucket Emails by Component Root
-  dsu.Find(0) == 0 ==> Root 0: {johnsmith, john_newyork, john00}
-  dsu.Find(1) == 0 ==> (Merged into Root 0)
-  dsu.Find(2) == 2 ==> Root 2: {mary}
-
-Stage 3: Sort Emails & Prepend Name
-  Root 0: ["John", "john00@mail.com", "john_newyork@mail.com", "johnsmith@mail.com"]
-  Root 2: ["Mary", "mary@mail.com"]
+    style S1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style G fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style M fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style U fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style S2 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style S3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -489,20 +644,26 @@ Stage 3: Sort Emails & Prepend Name
   - Prepend `accounts[root][0]` (account holder's name).
 
 #### 3.6 Concrete Step-by-Step State Trace
-Input accounts:
-- Acc 0: `["John", "a@mail", "b@mail"]`
-- Acc 1: `["John", "c@mail", "d@mail"]`
-- Acc 2: `["John", "a@mail", "c@mail"]`
-- Step 1:
-  - Acc 0: `emailToAccount["a@mail"] = 0`, `emailToAccount["b@mail"] = 0`.
-  - Acc 1: `emailToAccount["c@mail"] = 1`, `emailToAccount["d@mail"] = 1`.
-  - Acc 2:
-    - `"a@mail"` seen at 0 => `Union(2, 0)`.
-    - `"c@mail"` seen at 1 => `Union(2, 1)`.
-  - Now accounts 0, 1, 2 are all unified under a single root!
-- Step 2: Grouping by root:
-  - Root contains all emails: `{"a@mail", "b@mail", "c@mail", "d@mail"}`.
-- Step 3: Sort and prepend "John". Output correctly merges all 3 accounts.
+
+**Main Trace (`[["John", "a@mail", "b@mail"], ["John", "c@mail", "d@mail"], ["John", "a@mail", "c@mail"]]`):**
+
+| Step | Account | Email Scanned | `emailToFirstAccount` Lookup | DSU Action |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | Acc `0` | `"a@mail"`, `"b@mail"` | Neither seen before | Record `"a@mail" -> 0`, `"b@mail" -> 0` |
+| 2 | Acc `1` | `"c@mail"`, `"d@mail"` | Neither seen before | Record `"c@mail" -> 1`, `"d@mail" -> 1` |
+| 3 | Acc `2` | `"a@mail"` | Already mapped to `0` | `Union(2, 0)` (merges `{0}` and `{2}`) |
+| 4 | Acc `2` | `"c@mail"` | Already mapped to `1` | `Union(2, 1)` (merges `{0, 2}` and `{1}`) |
+
+Next, we group every account's emails under `dsu.Find(i)`. Since accounts `0`, `1`, and `2` all share the same root, their emails collect into one set `{"a@mail", "b@mail", "c@mail", "d@mail"}`, which we sort and prepend with `"John"`.
+
+**Edge-Case Dry Run: Two Different People Both Named `"John"` with Disjoint Emails:**
+- Input: `[["John", "john1@mail.com"], ["John", "john2@mail.com"]]`
+- Step 1 (Acc `0`): `"john1@mail.com"` is unseen -> `emailToFirstAccount["john1@mail.com"] = 0`.
+- Step 2 (Acc `1`): `"john2@mail.com"` is unseen -> `emailToFirstAccount["john2@mail.com"] = 1`.
+- Notice we *never* key `emailToFirstAccount` or `dsu` by the person's name! Because the two accounts share zero emails, `Union` is never called, `Find(0) = 0` and `Find(1) = 1` stay separate, and the output correctly keeps them as two distinct `"John"` entries.
+
+#### 3.7 What to Say Out Loud (Interview Talk Track)
+> "Two people can share the exact same name like `'John'`, so I can't group by name—only shared emails prove two accounts belong to the same person. Instead of running Union-Find over every email string, which adds string-hashing overhead, I'll run Union-Find over the integer account indices `0 .. N - 1`. I'll keep a dictionary mapping each email to the first account index that owns it. Whenever an email shows up again, I union the current account index with that stored index. Afterward, I group all emails by each account's `Find(i)` root into a set to deduplicate them, sort each set lexicographically, and prepend the account holder's name."
 
 ---
 
@@ -521,19 +682,20 @@ Input accounts:
 #### 4.3 Alternative Approaches Analysis
 - **Direct String DSU:** `Dictionary<string, string> parent`. While it avoids account index tracking, it creates a large dictionary footprint and frequent string equality checks on every `Find` call.
 
-#### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
+#### 4.4 Complexity & Trade-Off Matrix
 
-| Metric | Approach 1: Integer DSU over Accounts | Approach 2: Email Graph DFS | Approach 3: String-based DSU |
+Let `N` be the number of accounts and `K` be the maximum number of emails in a single account (so total emails `M <= N * K`).
+
+| Metric | Approach 1: Integer DSU over Accounts | Approach 2: Email Graph DFS | Approach 3: String-Based DSU |
 | :--- | :--- | :--- | :--- |
-| **Time Complexity** | O(N * K log(N * K)) | O(N * K log(N * K)) | O(N * K log(N * K)) |
-| **DSU Array Size** | Strictly N <= 1000 ints | N/A (graph lists) | Up to 10,000 string keys |
-| **String Allocations** | Zero inside DSU | High (adjacency lists) | High (string parent map) |
-| **GC Pressure** | Minimal | Significant | High |
-| **Sorting Cost** | O(M log M) on final email sets | O(M log M) | O(M log M) |
+| **Time Complexity** | `O(N * K * alpha(N) + M log M)` -> `O(N * K log(N * K))` | `O(N * K log(N * K))` | `O(N * K log(N * K))` |
+| **Auxiliary Space** | `O(N)` for DSU (`parent` + `rank`) + `O(N * K)` for email maps | `O(N * K)` (adjacency list + `visited` set) | `O(N * K)` (string `parent` map) |
+| **Output Space** | `O(N * K)` (returned merged account lists) | `O(N * K)` (returned merged account lists) | `O(N * K)` (returned merged account lists) |
+| **String Allocations** | Zero inside DSU (only integer indices) | High (adjacency lists per email) | High (string keys in DSU) |
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
 
 ```csharp
 // ============================================================================
@@ -617,10 +779,12 @@ public class Solution
     private sealed class DisjointSet
     {
         private readonly int[] _parent;
+        private readonly int[] _rank;
 
         public DisjointSet(int n)
         {
             _parent = new int[n];
+            _rank = new int[n];
             for (int i = 0; i < n; i++) _parent[i] = i;
         }
 
@@ -637,9 +801,21 @@ public class Solution
         {
             int rootX = Find(x);
             int rootY = Find(y);
-            if (rootX != rootY)
+            if (rootX == rootY) return;
+
+            // Union by rank keeps trees shallow alongside path compression
+            if (_rank[rootX] < _rank[rootY])
             {
                 _parent[rootX] = rootY;
+            }
+            else if (_rank[rootX] > _rank[rootY])
+            {
+                _parent[rootY] = rootX;
+            }
+            else
+            {
+                _parent[rootY] = rootX;
+                _rank[rootX]++;
             }
         }
     }
@@ -713,6 +889,63 @@ public class SolutionDfs
 }
 ```
 
+#### Python Implementation (Integer-Indexed DSU)
+```python
+from collections import defaultdict
+from typing import Dict, List, Set
+
+
+class Solution:
+    def accountsMerge(self, accounts: List[List[str]]) -> List[List[str]]:
+        n = len(accounts)
+        parent = list(range(n))
+        rank = [0] * n
+
+        def find(x: int) -> int:
+            if parent[x] != x:
+                parent[x] = find(parent[x])
+            return parent[x]
+
+        def union(x: int, y: int) -> None:
+            root_x = find(x)
+            root_y = find(y)
+            if root_x == root_y:
+                return
+
+            # Union by rank keeps trees shallow alongside path compression
+            if rank[root_x] < rank[root_y]:
+                parent[root_x] = root_y
+            elif rank[root_x] > rank[root_y]:
+                parent[root_y] = root_x
+            else:
+                parent[root_y] = root_x
+                rank[root_x] += 1
+
+        # Stage 1: Map each email to the first account index that owns it,
+        # and union any subsequent account sharing that email.
+        email_to_account: Dict[str, int] = {}
+        for i, acc in enumerate(accounts):
+            for email in acc[1:]:
+                if email in email_to_account:
+                    union(i, email_to_account[email])
+                else:
+                    email_to_account[email] = i
+
+        # Stage 2: Group all unique emails by their canonical root account index
+        root_to_emails: Dict[int, Set[str]] = defaultdict(set)
+        for i, acc in enumerate(accounts):
+            root = find(i)
+            root_to_emails[root].update(acc[1:])
+
+        # Stage 3: Sort emails lexicographically and prepend the account holder's name
+        result: List[List[str]] = []
+        for root_idx, emails in root_to_emails.items():
+            name = accounts[root_idx][0]
+            result.append([name] + sorted(emails))
+
+        return result
+```
+
 ---
 
 ## 105. Graph Valid Tree (LeetCode #261)
@@ -736,7 +969,7 @@ public class SolutionDfs
   - Degenerate single-node tree: n = 1, edges = [] => 0 == 1 - 1 => true.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Dual Invariant Tree Verification. A graph of n vertices is a tree if and only if: (1) it contains exactly n - 1 edges, and (2) it contains no cycles. Disjoint Set Union validates acyclicity in O(N * alpha(N)) time.
+- **Conceptual Essence:** A graph of `n` nodes is a valid tree if and only if two simple rules hold: it has *no cycles* and *all nodes are connected* into one piece. Even better, if we first check that `edges.Length == n - 1`, then proving there are no cycles with Union-Find automatically proves the whole graph is connected in a single tree.
 - **Sample 1:**
   - **Input:** `n = 5, edges = [[0, 1], [0, 2], [0, 3], [1, 4]]` => `true`
 - **Sample 2:**
@@ -747,35 +980,35 @@ public class SolutionDfs
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine designing a structural truss for a roof. An architect knows that a minimally rigid, non-redundant structure over n anchor joints requires exactly n - 1 struts. If you have fewer than n - 1 struts, parts of the roof will float freely without support (disconnected graph). If you have more than n - 1 struts, some struts form closed structural triangles or rings that carry redundant stress (cycles). By first counting the struts (E == n - 1), you immediately filter out non-trees. Then, as you assemble the struts using a Disjoint Set Union, if any strut attempts to connect two joints that already form a rigid assembly, a cycle exists, and the roof is disqualified.
+Imagine designing a structural truss for a roof. An architect knows that a minimally rigid, non-redundant structure over `n` anchor joints requires *exactly* `n - 1` struts. If you have fewer than `n - 1` struts, parts of the roof will float freely without support (a disconnected graph). If you have more than `n - 1` struts, some struts form closed structural triangles or rings (cycles). By first counting the struts (`edges.Length == n - 1`), you immediately filter out non-trees. Then, as you assemble the struts using Union-Find, if any strut tries to connect two joints that are already in the same rigid assembly, a cycle exists and the roof is disqualified.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A naive approach might perform a full cycle-detection DFS followed by a second full BFS to count reachable nodes and verify connectivity, ignoring the mathematical constraint on edge count. Evaluating connectivity on graphs with E != n - 1 is completely wasted work. Checking E == n - 1 takes O(1) time and eliminates over 90\% of invalid graph instances instantly.
+A naive approach might run a full cycle-detection DFS followed by a second full BFS to count reachable nodes and verify connectivity, ignoring the edge-count rule. Evaluating connectivity when `edges.Length != n - 1` is completely wasted work—checking `edges.Length == n - 1` takes `O(1)` time and eliminates over 90% of invalid graph instances instantly.
 
 #### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **The Tree Theorem:** For any undirected graph G = (V, E) with V vertices, any two of the following conditions strictly guarantee that G is a valid tree:
-  1. |E| = |V| - 1.
-  2. G is connected (exactly 1 connected component).
-  3. G is acyclic (contains 0 cycles).
-- **Senior Optimization Pivot:**
-  - Gate 1: Check |E| == n - 1. If false, return `false` in O(1).
-  - Gate 2: Since |E| == n - 1 is guaranteed, checking that G contains **no cycles** via DSU simultaneously guarantees that G is connected! Adding n - 1 edges that never create a cycle must reduce the component count from n to exactly n - (n - 1) = 1.
+- **Why Two Checks Are Enough:** For any undirected graph with `n` nodes, a valid tree always satisfies three properties: it has `n - 1` edges, it is fully connected, and it has zero cycles. The neat trick is that **any two of these three properties automatically guarantee the third**.
+- **Our Two-Gate Shortcut:**
+  - **Gate 1:** Check `edges.Length == n - 1`. If not, return `false` immediately in `O(1)` time.
+  - **Gate 2:** Now that we know there are `n - 1` edges, we only need to check for cycles using Union-Find! Starting from `n` separate nodes, every edge that doesn't create a cycle merges two components and reduces the component count by 1. After `n - 1` cycle-free merges, `n - (n - 1) = 1` single connected tree remains.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+#### 3.4 Tree Validation Decision Pipeline
 
-```text
-Tree Validation Decision Pipeline:
-Step 1: Invariant Check 1 (Edge Count)
-  edges.Length != n - 1  ==> Return false in O(1)
+```mermaid
+flowchart TD
+    G1{"📏 Edge Count == n - 1?"} -->|"No"| F1["❌ Return false (O(1) Reject)"]
+    G1 -->|"Yes"| L["🔁 Process Each Edge [u, v]"]
+    L --> G2{"🤔 Find(u) == Find(v)?"}
+    G2 -->|"Yes"| F2["🛑 Cycle Found -&gt; Return false"]
+    G2 -->|"No"| U["🔗 Union(u, v) & Continue"]
+    U --> T["✅ All Edges Acyclic -&gt; Valid Tree!"]
 
-Step 2: Invariant Check 2 (Acyclicity via DSU)
-  For each edge [u, v]:
-    rootU = Find(u)
-    rootV = Find(v)
-    - If rootU == rootV ==> Cycle detected ==> Return false
-    - If rootU != rootV ==> Union(rootU, rootV)
-
-Step 3: All n - 1 edges acyclic ==> Graph is a Valid Tree! Return true.
+    style G1 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style F1 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style L fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style G2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style F2 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style U fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style T fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -788,14 +1021,32 @@ Step 3: All n - 1 edges acyclic ==> Graph is a Valid Tree! Return true.
 - If all edges are processed without a cycle, return `true`.
 
 #### 3.6 Concrete Step-by-Step State Trace
-Input: `n = 5`, `edges = [[0, 1], [0, 2], [0, 3], [1, 4]]`.
-- Edge count check: edges.Length == 4 == 5 - 1 => Pass.
-- `parent = [0, 1, 2, 3, 4]`.
-- Edge `[0, 1]`: `Find(0) = 0 != Find(1) = 1 => parent[0] = 1`.
-- Edge `[0, 2]`: `Find(0) = 1 != Find(2) = 2 => parent[1] = 2`.
-- Edge `[0, 3]`: `Find(0) = 2 != Find(3) = 3 => parent[2] = 3`.
-- Edge `[1, 4]`: `Find(1) = 3 != Find(4) = 4 => parent[3] = 4`.
-- All 4 edges processed with zero cycles. Return `true`.
+
+**Main Trace (`n = 5`, `edges = [[0, 1], [0, 2], [0, 3], [1, 4]]`):**
+- Edge count check: `edges.Length == 4 == 5 - 1` -> Pass!
+- Initial state: `parent = [0, 1, 2, 3, 4]`, `rank = [0, 0, 0, 0, 0]`.
+
+| Step | Edge `[u, v]` | `Find(u)` vs `Find(v)` | Action |
+| :--- | :--- | :--- | :--- |
+| 1 | `[0, 1]` | `0 != 1` | `Union(0, 1)` -> `parent[1] = 0, rank[0] = 1` |
+| 2 | `[0, 2]` | `0 != 2` | `Union(0, 2)` -> `parent[2] = 0` |
+| 3 | `[0, 3]` | `0 != 3` | `Union(0, 3)` -> `parent[3] = 0` |
+| 4 | `[1, 4]` | `0 != 4` | `Union(1, 4)` -> `parent[4] = 0` |
+
+All 4 edges are processed with zero cycles, so we return `true`.
+
+**Edge-Case Dry Runs:**
+1. **Single-node degenerate tree (`n = 1, edges = []`):**
+   - Edge count check: `edges.Length == 0 == 1 - 1` -> Pass!
+   - The `edges` loop runs 0 times, finds no cycles, and returns `true` (a single isolated node with no edges is a valid tree).
+2. **Disconnected graph with `n - 1` edges containing a cycle (`n = 5, edges = [[0, 1], [1, 2], [2, 0], [3, 4]]`):**
+   - Edge count check: `edges.Length == 4 == 5 - 1` -> Pass! (This is why Gate 1 alone isn't enough.)
+   - Step 1: `[0, 1]` -> `Find(0) = 0 != Find(1) = 1` -> `Union(0, 1)`.
+   - Step 2: `[1, 2]` -> `Find(1) = 0 != Find(2) = 2` -> `Union(1, 2)`.
+   - Step 3: `[2, 0]` -> `Find(2) = 0 == Find(0) = 0` -> **Cycle detected!** Immediately return `false` before even reaching `[3, 4]`.
+
+#### 3.7 What to Say Out Loud (Interview Talk Track)
+> "For a graph of `n` nodes to be a valid tree, it must be fully connected and have no cycles—which also means it must have *exact* edge count `n - 1`. So first, I'll add an `O(1)` guard: if `edges.Length != n - 1`, I return `false` immediately. Once we know there are `n - 1` edges, if I stream them into Union-Find and never see an edge whose endpoints already share the same root, then all `n - 1` unions succeeded—which mathematically guarantees all `n` nodes are connected into a single acyclic tree. That runs in `O(N * alpha(N))` time—effectively `O(N)`—with `O(N)` auxiliary space and zero adjacency list allocations."
 
 ---
 
@@ -814,19 +1065,21 @@ Input: `n = 5`, `edges = [[0, 1], [0, 2], [0, 3], [1, 4]]`.
 #### 4.3 Alternative Approaches Analysis
 - **DFS Visited Set:** Build adjacency list. Start DFS from 0, tracking `visited`. If DFS encounters an already-visited neighbor that is not the parent, a cycle exists. At end, verify `visited.Count == n`. Complexity: O(V + E) time and space.
 
-#### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
+#### 4.4 Complexity & Trade-Off Matrix
 
-| Metric | Approach 1: DSU + Edge Count Check | Approach 2: DFS Visited + Cycle Check |
+Let `N` be the number of nodes (`n`). Because of the `edges.Length == n - 1` guard, we process at most `N - 1` edges.
+
+| Metric | Approach 1: DSU + Edge Count Check | Approach 2: BFS Visited + Edge Count Check |
 | :--- | :--- | :--- |
-| **Time Complexity** | O(N * alpha(N)) ~ O(N) | O(N) |
-| **Auxiliary Space** | O(N) flat array | O(N) graph list + stack + set |
-| **Early Rejection** | O(1) when E != n - 1 | O(1) when E != n - 1 |
+| **Time Complexity** | `O(N * alpha(N))` (effectively `O(N)`) | `O(N)` |
+| **Auxiliary Space** | `O(N)` (`parent` and `rank` arrays) | `O(N)` (adjacency list + `visited` set + queue) |
+| **Output Space** | `O(1)` (returns a single `bool`) | `O(1)` (returns a single `bool`) |
+| **Early Rejection** | `O(1)` when `edges.Length != n - 1` | `O(1)` when `edges.Length != n - 1` |
 | **Graph Construction** | Zero (streams edges directly) | Required (allocates adjacency lists) |
-| **Cache Locality** | High | Low |
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
 
 ```csharp
 // ============================================================================
@@ -851,6 +1104,7 @@ public class Solution
         }
 
         int[] parent = new int[n];
+        int[] rank = new int[n];
         for (int i = 0; i < n; i++) parent[i] = i;
 
         int Find(int x)
@@ -874,8 +1128,20 @@ public class Solution
                 return false;
             }
 
-            // Union operation
-            parent[rootU] = rootV;
+            // Union by rank keeps trees shallow alongside path compression
+            if (rank[rootU] < rank[rootV])
+            {
+                parent[rootU] = rootV;
+            }
+            else if (rank[rootU] > rank[rootV])
+            {
+                parent[rootV] = rootU;
+            }
+            else
+            {
+                parent[rootV] = rootU;
+                rank[rootU]++;
+            }
         }
 
         return true;
@@ -927,4 +1193,44 @@ public class SolutionBfs
         return visited.Count == n;
     }
 }
+```
+
+#### Python Implementation (DSU + Early Edge Guard)
+```python
+from typing import List
+
+
+class Solution:
+    def validTree(self, n: int, edges: List[List[int]]) -> bool:
+        # Guard 1: A tree with n nodes must have exactly n - 1 edges.
+        # Fewer edges means disconnected; more edges means at least one cycle.
+        if len(edges) != n - 1:
+            return False
+
+        parent = list(range(n))
+        rank = [0] * n
+
+        def find(x: int) -> int:
+            if parent[x] != x:
+                parent[x] = find(parent[x])
+            return parent[x]
+
+        # Guard 2: With n - 1 edges, verifying no cycles guarantees a single connected tree
+        for u, v in edges:
+            root_u = find(u)
+            root_v = find(v)
+
+            if root_u == root_v:
+                return False
+
+            # Union by rank keeps trees shallow alongside path compression
+            if rank[root_u] < rank[root_v]:
+                parent[root_u] = root_v
+            elif rank[root_u] > rank[root_v]:
+                parent[root_v] = root_u
+            else:
+                parent[root_v] = root_u
+                rank[root_u] += 1
+
+        return True
 ```

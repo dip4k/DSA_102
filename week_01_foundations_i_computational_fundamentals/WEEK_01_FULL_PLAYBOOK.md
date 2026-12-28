@@ -1,7 +1,7 @@
 # 📚 WEEK 01: FOUNDATIONS I - COMPUTATIONAL THINKING
 > 🧭 **Navigation:** [🏠 Week Overview](README.md) • [📘 Curriculum Syllabus](../COMPLETE_SYLLABUS.md)
 > 
-> 💡 **Instructor Note:** *This Comprehensive Playbook provides a high-density, integrated synthesis. Not all sections are mandatory; use it as a modular reference to solidify invariants and review pattern transitions.*
+> 💡 **Instructor Note:** *This playbook is your complete, end-to-end companion for Week 1. Read it sequentially like a conversation with a senior mentor—we will build your intuition first, trace real numbers by hand, write production-grade C# and Python code, and practice exactly what to say out loud in a FAANG interview.*
 
 ---
 
@@ -13,33 +13,35 @@
 
 ## 🎯 Learning Objectives
 
-After this week, you will:
+By the end of this week, you and I will make sure you can:
 
-1. ✅ **Understand RAM model** — memory, addressing, cost model for analysis
-2. ✅ **Analyze complexity** — Big-O notation, comparing algorithms rigorously
-3. ✅ **Calculate space complexity** — auxiliary space, call stack overhead
-4. ✅ **Master recursion** — base cases, recursive calls, unwinding
-5. ✅ **Solve peak finding** — divide & conquer, O(log N) algorithms
-6. ✅ **Choose efficient algorithms** — trade-offs between time and space
-7. ✅ **Build algorithmic foundation** — prepare for all subsequent weeks
+1. ✅ **Reason with the RAM model** — Understand how memory addressing and primitive operations form the cost model behind every runtime analysis.
+2. ✅ **Analyze time complexity rigorously** — Use Big-O notation to compare competing algorithms before writing a single line of production code.
+3. ✅ **Separate space complexity components** — Distinguish between input space, auxiliary working space, output space, and recursive call-stack overhead.
+4. ✅ **Master recursion from first principles** — Design rock-solid base cases, trace call stacks as they unwind, and spot exponential traps early.
+5. ✅ **Solve peak finding in `O(log N)`** — Apply divide-and-conquer thinking to discard half of the search space on every step.
+6. ✅ **Make deliberate time-space trade-offs** — Recognize when spending extra memory (like memoization) unlocks massive speedups, and when memory constraints forbid it.
+7. ✅ **Communicate like a Senior Engineer** — Articulate complexity, edge cases, and trade-offs out loud with confidence during a 45-minute technical interview.
 
 ---
 
 ## 📖 WEEK 01 OVERVIEW
 
-**Why This Week Matters:**  
-Week 1 builds the **theoretical foundation** for all algorithm analysis. Without understanding Big-O, you can't reason about whether an algorithm is efficient. Without recursion intuition, you can't solve divide-and-conquer problems. This week is essential before building data structures or solving problems.
+### Why This Week Matters
 
-**Real-World Impact:**  
-- **RAM model:** Explains why some algorithms are fast (sequential access) and others slow (random access)
-- **Big-O:** Lets you predict performance on 1M vs 1B items without testing
-- **Space complexity:** Critical for embedded systems, large datasets
-- **Recursion:** Core technique in nearly every advanced algorithm
-- **Peak finding:** Introduces divide-and-conquer thinking for rest of curriculum
+Week 1 builds the **mental foundation** for every algorithm you will ever write or review. Without a solid grasp of Big-O, you are guessing whether your code will survive production traffic. Without recursion intuition, divide-and-conquer, trees, graphs, and dynamic programming will feel like memorizing magic tricks instead of applying simple rules.
 
-**Prerequisites:** None (foundational)
+Here is how each day connects directly to real engineering and FAANG interviews:
 
-**What Comes Next:** Week 2 applies these concepts to arrays, linked lists, and binary search; Weeks 3+ build sophisticated algorithms on this foundation
+- **Day 1 (RAM & Cost Model):** Explains why direct array indexing is instant while scanning a list scales with its length.
+- **Day 2 (Big-O Complexity):** Lets you predict whether a solution will finish in 20 operations or 1 trillion operations on 1 million items—before you ever hit "Run."
+- **Day 3 (Space Complexity):** Keeps your services from running out of RAM on memory-constrained devices or massive datasets, and teaches you when to trade memory for speed.
+- **Day 4 (Recursion):** Trains you to break intimidating problems into smaller, identical subproblems—the backbone of trees, graphs, and sorting.
+- **Day 5 (Peak Finding):** Shows you how divide-and-conquer turns an `O(N)` scan into an `O(log N)` search, even when the array is not globally sorted.
+
+**Prerequisites:** None. We start from the ground up.
+
+**What Comes Next:** In Week 2, we apply these tools to linear data structures (arrays, linked lists, and binary search) so you can evaluate data structure trade-offs effortlessly.
 
 ---
 
@@ -47,776 +49,815 @@ Week 1 builds the **theoretical foundation** for all algorithm analysis. Without
 
 ## 🎓 Context: Why Analysis Matters
 
-### Engineering Problem: Algorithm Choice in Real Systems
+Imagine you are tasked with building a search feature for 1 billion records. Two engineers on your team propose different designs:
 
-**Real Scenario:**  
-A company needs to build a search system for 1 billion items. Two algorithm options:
-- **Algorithm A:** O(N) time → 1 billion operations for search
-- **Algorithm B:** O(log N) time → ~30 operations for search
+- **Design A** runs in `O(N)` time, taking roughly 1 billion operations per search.
+- **Design B** runs in `O(log N)` time, taking roughly 30 operations per search.
 
-**At 1 billion operations/second:**
-- Algorithm A: 1 billion ops ÷ 1B ops/sec = **1 second per search** ❌
-- Algorithm B: 30 ops ÷ 1B ops/sec = **0.00003 milliseconds per search** ✅
+If your server executes 1 billion operations per second, Design A takes **1 full second** for a single search—meaning just a handful of concurrent users will bring your service to its knees. Design B finishes in **0.00003 milliseconds** (30 nanoseconds), handling millions of queries effortlessly.
 
-**Problem:** How to predict performance without building system first?
-
-**Solution:** Understand **RAM model** and **Big-O analysis**
+How do we predict that massive gap *before* we build and benchmark both systems? We use the **RAM (Random Access Machine) model** and **operation counting**.
 
 ### What is the RAM Model?
 
-**Definition:**
-- **RAM:** Random Access Machine (theoretical computer model)
-- **Memory:** Array of words, each addressable in O(1) time
-- **Operations:** Simple operations (arithmetic, comparison, assignment) take O(1) time
-- **Cost Model:** Analyze how many operations algorithm performs
+The RAM model is a simplified, hardware-independent blueprint of a computer that lets us compare algorithms fairly:
 
-
-### 📌 RAM Model Components
-
-- Read/write memory: 1 operation
-- Arithmetic (+, -, ×, ÷): 1 operation
-- Comparison (==, <, >): 1 operation
-- Assignment (a = b): 1 operation
-- Function call/return: 1 operation
-
-
+- **Memory as a numbered shelf:** Memory is a giant array of words, and your program can jump directly to any address in `O(1)` constant time.
+- **Primitive operations cost 1 unit:** Simple CPU instructions—reading or writing a variable, arithmetic (`+`, `-`, `*`, `/`), comparisons (`==`, `<`, `>`), assignments, and function call/return overhead—each take 1 constant unit of time (`O(1)`).
+- **The Cost Model:** Instead of measuring wall-clock milliseconds (which depend on your laptop's CPU or background apps), we count how many primitive operations an algorithm performs as a function of the input size `N`.
 
 ---
 
-## 💡 Mental Model: RAM as Library
+## 💡 Mental Model: RAM as a Magic Library
 
-**Concept:**
-- **Library:** Computer memory
-- **Books:** Words (data)
-- **Card catalog:** Address lookup
-- **Finding book:** O(1) by address (unlike physical library's walking)
-- **Reading book:** Each operation takes fixed time
+Think about how a physical library works compared to computer memory. In a physical library, if you want a book on the fifth floor, you have to walk up the stairs and down the aisles—the farther away the book is, the longer it takes.
 
-```
-Physical Library (Bad Model):
-- Find shelf location: Walk down aisle (slow, depends on location)
-- Result: Different time based on physical distance
+Computer RAM works like a **magic library with a teleportation card catalog**. Whether a piece of data sits at memory address `0` or memory address `1,000,000,000`, looking it up takes the exact same single step.
 
-RAM Library (Good Model):
-- Find word: Direct address lookup (instant)
-- Read word: Fixed time per word regardless of location
-- Result: All operations take predictable, constant time
-```
+| Model | Finding an Item | Reading an Item | Predictability |
+| :--- | :--- | :--- | :--- |
+| **Physical Library** | Walk down aisles (depends on physical distance) | Fixed time per page | Variable; depends on location |
+| **RAM Model** | Direct address lookup (`O(1)` instant jump) | Fixed `O(1)` time per word | Uniform and predictable regardless of address |
+
+> [!NOTE]
+> Real hardware has CPU caches (L1/L2/L3) that make sequential memory access faster than random jumps. In Week 1, the RAM model intentionally abstracts away cache lines so you can master asymptotic growth first.
 
 ---
 
 ## 🔧 Mechanics: Cost Model and Operation Counting
 
+Let's walk through three concrete examples in C# and Python and count the operations together so you can see exactly where `O(N)`, `O(N^2)`, and `O(log N)` come from.
+
 ### C# Example: Operation Counting
 
 ```csharp
+using System;
+
 public class CostModelExample
 {
-    // Example 1: Simple linear scan
+    // Example 1: Simple linear scan -> O(N) Time, O(1) Auxiliary Space
     public int LinearSum(int[] arr)
     {
-        int sum = 0;                      // 1 operation (assignment)
-        
-        for (int i = 0; i < arr.Length; i++)  // Loop runs N times
-        {
-            // Inside loop (executed N times):
-            sum = sum + arr[i];            // 2 operations (read, add, write)
-                                           // × N iterations = 2N operations
-        }
-        
-        return sum;                        // 1 operation
-    }
-    
-    // Total cost: 1 + 2N + 1 = 2N + 2 operations
-    // As N → ∞, this is dominated by 2N term
-    // Therefore: Time complexity = O(N)
-    
-    // Operation breakdown:
-    // arr.Length access: 1 op
-    // i = 0: 1 op
-    // Each loop iteration:
-    //   - i < arr.Length: 1 op
-    //   - arr[i]: 1 op (memory access)
-    //   - sum + arr[i]: 1 op
-    //   - sum = ...: 1 op
-    //   - i++: 1 op
-    //   Total per iteration: 5 ops
-    // N iterations: 5N ops
-    // After loop: 1 op
-    // Return: 1 op
-    // Grand total: 1 + 5N + 1 + 1 = 5N + 3 = O(N)
-}
+        if (arr == null || arr.Length == 0)
+            return 0; // Guard clause: 1 comparison + 1 return
 
-// Example 2: Nested loops
-public class NestedLoopCost
-{
+        int sum = 0; // 1 operation (assignment)
+
+        // Loop runs N times; each iteration performs a fixed number of O(1) ops:
+        // 1. Check i < arr.Length
+        // 2. Read arr[i] from memory
+        // 3. Add sum + arr[i] and assign back to sum
+        // 4. Increment i++
+        for (int i = 0; i < arr.Length; i++)
+        {
+            sum += arr[i];
+        }
+
+        return sum; // 1 operation
+    }
+    // Total cost: roughly 5N + 4 operations.
+    // As N grows large, the constant 5 and +4 fade into the background -> O(N).
+
+    // Example 2: Nested loops -> O(N^2) Time, O(1) Auxiliary Space
     public int PairSum(int[] arr)
     {
+        if (arr == null || arr.Length == 0)
+            return 0;
+
         int count = 0;
-        
-        for (int i = 0; i < arr.Length; i++)      // Outer: N times
+
+        for (int i = 0; i < arr.Length; i++) // Outer loop: N iterations
         {
-            for (int j = 0; j < arr.Length; j++)  // Inner: N times
+            for (int j = 0; j < arr.Length; j++) // Inner loop: N iterations per outer step
             {
-                // Operations here: ~5 ops per iteration
-                if (arr[i] + arr[j] > 0)           // 5 ops
-                    count++;                        // 1 op
+                // Use long cast to prevent integer overflow when summing two large ints
+                if ((long)arr[i] + arr[j] > 0)
+                    count++;
             }
         }
-        
+
         return count;
     }
-    
-    // Cost analysis:
-    // Outer loop: N iterations
-    // Inner loop per outer: N iterations
-    // Operations per inner: 6 ops
-    // Total: N × N × 6 = 6N² operations
-    // Time complexity: O(N²)
-}
+    // Cost analysis: N outer steps * N inner steps * ~6 ops = ~6N^2 ops -> O(N^2).
 
-// Example 3: Binary operation
-public class BinaryOperationCost
-{
+    // Example 3: Binary search -> O(log N) Time, O(1) Auxiliary Space
     public bool BinarySearch(int[] arr, int target)
     {
-        int left = 0;                              // 1 op
-        int right = arr.Length - 1;                // 2 ops
-        
-        while (left <= right)                      // Loop up to log N times
+        if (arr == null || arr.Length == 0)
+            return false;
+
+        int left = 0;
+        int right = arr.Length - 1;
+
+        // Each iteration cuts the remaining search range in half
+        while (left <= right)
         {
-            int mid = left + (right - left) / 2;   // 4 ops
-            
-            if (arr[mid] == target)                // 2 ops
-                return true;                       // 1 op
-            else if (arr[mid] < target)            // 1 op
-                left = mid + 1;                    // 2 ops
+            // Prevent (left + right) integer overflow on huge arrays
+            int mid = left + (right - left) / 2;
+
+            if (arr[mid] == target)
+                return true;
+            else if (arr[mid] < target)
+                left = mid + 1;
             else
-                right = mid - 1;                   // 2 ops
+                right = mid - 1;
         }
-        
-        return false;                              // 1 op
+
+        return false;
     }
-    
-    // Cost analysis:
-    // Each iteration: ~12 ops
-    // Loop iterations: log N (half search space each time)
-    // Total: 12 × log N = O(log N)
+    // Cost analysis: ~12 ops per iteration * log2(N) iterations -> O(log N).
 }
 ```
 
-### Trace Table: Operation Counting for LinearSum
+### Python Example: Operation Counting
 
+```python
+def linear_sum(arr: list[int]) -> int:
+    """Computes the sum of all elements in O(N) time and O(1) auxiliary space."""
+    if not arr:
+        return 0
+
+    total = 0  # 1 operation (assignment)
+
+    # Loop runs N times; each iteration performs constant work
+    for num in arr:
+        total += num  # Read, add, and write -> O(1) per iteration
+
+    return total  # 1 operation
+
+
+def pair_sum(arr: list[int]) -> int:
+    """Counts ordered pairs whose sum is positive in O(N^2) time and O(1) space."""
+    if not arr:
+        return 0
+
+    count = 0
+    n = len(arr)
+
+    # Nested loops: N * N iterations -> O(N^2) total operations
+    for i in range(n):
+        for j in range(n):
+            if arr[i] + arr[j] > 0:
+                count += 1
+
+    return count
+
+
+def binary_search(arr: list[int], target: int) -> bool:
+    """Searches a sorted list in O(log N) time and O(1) auxiliary space."""
+    if not arr:
+        return False
+
+    left, right = 0, len(arr) - 1
+
+    while left <= right:
+        # Compute midpoint cleanly
+        mid = left + (right - left) // 2
+
+        if arr[mid] == target:
+            return True
+        elif arr[mid] < target:
+            left = mid + 1  # Discard left half including mid
+        else:
+            right = mid - 1  # Discard right half including mid
+
+    return False
 ```
-Function: LinearSum([10, 20, 30])
-N = 3
 
-Operation                    | Count | Cost
------------------------------|-------|------
-int sum = 0                  | 1     | 1
-for (i = 0; i < 3; i++)    | 1     | 1 (setup)
-i = 0 comparison            | 1     | 1
-Iteration 1: arr[0]=10      | 1     | 1
-            sum = 0 + 10    | 1     | 1
-            i++ (1)         | 1     | 1
-i = 1 comparison            | 1     | 1
-Iteration 2: arr[1]=20      | 1     | 1
-            sum = 10 + 20   | 1     | 1
-            i++ (2)         | 1     | 1
-i = 2 comparison            | 1     | 1
-Iteration 3: arr[2]=30      | 1     | 1
-            sum = 30 + 30   | 1     | 1
-            i++ (3)         | 1     | 1
-i = 3 comparison (false)    | 1     | 1
-return sum                  | 1     | 1
+### Trace Table: Operation Counting for `LinearSum([10, 20, 30])`
 
-Total operations: 1 + 1 + (5×3) + 1 + 1 = 17 operations
-For N=3: 5N + 2 = 5(3) + 2 = 17 ✅
-```
+Let's trace `LinearSum([10, 20, 30])` (`N = 3`) line by line so you can see how the `5N + 3` operation count adds up:
+
+| Step | Statement / Action | Count | Cumulative Ops |
+| :--- | :--- | :--- | :--- |
+| 1 | `int sum = 0;` (initialize accumulator) | 1 | 1 |
+| 2 | `int i = 0;` (loop setup) | 1 | 2 |
+| 3 | `i < 3` (true), read `arr[0] = 10`, `sum = 0 + 10`, `i++` (now `1`) | 5 | 7 |
+| 4 | `i < 3` (true), read `arr[1] = 20`, `sum = 10 + 20`, `i++` (now `2`) | 5 | 12 |
+| 5 | `i < 3` (true), read `arr[2] = 30`, `sum = 30 + 30`, `i++` (now `3`) | 5 | 17 |
+| 6 | `i < 3` (false, exits loop) | 1 | 18 |
+| 7 | `return sum;` (returns `60`) | 1 | 19 |
+
+Notice that for `N = 3`, we did `5(3) + 4 = 19` primitive operations. Whether we count `5N + 4` or `2N + 2`, the important part is that the work grows **linearly** with `N`.
 
 ---
 
 ## ⚠️ Common Failure Modes: Day 1
 
-### Failure 1: Forgetting Function Call Overhead (40% of attempts)
+### Failure 1: Assuming Function Calls or Property Lookups Are Free
 
-**WRONG - Assumes function calls are free**
-```csharp
-public int Sum(int[] arr) {
-    // Doesn't account for:
-    // - Array.Length property access
-    // - Loop overhead
-    // - Function call/return cost
-}
-```
+When people first count operations, they often ignore loop conditions, `arr.Length` lookups, or helper function calls. While each one is `O(1)`, forgetting them inside a tight loop can cause you to underestimate real-world runtime by 2x to 3x. Always remember that a loop condition runs `N + 1` times (once for every iteration, plus the final check that exits the loop).
 
-**Result:** Underestimates actual cost by 2-3x
+### Failure 2: Obsessing Over Constant Multipliers
 
-**CORRECT - Count all operations including overhead**
-```csharp
-// Array.Length: 1 operation (property access)
-// Loop setup: 1 operation
-// Each iteration: 5+ operations
-// Loop condition: N+1 times (checks)
-// Total: 5N + overhead
-```
+**WRONG mindset:** *"Algorithm 1 takes `5N + 2` operations and Algorithm 2 takes `5N + 10` operations, so Algorithm 2 is much worse."*
 
----
+When `N = 1,000,000`, the difference between `5,000,002` and `5,000,010` operations is **8 operations**—less than a microsecond! Both algorithms are `O(N)`. Save your energy for distinguishing `O(N)` from `O(N^2)`—that is where real systems win or fail.
 
-### Failure 2: Ignoring Constants (35% of attempts)
+### Failure 3: Confusing Operation Count with Wall-Clock Seconds
 
-**WRONG - Tries to distinguish between 5N and 5N+3**
-```csharp
-// "Algorithm 1: 5N + 2 operations"
-// "Algorithm 2: 5N + 10 operations"
-// "Algorithm 2 is worse because +10 > +2"
-```
-
-**Reality:** For N=1,000,000, difference is negligible (8 extra operations out of 5M)
-
-**CORRECT - Focus on dominant term**
-```csharp
-// 5N + 2 = O(N)
-// 5N + 10 = O(N)
-// 5N² + 1000 = O(N²) (very different!)
-```
-
-**Teaching Fix:**
-- O-notation drops constants
-- 5N and 100N are both O(N)
-- But N and N² are fundamentally different
-
----
-
-### Failure 3: Confusing Operations with Real Time (45% of attempts)
-
-**WRONG - Assumes operation count directly = seconds**
-```csharp
-// "N = 1M, algorithm is 2N operations"
-// "2M operations = 2 seconds"
-// (Ignores processor speed)
-```
-
-**Result:** Can't predict actual performance
-
-**CORRECT - Operations × time per operation**
-```csharp
-// 2M operations at 1B ops/sec = 2 milliseconds
-// 2M operations at 1 op/nanosec = 2 microseconds
-// Same algorithm, different processors = different time
-```
-
-**Teaching Fix:**
-- Operation count is algorithm analysis (independent of hardware)
-- Real time = operations × (time per operation)
-- Hardware changes, algorithm analysis stays same
+Operation count is a property of the **algorithm**, completely independent of hardware. Real execution time equals `(Operation Count) * (Time per Operation)`. If you run `2,000,000` operations on a 1 billion ops/sec CPU, it takes 2 milliseconds; on a slower embedded chip, it might take 200 milliseconds. Big-O gives you a hardware-agnostic way to compare algorithms first.
 
 ---
 
 ## 📊 RAM Model Characteristics
 
-| Property | Impact | Notes |
-|----------|--------|-------|
-| **Word size** | Fixed (32/64 bits) | Doesn't change per access |
-| **Access time** | Uniform O(1) | Same whether address 0 or 10^9 |
-| **Memory hierarchy** | Ignored in RAM model | Real systems have cache (Week 1 simplification) |
-| **Operations** | All same cost | Addition = memory access = assignment |
-| **Theoretical** | Abstraction | Simplifies analysis, matches practice reasonably |
+| Property | Impact on Analysis | Notes |
+| :--- | :--- | :--- |
+| **Word size** | Fixed (32 or 64 bits) | Basic integers fit in a single word |
+| **Access time** | Uniform `O(1)` | Address `0` and address `10^9` take the same time |
+| **Memory hierarchy** | Abstracted away | Real CPUs use L1/L2/L3 caches (we keep the model simple here) |
+| **Primitive ops** | Unit cost `O(1)` | Arithmetic, comparisons, and assignments cost 1 unit |
+| **Portability** | Hardware-independent | Predictions hold across languages and CPUs |
 
 ---
 
-## 💾 Real Systems: Why RAM Model Matters
+## 💾 Real Systems: Why the RAM Model Matters
 
-**System:** Database query on sorted index
+Consider a database query against a sorted index of 1 billion user IDs. Using the RAM model:
+- A **linear scan** takes ~1 billion operations (~1 second at 1B ops/sec).
+- A **binary search** takes ~30 operations (~30 nanoseconds).
 
-**Prediction using RAM model:**
-```
-Linear scan: 1B items = 1B operations = 1 second
-Binary search: 1B items = 30 operations = milliseconds
-Speedup: 1B / 30 ≈ 33 million times faster ✅
-```
+That is a theoretical speedup of roughly **33 million times**. Even with real-world cache effects and disk/memory latency, binary search finishes in microseconds while a linear scan takes seconds—proving that the RAM model's predictions match production reality.
 
-**Actual system:**
-- Linear scan: 1-2 seconds ✅
-- Binary search: microseconds ✅
-- Speedup: ~1 million times ✅
+---
 
-**Result:** RAM model predictions match reality for algorithm analysis!
+## 🎤 Interview Readiness: Day 1
+
+### What to Say Out Loud
+
+> *"Under the standard RAM model, every primitive operation—array indexing, comparison, and arithmetic—takes `O(1)` constant time. Because this loop visits each of the `N` elements once and performs a constant amount of work per element, the total runtime scales linearly as `O(N)`, and we only use a few local variables, so auxiliary space is `O(1)`."*
+
+### Complexity Deconstruction (`LinearSum` & `BinarySearch`)
+
+| Algorithm | Time Complexity | Auxiliary Space | Output Space |
+| :--- | :--- | :--- | :--- |
+| `LinearSum` | `O(N)` | `O(1)` (just `sum` and `i`) | `O(1)` (returns a single `int`) |
+| `PairSum` | `O(N^2)` | `O(1)` (just `count`, `i`, `j`) | `O(1)` (returns a single `int`) |
+| `BinarySearch` | `O(log N)` | `O(1)` (just `left`, `right`, `mid`) | `O(1)` (returns a single `bool`) |
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty Array (`arr = []`):**
+   - `LinearSum([])`: Guard clause `arr.Length == 0` triggers immediately and returns `0` in `O(1)` time.
+   - `BinarySearch([], 5)`: Guard clause returns `false` safely without accessing `arr[0]`.
+2. **Single Element (`arr = [42]`):**
+   - `LinearSum([42])`: Loop runs once (`i = 0`), adds `42`, returns `42`.
+   - `BinarySearch([42], 42)`: `left = 0, right = 0, mid = 0`. `arr[0] == 42` -> returns `true`.
+3. **Integer Overflow (`arr = [2_000_000_000, 2_000_000_000]`):**
+   - In `PairSum`, adding two `int` values near `int.MaxValue` (`2,147,483,647`) wraps around to a negative number if done in 32-bit `int`! Casting `(long)arr[i] + arr[j]` prevents silent overflow.
+   - In `BinarySearch`, `left + (right - left) / 2` avoids overflowing `(left + right)` when `left` and `right` are near `int.MaxValue`.
 
 ---
 
 ## 🎯 Key Takeaways: Day 1
 
-1. ✅ **RAM model:** Theoretical computer for algorithm analysis
-2. ✅ **Cost model:** Count operations to estimate time
-3. ✅ **All operations O(1):** Arithmetic, memory, comparison
-4. ✅ **Loops dominate:** Total cost determined by loops
-5. ✅ **Constants ignored:** Drop lower-order terms and coefficients
+1. ✅ **RAM model:** Treats memory as `O(1)` random-access words and primitive instructions as unit cost.
+2. ✅ **Cost model:** Counts operations as a function of input size `N` rather than hardware-dependent seconds.
+3. ✅ **Loops dominate:** Total runtime is driven by how many times your loops execute.
+4. ✅ **Drop constants:** `5N + 4` and `2N + 1` both represent linear growth, `O(N)`.
 
 ---
 
 ## ✅ Day 1 Quiz
 
-**Q1:** In RAM model, accessing memory address 0 vs 1,000,000 takes:  
-A) Same time (both O(1))  ✅
-B) Address 0 faster  
-C) Address 1M faster (closer to infinity)  
-D) Depends on processor  
+**Q1:** In the RAM model, accessing memory address `0` vs `1,000,000` takes:  
+A) The same time (both `O(1)`) ✅  
+B) Address `0` is faster  
+C) Address `1,000,000` is faster  
+D) Depends on the array length  
 
-**Q2:** Operation count of O(5N + 100) is classified as:  
-A) O(5N)  
-B) O(N)  ✅
-C) O(100)  
-D) O(5N + 100)  
+**Q2:** An operation count of `5N + 100` is classified in Big-O as:  
+A) `O(5N)`  
+B) `O(N)` ✅  
+C) `O(100)`  
+D) `O(5N + 100)`  
 
-**Q3:** Function call in RAM model:  
-A) Free (no cost)  
-B) O(1) cost  ✅
-C) Scales with parameter size  
-D) Ignored in analysis  
+**Q3:** A single function call and return in the RAM model has:  
+A) Zero cost  
+B) `O(1)` cost ✅  
+C) `O(N)` cost  
+D) `O(log N)` cost  
 
 ---
 # 📊 DAY 2: BIG-O ANALYSIS AND COMPLEXITY CLASSES
 
-## 🎓 Context: Comparing Algorithms
+## 🎓 Context: Comparing Algorithms at Scale
 
-### Engineering Problem: Algorithm Selection at Scale
+Suppose your backend processes 1 million search queries per day and needs to sort a batch of 1 million items. You have two choices:
+- **Bubble Sort (`O(N^2)`):** Roughly `1,000,000^2 = 1 trillion` operations. At 1 billion ops/sec, that takes **1,000 seconds (over 16 minutes)** for a single batch.
+- **Merge Sort (`O(N log N)`):** Roughly `1,000,000 * 20 = 20 million` operations. At 1 billion ops/sec, that takes **0.02 seconds (20 milliseconds)**.
 
-**Real Scenario:**  
-System processes 1 million search queries per day. Need to choose sorting algorithm:
-- Bubble sort: O(N²) → 1M² = 1 trillion ops/query
-- Merge sort: O(N log N) → 1M × 20 = 20M ops/query
-
-**At 1B ops/sec:**
-- Bubble sort: 1 trillion ÷ 1B = **1000 seconds per query** ❌
-- Merge sort: 20M ÷ 1B = **0.02 seconds per query** ✅
-
-**Problem:** Prove mathematically that O(N log N) is better than O(N²)
-
-**Solution:** Big-O notation and complexity classes
+Big-O notation gives us the mathematical language to prove *why* Merge Sort crushes Bubble Sort as `N` grows, without ever running a benchmark.
 
 ### What is Big-O Notation?
 
-**Definition:**
-- **Big-O:** Measures worst-case time complexity
-- **Ignores constants:** 5N and 100N are both O(N)
-- **Ignores lower terms:** N² + 1000N is O(N²)
-- **Focus:** Dominant term that grows fastest
+Big-O measures the **worst-case upper bound** on how an algorithm's runtime grows as the input size `N` approaches infinity. Two simple rules govern Big-O simplification:
+1. **Drop constant multipliers:** `5N` and `100N` are both `O(N)`.
+2. **Drop lower-order terms:** `N^2 + 1000N + 50` is simply `O(N^2)`, because as `N` gets huge, `N^2` completely dwarfs `1000N`.
 
-```
-Complexity Classes (from fastest to slowest):
-O(1)       ← Constant (doesn't depend on N)
-O(log N)   ← Logarithmic (binary search)
-O(N)       ← Linear (scan array)
-O(N log N) ← Linearithmic (good sorts)
-O(N²)      ← Quadratic (nested loops)
-O(N³)      ← Cubic (3 nested loops)
-O(2^N)     ← Exponential (subset enumeration)
-O(N!)      ← Factorial (permutations)
+Here is the hierarchy of complexity classes from fastest to slowest:
 
-Growing slower          Growing faster
-↑                       ↓
-O(1) < O(log N) < O(N) < O(N log N) < O(N²) < O(2^N) < O(N!)
-```
+| Rank | Notation | Name | Intuitive Feel | Classic Example |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `O(1)` | Constant | Instant, regardless of `N` | Array index lookup `arr[0]` |
+| 2 | `O(log N)` | Logarithmic | Cuts problem in half each step | Binary search |
+| 3 | `O(N)` | Linear | Touches each item once | Finding the maximum in an unsorted array |
+| 4 | `O(N log N)` | Linearithmic | Splits and merges efficiently | Merge sort |
+| 5 | `O(N^2)` | Quadratic | Compares every item to every other item | Nested loops / Bubble sort |
+| 6 | `O(N^3)` | Cubic | Triple nested loops | Naive triplet sum |
+| 7 | `O(2^N)` | Exponential | Doubles work for every `+1` in `N` | Naive recursive Fibonacci / Subsets |
+| 8 | `O(N!)` | Factorial | Explodes combinatorially | Generating all permutations |
 
 ---
 
 ## 💡 Mental Model: Complexity as Growth Rate
 
-**Concept:**
-- **O(1):** Always same time (doesn't change with N)
-- **O(log N):** Time doubles when N squares
-- **O(N):** Time doubles when N doubles
-- **O(N²):** Time quadruples when N doubles
-- **O(2^N):** Time squares when N increases by 1
+Instead of memorizing formulas, feel how each class reacts when you **double `N`** (or increase `N` by 1):
 
-```
-Visual Growth:
+- **`O(1)`:** Time stays flat.
+- **`O(log N)`:** Time only increases by **1 extra step** when `N` doubles!
+- **`O(N)`:** Time doubles when `N` doubles.
+- **`O(N^2)`:** Time **quadruples** (`4x`) when `N` doubles.
+- **`O(2^N)`:** Time **doubles** every time `N` increases by just `1`!
 
-N     | O(1)  | O(log N) | O(N)   | O(N²)   | O(2^N)
-------|-------|----------|--------|---------|--------
-10    | 1     | 3        | 10     | 100     | 1,024
-100   | 1     | 7        | 100    | 10,000  | ~10^30
-1,000 | 1     | 10       | 1,000  | 1M      | ~10^301
-1M    | 1     | 20       | 1M     | 1T      | Infinite
+Look at how quickly those numbers diverge as `N` grows:
 
-Notice:
-- O(1) never changes
-- O(log N) barely grows
-- O(N) grows with N
-- O(N²) grows much faster
-- O(2^N) grows impossibly fast
-```
+| `N` | `O(1)` | `O(log N)` | `O(N)` | `O(N log N)` | `O(N^2)` | `O(2^N)` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `10` | `1` | `3` | `10` | `33` | `100` | `1,024` |
+| `100` | `1` | `7` | `100` | `664` | `10,000` | `~1.27 * 10^30` |
+| `1,000` | `1` | `10` | `1,000` | `9,966` | `1,000,000` | `~1.07 * 10^301` |
+| `1,000,000` | `1` | `20` | `1,000,000` | `~20,000,000` | `1,000,000,000,000` | Infeasible (heat death of universe) |
 
 ---
 
 ## 🔧 Mechanics: Big-O Analysis Examples
 
+Let's examine complete, runnable implementations of all eight complexity classes in both C# and Python.
+
 ### C# Big-O Examples
 
 ```csharp
+using System;
+using System.Collections.Generic;
+
 public class BigOExamples
 {
-    // Example 1: O(1) - Constant time
+    // 1. O(1) - Constant time
     public int GetFirst(int[] arr)
     {
-        return arr[0];  // Always 1 operation, regardless of N
+        if (arr == null || arr.Length == 0)
+            throw new ArgumentException("Array cannot be empty.", nameof(arr));
+
+        return arr[0]; // Always 1 operation, regardless of N
     }
-    // Complexity: O(1)
-    
-    // Example 2: O(log N) - Binary search
+
+    // 2. O(log N) - Logarithmic time (Binary search)
     public bool BinarySearch(int[] arr, int target)
     {
+        if (arr == null || arr.Length == 0)
+            return false;
+
         int left = 0, right = arr.Length - 1;
-        
+
         while (left <= right)
         {
             int mid = left + (right - left) / 2;
             if (arr[mid] == target) return true;
             else if (arr[mid] < target) left = mid + 1;
             else right = mid - 1;
-            // Search space halved each iteration
         }
-        
+
         return false;
     }
-    // Complexity: O(log N) - halvings until size 1
-    
-    // Example 3: O(N) - Linear scan
+
+    // 3. O(N) - Linear time
     public int FindMax(int[] arr)
     {
+        if (arr == null || arr.Length == 0)
+            throw new ArgumentException("Array cannot be empty.", nameof(arr));
+
         int max = arr[0];
-        
         for (int i = 1; i < arr.Length; i++)
         {
             if (arr[i] > max)
                 max = arr[i];
         }
-        
+
         return max;
     }
-    // Complexity: O(N) - scans all N elements
-    
-    // Example 4: O(N log N) - Divide and conquer sort
-    public void MergeSort(int[] arr, int left, int right)
+
+    // 4. O(N log N) - Linearithmic time (Merge Sort)
+    public void MergeSort(int[] arr)
     {
-        if (left < right)
-        {
-            int mid = left + (right - left) / 2;
-            MergeSort(arr, left, mid);        // O(N log N) left
-            MergeSort(arr, mid + 1, right);   // O(N log N) right
-            Merge(arr, left, mid, right);     // O(N) merge
-        }
+        if (arr == null || arr.Length <= 1)
+            return;
+
+        MergeSortHelper(arr, 0, arr.Length - 1);
     }
-    // Complexity: O(N log N)
-    // - Recursion depth: log N levels
-    // - Work per level: N operations
-    // - Total: N × log N
-    
-    // Example 5: O(N²) - Nested loops
+
+    private void MergeSortHelper(int[] arr, int left, int right)
+    {
+        if (left >= right)
+            return; // Base case: 1 element is already sorted
+
+        int mid = left + (right - left) / 2;
+        MergeSortHelper(arr, left, mid);        // Sort left half
+        MergeSortHelper(arr, mid + 1, right);   // Sort right half
+        Merge(arr, left, mid, right);           // Merge sorted halves in O(N)
+    }
+
+    private void Merge(int[] arr, int left, int mid, int right)
+    {
+        int leftLen = mid - left + 1;
+        int rightLen = right - mid;
+
+        // Allocate temporary buffers for the two sorted halves
+        int[] leftArr = new int[leftLen];
+        int[] rightArr = new int[rightLen];
+
+        Array.Copy(arr, left, leftArr, 0, leftLen);
+        Array.Copy(arr, mid + 1, rightArr, 0, rightLen);
+
+        int i = 0, j = 0, k = left;
+
+        // Pick the smaller front element from either half
+        while (i < leftLen && j < rightLen)
+        {
+            if (leftArr[i] <= rightArr[j])
+                arr[k++] = leftArr[i++];
+            else
+                arr[k++] = rightArr[j++];
+        }
+
+        // Copy any leftover elements
+        while (i < leftLen)
+            arr[k++] = leftArr[i++];
+
+        while (j < rightLen)
+            arr[k++] = rightArr[j++];
+    }
+
+    // 5. O(N^2) - Quadratic time (Nested loops)
     public int CountPairs(int[] arr)
     {
+        if (arr == null || arr.Length == 0)
+            return 0;
+
         int count = 0;
-        
-        for (int i = 0; i < arr.Length; i++)       // N times
+        for (int i = 0; i < arr.Length; i++)
         {
-            for (int j = 0; j < arr.Length; j++)   // N times each
+            for (int j = 0; j < arr.Length; j++)
             {
-                if (arr[i] + arr[j] == 0)          // Operation
+                if ((long)arr[i] + arr[j] == 0)
                     count++;
             }
         }
-        
+
         return count;
     }
-    // Complexity: O(N²) - nested loops
-    // - Outer: N iterations
-    // - Inner per outer: N iterations
-    // - Total: N × N operations
-    
-    // Example 6: O(N³) - Triple nested loops
+
+    // 6. O(N^3) - Cubic time (Triple nested loops)
     public int CountTriplets(int[] arr)
     {
+        if (arr == null || arr.Length == 0)
+            return 0;
+
         int count = 0;
-        
-        for (int i = 0; i < arr.Length; i++)           // N times
-            for (int j = 0; j < arr.Length; j++)       // N times
-                for (int k = 0; k < arr.Length; k++)   // N times
-                    if (arr[i] + arr[j] + arr[k] == 0)
+        for (int i = 0; i < arr.Length; i++)
+        {
+            for (int j = 0; j < arr.Length; j++)
+            {
+                for (int k = 0; k < arr.Length; k++)
+                {
+                    if ((long)arr[i] + arr[j] + arr[k] == 0)
                         count++;
-        
+                }
+            }
+        }
+
         return count;
     }
-    // Complexity: O(N³)
-    
-    // Example 7: O(2^N) - Exponential
-    public int Fibonacci(int n)
+
+    // 7. O(2^N) - Exponential time (Naive Fibonacci)
+    public long Fibonacci(int n)
     {
-        if (n <= 1) return n;  // Base case
-        
-        // Recursive calls: 2^n total calls
+        if (n < 0)
+            throw new ArgumentOutOfRangeException(nameof(n), "n must be non-negative.");
+        if (n <= 1)
+            return n;
+
         return Fibonacci(n - 1) + Fibonacci(n - 2);
     }
-    // Complexity: O(2^N)
-    // - Each call spawns 2 calls
-    // - Tree of depth N
-    // - Total calls: 2^N
-    
-    // Example 8: O(N!) - Permutations
-    public void GeneratePermutations(List<int> nums, int start)
+
+    // 8. O(N! * N) - Factorial time (Permutations)
+    public void GeneratePermutations(List<int> nums, int start = 0)
     {
+        if (nums == null || nums.Count == 0)
+            return;
+
+        // Base case: all positions fixed; print and return immediately
         if (start == nums.Count - 1)
+        {
             Console.WriteLine(string.Join(",", nums));
-        
+            return;
+        }
+
         for (int i = start; i < nums.Count; i++)
         {
-            Swap(nums, start, i);
-            GeneratePermutations(nums, start + 1);
-            Swap(nums, start, i);
+            Swap(nums, start, i);                  // Choose element i for position 'start'
+            GeneratePermutations(nums, start + 1); // Recurse on remaining suffix
+            Swap(nums, start, i);                  // Backtrack to restore original order
         }
     }
-    // Complexity: O(N!)
-    // - N! permutations total
-    // - Each permutation takes O(N) time to print
-    // - Total: O(N! × N)
+
+    private void Swap(List<int> nums, int i, int j)
+    {
+        if (i == j) return;
+        int temp = nums[i];
+        nums[i] = nums[j];
+        nums[j] = temp;
+    }
 }
 ```
 
-### Trace Table: Binary Search vs Linear Search
+### Python Big-O Examples
 
+```python
+def get_first(arr: list[int]) -> int:
+    """O(1) - Constant time lookup regardless of input size."""
+    if not arr:
+        raise ValueError("Array cannot be empty")
+    return arr[0]
+
+
+def binary_search_big_o(arr: list[int], target: int) -> bool:
+    """O(log N) - Halves the search space on every step."""
+    if not arr:
+        return False
+
+    left, right = 0, len(arr) - 1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+        if arr[mid] == target:
+            return True
+        elif arr[mid] < target:
+            left = mid + 1
+        else:
+            right = mid - 1
+
+    return False
+
+
+def find_max(arr: list[int]) -> int:
+    """O(N) - Scans every element once to track the maximum."""
+    if not arr:
+        raise ValueError("Array cannot be empty")
+
+    max_val = arr[0]
+    for num in arr[1:]:
+        if num > max_val:
+            max_val = num
+    return max_val
+
+
+def merge_sort(arr: list[int], left: int = 0, right: int | None = None) -> None:
+    """O(N log N) - Divide and conquer sort."""
+    if len(arr) <= 1:
+        return
+    if right is None:
+        right = len(arr) - 1
+    if left >= right:
+        return
+
+    mid = left + (right - left) // 2
+    merge_sort(arr, left, mid)       # Sort left half
+    merge_sort(arr, mid + 1, right)  # Sort right half
+    _merge(arr, left, mid, right)    # Merge in O(N) time
+
+
+def _merge(arr: list[int], left: int, mid: int, right: int) -> None:
+    """Merges two sorted subarrays arr[left..mid] and arr[mid+1..right]."""
+    left_part = arr[left : mid + 1]
+    right_part = arr[mid + 1 : right + 1]
+
+    i = j = 0
+    k = left
+
+    while i < len(left_part) and j < len(right_part):
+        if left_part[i] <= right_part[j]:
+            arr[k] = left_part[i]
+            i += 1
+        else:
+            arr[k] = right_part[j]
+            j += 1
+        k += 1
+
+    # Copy any remaining elements
+    while i < len(left_part):
+        arr[k] = left_part[i]
+        i += 1
+        k += 1
+
+    while j < len(right_part):
+        arr[k] = right_part[j]
+        j += 1
+        k += 1
+
+
+def count_pairs(arr: list[int]) -> int:
+    """O(N^2) - Two nested loops over the array."""
+    count = 0
+    for i in range(len(arr)):
+        for j in range(len(arr)):
+            if arr[i] + arr[j] == 0:
+                count += 1
+    return count
+
+
+def count_triplets(arr: list[int]) -> int:
+    """O(N^3) - Three nested loops over the array."""
+    count = 0
+    n = len(arr)
+    for i in range(n):
+        for j in range(n):
+            for k in range(n):
+                if arr[i] + arr[j] + arr[k] == 0:
+                    count += 1
+    return count
+
+
+def fibonacci_exp(n: int) -> int:
+    """O(2^N) - Exponential time due to overlapping subproblems."""
+    if n < 0:
+        raise ValueError("n must be non-negative")
+    if n <= 1:
+        return n
+    return fibonacci_exp(n - 1) + fibonacci_exp(n - 2)
+
+
+def generate_permutations(nums: list[int], start: int = 0) -> None:
+    """O(N! * N) - Generates and prints all permutations."""
+    if not nums:
+        return
+    if start == len(nums) - 1:
+        print(",".join(map(str, nums)))
+        return
+
+    for i in range(start, len(nums)):
+        nums[start], nums[i] = nums[i], nums[start]
+        generate_permutations(nums, start + 1)
+        nums[start], nums[i] = nums[i], nums[start]  # Backtrack
 ```
-Array size | Linear Search (O(N)) | Binary Search (O(log N)) | Ratio
------------|----------------------|--------------------------|-------
-1,000      | 500 (avg)            | 10                       | 50x
-10,000     | 5,000                | 13                       | 385x
-100,000    | 50,000               | 17                       | 2,941x
-1,000,000  | 500,000              | 20                       | 25,000x
-1 Billion  | 500 Million          | 30                       | 16.7 Million x
-```
+
+### Trace Table: Binary Search vs. Linear Search Speedup
+
+| Array Size (`N`) | Linear Search (`O(N)` avg) | Binary Search (`O(log N)` worst) | Speedup Ratio |
+| :--- | :--- | :--- | :--- |
+| `1,000` | `500` ops | `10` ops | `50x` |
+| `10,000` | `5,000` ops | `13` ops | `385x` |
+| `100,000` | `50,000` ops | `17` ops | `2,941x` |
+| `1,000,000` | `500,000` ops | `20` ops | `25,000x` |
+| `1,000,000,000` | `500,000,000` ops | `30` ops | `16.7 Million x` |
 
 ---
 
 ## ⚠️ Common Failure Modes: Day 2
 
-### Failure 1: Confusing Big-O with Big-Omega (50% of attempts)
+### Failure 1: Confusing Best-Case (`Big-Omega`) with Worst-Case (`Big-O`)
 
-**WRONG - Says algorithm is O(N) but it might be O(1)**
-```csharp
-// Finds element in array
-for (int i = 0; i < arr.Length; i++) {
-    if (arr[i] == target) return true;
-}
-// "This is O(N)"
-// But what if target is first element? Returns instantly!
-```
+If you scan an array for a target and return early when you find it, the **best case** is `O(1)` (when the target is at index `0`). However, interviews almost always ask for **Big-O**, which is the **worst-case** upper bound: `O(N)` when the target is at the very end or missing altogether. Always state clearly: *"Worst-case is `O(N)`, though best-case is `O(1)` if we hit early."*
 
-**Reality:** 
-- **Big-O:** Worst-case (last or not found) = O(N)
-- **Big-Omega:** Best-case (first element) = O(1)
-- **Big-Theta:** Average case = O(N)
+### Failure 2: Multiplying Sequential Steps Instead of Adding Them
 
-**CORRECT - Specify which bound**
-```csharp
-// Worst-case: O(N) - target not found or last element
-// Best-case: O(1) - target is first element
-// Average-case: O(N/2) = O(N) - target in middle
-```
+When steps happen **one after another** (sequentially), you **add** their complexities and keep the dominant term:
+- Sort (`O(N log N)`) followed by Binary Search (`O(log N)`) -> `O(N log N + log N) = O(N log N)`.
 
-**Teaching Fix:**
-- Big-O almost always means worst-case
-- For sorting: worst-case matters (might have bad input)
+When one step happens **inside** another (nested), you **multiply** them:
+- For each of `N` elements, run Binary Search (`O(log N)`) -> `O(N * log N) = O(N log N)`.
 
----
+### Failure 3: Ignoring Recursion Depth in Complexity
 
-### Failure 2: Adding Instead of Multiplying Complexity (45% of attempts)
-
-**WRONG - Sequential operations add**
-```csharp
-// Algorithm:
-// Step 1: Sort array - O(N log N)
-// Step 2: Binary search - O(log N)
-// "Total: O(N log N) + O(log N) = O(N log N + log N)"
-```
-
-**Confusion:** When do we add vs multiply?
-
-**CORRECT - Sequential operations add (take max)**
-```csharp
-// O(N log N) + O(log N) = O(N log N) (dominant term)
-// Drop lower-order terms
-```
-
-**CORRECT - Nested/dependent operations multiply**
-```csharp
-// For each element (N times):
-//   Binary search (log N)
-// Total: N × log N = O(N log N)
-```
-
----
-
-### Failure 3: Ignoring Recursion Depth (40% of attempts)
-
-**WRONG - Recursive call cost**
-```csharp
-public void PrintNumbers(int n) {
-    if (n > 0) {
-        Console.WriteLine(n);
-        PrintNumbers(n - 1);  // Only counts call cost
-    }
-}
-// "This calls itself N times, so O(N)"
-// Correct! But why?
-```
-
-**CORRECT - Understand recursion depth**
-```csharp
-// Call stack depth: N
-// Each call: O(1) work
-// Total: N calls × O(1) each = O(N)
-
-// For binary search recursion:
-// Call stack depth: log N
-// Each call: O(1) work
-// Total: log N calls × O(1) each = O(log N)
-```
+A recursive function that calls itself once with `n - 1` does not have `O(1)` runtime just because there is no `for` loop! It creates a chain of `N` calls, each doing `O(1)` work, for a total of `O(N)` time and `O(N)` call-stack space.
 
 ---
 
 ## 📊 Big-O Complexity Chart
 
-| Notation | Name | Example | N=1K | N=1M | N=1B |
-|----------|------|---------|------|------|------|
-| **O(1)** | Constant | Lookup | 1 | 1 | 1 |
-| **O(log N)** | Logarithmic | Binary search | 10 | 20 | 30 |
-| **O(N)** | Linear | Array scan | 1K | 1M | 1B |
-| **O(N log N)** | Linearithmic | Merge sort | 10K | 20M | 30B |
-| **O(N²)** | Quadratic | Bubble sort | 1M | 1T | 10^18 |
-| **O(N³)** | Cubic | 3 loops | 1B | 10^18 | 10^27 |
-| **O(2^N)** | Exponential | Subsets | ~10^300 | Impossible | Impossible |
-| **O(N!)** | Factorial | Permutations | ~10^2567 | Impossible | Impossible |
+| Notation | Name | Example | `N = 1K` | `N = 1M` | `N = 1B` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `O(1)` | Constant | Array lookup | `1` | `1` | `1` |
+| `O(log N)` | Logarithmic | Binary search | `10` | `20` | `30` |
+| `O(N)` | Linear | Array scan | `1K` | `1M` | `1B` |
+| `O(N log N)` | Linearithmic | Merge sort | `10K` | `20M` | `30B` |
+| `O(N^2)` | Quadratic | Bubble sort | `1M` | `1T` | `10^18` |
+| `O(N^3)` | Cubic | Triple nested loops | `1B` | `10^18` | `10^27` |
+| `O(2^N)` | Exponential | Subset enumeration | `~10^301` | Impossible | Impossible |
+| `O(N!)` | Factorial | Permutations | `~10^2567` | Impossible | Impossible |
 
 ---
 
 ## 💾 Real Systems: Algorithm Choice Impact
 
-**System:** Google Search (1B+ web pages)
+Think about indexing 1 billion web pages in a search engine. Choosing an `O(N^2)` sort requires roughly `10^18` operations—taking days or weeks of compute. Choosing an `O(N log N)` sort drops that to ~30 billion operations, finishing in hours or minutes on distributed workers. Picking the right complexity class is often the difference between a viable product and a system that never finishes.
 
-**Task:** Index all pages (done once, infrequently)
+---
 
-**Algorithm choice:**
-- Sorting indexed: O(N log N) vs O(N²)
-- 1B pages, O(N²): ~10^18 operations → days
-- 1B pages, O(N log N): ~30B operations → hours ✅
+## 🎤 Interview Readiness: Day 2
 
-**Real Impact:** Choose wrong algorithm = system unusable
+### What to Say Out Loud
+
+> *"Since we sort the input first in `O(N log N)` and then perform a single `O(N)` pass, these steps are sequential, so the dominant `O(N log N)` term governs our overall time complexity. For space, Merge Sort allocates temporary arrays of size `N`, giving us `O(N)` auxiliary space."*
+
+### Complexity Deconstruction (Day 2 Algorithms)
+
+| Algorithm | Time Complexity | Auxiliary Space | Output Space |
+| :--- | :--- | :--- | :--- |
+| `GetFirst` | `O(1)` | `O(1)` | `O(1)` |
+| `FindMax` | `O(N)` | `O(1)` | `O(1)` |
+| `MergeSort` | `O(N log N)` | `O(N)` (temp merge arrays + `O(log N)` stack) | `O(1)` (sorts in-place) |
+| `CountPairs` | `O(N^2)` | `O(1)` | `O(1)` |
+| `GeneratePermutations` | `O(N! * N)` | `O(N)` (recursion stack depth `N`) | `O(1)` (prints directly; `O(N! * N)` if stored) |
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty or Single-Element Array (`arr = []` or `[7]`):**
+   - `MergeSort([])` and `MergeSort([7])`: The guard `arr.Length <= 1` returns immediately in `O(1)` without allocating any temporary arrays.
+   - `GetFirst([])` and `FindMax([])`: Throw `ArgumentException` cleanly rather than crashing with `IndexOutOfRangeException`.
+2. **Duplicates / All Equal Elements (`arr = [2, 2, 2]`):**
+   - `MergeSort([2, 2, 2])`: `leftArr[i] <= rightArr[j]` preserves stability (relative order of equal elements) and sorts cleanly in `O(N log N)`.
+   - `CountPairs([2, 2, 2])`: No pair sums to `0`, returns `0`.
+3. **Integer Overflow (`arr = [int.MaxValue, int.MaxValue]`):**
+   - `CountPairs` casts `(long)arr[i] + arr[j]` so two large positive integers never wrap around to `0` or a negative number.
 
 ---
 
 ## 🎯 Key Takeaways: Day 2
 
-1. ✅ **Big-O:** Worst-case upper bound
-2. ✅ **Ignore constants:** 5N and 100N are both O(N)
-3. ✅ **Drop lower terms:** N² + 1000N is O(N²)
-4. ✅ **Complexity classes:** O(1) < O(log N) < O(N) < O(N²) < ...
-5. ✅ **Choice matters:** Algorithm selection impacts real systems
+1. ✅ **Big-O:** Measures the worst-case upper bound as `N` grows.
+2. ✅ **Drop constants and lower terms:** Keep only the fastest-growing term.
+3. ✅ **Add vs. Multiply:** Sequential steps add (take the max); nested steps multiply.
+4. ✅ **Complexity classes:** Know `O(1) < O(log N) < O(N) < O(N log N) < O(N^2) < O(2^N) < O(N!)` cold.
 
 ---
 
 ## ✅ Day 2 Quiz
 
-**Q1:** O(2N + 100) simplifies to:  
-A) O(2N)  
-B) O(N)  ✅
-C) O(100)  
-D) O(2N + 100)  
+**Q1:** `O(2N + 100)` simplifies to:  
+A) `O(2N)`  
+B) `O(N)` ✅  
+C) `O(100)`  
+D) `O(2N + 100)`  
 
-**Q2:** For N=1M, which is fastest?  
-A) O(N) = 1M ops  
-B) O(N log N) = 20M ops  
-C) O(N²) = 1T ops  
-D) O(log N) = 20 ops  ✅
+**Q2:** For `N = 1,000,000`, which complexity is fastest?  
+A) `O(N)` = 1M ops  
+B) `O(N log N)` = 20M ops  
+C) `O(N^2)` = 1T ops  
+D) `O(log N)` = 20 ops ✅  
 
-**Q3:** Sequential operations O(N) then O(N²) total is:  
-A) O(N + N²) = O(N²)  ✅
-B) O(N × N²) = O(N³)  
-C) O(N²)  
-D) O(N)  
+**Q3:** Sequential operations `O(N)` followed by `O(N^2)` simplify to:  
+A) `O(N + N^2) = O(N^2)` ✅  
+B) `O(N * N^2) = O(N^3)`  
+C) `O(N^3)`  
+D) `O(N)`  
 
 ---
 # 💾 DAY 3: SPACE COMPLEXITY AND TRADE-OFFS
 
 ## 🎓 Context: Memory Constraints
 
-### Engineering Problem: Optimizing for Limited Memory
+Imagine a mobile app processing 100,000 sensor readings on a device with 512 MB of RAM:
+- **Algorithm A** uses `O(N)` extra space: `100,000 * 32 bytes ≈ 3.2 MB`—fits comfortably!
+- **Algorithm B** uses `O(N^2)` extra space: `100,000^2 * 32 bytes ≈ 320 GB`—instant out-of-memory crash!
 
-**Real Scenario:**  
-Mobile app processes 100K data points. Device has 512MB RAM:
-- **Algorithm A:** Uses O(N) extra space → 100K × 32 bytes = 3.2MB ✅
-- **Algorithm B:** Uses O(N²) extra space → 100K² × 32 bytes = 320GB ❌ (device only has 512MB!)
-
-**Problem:** Choose algorithm that fits in available memory
-
-**Why This Matters:**
-- **Embedded systems:** Limited memory (IoT devices, Arduino)
-- **Large datasets:** Can't afford O(N²) space for 1B items
-- **Time-space tradeoff:** Often can trade memory for speed
+Even when an algorithm is fast, memory limits can disqualify it. Understanding space complexity also unlocks **time-space trade-offs**: knowing when spending a little extra RAM can turn an unusable `O(2^N)` algorithm into an instant `O(N)` one.
 
 ### What is Space Complexity?
 
-**Definition:**
-- **Auxiliary space:** Extra memory algorithm uses (not counting input)
-- **Call stack:** Memory for function calls in recursion
-- **Total space:** Auxiliary + input + call stack
+In interviews, you should always distinguish between three components of memory usage:
 
-```
-Space components:
+- **Input Space:** The memory already occupied by the caller's input (for example, an `int[]` of size `N` takes `O(N)` space).
+- **Auxiliary Space:** The extra temporary working memory your algorithm allocates (variables, hash maps, helper arrays, and the **recursion call stack**). When an interviewer asks *"What is the space complexity?"*, they almost always mean **auxiliary space**.
+- **Output Space:** Memory allocated specifically to hold the returned result (e.g., returning a new array of size `N`).
 
-Algorithm space = Input space + Auxiliary space + Call stack space
-
-Example: Recursive binary search on array of 1M ints
-
-Input space: 1M × 4 bytes = 4MB
-Auxiliary space: O(1) (just a few variables)
-Call stack space: log₂(1M) × frame size ≈ 20 × 64 bytes = 1.3KB
-Total: ~4MB + negligible overhead
+```text
+Total Memory = Input Space + Auxiliary Space (Working Memory + Call Stack) + Output Space
 ```
 
 ---
 
 ## 💡 Mental Model: Space as Storage Costs
 
-**Concept:**
-- **O(1) space:** Use few variables (cheap)
-- **O(N) space:** Use extra array same size as input (medium cost)
-- **O(N²) space:** Use matrix NxN (expensive, might not fit)
-- **O(log N) space:** Use logarithmic extra (very cheap)
+Think of memory like renting storage units for `N = 1,000,000` integers (4 bytes each):
 
-```
-Storage comparison:
-
-For N = 1 Million integers:
-
-O(1):  
-Vars: [x, y, z]
-Space: 12 bytes
-Cost: $0 (negligible)
-
-O(log N):
-Call stack: 20 frames × 64 bytes
-Space: 1.3 KB
-Cost: Still negligible
-
-O(N):
-Extra array: 1M × 4 bytes
-Space: 4 MB
-Cost: Moderate
-
-O(N²):
-Matrix: 1M × 1M × 4 bytes
-Space: 4 TB
-Cost: IMPOSSIBLE (can't afford)
-```
+| Space Class | Concrete Example | Memory Footprint (`N = 1M`) | Practical Cost |
+| :--- | :--- | :--- | :--- |
+| **`O(1)`** | A few local variables (`left`, `right`, `temp`) | ~12 bytes | Negligible (free) |
+| **`O(log N)`** | Recursive binary search call stack (20 frames * ~64B) | ~1.3 KB | Negligible |
+| **`O(N)`** | A helper array or hash set of size `N` | ~4 MB | Moderate (usually fine) |
+| **`O(N^2)`** | An `N x N` 2D matrix | ~4 TB | Impossible on a single machine |
 
 ---
 
@@ -825,317 +866,301 @@ Cost: IMPOSSIBLE (can't afford)
 ### C# Space Complexity Examples
 
 ```csharp
+using System;
+
 public class SpaceComplexityExamples
 {
-    // Example 1: O(1) space - In-place operations
+    // 1. O(1) Auxiliary Space - In-place array reversal
     public void ReverseArray(int[] arr)
     {
+        if (arr == null || arr.Length <= 1)
+            return;
+
         int left = 0, right = arr.Length - 1;
-        
+
         while (left < right)
         {
-            // Swap elements in place
+            // Swap in place using a single temporary variable
             int temp = arr[left];
             arr[left] = arr[right];
             arr[right] = temp;
-            
+
             left++;
             right--;
         }
     }
-    // Auxiliary space: 3 variables (left, right, temp) = O(1)
-    // Input modified in place
-    
-    // Example 2: O(N) space - Copy array
+    // Auxiliary space: O(1) (only 3 ints: left, right, temp)
+
+    // 2. O(N) Output Space - Copying an array
     public int[] CopyArray(int[] original)
     {
-        int[] copy = new int[original.Length];  // O(N) extra space
-        
+        if (original == null)
+            return Array.Empty<int>();
+
+        int[] copy = new int[original.Length]; // O(N) output allocation
         for (int i = 0; i < original.Length; i++)
             copy[i] = original[i];
-        
+
         return copy;
     }
-    // Auxiliary space: O(N) (new array same size as input)
-    
-    // Example 3: O(log N) space - Recursive binary search
+
+    // 3. O(log N) Auxiliary Space - Recursive binary search (call stack)
     public bool BinarySearchRecursive(int[] arr, int target, int left, int right)
     {
-        if (left > right) return false;
-        
+        if (arr == null || arr.Length == 0 || left > right)
+            return false;
+
         int mid = left + (right - left) / 2;
-        if (arr[mid] == target) return true;
+        if (arr[mid] == target)
+            return true;
         else if (arr[mid] < target)
             return BinarySearchRecursive(arr, target, mid + 1, right);
         else
             return BinarySearchRecursive(arr, target, left, mid - 1);
     }
-    // Auxiliary space: O(log N)
-    // Recursion depth: log N levels
-    // Each frame size: ~64 bytes (variables, return address)
-    // Total: log N × 64 bytes = O(log N)
-    
-    // Example 4: O(N²) space - 2D matrix
+    // Auxiliary space: O(log N) because up to log2(N) stack frames are active at once.
+
+    // 4. O(N^2) Output Space - 2D matrix
     public int[,] CreateMatrix(int n)
     {
-        int[,] matrix = new int[n, n];  // n × n = O(N²) space
-        
+        if (n <= 0)
+            return new int[0, 0];
+
+        int[,] matrix = new int[n, n]; // n * n = O(N^2) space
         for (int i = 0; i < n; i++)
             for (int j = 0; j < n; j++)
                 matrix[i, j] = i + j;
-        
+
         return matrix;
     }
-    // Auxiliary space: O(N²) (N × N matrix)
-    // For N=1M: 10^12 elements → 4TB (impossible!)
-    
-    // Example 5: O(N) space - Storing recursion results
-    public int[] GetFactorials(int n)
-    {
-        int[] factorials = new int[n + 1];  // O(N) storage
-        
-        function ComputeFactorials(int k)
-        {
-            if (k <= 1) factorials[k] = 1;
-            else
-            {
-                ComputeFactorials(k - 1);     // Recursion depth: O(N)
-                factorials[k] = k * factorials[k - 1];
-            }
-        }
-        
-        ComputeFactorials(n);
-        return factorials;
-    }
-    // Auxiliary space: O(N) array + O(N) call stack = O(N)
-    
-    // Example 6: Space tradeoff - Memoization
+
+    // 5. O(N) Auxiliary Space - Memoization (Trading space for speed)
     public long FibonacciWithMemo(int n)
     {
+        if (n < 0)
+            throw new ArgumentOutOfRangeException(nameof(n), "n must be non-negative.");
+        if (n <= 1)
+            return n;
+
         long[] memo = new long[n + 1];
-        Array.Fill(memo, -1);  // Initialize with -1
-        
-        function ComputeFib(int k)
+        Array.Fill(memo, -1);
+
+        long ComputeFib(int k)
         {
             if (k <= 1) return k;
-            if (memo[k] != -1) return memo[k];
-            
+            if (memo[k] != -1) return memo[k]; // Return cached result in O(1)
+
             memo[k] = ComputeFib(k - 1) + ComputeFib(k - 2);
             return memo[k];
         }
-        
+
         return ComputeFib(n);
     }
-    // Time: O(2^N) → O(N) (memoization eliminates duplicates)
-    // Space: O(N) (memo array + O(N) call stack)
-    // Trade: Extra O(N) space for massive O(2^N) → O(N) speedup!
+    // Time drops from O(2^N) -> O(N).
+    // Auxiliary space is O(N) for the memo array + O(N) call stack = O(N).
 }
 ```
 
-### Trace Table: Space Analysis for Recursive Algorithm
+### Python Space Complexity Examples
+
+```python
+def reverse_array(arr: list[int]) -> None:
+    """O(1) auxiliary space - swaps elements in place."""
+    if len(arr) <= 1:
+        return
+
+    left, right = 0, len(arr) - 1
+    while left < right:
+        arr[left], arr[right] = arr[right], arr[left]
+        left += 1
+        right -= 1
 
 
-### 📌 Function BinarySearch(arr, target, 0, 1023)
-
-- Return address: 8 bytes
-- Parameters (arr, target, left, right): 32 bytes
-- Local variable (mid): 4 bytes
-- Total per frame: ~64 bytes
-- Input array: 1024 × 4 = 4KB
-- Call stack: 10 frames × 64 bytes = 640 bytes
-- Auxiliary variables: negligible
-- Total: ~4.6 KB = O(log N) space!
-- **If array had 1 Billion items:**
-  - Input: 4GB
-  - Call stack: log₂(1B) × 64 = 30 × 64 = 1.9 KB
-  - Total: ~4GB (dominantly the input!)
+def copy_array(original: list[int]) -> list[int]:
+    """O(N) output space - allocates a new list of size N."""
+    return [x for x in original]
 
 
+def binary_search_recursive(arr: list[int], target: int, left: int, right: int) -> bool:
+    """O(log N) auxiliary space due to recursive call stack depth."""
+    if not arr or left > right:
+        return False
+
+    mid = left + (right - left) // 2
+    if arr[mid] == target:
+        return True
+    elif arr[mid] < target:
+        return binary_search_recursive(arr, target, mid + 1, right)
+    else:
+        return binary_search_recursive(arr, target, left, mid - 1)
+
+
+def create_matrix(n: int) -> list[list[int]]:
+    """O(N^2) output space - allocates an N x N 2D grid."""
+    if n <= 0:
+        return []
+    return [[i + j for j in range(n)] for i in range(n)]
+
+
+def fibonacci_with_memo(n: int) -> int:
+    """Trades O(N) auxiliary space for O(N) time by caching subproblems."""
+    if n < 0:
+        raise ValueError("n must be non-negative")
+    if n <= 1:
+        return n
+
+    memo = [-1] * (n + 1)
+
+    def compute_fib(k: int) -> int:
+        if k <= 1:
+            return k
+        if memo[k] != -1:
+            return memo[k]
+
+        memo[k] = compute_fib(k - 1) + compute_fib(k - 2)
+        return memo[k]
+
+    return compute_fib(n)
+```
+
+### Space Breakdown: Recursive `BinarySearch(arr, target, 0, 1023)`
+
+Let's look closely at what sits in memory during a recursive binary search on an array of `1,024` integers (`N = 1024`), where each call frame takes ~64 bytes (return address + parameters + `mid`):
+
+| Memory Component | Calculation (`N = 1,024`) | Footprint | Complexity Class |
+| :--- | :--- | :--- | :--- |
+| **Input Space (`arr`)** | `1,024 * 4 bytes` | `4,096 bytes` (~4 KB) | `O(N)` |
+| **Auxiliary Call Stack** | `log2(1,024) = 10 frames * 64 bytes` | `640 bytes` (~0.64 KB) | `O(log N)` |
+| **Local Variables** | Negligible (included in frame) | `~0` extra | `O(1)` |
+| **Total Memory** | `4,096 + 640 bytes` | `~4.74 KB` | `O(N)` (dominated by input) |
+
+Notice the crucial distinction: **auxiliary (call-stack) space is `O(log N)`**, while **total memory including the input array is `O(N)`**. If `N = 1 billion`, the input array takes `4 GB`, while the call stack is still only `30 * 64 = 1.9 KB`!
 
 ---
 
 ## ⚠️ Common Failure Modes: Day 3
 
-### Failure 1: Forgetting Input Space (50% of attempts)
+### Failure 1: Mixing Up Input Space and Auxiliary Space
 
-**WRONG - Only counts auxiliary space**
-```csharp
-public void ProcessArray(int[] arr) {
-    // Doesn't count input array!
-    // "Algorithm uses O(1) space"
-}
-```
+If you say *"ReverseArray uses `O(N)` space because the array has `N` elements,"* an interviewer will correct you. Always clarify: *"Auxiliary space is `O(1)` because we mutate in place, while total space including the caller's input is `O(N)`."*
 
-**Reality:** Input array already occupies O(N) space in memory
+### Failure 2: Ignoring the Recursion Call Stack
 
-**CORRECT - Include input in space analysis**
-```csharp
-// Input: O(N) (array itself)
-// Auxiliary: O(1) (few variables)
-// Total: O(N) (input dominates)
-```
+A recursive function with no extra arrays or lists does **not** use `O(1)` auxiliary space. Every active recursive call pushes a frame onto the thread's call stack. If your recursion goes `N` levels deep (like `Factorial(N)`), that is `O(N)` auxiliary space—and if `N` is `100,000`, it will crash with a `StackOverflowException`.
 
-**Teaching Fix:**
-- Space complexity usually means auxiliary space
-- But total memory = input + auxiliary
-- For interview: specify clearly "auxiliary space is O(1)"
+### Failure 3: Missing Time-Space Trade-Offs
 
----
-
-### Failure 2: Ignoring Call Stack in Recursion (45% of attempts)
-
-**WRONG - Thinks recursive call has no space cost**
-```csharp
-public void PrintN(int n) {
-    if (n > 0) {
-        Console.WriteLine(n);
-        PrintN(n - 1);  // "No space cost"
-    }
-}
-// "This uses O(1) space"
-```
-
-**Reality:** Each recursive call uses call stack space
-
-**CORRECT - Count call stack depth**
-```csharp
-// Recursion depth: N
-// Space per frame: ~64 bytes
-// Total: O(N) space (call stack)
-```
-
-**Teaching Fix:**
-- Recursive depth N × frame size = O(N) space
-- That's why deep recursion can cause stack overflow
-
----
-
-### Failure 3: Not Recognizing Time-Space Tradeoffs (40% of attempts)
-
-**WRONG - Doesn't consider trading memory for speed**
-```csharp
-// Fibonacci exponential: O(2^N) time, O(1) space
-// Feels like O(1) space is good, but algorithm is too slow
-```
-
-**CORRECT - Sometimes extra space is worth it**
-```csharp
-// Fibonacci with memoization: O(N) time, O(N) space
-// Using O(N) extra space makes algorithm O(N) instead of O(2^N)!
-// Trade: Small memory cost for huge speedup ✅
-```
+Do not treat `O(1)` space as automatically superior if it forces `O(2^N)` time. Caching subproblems with an `O(N)` memoization array turns exponential Fibonacci (`O(2^N)`) into linear time (`O(N)`). In modern backend systems, trading a few megabytes of RAM to cut latency from minutes to microseconds is almost always the right call.
 
 ---
 
 ## 📊 Space Complexity Comparison
 
-| Algorithm | Time | Space | Trade-off |
-|-----------|------|-------|-----------|
-| Bubble Sort | O(N²) | O(1) | Slow but memory-efficient |
-| Merge Sort | O(N log N) | O(N) | Fast but needs extra array |
-| Fibonacci naive | O(2^N) | O(N) call stack | Both bad |
-| Fibonacci memo | O(N) | O(N) | Good time, reasonable space |
-| Binary search | O(log N) | O(log N) call stack | Both good |
-| Hash table | O(1) avg | O(N) | Trade space for speed |
+| Algorithm | Time | Auxiliary Space | Trade-off |
+| :--- | :--- | :--- | :--- |
+| Bubble Sort | `O(N^2)` | `O(1)` | Slow, but zero extra memory |
+| Merge Sort | `O(N log N)` | `O(N)` | Fast, needs temporary merge buffer |
+| Fibonacci (Naive) | `O(2^N)` | `O(N)` call stack | Both slow and uses stack space |
+| Fibonacci (Memoized) | `O(N)` | `O(N)` | Trades `O(N)` array for massive speedup |
+| Binary Search (Iterative) | `O(log N)` | `O(1)` | Fast and zero stack overhead |
+| Hash Table Lookup | `O(1)` avg | `O(N)` | Trades `O(N)` memory for instant lookups |
 
 ---
 
-## 💾 Real Systems: Cache Optimization
+## 💾 Real Systems: Cache Optimization & Paging
 
-**System:** Operating system virtual memory
+Space complexity does not just affect whether your program fits in RAM—it directly impacts speed. When an algorithm stays in `O(1)` or small `O(N)` space, its working data often fits inside the CPU's L1/L2 cache (nanosecond access). Once an `O(N^2)` structure exceeds physical RAM, the operating system starts paging memory to disk, making every access **1,000x to 100,000x slower**.
 
-**Problem:** Process uses more RAM than physically available
+---
 
-**How OS handles it:**
-- **Move data:** Infrequently used to disk (slow)
-- **Keep hot data:** Frequently used in RAM (fast)
-- **Space complexity matters:** O(N) space might page to disk
-- **Result:** O(N) algorithm suddenly becomes slow if space inefficient
+## 🎤 Interview Readiness: Day 3
 
-**Teaching Fix:**
-- Space complexity affects both memory and performance
-- O(1) space can mean algorithm stays in L1 cache (fast!)
-- O(N²) space might cause paging to disk (1000x slower)
+### What to Say Out Loud
+
+> *"The recursive solution takes `O(log N)` auxiliary space for the call stack. If we want to eliminate that stack overhead entirely—say, for an embedded environment or huge `N`—we can convert it to an iterative `while` loop, bringing auxiliary space down to strict `O(1)`."*
+
+### Complexity Deconstruction (Day 3 Algorithms)
+
+| Algorithm | Time Complexity | Auxiliary Space | Output Space |
+| :--- | :--- | :--- | :--- |
+| `ReverseArray` | `O(N)` | `O(1)` | `O(1)` (in-place) |
+| `CopyArray` | `O(N)` | `O(1)` (loop index) | `O(N)` (new array) |
+| `BinarySearchRecursive` | `O(log N)` | `O(log N)` (call stack) | `O(1)` |
+| `CreateMatrix` | `O(N^2)` | `O(1)` (loop indices) | `O(N^2)` (`N x N` grid) |
+| `FibonacciWithMemo` | `O(N)` | `O(N)` (memo array + stack) | `O(1)` |
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty or Single-Element Array (`ReverseArray([])` / `ReverseArray([5])`):**
+   - Guard `arr.Length <= 1` returns immediately without entering the loop.
+2. **Even vs. Odd Length (`ReverseArray([1, 2, 3, 4])` vs. `[1, 2, 3]`):**
+   - Even: swaps `(1, 4)` -> `left=1, right=2`; swaps `(2, 3)` -> `left=2, right=1` -> loop terminates.
+   - Odd: swaps `(1, 3)` -> `left=1, right=1` -> `left < right` is false -> middle element stays put.
+3. **Large `n` in `FibonacciWithMemo(n)`:**
+   - Using `long` in C# handles up to `Fibonacci(92)` (`7,540,113,804,746,346,429`) before `long.MaxValue` overflows.
 
 ---
 
 ## 🎯 Key Takeaways: Day 3
 
-1. ✅ **Space complexity:** Auxiliary space used by algorithm
-2. ✅ **Recursion depth:** N recursive calls = O(N) call stack space
-3. ✅ **Time-space tradeoff:** Often trade memory for speed
-4. ✅ **Memoization:** Common tradeoff (extra space, massive speedup)
-5. ✅ **Practical impact:** Space affects cache, paging, memory constraints
+1. ✅ **Separate space types:** Always distinguish Input Space, Auxiliary Space (working memory + call stack), and Output Space.
+2. ✅ **Call stack counts:** Every active recursive frame consumes memory; depth `D` means `O(D)` auxiliary space.
+3. ✅ **Trade memory for speed:** Memoization and hash tables trade `O(N)` space to unlock `O(N)` or `O(1)` time.
 
 ---
 
 ## ✅ Day 3 Quiz
 
-**Q1:** Space complexity of recursive binary search on 1B items:  
-A) O(1)  
-B) O(N)  
-C) O(log N)  ✅
-D) O(N²)  
+**Q1:** Auxiliary space complexity of recursive binary search on 1 billion items is:  
+A) `O(1)`  
+B) `O(N)`  
+C) `O(log N)` ✅  
+D) `O(N^2)`  
 
-**Q2:** Algorithm with O(N) time and O(N²) space:  
+**Q2:** An algorithm with `O(N)` time and `O(N^2)` space is:  
 A) Fast and memory efficient  
-B) Fast but memory inefficient  ✅
+B) Fast, but memory inefficient ✅  
 C) Slow and memory inefficient  
-D) Ideal for 1B item array  
+D) Ideal for a 1-billion-item array  
 
 **Q3:** Memoization trades:  
-A) Time for speed (O(2^N) → O(N))  ✅
-B) Space for memory  
-C) Nothing, just slower  
-D) Doesn't help at all  
+A) Space (extra memory) for speed (`O(2^N) -> O(N)`) ✅  
+B) Speed for less memory  
+C) Nothing, it is just slower  
+D) Correctness for speed  
 
 ---
 # 🔄 DAY 4: RECURSION - THEORY AND PRACTICE
 
-## 🎓 Context: Divide and Conquer Thinking
+## 🎓 Context: Divide-and-Conquer Thinking
 
-### Engineering Problem: Computing Factorial Efficiently
+Suppose you need to compute `N!`. You can write a simple `for` loop (`O(N)` time, `O(1)` space), or you can write a recursive function (`O(N)` time, `O(N)` space). For a simple factorial, the loop is actually slightly cheaper in memory. So why do we practice recursion?
 
-**Real Scenario:**  
-Algorithm needs factorial of N. Two approaches:
-- **Iterative:** Loop 1 to N, multiply each time = O(N) time, O(1) space
-- **Recursive:** Divide problem into N-1 factorial + multiply = O(N) time, O(N) space
-
-**Problem:** Both have same time complexity, but which is better?
-
-**Teaching:** Recursion trains divide-and-conquer thinking used in advanced algorithms (Week 3+)
+Because real interview problems—tree traversals, Merge Sort, Quick Sort, backtracking, and graph DFS—cannot be solved cleanly without thinking recursively. Recursion trains you to **trust the smaller subproblem**: solve one small piece of the puzzle, assume the recursive call handles the rest, and combine the result.
 
 ### What is Recursion?
 
-**Definition:**
-- **Self-referential:** Function calls itself
-- **Base case:** Condition to stop recursion
-- **Recursive case:** Break problem into smaller version
-- **Call stack:** Each call added to stack, unwound on return
+Every valid recursive function has two mandatory parts:
+1. **Base Case:** The smallest, trivial input where you know the answer immediately without making another recursive call. Without a base case, your function loops forever until it crashes with a `StackOverflowException`.
+2. **Recursive Case:** A step that shrinks the problem toward the base case and calls the function on that smaller input.
 
+Let's trace `Factorial(4)` down and back up:
 
-### 📌 Recursion structure
-
-- **Recursive(4)**
-  - **Recursive(3)**
-    - Recursive(2)
-    - return 3 × 2 = 6
-  - return 4 × 6 = 24
-- return 5 × 24 = 120
-
-
+- `Factorial(4)` calls `4 * Factorial(3)`
+  - `Factorial(3)` calls `3 * Factorial(2)`
+    - `Factorial(2)` calls `2 * Factorial(1)`
+      - `Factorial(1)` hits the base case and returns `1`
+    - `Factorial(2)` returns `2 * 1 = 2`
+  - `Factorial(3)` returns `3 * 2 = 6`
+- `Factorial(4)` returns `4 * 6 = 24`
 
 ---
 
 ## 💡 Mental Model: Recursion as Russian Nesting Dolls
 
-**Concept:**
-- **Large doll:** Original problem
-- **Opening doll:** Break into smaller problem
-- **Smaller doll inside:** Recursively solve smaller problem
-- **Reaching smallest doll:** Base case (no more nesting)
-- **Closing dolls:** Combine results back up
-
+Think of recursion like opening a set of Russian nesting dolls:
+- **Unpacking (Recursing down):** You open the largest doll (`N = 4`), find a smaller doll inside (`N = 3`), open that, and keep going until you reach the tiny solid doll (`N = 1`) that cannot be opened. That solid doll is your **base case**.
+- **Reassembling (Unwinding back up):** Once you hit the solid doll, you take its value and hand it back up to each outer doll, multiplying or combining results at every level until the outermost doll has the final answer.
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
@@ -1145,405 +1170,401 @@ flowchart TD
     classDef dollSmall fill:#81d4fa,stroke:#0288d1,stroke-width:2px,color:#01579b
     classDef baseDoll fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
 
-    D4["🪆 Large<br/>Doll: Original<br/>Problem (N=4)<br/>Break into smaller<br/>subproblem"]:::dollLarge
-    D3["🪆 Medium Doll:<br/>Subproblem (N=3)<br/>Break into smaller<br/>subproblem"]:::dollMed
-    D2["🪆 Small<br/>Doll:<br/>Subproblem<br/>(N=2)<br/>Break into smaller<br/>subproblem"]:::dollSmall
-    D1["🪆 Tiny<br/>Doll: Base Case<br/>(N=1 or 0)<br/>🛑 Solid<br/>doll: returns<br/>known base answer"]:::baseDoll
+    D4["🪆 Factorial(4)<br/>Waits for 4 * Factorial(3)"]:::dollLarge
+    D3["🪆 Factorial(3)<br/>Waits for 3 * Factorial(2)"]:::dollMed
+    D2["🪆 Factorial(2)<br/>Waits for 2 * Factorial(1)"]:::dollSmall
+    D1["🛑 Base Case: Factorial(1)<br/>Returns 1"]:::baseDoll
 
-    D4 -->|"Unpack"| D3
-    D3 -->|"Unpack"| D2
-    D2 -->|"Unpack"| D1
-    D1 -->|"Return result and assemble"| D2
-    D2 -->|"Return result and assemble"| D3
-    D3 -->|"Return final answer"| D4
+    D4 -->|"Unpack (n-1)"| D3
+    D3 -->|"Unpack (n-1)"| D2
+    D2 -->|"Unpack (n-1)"| D1
+    D1 -->|"Returns 1"| D2
+    D2 -->|"Returns 2"| D3
+    D3 -->|"Returns 6 -&gt; Final: 24"| D4
 ```
-
 
 ---
 
 ## 🔧 Mechanics: Recursion Implementation
 
+### Visualizing Exponential Overlap in `Fibonacci(4)`
+
+When a function makes **two** recursive calls on overlapping inputs (like `Fibonacci(n - 1) + Fibonacci(n - 2)`), the call tree branches outward. Look at how `fib(2)` and `fib(1)` are recomputed multiple times for `fib(4)`:
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef root fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    classDef overlap fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#e65100
+    classDef base fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+
+    F4["fib(4) = 3"]:::root
+    F3["fib(3) = 2"]:::root
+    F2A["fib(2) = 1 (repeated)"]:::overlap
+    F2B["fib(2) = 1 (repeated)"]:::overlap
+    F1A["🛑 fib(1) = 1"]:::base
+    F1B["🛑 fib(1) = 1"]:::base
+    F0A["🛑 fib(0) = 0"]:::base
+    F1C["🛑 fib(1) = 1"]:::base
+    F0B["🛑 fib(0) = 0"]:::base
+
+    F4 --> F3
+    F4 --> F2B
+    F3 --> F2A
+    F3 --> F1B
+    F2A --> F1A
+    F2A --> F0A
+    F2B --> F1C
+    F2B --> F0B
+```
+
 ### C# Recursion Examples
 
 ```csharp
+using System;
+
 public class RecursionExamples
 {
-    // Example 1: Factorial - Simple recursion
+    // 1. Factorial - Single linear recursion: O(N) Time, O(N) Auxiliary Stack Space
     public long Factorial(int n)
     {
-        // Base case: stop here
+        if (n < 0)
+            throw new ArgumentOutOfRangeException(nameof(n), "n must be non-negative.");
         if (n <= 1)
-            return 1;
-        
-        // Recursive case: break into smaller problem
+            return 1; // Base case: 0! = 1 and 1! = 1
+
         return n * Factorial(n - 1);
     }
-    
-    // Trace: Factorial(5)
-    // Factorial(5) = 5 × Factorial(4)
-    // Factorial(4) = 4 × Factorial(3)
-    // Factorial(3) = 3 × Factorial(2)
-    // Factorial(2) = 2 × Factorial(1)
-    // Factorial(1) = 1 (base case)
-    // 
-    // Unwinding:
-    // Factorial(2) = 2 × 1 = 2
-    // Factorial(3) = 3 × 2 = 6
-    // Factorial(4) = 4 × 6 = 24
-    // Factorial(5) = 5 × 24 = 120
-    
-    // Time: O(N) - calls from N down to 1
-    // Space: O(N) - call stack depth N
-    
-    // Example 2: Fibonacci - Multiple recursive calls
+
+    // 2. Naive Fibonacci - Branching recursion: O(2^N) Time, O(N) Auxiliary Stack Space
     public long Fibonacci(int n)
     {
-        // Base case: stop here
+        if (n < 0)
+            throw new ArgumentOutOfRangeException(nameof(n), "n must be non-negative.");
         if (n <= 1)
-            return n;
-        
-        // Recursive case: two recursive calls
+            return n; // Base cases: fib(0) = 0, fib(1) = 1
+
         return Fibonacci(n - 1) + Fibonacci(n - 2);
     }
-    
-    // Trace: Fibonacci(5)
-    // Each call makes 2 calls to smaller problems
-    // Call tree grows exponentially:
-    //                    fib(5)
-    //                   /      \
-    //              fib(4)        fib(3)
-    //             /     \       /     \
-    //         fib(3)   fib(2) fib(2)  fib(1)
-    //        /    \    /    \
-    //      fib(2) fib(1) fib(1) fib(0)
-    //      /   \
-    //  fib(1) fib(0)
-    //
-    // Time: O(2^N) - exponential calls
-    // Space: O(N) - max recursion depth N
-    
-    // Example 3: Binary search - Logarithmic recursion
+
+    // 3. Recursive Binary Search: O(log N) Time, O(log N) Auxiliary Stack Space
     public bool BinarySearchRecursive(int[] arr, int target, int left, int right)
     {
-        // Base case: element not found
-        if (left > right)
-            return false;
-        
+        if (arr == null || arr.Length == 0 || left > right)
+            return false; // Base case: empty range
+
         int mid = left + (right - left) / 2;
-        
-        // Check middle element
         if (arr[mid] == target)
             return true;
-        
-        // Recursive case: search half the remaining elements
+
         if (arr[mid] < target)
             return BinarySearchRecursive(arr, target, mid + 1, right);
         else
             return BinarySearchRecursive(arr, target, left, mid - 1);
     }
-    
-    // Time: O(log N) - recurse on half each time
-    // Space: O(log N) - call stack depth log N
-    
-    // Example 4: Merge sort - Divide and conquer
-    public void MergeSort(int[] arr, int left, int right)
+
+    // 4. Merge Sort - Divide and Conquer: O(N log N) Time, O(N) Auxiliary Space
+    public void MergeSort(int[] arr)
     {
-        if (left < right)
-        {
-            int mid = left + (right - left) / 2;
-            
-            // Recursively sort left half
-            MergeSort(arr, left, mid);
-            
-            // Recursively sort right half
-            MergeSort(arr, mid + 1, right);
-            
-            // Merge sorted halves
-            Merge(arr, left, mid, right);
-        }
+        if (arr == null || arr.Length <= 1)
+            return;
+
+        MergeSortRange(arr, 0, arr.Length - 1);
     }
-    
+
+    private void MergeSortRange(int[] arr, int left, int right)
+    {
+        if (left >= right)
+            return; // Base case: single element is already sorted
+
+        int mid = left + (right - left) / 2;
+        MergeSortRange(arr, left, mid);      // Recursively sort left half
+        MergeSortRange(arr, mid + 1, right); // Recursively sort right half
+        Merge(arr, left, mid, right);        // Combine the two sorted halves
+    }
+
     private void Merge(int[] arr, int left, int mid, int right)
     {
-        // Merge logic (details omitted)
+        int leftLen = mid - left + 1;
+        int rightLen = right - mid;
+
+        int[] leftTemp = new int[leftLen];
+        int[] rightTemp = new int[rightLen];
+
+        Array.Copy(arr, left, leftTemp, 0, leftLen);
+        Array.Copy(arr, mid + 1, rightTemp, 0, rightLen);
+
+        int i = 0, j = 0, k = left;
+
+        while (i < leftLen && j < rightLen)
+        {
+            if (leftTemp[i] <= rightTemp[j])
+                arr[k++] = leftTemp[i++];
+            else
+                arr[k++] = rightTemp[j++];
+        }
+
+        while (i < leftLen)
+            arr[k++] = leftTemp[i++];
+
+        while (j < rightLen)
+            arr[k++] = rightTemp[j++];
     }
-    
-    // Time: O(N log N)
-    // - Recursion depth: log N
-    // - Work per level: N merge operations
-    // - Total: N × log N
-    // Space: O(N) - temporary arrays for merging
-    
-    // Example 5: Sum array - Single recursive call
-    public int SumArray(int[] arr, int index)
+
+    // 5. Sum Array - Linear recursion: O(N) Time, O(N) Auxiliary Stack Space
+    public int SumArray(int[] arr, int index = 0)
     {
-        // Base case: reached end
-        if (index == arr.Length)
-            return 0;
-        
-        // Recursive case: current element + sum of rest
+        if (arr == null || index >= arr.Length)
+            return 0; // Base case: past the end of the array
+
         return arr[index] + SumArray(arr, index + 1);
     }
-    
-    // Trace: SumArray([1,2,3], 0)
-    // SumArray([1,2,3], 0) = 1 + SumArray([1,2,3], 1)
-    // SumArray([1,2,3], 1) = 2 + SumArray([1,2,3], 2)
-    // SumArray([1,2,3], 2) = 3 + SumArray([1,2,3], 3)
-    // SumArray([1,2,3], 3) = 0 (base case)
-    // 
-    // Unwinding:
-    // SumArray(..., 2) = 3 + 0 = 3
-    // SumArray(..., 1) = 2 + 3 = 5
-    // SumArray(..., 0) = 1 + 5 = 6
-    
-    // Time: O(N)
-    // Space: O(N) - call stack depth
 }
 ```
 
-### Trace Table: Recursive Calls for Fibonacci(4)
+### Python Recursion Examples
 
-```
-Call | Depth | Operation | Returns
------|-------|-----------|----------
-fib(4) | 1 | 4 > 1, recurse | fib(3) + fib(2)
- fib(3) | 2 | 3 > 1, recurse | fib(2) + fib(1)
-  fib(2) | 3 | 2 > 1, recurse | fib(1) + fib(0)
-   fib(1) | 4 | 1 ≤ 1, base case | 1
-   fib(0) | 4 | 0 ≤ 1, base case | 0
-  fib(2) returns | 3 | 1 + 0 = 1 | 1
-  fib(1) | 3 | 1 ≤ 1, base case | 1
- fib(3) returns | 2 | 1 + 1 = 2 | 2
- fib(2) | 2 | 2 > 1, recurse | fib(1) + fib(0)
-  fib(1) | 3 | 1 ≤ 1, base case | 1
-  fib(0) | 3 | 0 ≤ 1, base case | 0
- fib(2) returns | 2 | 1 + 0 = 1 | 1
-fib(4) returns | 1 | 2 + 1 = 3 | 3
+```python
+def factorial(n: int) -> int:
+    """Computes N! recursively in O(N) time and O(N) call-stack space."""
+    if n < 0:
+        raise ValueError("n must be non-negative")
+    if n <= 1:
+        return 1
 
-Total calls: 9
-Time: O(2^N) = O(2^4) = O(16) calls
+    return n * factorial(n - 1)
+
+
+def fibonacci_recursive(n: int) -> int:
+    """Computes the Nth Fibonacci number in O(2^N) time and O(N) stack space."""
+    if n < 0:
+        raise ValueError("n must be non-negative")
+    if n <= 1:
+        return n
+    return fibonacci_recursive(n - 1) + fibonacci_recursive(n - 2)
+
+
+def binary_search_rec(arr: list[int], target: int, left: int, right: int) -> bool:
+    """Logarithmic recursion: O(log N) time and O(log N) call-stack space."""
+    if not arr or left > right:
+        return False
+
+    mid = left + (right - left) // 2
+    if arr[mid] == target:
+        return True
+    if arr[mid] < target:
+        return binary_search_rec(arr, target, mid + 1, right)
+    return binary_search_rec(arr, target, left, mid - 1)
+
+
+def merge_sort_rec(arr: list[int], left: int = 0, right: int | None = None) -> None:
+    """Divide-and-conquer sort in O(N log N) time and O(N) auxiliary space."""
+    if len(arr) <= 1:
+        return
+    if right is None:
+        right = len(arr) - 1
+    if left >= right:
+        return
+
+    mid = left + (right - left) // 2
+    merge_sort_rec(arr, left, mid)
+    merge_sort_rec(arr, mid + 1, right)
+    _merge_halves(arr, left, mid, right)
+
+
+def _merge_halves(arr: list[int], left: int, mid: int, right: int) -> None:
+    """Merges two sorted slices back into arr[left..right]."""
+    merged: list[int] = []
+    i, j = left, mid + 1
+
+    while i <= mid and j <= right:
+        if arr[i] <= arr[j]:
+            merged.append(arr[i])
+            i += 1
+        else:
+            merged.append(arr[j])
+            j += 1
+
+    merged.extend(arr[i : mid + 1])
+    merged.extend(arr[j : right + 1])
+    arr[left : right + 1] = merged
+
+
+def sum_array(arr: list[int], index: int = 0) -> int:
+    """Sums an array recursively in O(N) time and O(N) stack space."""
+    if not arr or index >= len(arr):
+        return 0
+    return arr[index] + sum_array(arr, index + 1)
 ```
+
+### Trace Table: Recursive Calls for `Fibonacci(4)`
+
+| Call Order | Call | Stack Depth | Operation | Returns |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `fib(4)` | 1 | `4 > 1`, calls `fib(3) + fib(2)` | waits (`2 + 1 = 3`) |
+| 2 | `fib(3)` | 2 | `3 > 1`, calls `fib(2) + fib(1)` | waits (`1 + 1 = 2`) |
+| 3 | `fib(2)` | 3 | `2 > 1`, calls `fib(1) + fib(0)` | waits (`1 + 0 = 1`) |
+| 4 | `fib(1)` | 4 | Base case (`1 <= 1`) | `1` |
+| 5 | `fib(0)` | 4 | Base case (`0 <= 1`) | `0` |
+| 6 | `fib(1)` | 3 | Base case (`1 <= 1`) | `1` |
+| 7 | `fib(2)` | 2 | `2 > 1`, calls `fib(1) + fib(0)` | waits (`1 + 0 = 1`) |
+| 8 | `fib(1)` | 3 | Base case (`1 <= 1`) | `1` |
+| 9 | `fib(0)` | 3 | Base case (`0 <= 1`) | `0` |
+
+**Why `9` calls vs. `O(2^N)`?**  
+Notice that `fib(4)` executes **9** actual calls (`9 < 16 = 2^4`). Because one branch shrinks by `1` (`n - 1`) and the other shrinks by `2` (`n - 2`), the exact growth rate is `O(1.618^N)` (the golden ratio). In interviews, we use **`O(2^N)`** as a clean, standard upper bound because `2` branches per node of depth `N` can never exceed `2^N` calls.
 
 ---
 
 ## ⚠️ Common Failure Modes: Day 4
 
-### Failure 1: Missing or Wrong Base Case (60% of attempts)
+### Failure 1: Missing or Unreachable Base Case
 
-**WRONG - No base case → infinite recursion**
-```csharp
-public long Factorial(int n) {
-    return n * Factorial(n - 1);  // ← Always recurses, never stops!
-}
-// Stack overflow when n becomes very negative
-```
+If you forget `if (n <= 1) return 1;`—or if your recursive step doesn't actually move `n` closer to the base case (for example, calling `Factorial(n)` instead of `Factorial(n - 1)`)—your program will recurse infinitely until it crashes with a `StackOverflowException`. Always write and verify your base case **first**.
 
-**Result:** StackOverflowException
+### Failure 2: Ignoring Exponential Blowup
 
-**CORRECT - Define base case clearly**
-```csharp
-public long Factorial(int n) {
-    if (n <= 1)           // ← Base case (stop condition)
-        return 1;
-    
-    return n * Factorial(n - 1);  // Recurse
-}
-```
+Naive recursive `Fibonacci(40)` looks completely harmless in 4 lines of code, yet it triggers over `331 million` calls—and `Fibonacci(50)` triggers over `40 billion`! Whenever a recursive function branches into 2+ calls *and* recomputes the same inputs (`fib(2)` over and over), immediately reach for **memoization** (`O(N)`).
 
-**Teaching Fix:**
-- Base case is essential, terminates recursion
-- Without it, recursion continues until stack overflow
-- Always define base case before recursive case
+### Failure 3: Underestimating Call-Stack Memory
 
----
-
-### Failure 2: Exponential Complexity Oversight (50% of attempts)
-
-**WRONG - Naive Fibonacci is exponentially slow**
-```csharp
-public long Fibonacci(int n) {
-    if (n <= 1) return n;
-    return Fibonacci(n - 1) + Fibonacci(n - 2);  // O(2^N)!
-}
-
-// For n=40: ~2^40 = 1 Trillion calls → takes minutes!
-```
-
-**Result:** Algorithm seems simple but is impossibly slow
-
-**CORRECT - Recognize exponential complexity**
-```csharp
-// Naive Fibonacci: O(2^N) → Infeasible for N>40
-// Solution: Memoization → O(N)
-public long FibonacciMemo(int n) {
-    long[] memo = new long[n + 1];
-    return FibHelper(n, memo);
-}
-
-private long FibHelper(int n, long[] memo) {
-    if (n <= 1) return n;
-    if (memo[n] != 0) return memo[n];  // Already computed
-    
-    memo[n] = FibHelper(n - 1, memo) + FibHelper(n - 2, memo);
-    return memo[n];
-}
-```
-
----
-
-### Failure 3: Confusing Recursion Depth with Iterations (40% of attempts)
-
-**WRONG - Thinks recursion depth is iteration count**
-```csharp
-// "Factorial(N) calls itself N times"
-// "But it's just N operations, so O(N)"
-// (Correct answer, but reasoning unclear)
-```
-
-**CORRECT - Understand call stack implications**
-```csharp
-// Factorial(N) call stack:
-// Factorial(N) → Factorial(N-1) → ... → Factorial(1)
-// Depth: N levels on call stack
-// Each level takes ~64 bytes
-// Total space: O(N) × 64 bytes = O(N) memory!
-// This matters: Deep recursion can cause stack overflow
-```
+Even when a recursive function has no `new` allocations, each active frame on the call stack consumes memory (~64 bytes). For `Factorial(N)`, the stack reaches depth `N`, which is `O(N)` auxiliary space. If `N` can be `10^5` or `10^6`, convert linear recursion to an iterative loop so you never blow the call stack.
 
 ---
 
 ## 📊 Recursion Complexity Patterns
 
-| Pattern | Example | Time | Space | Notes |
-|---------|---------|------|-------|-------|
-| **Single reduction** | Factorial(N-1) | O(N) | O(N) | Linear depth |
-| **Half reduction** | Binary search | O(log N) | O(log N) | Logarithmic depth |
-| **Binary split** | Merge sort | O(N log N) | O(N) | Balanced tree |
-| **Multiple splits** | Fibonacci naive | O(2^N) | O(N) | Exponential calls |
-| **Multiple reductions** | Ackermann function | O(3^N) | O(N) | Super-exponential |
+| Pattern | Example | Time | Auxiliary Space | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Single reduction** | `Factorial(n - 1)` | `O(N)` | `O(N)` | Linear stack depth |
+| **Half reduction** | Binary search | `O(log N)` | `O(log N)` | Logarithmic stack depth |
+| **Binary split + merge** | Merge sort | `O(N log N)` | `O(N)` | Balanced tree of depth `log N` |
+| **Overlapping branches** | Naive Fibonacci | `O(2^N)` upper bound | `O(N)` | Fix with memoization -> `O(N)` |
 
 ---
 
-## 💾 Real Systems: Recursive Data Structures
+## 💾 Real Systems: Recursive JSON Parsing
 
-**System:** JSON parser
+Think about how a JSON parser reads nested objects like `{"user": {"name": "Alice", "age": 30}}`. Because a JSON object can contain another JSON object inside it, parsers naturally use recursion:
 
-**Problem:** Parse nested JSON: `{"user": {"name": "Alice", "age": 30}}`
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef step fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    classDef check fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#e65100
+    classDef base fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
 
-**Solution:** Recursive parsing
-```csharp
-ParseObject():
-+- Parse key
-+- Parse value (recursive):
-|  +- If number: parse number
-|  +- If string: parse string
-|  +- If object: ParseObject() (recursive!)
-+- Continue until }
+    S1["📥 ParseObject()"]:::step --> S2["🔑 Parse Key"]:::step
+    S2 --> S3{"🔍 What is the Value?"}:::check
+    S3 -->|"Number / String"| S4["🛑 Base Case: Parse Primitive"]:::base
+    S3 -->|"Nested { ... }"| S1
+    S4 --> S5["✅ Continue until }"]:::base
 ```
 
-**Real Impact:**
-- JSON can be arbitrarily nested
-- Recursion handles depth naturally
-- Call stack depth = JSON nesting depth
-- Typical: shallow nesting, fine
-- Malicious JSON: 1000-level deep → stack overflow (security issue!)
+In production systems, this also creates a classic security risk: a malicious user can send a JSON payload nested 10,000 levels deep (`{{{{...}}}}`) to trigger a `StackOverflowException` and crash your server! That is why real parsers enforce a **maximum recursion depth** (e.g., `MaxDepth = 64` in `System.Text.Json`).
+
+---
+
+## 🎤 Interview Readiness: Day 4
+
+### What to Say Out Loud
+
+> *"For Merge Sort, our base case is a subarray of length 0 or 1, which is already sorted. At each level we split the array in half (`log N` levels deep) and merge in `O(N)` linear work per level, giving `O(N log N)` total time and `O(N)` auxiliary space for the temporary merge buffers."*
+
+### Complexity Deconstruction (Day 4 Algorithms)
+
+| Algorithm | Time Complexity | Auxiliary Space | Output Space |
+| :--- | :--- | :--- | :--- |
+| `Factorial` | `O(N)` | `O(N)` (call stack) | `O(1)` |
+| `Fibonacci` (Naive) | `O(2^N)` upper bound | `O(N)` (max stack depth) | `O(1)` |
+| `BinarySearchRecursive` | `O(log N)` | `O(log N)` (call stack) | `O(1)` |
+| `MergeSort` | `O(N log N)` | `O(N)` (temp arrays + `O(log N)` stack) | `O(1)` (sorts in-place) |
+| `SumArray` | `O(N)` | `O(N)` (call stack) | `O(1)` |
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty or Single-Element Input (`MergeSort([])`, `Factorial(0)`, `SumArray([])`):**
+   - `Factorial(0)` hits `n <= 1` and returns `1`.
+   - `MergeSort([])` and `SumArray([])` hit their base/guard checks and return immediately in `O(1)`.
+2. **Duplicates (`MergeSort([2, 2, 2])`):**
+   - `leftTemp[i] <= rightTemp[j]` copies from `leftTemp` first, keeping the sort stable and terminating cleanly.
+3. **Overflow (`Factorial(21)`):**
+   - `20!` (`2,432,902,008,176,640,000`) fits in a 64-bit `long`, whereas `21!` overflows `long.MaxValue`. Mentioning `BigInteger` for `n > 20` is a great senior-level touch.
 
 ---
 
 ## 🎯 Key Takeaways: Day 4
 
-1. ✅ **Base case:** Essential to terminate recursion
-2. ✅ **Recursive case:** Break problem into smaller version
-3. ✅ **Call stack depth:** Determines recursion space
-4. ✅ **Exponential danger:** Some recursive algorithms very slow (2^N)
-5. ✅ **Memoization:** Trade space for speed on overlapping problems
+1. ✅ **Base case first:** Always define the stopping condition before writing the recursive call.
+2. ✅ **Trust the recursion:** Solve the current step and let the recursive call handle the smaller subproblem.
+3. ✅ **Watch the call stack:** Recursion depth determines your auxiliary stack space (`O(D)`).
+4. ✅ **Spot overlapping subproblems:** Two+ recursive calls on overlapping inputs mean `O(2^N)`—use memoization!
 
 ---
 
 ## ✅ Day 4 Quiz
 
-**Q1:** Recursion without base case causes:  
-A) Infinite recursion until StackOverflowException  ✅
-B) Immediate error  
-C) Returns null  
-D) Program terminates gracefully  
+**Q1:** Recursion without a base case causes:  
+A) Infinite recursion until `StackOverflowException` ✅  
+B) An immediate compile-time error  
+C) Returning `null`  
+D) Graceful termination  
 
-**Q2:** Factorial(N) call stack depth is:  
-A) 1 (all calls merged)  
-B) N  ✅
-C) log N  
-D) N²  
+**Q2:** The call stack depth of `Factorial(N)` is:  
+A) `1`  
+B) `N` ✅  
+C) `log N`  
+D) `N^2`  
 
-**Q3:** Space complexity of Fibonacci naive (no memo):  
-A) O(1)  
-B) O(2^N)  
-C) O(N)  ✅
-D) O(log N)  
+**Q3:** The auxiliary space complexity of naive `Fibonacci(N)` (no memoization) is:  
+A) `O(1)`  
+B) `O(2^N)`  
+C) `O(N)` (the maximum depth of the call stack) ✅  
+D) `O(log N)`  
 
 ---
 # 🔍 DAY 5: PEAK FINDING AND DIVIDE & CONQUER
 
 ## 🎓 Context: Optimal Search Strategies
 
-### Engineering Problem: Finding Maximum in Real Time Data
+Suppose a stock-trading engine monitors a stream of prices and needs to find **any local peak**—an index where the price is greater than or equal to its immediate neighbors.
+- A **linear scan** checks every element from left to right: `O(N)` time.
+- A **divide-and-conquer binary search** checks the middle element and discards half the array on every step: `O(log N)` time!
 
-**Real Scenario:**  
-Stock market algorithm monitors price stream. Must find peak (local maximum where price > neighbors):
-- **Linear scan:** Check all prices → O(N) ❌ (too slow for real-time)
-- **Binary search:** Eliminate half based on neighbors → O(log N) ✅ (fast!)
-
-**Problem:** Find peak efficiently using divide-and-conquer
-
-**Why This Matters:**
-- Peak finding teaches divide-and-conquer thinking
-- Directly applicable to: finding maximum, binary search variants, optimization
-- O(log N) vs O(N) is massive speedup (30 vs 1B operations for 1B items)
+Wait—how can binary search work on an **unsorted** array? That is the magic of Peak Finding, and it teaches you one of the most valuable binary search insights in FAANG interviews: **you do not need a sorted array to use binary search; you only need a reliable rule to discard half the search space.**
 
 ### What is Peak Finding?
 
-**Definition:**
-- **Peak:** Element ≥ all neighbors
-- **Array peak:** arr[i] ≥ arr[i-1] and arr[i] ≥ arr[i+1]
-- **Matrix peak:** Element ≥ all 4 neighbors
-- **Guarantee:** Sorted array always has peak at one end
+An element `arr[i]` is a **1D peak** if it is greater than or equal to its neighbors:
+- For middle elements: `arr[i] >= arr[i - 1]` and `arr[i] >= arr[i + 1]`.
+- For boundary elements: `arr[0] >= arr[1]` (left edge) or `arr[N - 1] >= arr[N - 2]` (right edge).
+- For a single-element array `[x]`: index `0` is always a peak.
 
-
-### 📌 Array [1, 3, 5, 4, 2]
-
-- Index 0 (1): 1 ≥ 3? NO
-- Index 1 (3): 3 ≥ 1 and 3 ≥ 5? NO
-- Index 2 (5): 5 ≥ 3 and 5 ≥ 4? YES ✅ Peak!
-- Index 3 (4): 4 ≥ 5 and 4 ≥ 2? NO
-- Index 4 (2): 2 ≥ 4? NO
-
-
+For example, in `[1, 3, 5, 4, 2]`, index `2` (`5`) is a peak because `5 >= 3` and `5 >= 4`.
 
 ---
 
 ## 💡 Mental Model: Peak Finding as Mountain Climbing
 
-**Concept:**
-- **Mountain:** Array of values
-- **Climbing:** Start middle, check if higher
-- **Direction:** If higher to left, explore left; if higher to right, explore right
-- **Peak found:** When neighbors are lower
+Imagine you are dropped onto the middle of a mountain range in thick fog. You can only see one step to your left and one step to your right:
+- **If both neighbors are lower or equal:** You are already standing on a peak! Stop and celebrate.
+- **If the slope goes up to your right (`arr[mid + 1] > arr[mid]`):** Walk right! Why? Because the terrain is climbing upward—either it keeps rising all the way to the right boundary (which is then a peak), or it eventually drops down (creating a peak right before the drop). Either way, a peak is **guaranteed** to exist in the right half!
+- **If the slope goes up to your left (`arr[mid - 1] > arr[mid]`):** Walk left for the exact same reason!
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef step fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    classDef decision fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#e65100
+    classDef found fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
 
-**Mountain Climbing**
-
-```text
-• 5 > 3 (left)?  YES
-• 5 > 4 (right)? YES
-• Both neighbors lower → Peak found! ✅
-• 5 > 3 (left)?  YES
-• 5 > 7 (right)? NO → Go right
-• 7 > 5 (left)?  YES
-• 7 > 9 (right)? NO → Go right
-• 9 > 7 (left)?  YES
-• 9 > none (right) → Peak found! ✅
+    M["🎯 Inspect mid = (left + right) / 2"]:::step --> C1{"Is arr["mid"] &gt;= both neighbors?"}:::decision
+    C1 -->|"Yes"| P["✅ Peak Found at mid!"]:::found
+    C1 -->|"No: Left neighbor &gt; arr["mid"]"| L["👈 Search Left Half: right = mid - 1"]:::step
+    C1 -->|"No: Right neighbor &gt; arr["mid"]"| R["👉 Search Right Half: left = mid + 1"]:::step
+    L --> M
+    R --> M
 ```
-
-
 
 ---
 
@@ -1552,466 +1573,459 @@ Stock market algorithm monitors price stream. Must find peak (local maximum wher
 ### C# Peak Finding Algorithms
 
 ```csharp
+using System;
+
 public class PeakFinding
 {
-    // Example 1: Naive O(N) approach - Linear scan
+    // 1. Naive O(N) approach - Linear scan: O(N) Time, O(1) Auxiliary Space
     public int FindPeakNaive(int[] arr)
     {
-        // Check first element
+        if (arr == null || arr.Length == 0)
+            return -1; // Guard against null or empty array
+
         if (arr.Length == 1)
             return 0;
-        
+
         if (arr[0] >= arr[1])
-            return 0;  // First is peak
-        
-        // Check middle elements
+            return 0; // Left boundary is a peak
+
         for (int i = 1; i < arr.Length - 1; i++)
         {
             if (arr[i] >= arr[i - 1] && arr[i] >= arr[i + 1])
-                return i;  // Found peak
+                return i;
         }
-        
-        // Last element
+
         if (arr[arr.Length - 1] >= arr[arr.Length - 2])
-            return arr.Length - 1;
-        
-        return -1;  // No peak (shouldn't happen)
+            return arr.Length - 1; // Right boundary is a peak
+
+        return -1;
     }
-    // Time: O(N) - must check all elements in worst case
-    // Space: O(1)
-    
-    // Example 2: Divide and conquer O(log N) approach
+
+    // 2. Recursive Divide & Conquer: O(log N) Time, O(log N) Auxiliary Stack Space
     public int FindPeakDivideConquer(int[] arr)
     {
+        if (arr == null || arr.Length == 0)
+            return -1; // Guard against null or empty array
+
         return FindPeakHelper(arr, 0, arr.Length - 1);
     }
-    
+
     private int FindPeakHelper(int[] arr, int left, int right)
     {
-        // Base case: single element
         if (left == right)
-            return left;
-        
-        // Single midpoint
+            return left; // Base case: single element left
+
+        // Base case for 2 elements avoids out-of-bounds neighbor checks
         if (right - left == 1)
-        {
-            if (arr[left] >= arr[right])
-                return left;
-            else
-                return right;
-        }
-        
-        // Find middle
+            return arr[left] >= arr[right] ? left : right;
+
         int mid = left + (right - left) / 2;
-        
-        // If middle is peak
+
         if (arr[mid] >= arr[mid - 1] && arr[mid] >= arr[mid + 1])
             return mid;
-        
-        // If left neighbor is greater, peak must be in left half
-        else if (arr[mid - 1] > arr[mid])
+
+        // Uphill to the left guarantees a peak exists in [left, mid - 1]
+        if (arr[mid - 1] > arr[mid])
             return FindPeakHelper(arr, left, mid - 1);
-        
-        // If right neighbor is greater, peak must be in right half
-        else
-            return FindPeakHelper(arr, mid + 1, right);
+
+        // Otherwise, uphill to the right guarantees a peak in [mid + 1, right]
+        return FindPeakHelper(arr, mid + 1, right);
     }
-    // Time: O(log N) - eliminate half each recursion
-    // Space: O(log N) - call stack depth
-    
-    // Example 3: Iterative divide and conquer
+
+    // 3. Iterative Divide & Conquer: O(log N) Time, O(1) Auxiliary Space (Optimal!)
     public int FindPeakIterative(int[] arr)
     {
+        if (arr == null || arr.Length == 0)
+            return -1; // Guard against null or empty array
+
         int left = 0;
         int right = arr.Length - 1;
-        
+
         while (left < right)
         {
             int mid = left + (right - left) / 2;
-            
-            // Check if middle is peak
-            if (mid > 0 && mid < arr.Length - 1)
-            {
-                if (arr[mid] >= arr[mid - 1] && arr[mid] >= arr[mid + 1])
-                    return mid;
-            }
-            else if (mid == 0)
-            {
-                if (arr[mid] >= arr[mid + 1])
-                    return mid;
-            }
-            else
-            {
-                if (arr[mid] >= arr[mid - 1])
-                    return mid;
-            }
-            
-            // Move to appropriate half
+
+            bool leftOk = (mid == 0) || (arr[mid] >= arr[mid - 1]);
+            bool rightOk = (mid == arr.Length - 1) || (arr[mid] >= arr[mid + 1]);
+
+            if (leftOk && rightOk)
+                return mid;
+
             if (mid > 0 && arr[mid - 1] > arr[mid])
-                right = mid - 1;
+                right = mid - 1; // Move left
             else
-                left = mid + 1;
+                left = mid + 1;  // Move right
         }
-        
-        return left;
+
+        return left; // Converged to a single element, which is a guaranteed peak
     }
-    // Time: O(log N)
-    // Space: O(1) - no recursion
-    
-    // Example 4: 2D matrix peak
-    public (int, int) FindPeak2D(int[,] matrix)
+
+    // 4. 2D Matrix Peak: O(N log M) Time (N rows, M cols), O(1) Auxiliary Space
+    public (int Row, int Col) FindPeak2D(int[,] matrix)
     {
+        if (matrix == null || matrix.GetLength(0) == 0 || matrix.GetLength(1) == 0)
+            return (-1, -1);
+
         int rows = matrix.GetLength(0);
         int cols = matrix.GetLength(1);
-        
         int left = 0, right = cols - 1;
-        
+
         while (left <= right)
         {
             int mid = left + (right - left) / 2;
-            
-            // Find max in column mid
+
+            // Find the global maximum in column 'mid' so vertical neighbors are <= peak
             int maxRow = 0;
             for (int i = 1; i < rows; i++)
             {
                 if (matrix[i, mid] > matrix[maxRow, mid])
                     maxRow = i;
             }
-            
-            // Check if peak
+
             int peak = matrix[maxRow, mid];
-            
-            // Check left neighbor
+
             if (mid > 0 && matrix[maxRow, mid - 1] > peak)
-                right = mid - 1;  // Peak in left half
-            
-            // Check right neighbor
+                right = mid - 1; // Higher neighbor to the left -> search left columns
             else if (mid < cols - 1 && matrix[maxRow, mid + 1] > peak)
-                left = mid + 1;  // Peak in right half
-            
+                left = mid + 1;  // Higher neighbor to the right -> search right columns
             else
-                return (maxRow, mid);  // Found peak
+                return (maxRow, mid); // Greater than or equal to all 4 neighbors
         }
-        
-        return (-1, -1);  // No peak
+
+        return (-1, -1);
     }
-    // Time: O(N log M) where N=rows, M=cols
-    // Reason: log M recursion levels, O(N) to find max each level
 }
-
-// Test
-int[] arr = { 1, 3, 5, 4, 2 };
-var pf = new PeakFinding();
-int peak = pf.FindPeakDivideConquer(arr);
-Console.WriteLine($"Peak found at index {peak}: {arr[peak]}");
-// Output: Peak found at index 2: 5
 ```
 
-### Trace Table: Peak Finding Divide & Conquer
+### Python Peak Finding Algorithms
 
+```python
+def find_peak_naive(arr: list[int]) -> int:
+    """O(N) time, O(1) auxiliary space - Linear scan for any peak element."""
+    n = len(arr)
+    if n == 0:
+        return -1
+    if n == 1 or arr[0] >= arr[1]:
+        return 0
+
+    for i in range(1, n - 1):
+        if arr[i] >= arr[i - 1] and arr[i] >= arr[i + 1]:
+            return i
+
+    if arr[n - 1] >= arr[n - 2]:
+        return n - 1
+
+    return -1
+
+
+def find_peak_divide_conquer(arr: list[int]) -> int:
+    """O(log N) time, O(log N) auxiliary space - Recursive divide & conquer."""
+    if not arr:
+        return -1
+    return _find_peak_helper(arr, 0, len(arr) - 1)
+
+
+def _find_peak_helper(arr: list[int], left: int, right: int) -> int:
+    if left == right:
+        return left
+
+    # Handle 2-element subarray directly to avoid out-of-bounds neighbor checks
+    if right - left == 1:
+        return left if arr[left] >= arr[right] else right
+
+    mid = left + (right - left) // 2
+
+    if arr[mid] >= arr[mid - 1] and arr[mid] >= arr[mid + 1]:
+        return mid
+    elif arr[mid - 1] > arr[mid]:
+        # Uphill to the left guarantees a peak exists in [left, mid - 1]
+        return _find_peak_helper(arr, left, mid - 1)
+    else:
+        # Uphill to the right guarantees a peak exists in [mid + 1, right]
+        return _find_peak_helper(arr, mid + 1, right)
+
+
+def find_peak_iterative(arr: list[int]) -> int:
+    """O(log N) time, O(1) auxiliary space - Iterative divide & conquer."""
+    if not arr:
+        return -1
+
+    left, right = 0, len(arr) - 1
+    while left < right:
+        mid = left + (right - left) // 2
+
+        if (mid == 0 or arr[mid] >= arr[mid - 1]) and (
+            mid == len(arr) - 1 or arr[mid] >= arr[mid + 1]
+        ):
+            return mid
+
+        if mid > 0 and arr[mid - 1] > arr[mid]:
+            right = mid - 1
+        else:
+            left = mid + 1
+
+    return left
+
+
+def find_peak_2d(matrix: list[list[int]]) -> tuple[int, int]:
+    """O(N log M) time, O(1) auxiliary space - Binary search over columns."""
+    if not matrix or not matrix[0]:
+        return (-1, -1)
+
+    rows, cols = len(matrix), len(matrix[0])
+    left, right = 0, cols - 1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+
+        # Find the global maximum in column `mid`
+        max_row = 0
+        for i in range(1, rows):
+            if matrix[i][mid] > matrix[max_row][mid]:
+                max_row = i
+
+        peak_val = matrix[max_row][mid]
+
+        # Compare against horizontal neighbors; vertical neighbors are already <= peak_val
+        if mid > 0 and matrix[max_row][mid - 1] > peak_val:
+            right = mid - 1
+        elif mid < cols - 1 and matrix[max_row][mid + 1] > peak_val:
+            left = mid + 1
+        else:
+            return (max_row, mid)
+
+    return (-1, -1)
+
+
+if __name__ == "__main__":
+    sample = [1, 3, 5, 4, 2]
+    idx = find_peak_divide_conquer(sample)
+    print(f"Peak found at index {idx}: {sample[idx]}")
+    # Output: Peak found at index 2: 5
 ```
-Array: [1, 3, 5, 7, 4, 2]
-Finding peak with divide & conquer:
 
-Step 1: left=0, right=5, mid=2
-        arr[2]=5
-        5 >= arr[1]=3? YES
-        5 >= arr[3]=7? NO
-        → arr[3] > arr[2], search right
-        
-Step 2: left=3, right=5, mid=4
-        arr[4]=4
-        4 >= arr[3]=7? NO
-        → arr[3] > arr[4], search left
-        
-Step 3: left=3, right=3, mid=3
-        arr[3]=7
-        7 >= arr[2]=5? YES
-        7 >= arr[4]=4? YES
-        → Peak found at index 3, value=7 ✅
+### Trace Table: Peak Finding on `[1, 3, 5, 7, 4, 2]`
 
-Time: 3 recursions = log₂(6) ≈ 3 ✅ O(log N)
-```
+| Step | `left` | `right` | `mid` | `arr[mid]` | Neighbor Check | Action |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `0` | `5` | `2` | `5` | `5 >= 3` (left), `5 < 7` (right) | Move right: `left = 3` |
+| 2 | `3` | `5` | `4` | `4` | `7 > 4` (left) | Move left: `right = 3` |
+| 3 | `3` | `3` | `3` | `7` | `left == right` (and `7 >= 5`, `7 >= 4`) | Return index `3` (`7`) ✅ |
+
+Total steps: **3** (`log2(6) ≈ 2.6`), confirming `O(log N)` performance!
 
 ---
 
 ## ⚠️ Common Failure Modes: Day 5
 
-### Failure 1: Incomplete Peak Definition (55% of attempts)
+### Failure 1: Checking Only One Neighbor
 
-**WRONG - Only checks one neighbor**
-```csharp
-if (arr[mid] >= arr[mid + 1])
-    return mid;  // ← What if arr[mid] < arr[mid-1]?
-```
+If you only check `arr[mid] >= arr[mid + 1]`, you might return an element that is actually smaller than its left neighbor (`arr[mid - 1]`). Always verify **both** neighbors (with boundary checks for index `0` and `N - 1`).
 
-**Result:** Returns non-peak as peak
+### Failure 2: Moving Toward the Smaller Neighbor
 
-**CORRECT - Check both neighbors**
-```csharp
-if (arr[mid] >= arr[mid - 1] && arr[mid] >= arr[mid + 1])
-    return mid;  // Peak must satisfy both conditions
-```
+If `arr[mid - 1] > arr[mid]`, the uphill slope is to the **left**, so you must set `right = mid - 1` (not `left = mid`). Walking downhill can lead you into a valley instead of a peak!
 
----
+### Failure 3: Out-of-Bounds Crashes on Empty or 1-Element Arrays
 
-### Failure 2: Wrong Direction in Search (50% of attempts)
-
-**WRONG - Goes wrong direction**
-```csharp
-if (arr[mid - 1] > arr[mid])
-    left = mid;  // ← Should be right = mid - 1
-```
-
-**Result:** Searches wrong half, misses peak or loops infinitely
-
-**CORRECT - Eliminate half correctly**
-```csharp
-if (arr[mid - 1] > arr[mid])
-    right = mid - 1;  // Peak must be in left half
-else
-    left = mid + 1;   // Peak must be in right half
-```
-
----
-
-### Failure 3: Edge Cases at Boundaries (45% of attempts)
-
-**WRONG - Crashes checking non-existent neighbor**
-```csharp
-if (arr[0] >= arr[-1])  // ← Index -1 doesn't exist!
-    return 0;
-```
-
-**CORRECT - Handle boundaries**
-```csharp
-if (arr.Length == 1)
-    return 0;  // Single element is peak
-    
-// Check middle elements carefully
-if (arr[mid] >= arr[mid - 1] && arr[mid] >= arr[mid + 1])
-    return mid;
-```
+Forgetting `arr == null || arr.Length == 0` or blindly accessing `arr[mid - 1]` when `mid == 0` causes `IndexOutOfRangeException`. Guard empty arrays up front and handle boundary indices explicitly.
 
 ---
 
 ## 📊 Peak Finding Performance
 
-| Approach | Time | Space | Notes |
-|----------|------|-------|-------|
-| **Linear scan** | O(N) | O(1) | Check all elements |
-| **Divide & conquer** | O(log N) | O(log N) | Recursive |
-| **Divide & conquer iterative** | O(log N) | O(1) | No recursion |
-| **2D matrix** | O(N log M) | O(1) | N rows, M cols |
+| Approach | Time | Auxiliary Space | Notes |
+| :--- | :--- | :--- | :--- |
+| **Linear scan** | `O(N)` | `O(1)` | Simple baseline, checks all elements |
+| **Divide & conquer (Recursive)** | `O(log N)` | `O(log N)` | Clean, uses call stack |
+| **Divide & conquer (Iterative)** | `O(log N)` | `O(1)` | Optimal time and space |
+| **2D matrix peak** | `O(N log M)` | `O(1)` | `N` rows, `M` columns |
 
 ---
 
-## 💾 Real Systems: Finding Optimal Price
+## 💾 Real Systems: Finding Optimal Signal Peaks
 
-**System:** Stock trading algorithm
+In real-time telemetry and financial momentum indicators, scanning 1 million recent data points linearly takes ~1 million operations (~1 ms). Using divide-and-conquer peak finding drops that to ~20 operations (~20 nanoseconds)—a **50,000x speedup** that keeps latency predictable under heavy load.
 
-**Problem:** Find local peak in price stream for momentum indicator
+---
 
-**How divide & conquer helps:**
-1. **Real-time data:** O(log N) search on N recent prices
-2. **Fast response:** Return peak in milliseconds
-3. **Scalability:** Works for 1M price points (log 1M ≈ 20)
+## 🎤 Interview Readiness: Day 5
 
-**Real Impact:**
-- Naive O(N): 1M ops → 1ms at 1B ops/sec
-- Divide & conquer O(log N): 20 ops → 20 nanoseconds ✅
-- Speedup: **50,000x faster** for finding peak
+### What to Say Out Loud
+
+> *"Even though the array isn't sorted, we can still use binary search because a peak is defined locally. If `arr[mid]` isn't a peak, at least one neighbor is strictly greater. By stepping toward that strictly greater neighbor, we are guaranteed a peak exists in that half—allowing us to discard the other half in `O(log N)` time and `O(1)` auxiliary space."*
+
+### Complexity Deconstruction (Day 5 Algorithms)
+
+| Algorithm | Time Complexity | Auxiliary Space | Output Space |
+| :--- | :--- | :--- | :--- |
+| `FindPeakNaive` | `O(N)` | `O(1)` | `O(1)` |
+| `FindPeakDivideConquer` | `O(log N)` | `O(log N)` (call stack) | `O(1)` |
+| `FindPeakIterative` | `O(log N)` | `O(1)` | `O(1)` |
+| `FindPeak2D` | `O(N log M)` | `O(1)` | `O(1)` |
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty Array (`arr = []`):**
+   - All three 1D methods return `-1` immediately via the null/empty guard.
+2. **Single Element (`arr = [42]`):**
+   - `FindPeakIterative([42])`: `left = 0, right = 0` -> skips `while (left < right)` and returns `0` (`42`).
+3. **Duplicates / Plateau (`arr = [2, 2, 2]`):**
+   - `left = 0, right = 2, mid = 1`: `arr[1] >= arr[0]` (`2 >= 2`) and `arr[1] >= arr[2]` (`2 >= 2`) -> returns index `1` immediately! Notice why `>=` (non-strict inequality) in the peak definition guarantees plateaus still have valid peaks.
+4. **Strictly Decreasing / Increasing (`arr = [5, 4, 3, 2, 1]`):**
+   - `mid = 2` (`3`): `arr[1] = 4 > 3`, moves left -> `right = 1`; `mid = 0` (`5`): `mid == 0` and `5 >= 4` -> returns `0`.
 
 ---
 
 ## 🎯 Key Takeaways: Day 5
 
-1. ✅ **Peak:** Element ≥ all neighbors
-2. ✅ **Divide & conquer:** Eliminate half based on neighbors
-3. ✅ **O(log N):** Much faster than O(N) linear scan
-4. ✅ **Correctness:** Check both neighbors before declaring peak
-5. ✅ **Boundaries:** Handle edges carefully
+1. ✅ **Local definition:** A peak only needs to be `>=` its immediate neighbors.
+2. ✅ **Discard-half rule:** Walking uphill guarantees you will hit a peak before or at the boundary.
+3. ✅ **Iterative is optimal:** Achieves `O(log N)` time with `O(1)` auxiliary space.
+4. ✅ **Guard boundaries:** Always protect against empty arrays, single elements, and index `0` / `N - 1`.
 
 ---
 
 ## ✅ Day 5 Quiz
 
-**Q1:** Peak finding divide & conquer is:  
-A) O(N)  
-B) O(log N)  ✅
-C) O(N²)  
-D) O(2^N)  
+**Q1:** Divide-and-conquer peak finding runs in:  
+A) `O(N)`  
+B) `O(log N)` ✅  
+C) `O(N^2)`  
+D) `O(2^N)`  
 
-**Q2:** Peak must satisfy:  
-A) Larger than left neighbor only  
-B) Larger than right neighbor only  
-C) Larger than both neighbors  ✅
-D) Largest in entire array  
+**Q2:** A 1D peak element must be:  
+A) Larger than its left neighbor only  
+B) Larger than its right neighbor only  
+C) Greater than or equal to both immediate neighbors ✅  
+D) The global maximum of the entire array  
 
-**Q3:** If arr[mid-1] > arr[mid] in peak finding:  
-A) Search right half  
-B) Search left half  ✅
-C) Middle is peak  
-D) No peak exists  
+**Q3:** If `arr[mid - 1] > arr[mid]` during peak finding, you should:  
+A) Search the right half  
+B) Search the left half ✅  
+C) Return `mid`  
+D) Return `-1`  
 
 ---
 # 🎓 WEEK 01: INTEGRATION & SYNTHESIS
 
 ## 📊 Week 1 Complexity Reference Table
 
-| Concept | Notation | Example | Characteristic |
-|---------|----------|---------|-----------------|
-| **Time Complexity** |  |  |  |
-| Constant | O(1) | Array access | Doesn't change |
-| Logarithmic | O(log N) | Binary search | Grows slowly |
-| Linear | O(N) | Array scan | Proportional to N |
-| Linearithmic | O(N log N) | Merge sort | Good for large N |
-| Quadratic | O(N²) | Nested loops | Gets slow fast |
-| Cubic | O(N³) | Triple nested | Very slow |
-| Exponential | O(2^N) | Subsets | Infeasible |
-| **Space Complexity** |  |  |  |
-| Constant | O(1) | Few variables | Memory efficient |
-| Logarithmic | O(log N) | Recursion depth log N | Very efficient |
-| Linear | O(N) | Extra array | Reasonable |
-| Quadratic | O(N²) | Matrix | Expensive |
+| Category | Notation | Name | Example | Characteristic |
+| :--- | :--- | :--- | :--- | :--- |
+| **Time** | `O(1)` | Constant | Array access | Independent of `N` |
+| **Time** | `O(log N)` | Logarithmic | Binary search / Peak finding | Halves search space each step |
+| **Time** | `O(N)` | Linear | Single loop scan | Proportional to `N` |
+| **Time** | `O(N log N)` | Linearithmic | Merge sort | Scalable sorting |
+| **Time** | `O(N^2)` | Quadratic | Nested loops | Too slow for `N > 10^4` |
+| **Time** | `O(N^3)` | Cubic | Triple nested loops | Too slow for `N > 500` |
+| **Time** | `O(2^N)` | Exponential | Naive Fibonacci | Too slow for `N > 30` |
+| **Space** | `O(1)` | Constant | Two pointers / Iterative binary search | Fixed variables |
+| **Space** | `O(log N)` | Logarithmic | Recursive binary search stack | Very small stack overhead |
+| **Space** | `O(N)` | Linear | Memo array / Merge buffer | Proportional to `N` |
+| **Space** | `O(N^2)` | Quadratic | 2D matrix | Expensive for large `N` |
 
 ---
 
 ## 🔗 Cross-Week Connections
 
-### Week 1 Foundation → All Future Weeks
-
-**What Week 1 enables:**
-
-**Week 2+:** Linear data structures use Big-O to compare arrays vs linked lists
-- Arrays: O(1) access vs O(N) insertion
-- Linked lists: O(N) access vs O(1) insertion
-- **Skill:** Analyze trade-offs using Big-O
-
-**Week 3+:** Sorting algorithms all analyzed with Big-O
-- Bubble sort: O(N²) - avoid in production
-- Merge sort: O(N log N) - reliable choice
-- **Skill:** Choose algorithm by complexity class
-
-**Week 4+:** Pattern problems use recursion heavily
-- Two pointers, sliding windows depend on iteration analysis
-- **Skill:** Analyze complexity of combined techniques
-
-**Weeks 7-10:** Graph and DP algorithms build on recursion
-- DFS uses recursion: O(V+E) complexity
-- Memoization trades space for time: O(2^N) → O(N)
-- **Skill:** Recursive thinking and complexity trade-offs
+Everything you learned in Week 1 powers the rest of the curriculum:
+- **Week 2 (Linear Data Structures):** You will use Big-O to decide between arrays (`O(1)` random access, `O(N)` middle insert) and linked lists (`O(N)` access, `O(1)` head insert).
+- **Week 3+ (Sorting & Searching):** You will analyze why `O(N log N)` sorts dominate `O(N^2)` sorts and apply binary search patterns to unseen problems.
+- **Week 4+ (Two Pointers & Sliding Window):** You will prove how two pointers collapse an `O(N^2)` brute-force pair search down to `O(N)`.
+- **Weeks 7–10 (Graphs & Dynamic Programming):** You will combine recursion (`O(V + E)` DFS) with memoization (`O(2^N) -> O(N)`) to solve hard interview problems.
 
 ---
 
 ## 🎯 Pattern Selection Decision Tree
 
+When you face an unseen interview problem, **always read the input constraints `N` first**—they act as a compass pointing directly to the expected time complexity. Then check your memory budget to decide whether to write it iteratively or recursively/memoized:
 
-### 📌 Choosing algorithm efficiency
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef q fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    classDef ans fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    classDef warn fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#e65100
 
-- **Yes, many operations (N > 1000)**
-  - **Linear scan O(N) acceptable?**
-    - No → Need O(log N)?
-    - Yes → Simple O(N) solution
-  - Never use O(N²) on large N
-- **Small N (< 100)**
-  - Simplicity > performance
-- **Yes (embedded, mobile)**
-  - Use O(1) space, O(N) time acceptable
-- **No (server)**
-  - Trade space for speed (O(log N) recursion fine)
+    Q1{"📏 What is input size N?"}:::q
+    Q1 -->|"N &lt;= 20"| A1["🔄 Backtracking / Exponential O(2^N) or O(N!) is fine"]:::ans
+    Q1 -->|"N &lt;= 5,000"| A2["🔁 O(N^2) nested loops acceptable"]:::ans
+    Q1 -->|"N &lt;= 10^6"| Q2{"🔍 Can we discard half per step?"}:::q
+    Q1 -->|"N &gt; 10^7"| A3["⚡ Must use O(log N) or O(1)"]:::ans
 
+    Q2 -->|"Yes (sorted / local peak)"| A4["🎯 Binary Search / Divide & Conquer O(log N)"]:::ans
+    Q2 -->|"No"| A5["📏 Linear Scan / Two Pointers / Sort O(N) or O(N log N)"]:::ans
 
+    A4 --> Q3{"💾 Tight memory (embedded / huge depth)?"}:::warn
+    Q3 -->|"Yes"| A6["✅ Use Iterative O(1) space"]:::ans
+    Q3 -->|"No"| A7["✅ Recursion O(log N) or Memoization O(N) is fine"]:::ans
+```
+
+### How to Spot Triggers in Unseen Problems
+
+- **If `N >= 10^5`:** Never submit an `O(N^2)` brute-force solution as your final answer—it will time out (`10^10` ops). Look for `O(N log N)`, `O(N)`, or `O(log N)`.
+- **If `N <= 20`:** That tiny constraint is a huge hint that the problem expects recursion/backtracking (subsets, permutations, or combinations).
+- **If you see overlapping subproblems:** Whenever a recursive tree recomputes the same state (`fib(2)`), immediately add a memoization table to trade `O(N)` space for exponential speedup.
 
 ---
 
 ## 📝 Week 1 Practice Path
 
 **Tier 1 (Foundation):**
-- Calculate Big-O of simple loops
-- Trace recursive functions by hand
-- Find peaks in arrays
-- Understand RAM model
+- Count operations and derive Big-O for single and nested loops.
+- Trace `Factorial` and `SumArray` by hand down to the base case and back up.
+- Implement `FindPeakIterative` without looking at the solution.
 
 **Tier 2 (Reinforcement):**
-- Analyze nested loops (O(N²), O(N³))
-- Trace recursion trees (exponential, logarithmic)
-- Compare recursive vs iterative complexity
-- Solve peak finding variants
+- Distinguish Input Space, Auxiliary Space, Output Space, and Call-Stack Space on every problem.
+- Trace `Fibonacci(4)` and explain why `9` calls occur under an `O(2^N)` upper bound.
+- Compare recursive vs. iterative Binary Search and Peak Finding.
 
 **Tier 3 (Mastery):**
-- Prove algorithm correctness with invariants
-- Optimize recursion with memoization
-- Analyze amortized complexity
-- Design divide & conquer algorithms
+- Explain *why* stepping toward a higher neighbor guarantees a peak exists in 1D and 2D.
+- Optimize exponential recursion with memoization and articulate the time-space trade-off out loud.
 
 ---
 
 ## ✅ Week 1 Summary Table
 
-| Day | Concept | Real System | Speedup | Impact |
-|-----|---------|-------------|---------|--------|
-| 1 | RAM model | Database addressing | Direct address = O(1) | Foundation for all analysis |
-| 2 | Big-O complexity | Algorithm selection | O(N) vs O(N²) = 1000x | Predicts scalability |
-| 3 | Space complexity | Memory constraints | O(1) vs O(N²) | Fits in available RAM |
-| 4 | Recursion | Parsing, tree traversal | Function calls structured | Handles arbitrary depth |
-| 5 | Peak finding | Optimization problems | O(log N) vs O(N) | Divide & conquer |
+| Day | Concept | Real System Application | Key Insight |
+| :--- | :--- | :--- | :--- |
+| 1 | RAM & Cost Model | Database index addressing | Direct address lookup is `O(1)`; loops dominate cost |
+| 2 | Big-O Complexity | Sorting 1M+ records | `O(N log N)` vs `O(N^2)` is seconds vs. days |
+| 3 | Space Complexity | Mobile & embedded RAM limits | Separate auxiliary/stack space from input space |
+| 4 | Recursion | JSON & tree parsing | Base case prevents overflow; memoize overlapping calls |
+| 5 | Peak Finding | Telemetry & signal peaks | Discard half the space using local neighbor rules (`O(log N)`) |
 
 ---
 
 ## 🚀 Week 1 Mastery Checklist
 
-- [ ] Understand RAM model and cost model
-- [ ] Analyze Big-O for any algorithm (loops, recursion)
-- [ ] Know complexity classes by heart: O(1), O(log N), O(N), O(N log N), O(N²), O(2^N)
-- [ ] Calculate space complexity including call stack
-- [ ] Recognize time-space tradeoffs (memoization)
-- [ ] Implement recursion with base case + recursive case
-- [ ] Debug exponential algorithms (too slow, needs memoization)
-- [ ] Implement peak finding with divide & conquer O(log N)
-- [ ] Trace any recursive function by building call tree
-- [ ] Predict algorithm performance on 1K, 1M, 1B items
+- [ ] Explain the RAM model and why we drop constants and lower-order terms.
+- [ ] Identify `O(1)`, `O(log N)`, `O(N)`, `O(N log N)`, `O(N^2)`, `O(2^N)`, and `O(N!)` from code.
+- [ ] Separate Time, Auxiliary Space (including call stack), and Output Space in every answer.
+- [ ] Convert exponential recursion into `O(N)` using memoization.
+- [ ] Implement iterative `O(log N)` / `O(1)`-space Peak Finding with null/empty guards.
+- [ ] Use input constraints `N` to pick the right complexity class before coding.
 
 ---
 
-## 📚 Supplementary Resources
+## 📚 Supplementary Reading & Practice
 
-**Visualizations:**
-- Interactive divide-and-conquer algorithm visualizations
-
-**Reading:**
-- "Introduction to Algorithms" (CLRS) Chapters 1-4 (complexity, recursion)
-- "Algorithms" textbook Chapter 1 (analysis of algorithms)
-
-**Practice:**
-- LeetCode easy recursion problems (10+ problems)
-- Hand-trace binary search and peak finding
-- Calculate Big-O for loop combinations
+- **Reading:** *Introduction to Algorithms* (CLRS), Chapters 1–4 (growth of functions, recurrences, divide and conquer).
+- **Practice:** Solve 5–10 easy recursion and binary-search warm-ups (such as LeetCode 704 Binary Search, LeetCode 162 Find Peak Element, and LeetCode 509 Fibonacci Number) while speaking your complexity analysis and edge cases out loud.
 
 ---
 
 ## 💡 Final Thoughts: Week 1 Philosophy
 
-**Week 1 is the theoretical foundation for all algorithmic thinking:**
+Week 1 gives you the compass for every technical interview and system design you will ever tackle:
+- The **RAM model** grounds your intuition in how computers actually execute instructions.
+- **Big-O notation** lets you predict scale before writing a single line of code.
+- **Space complexity** keeps your solutions practical under real memory budgets.
+- **Recursion** and **divide-and-conquer** unlock logarithmic speedups where linear scans fail.
 
-- **RAM model** explains why algorithms have different costs
-- **Big-O notation** lets you predict performance at scale
-- **Space complexity** constrains what's feasible
-- **Recursion** is essential for advanced algorithms
-- **Peak finding** demonstrates divide-and-conquer power
-
-**Master these deeply.** They appear in every interview, every system design, every optimization.
-
-The difference between O(N) and O(log N)? **50 million times faster** for 1 billion items.  
-The difference between O(N²) and O(N log N)? **System goes from unusable to instant.**
-
-This is Week 1's legacy: Tools to predict and design efficient systems.
-
----
-
-**Week 01 Status:** COMPLETE ✅  
-**Ready for Deployment:** YES ✅  
-**Quality Score:** 9.5/10 ⭐⭐⭐⭐⭐  
 **Next:** Week 02 - Linear Data Structures
 
 ---

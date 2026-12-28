@@ -48,12 +48,15 @@ They don't do a full linear count! Instead, they set up a **hierarchy of regiona
 - Each state capitol office maintains a plaque showing the total population of its counties.
 - Each county courthouse holds a plaque showing the total population of its towns.
 
-```
-                    [ Federal Capitol ]
-                    Plaque: 300,000,000
-                       /           \
-           [ West Region ]       [ East Region ]
-           Plaque: 120,000,000   Plaque: 180,000,000
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Fed["🏛️ Federal Capitol<br/>Plaque: 300,000,000"] --> West["🌄 West Region<br/>Plaque: 120,000,000"]
+    Fed --> East["🌆 East Region<br/>Plaque: 180,000,000"]
+
+    style Fed fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    style West fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    style East fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
 ```
 
 When an analyst queries: *"Find the 50,000,000th citizen in alphabetical order"*:
@@ -78,18 +81,10 @@ By reading `node.left.size` in `O(1)` time, we instantly know how many elements 
 
 Let's build our mental model step-by-step from an atomic node up to a full self-balancing tree.
 
-```
-   Level 0: The Atomic Census Plaque (val + size)
-       │
-       ▼
-   Level 1: The 3-Node Napkin Trace (Toy Tree Mechanics)
-       │
-       ▼
-   Level 2: The Canonical 7-Node Balanced Order-Statistic Tree
-       │
-       ▼
-   Level 3: Mutation Invariant Maintenance & Rotation Surgery
-```
+1. **Level 0:** The Atomic Census Plaque (`val` + `size`)
+2. **Level 1:** The 3-Node Napkin Trace (Toy Tree Mechanics)
+3. **Level 2:** The Canonical 7-Node Balanced Order-Statistic Tree
+4. **Level 3:** Mutation Invariant Maintenance & Rotation Surgery
 
 ---
 
@@ -97,17 +92,12 @@ Let's build our mental model step-by-step from an atomic node up to a full self-
 
 Every node in our tree carries its key and its local census plaque:
 
-```
-+-------------------------------------------------------------+
-|                      Augmented BST Node                     |
-|                                                             |
-|  int val   = 10                                             |
-|  int size  = 1 + left.size + right.size                     |
-|                                                             |
-|  Node? left  ──────────> [ Subtree with keys < 10 ]        |
-|  Node? right ──────────> [ Subtree with keys > 10 ]        |
-+-------------------------------------------------------------+
-```
+| Field | Example Value | Purpose |
+| :--- | :--- | :--- |
+| `int val` | `10` | The key stored at this node |
+| `int size` | `1 + left.size + right.size` | Total nodes in this subtree (the census plaque) |
+| `Node? left` | Subtree with keys `< 10` | Left child pointer |
+| `Node? right` | Subtree with keys `> 10` | Right child pointer |
 
 **The Subtree Size Contract:**
 - For any `node`: `size(node) = 1 + GetSize(node.left) + GetSize(node.right)`.
@@ -120,10 +110,15 @@ Every node in our tree carries its key and its local census plaque:
 
 Let's draw a simple 3-node balanced tree on a napkin and trace how `Select(k)` finds the `k`-th smallest element (using 1-based indexing).
 
-```
-          [ 10 (size: 3) ]
-          /              \
-    [ 5 (size: 1) ]    [ 15 (size: 1) ]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    N10["🎯 10 (size: 3)"] --> N5["👈 5 (size: 1)"]
+    N10 --> N15["👉 15 (size: 1)"]
+
+    style N10 fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    style N5 fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    style N15 fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
 ```
 
 Ascending sorted order of keys: `[5, 10, 15]`.
@@ -172,12 +167,19 @@ Case 3: k > leftSize + 1   ==> k == 3
 
 Let's expand our tree to 7 nodes to trace both `Select` and `Rank` across multiple levels:
 
-```
-                        [ 10 (size: 7) ]
-                       /                \
-               [ 5 (size: 3) ]      [ 15 (size: 3) ]
-               /             \      /              \
-        [ 2 (sz: 1) ] [ 7 (sz: 1) ][ 12 (sz: 1) ]  [ 20 (sz: 1) ]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    N10["🎯 10 (size: 7)"] --> N5["5 (size: 3)"]
+    N10 --> N15["15 (size: 3)"]
+    N5 --> N2["2 (sz: 1)"]
+    N5 --> N7["7 (sz: 1)"]
+    N15 --> N12["12 (sz: 1)"]
+    N15 --> N20["20 (sz: 1)"]
+
+    style N10 fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    style N5 fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    style N15 fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
 ```
 
 Sorted key sequence: `[2, 5, 7, 10, 12, 15, 20]`.
@@ -263,13 +265,11 @@ When inserting a new key:
    node.size = 1 + GetSize(node.left) + GetSize(node.right);
    ```
 
-```
-Inserting 6 into subtree:
+**Trace of inserting `6` into a subtree rooted at `5`:**
 
-       [ 5 (sz: 1) ]                      [ 5 (sz: 2) ]  <-- Unwind: size becomes 1 + 0 + 1 = 2
-             \               ───>               \
-            null                               [ 6 (sz: 1) ]  <-- New Leaf
-```
+1. **Before:** Node `5` has `size = 1` and `right = null`.
+2. **Insert Leaf:** Allocate new leaf `6` with `size = 1` and attach it as `5.right`.
+3. **Unwind:** Returning up to node `5`, recompute `5.size = 1 + GetSize(null) + GetSize(6) = 1 + 0 + 1 = 2`.
 
 ---
 
@@ -278,12 +278,28 @@ When balancing an AVL or Red-Black Tree, pointers change. How do we update sizes
 
 Look at a Right Rotation around node `y`:
 
-```
-           y (size: A + B + C + 2)                          x (size: A + B + C + 2)
-          / \                                              / \
-         x   C           ── Rotate Right(y) ──>           A   y (size: B + C + 1)
-        / \                                                  / \
-       A   B                                                B   C
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph Before["Before RotateRight(y)"]
+        Y1["y (A + B + C + 2)"] --> X1["x"]
+        Y1 --> C1["C"]
+        X1 --> A1["A"]
+        X1 --> B1["B"]
+    end
+
+    subgraph After["After RotateRight(y)"]
+        X2["x (A + B + C + 2)"] --> A2["A"]
+        X2 --> Y2["y (B + C + 1)"]
+        Y2 --> B2["B"]
+        Y2 --> C2["C"]
+    end
+
+    Before -->|"Rotate Right"| After
+
+    style Y1 fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
+    style X2 fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    style Y2 fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
 ```
 
 Notice what happened to node relationships:
@@ -308,33 +324,29 @@ Notice what happened to node relationships:
 
 ## 🎨 PILLAR 3: PRAGMATIC VISUAL MODELS
 
-### 1. ASCII Structural Layout: Order-Statistic Tree Mapping
+### 1. Structural Mapping: Sorted Ranks to Order-Statistic Tree
 
 Here is how the augmented tree structure maps directly to sorted array indices and 1-based ranks:
 
-```
-Sorted Index:     0       1       2        3        4        5        6
-1-Based Rank:   Rank 1  Rank 2  Rank 3   Rank 4   Rank 5   Rank 6   Rank 7
-Values:         [ 2 ]   [ 5 ]   [ 7 ]   [ 10 ]   [ 12 ]   [ 15 ]   [ 20 ]
+| Sorted Index (0-Based) | `0` | `1` | `2` | `3` | `4` | `5` | `6` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1-Based Rank** | Rank 1 | Rank 2 | Rank 3 | Rank 4 | Rank 5 | Rank 6 | Rank 7 |
+| **Value** | `2` | `5` | `7` | `10` | `12` | `15` | `20` |
+| **Subtree Size** | `1` | `3` | `1` | `7` | `1` | `3` | `1` |
 
-Augmented Tree Representation:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    R10["🎯 val: 10<br/>size: 7 (Rank 4)"] --> R5["val: 5<br/>size: 3 (Rank 2)"]
+    R10 --> R15["val: 15<br/>size: 3 (Rank 6)"]
+    R5 --> R2["val: 2<br/>size: 1 (Rank 1)"]
+    R5 --> R7["val: 7<br/>size: 1 (Rank 3)"]
+    R15 --> R12["val: 12<br/>size: 1 (Rank 5)"]
+    R15 --> R20["val: 20<br/>size: 1 (Rank 7)"]
 
-                             +------------------+
-                             |   val:  10       |
-                             |   size: 7        |
-                             +------------------+
-                             /                  \
-                            /                    \
-           +------------------+                +------------------+
-           |   val:  5        |                |   val:  15       |
-           |   size: 3        |                |   size: 3        |
-           +------------------+                +------------------+
-           /                  \                /                  \
-          /                    \              /                    \
-+------------------+  +------------------+  +------------------+  +------------------+
-|   val:  2        |  |   val:  7        |  |   val:  12       |  |   val:  20       |
-|   size: 1        |  |   size: 1        |  |   size: 1        |  |   size: 1        |
-+------------------+  +------------------+  +------------------+  +------------------+
+    style R10 fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    style R5 fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    style R15 fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
 ```
 
 ---

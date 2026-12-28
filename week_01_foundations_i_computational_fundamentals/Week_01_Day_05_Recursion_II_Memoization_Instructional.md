@@ -272,15 +272,15 @@ Every single top-down dynamic programming algorithm in existence follows this ex
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start["🚀 Enter Function: Solve(state)"] --> BaseCheck{"1. Is it a Base Case?<br/><i>(e.g., n &le; 1)</i>"}
+    Start["🚀 Enter Function: Solve(state)"] --> BaseCheck{"1. Is it a Base Case?<br/>&lt;i&gt;(e.g., n &le; 1)&lt;/i&gt;"}
     
-    BaseCheck -- "Yes" --> ReturnBase["🛑 Return Base Value<br/><i>(Zero recursion)</i>"]
+    BaseCheck -- "Yes" --> ReturnBase["🛑 Return Base Value<br/>&lt;i&gt;(Zero recursion)&lt;/i&gt;"]
     BaseCheck -- "No" --> CacheCheck{"2. Cache Lookup:<br/>Is state in memo?"}
     
-    CacheCheck -- "✅ Cache Hit" --> ReturnCache["⚡ Return memo(state)<br/><i>O(1) Instant Return</i>"]
-    CacheCheck -- "❌ Cache Miss" --> Compute["⚙️ 3. Compute Subproblems<br/><i>Recursive calls on smaller states</i>"]
+    CacheCheck -- "✅ Cache Hit" --> ReturnCache["⚡ Return memo(state)<br/>&lt;i&gt;O(1) Instant Return&lt;/i&gt;"]
+    CacheCheck -- "❌ Cache Miss" --> Compute["⚙️ 3. Compute Subproblems<br/>&lt;i&gt;Recursive calls on smaller states&lt;/i&gt;"]
     
-    Compute --> Store["💾 4. Write to Cache<br/><i>memo(state) = result</i>"]
+    Compute --> Store["💾 4. Write to Cache<br/>&lt;i&gt;memo(state) = result&lt;/i&gt;"]
     Store --> ReturnResult["📤 Return Result"]
 
     style Start fill:#e1f5fe,stroke:#0288d1,color:#01579b
@@ -303,14 +303,14 @@ Not every recursive function benefits from a cache. Use this architectural decis
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Q1{"Does the recursion have<br/>OVERLAPPING subproblems?"}
-    Q1 -- "No" --> NoMemo["❌ Do NOT Memoize!<br/><i>(e.g., MergeSort, Factorial, Binary Search)</i><br/>Zero overlap; cache wastes memory."]
-    Q1 -- "Yes" --> Q2{"Is the function PURE & DETERMINISTIC?<br/><i>(Same inputs ALWAYS yield same output)</i>"}
+    Q1 -- "No" --> NoMemo["❌ Do NOT Memoize!<br/>&lt;i&gt;(e.g., MergeSort, Factorial, Binary Search)&lt;/i&gt;<br/>Zero overlap; cache wastes memory."]
+    Q1 -- "Yes" --> Q2{"Is the function PURE & DETERMINISTIC?<br/>&lt;i&gt;(Same inputs ALWAYS yield same output)&lt;/i&gt;"}
     
     Q2 -- "No" --> Refactor["⚠️ Refactor Function First!<br/>Remove global state, randomness, or mutable side effects."]
-    Q2 -- "Yes" --> Q3{"Are state keys DENSE INTEGERS?<br/><i>(e.g., 0 &le; index &le; N)</i>"}
+    Q2 -- "Yes" --> Q3{"Are state keys DENSE INTEGERS?<br/>&lt;i&gt;(e.g., 0 &le; index &le; N)&lt;/i&gt;"}
     
-    Q3 -- "Yes" --> ArrayCache["⚡ Use Contiguous Array Cache<br/><i>int() / long() memo</i><br/>~1 ns direct memory indexing, zero GC."]
-    Q3 -- "No" --> DictCache["📦 Use Hash Dictionary Cache<br/><i>Dictionary&lt;Key, Value&gt;</i><br/>For sparse keys, pairs, or string states."]
+    Q3 -- "Yes" --> ArrayCache["⚡ Use Contiguous Array Cache<br/>&lt;i&gt;int() / long() memo&lt;/i&gt;<br/>~1 ns direct memory indexing, zero GC."]
+    Q3 -- "No" --> DictCache["📦 Use Hash Dictionary Cache<br/>&lt;i&gt;Dictionary&lt;Key, Value&gt;&lt;/i&gt;<br/>For sparse keys, pairs, or string states."]
 
     style Q1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style Q2 fill:#e1f5fe,stroke:#0288d1,color:#01579b

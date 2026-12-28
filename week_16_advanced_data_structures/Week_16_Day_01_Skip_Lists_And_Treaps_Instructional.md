@@ -180,15 +180,15 @@ Takes two Treaps `L` and `R` where **every key in `L` is strictly smaller than e
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Op{"🎯 Treap Operation"} -->|Insert Key X| S1["1. Split(Root, X)<br/>Yields (L, R)"]
+    Op{"🎯 Treap Operation"} -->|"Insert Key X"| S1["1. Split(Root, X)<br/>Yields (L, R)"]
     S1 --> S2["2. Create Node(X, RandPrio)"]
     S2 --> S3["3. Merge(Merge(L, Node), R)"]
 
-    Op -->|Delete Key X| D1["1. Split(Root, X)<br/>Yields (L, R)"]
+    Op -->|"Delete Key X"| D1["1. Split(Root, X)<br/>Yields (L, R)"]
     D1 --> D2["2. Split(L, X - 1)<br/>Yields (L_clean, Target)"]
     D2 --> D3["3. Merge(L_clean, R)<br/>Target dropped!"]
 
-    Op -->|Search Key X| F1["Standard BST Traversal<br/>O(log N) Expected"]
+    Op -->|"Search Key X"| F1["Standard BST Traversal<br/>O(log N) Expected"]
 
     style Op fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style S1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20

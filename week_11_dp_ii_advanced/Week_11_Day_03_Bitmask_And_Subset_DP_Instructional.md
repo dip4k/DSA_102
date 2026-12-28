@@ -333,15 +333,15 @@ This flowchart illustrates how our algorithm expands from state `(mask=0b0011, c
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Curr["📦 Current State<br/><b>Mask: 0b0011 {0, 1}</b><br/>Ending at City 1<br/>Cost: 10"]
+    Curr["📦 Current State<br/>&lt;b&gt;Mask: 0b0011 {0, 1}&lt;/b&gt;<br/>Ending at City 1<br/>Cost: 10"]
 
-    Curr -->|"Visit City 2<br/>dist[1, 2] = 35"| Next2["🎯 Candidate State<br/><b>Mask: 0b0111 {0, 1, 2}</b><br/>Ending at City 2<br/>New Cost: 10 + 35 = 45"]
+    Curr -->|"Visit City 2<br/>dist["1, 2"] = 35"| Next2["🎯 Candidate State<br/>&lt;b&gt;Mask: 0b0111 {0, 1, 2}&lt;/b&gt;<br/>Ending at City 2<br/>New Cost: 10 + 35 = 45"]
 
-    Curr -->|"Visit City 3<br/>dist[1, 3] = 25"| Next3["🎯 Candidate State<br/><b>Mask: 0b1011 {0, 1, 3}</b><br/>Ending at City 3<br/>New Cost: 10 + 25 = 35"]
+    Curr -->|"Visit City 3<br/>dist["1, 3"] = 25"| Next3["🎯 Candidate State<br/>&lt;b&gt;Mask: 0b1011 {0, 1, 3}&lt;/b&gt;<br/>Ending at City 3<br/>New Cost: 10 + 25 = 35"]
 
-    Next2 -->|"Visit City 3<br/>dist[2, 3] = 30"| Full1["🏁 Full Tour<br/><b>Mask: 0b1111 {0, 1, 2, 3}</b><br/>Ending at City 3<br/>Cost: 45 + 30 = 75"]
+    Next2 -->|"Visit City 3<br/>dist["2, 3"] = 30"| Full1["🏁 Full Tour<br/>&lt;b&gt;Mask: 0b1111 {0, 1, 2, 3}&lt;/b&gt;<br/>Ending at City 3<br/>Cost: 45 + 30 = 75"]
 
-    Next3 -->|"Visit City 2<br/>dist[3, 2] = 30"| Full2["🏁 Full Tour<br/><b>Mask: 0b1111 {0, 1, 2, 3}</b><br/>Ending at City 2<br/>Cost: 35 + 30 = 65"]
+    Next3 -->|"Visit City 2<br/>dist["3, 2"] = 30"| Full2["🏁 Full Tour<br/>&lt;b&gt;Mask: 0b1111 {0, 1, 2, 3}&lt;/b&gt;<br/>Ending at City 2<br/>Cost: 35 + 30 = 65"]
 
     classDef default fill:#1e293b,stroke:#3b82f6,stroke-width:2px,color:#ffffff
     classDef highlight fill:#0f766e,stroke:#14b8a6,stroke-width:2px,color:#ffffff

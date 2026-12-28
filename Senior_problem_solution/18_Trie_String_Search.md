@@ -51,70 +51,77 @@ Imagine a massive library organized by an interconnected tree of hallways. At th
 Comparing strings in a flat list takes O(N x L) time for N dictionary words.
 While a `HashSet<string>` allows O(L) exact word searches, it completely fails on prefix queries (`StartsWith("app")`). To support prefix lookups in a hash set, you would need to insert all L prefixes of every word, requiring O(N x L^2) auxiliary storage and lacking alphabetical traversal or wildcard matching. A Trie provides both exact search and prefix search in strict O(L) time.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
+#### 3.3 The Breakthrough Insight & How It Works
 **Direct Index Pointer Traversal:**
-Because the alphabet is strictly lowercase English letters (|Sigma| = 26), each node allocates an array of 26 pointers:
-idx = c - 'a' in [0 ... 25]
-- **Insertion Invariant:** Starting from `curr = _root`, for each character c: if `curr.Children[idx] == null`, allocate a new `TrieNode`. Advance `curr = curr.Children[idx]`. Set `curr.IsEndOfWord = true` at the final node.
-- **Search Invariant:** Follow existing child pointers. If at any character `curr.Children[idx] == null`, the string does not exist => return `false`. If the full string is traversed, return `curr.IsEndOfWord`.
-- **StartsWith Invariant:** Follow child pointers. If all prefix characters exist, return `true` regardless of `curr.IsEndOfWord`.
+Because every input word uses only the 26 lowercase English letters (`'a'` through `'z'`), we do not need a slow search or a hash function to pick the next hallway. Instead, each node can hold a fixed array of 26 child pointers, and we can map any character `c` directly to its slot using `idx = c - 'a'` (which gives a number from `0` to `25`).
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+Here is how the three operations work together cleanly:
+- **Insertion:** You start a cursor `curr` at `_root` and walk through the word letter by letter. Whenever `curr.Children[idx]` is `null`, you build a new `TrieNode` room on the spot and step into it. Once you reach the final letter, you flip `curr.IsEndOfWord = true` so we know a complete word ends right here.
+- **Exact Search:** You follow the existing child pointers letter by letter. If you ever hit a `null` pointer before the word finishes, you know the word was never inserted, so you return `false` immediately. If you make it all the way to the end, you still need to check `curr.IsEndOfWord`—because the path might just be a prefix of a longer word like `"apple"` when `"app"` was never added!
+- **Prefix Search (`StartsWith`):** You follow the exact same pointer trail as `Search`, returning `false` if any link is missing. The only difference is at the end: as long as all prefix characters exist in the tree, you return `true` immediately without caring whether `curr.IsEndOfWord` is set.
 
-```text
-TRIE PREFIX TREE ARCHITECTURE:
-_root
- ├── ['a' - 'a' = 0] ──> Node('a')
-                          └── ['p' - 'a' = 15] ──> Node('p')
-                                                    └── ['p' - 'a' = 15] ──> Node('p') [IsEndOfWord: true] ("app")
-                                                                              └── ['l' - 'a' = 11] ──> Node('l')
-                                                                                                        └── ['e' - 'a' = 4] ──> Node('e') [IsEndOfWord: true] ("apple")
+#### 3.4 Visual Architecture & Pointer Roles
+
+```mermaid
+flowchart LR
+    R["🌳 _root (empty)"] -->|"a"| A["Node 'a'"]
+    A -->|"p"| P1["Node 'p'"]
+    P1 -->|"p"| P2["Node 'p' ✅ app"]
+    P2 -->|"l"| L["Node 'l'"]
+    L -->|"e"| E["Node 'e' ✅ apple"]
+
+    style R fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style P2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style E fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
-- `_root`: Dummy sentinel head representing the empty prefix `""`.
-- `curr`: Pointer cursor advancing from parent to child: `curr = curr.Children[c - 'a']`.
-- `Children[26]`: Direct pointer table providing O(1) child transition.
-- `IsEndOfWord`: State flag distinguishing between complete dictionary entries and incidental prefix nodes.
+Think of the four moving parts in this structure like this:
+- `_root` is our dummy starting rotunda representing the empty prefix `""`. It never holds a character itself; it only points to the first letter of every word.
+- `curr` is our walking cursor that steps from parent to child via `curr = curr.Children[c - 'a']`.
+- `Children[26]` is the direct pointer table inside each node that gives us `O(1)` transitions to the next character.
+- `IsEndOfWord` is the boolean plaque on each node that tells us whether a complete dictionary word ends here or if this node is merely a stepping stone along a longer word.
 
 #### 3.5 State Transition Triggers & Decision Gates
-For an input string of length L:
-1. **Navigation Gate:** For step k = 0 ... L - 1, compute idx = word[k] - 'a'.
-   - In `Insert`: If `curr.Children[idx] == null`, allocate `new TrieNode()`.
-   - In `Search`/`StartsWith`: If `curr.Children[idx] == null`, abort and return `false`.
-2. **Step Advance:** `curr = curr.Children[idx]`.
-3. **Terminal Gate:**
-   - In `Insert`: `curr.IsEndOfWord = true`.
-   - In `Search`: Return `curr.IsEndOfWord`.
-   - In `StartsWith`: Return `true` (valid prefix confirmed).
+Whenever we process an input string of length `L`, our cursor walks through three simple gates:
+1. **Navigation Gate:** For each index `k` from `0` to `L - 1`, we compute `idx = word[k] - 'a'`. If we are inserting and `curr.Children[idx]` is `null`, we allocate a new `TrieNode`. If we are searching or checking a prefix and that slot is `null`, we stop early and return `false`.
+2. **Step Advance:** Once we know the child exists, we move our cursor forward with `curr = curr.Children[idx]`.
+3. **Terminal Gate:** After the loop finishes at the last character, `Insert` sets `curr.IsEndOfWord = true`, `Search` returns `curr.IsEndOfWord`, and `StartsWith` simply returns `true` because the entire prefix path was found.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Trace operations: `Insert("app")`, `Insert("apple")`, `Search("app")`, `Search("appl")`, `StartsWith("appl")`.
+#### 3.6 Concrete Step-by-Step State Trace (Happy Path & Edge Cases)
+Let us trace `Insert("app")`, `Insert("apple")`, and then test both happy-path lookups and edge cases: `Search("app")` (full word), `Search("appl")` (prefix-only), `StartsWith("appl")` (prefix check), and `Search("apz")` / `StartsWith("banana")` (missing characters).
 
-| Operation | Input | Traversal Path | Terminal Node Status | Return Value |
+| Operation | Input | Traversal Path | Terminal / Failure State | Return Value |
 | :--- | :--- | :--- | :--- | :---: |
-| `Insert` | `"app"` | Root -> 'a' -> 'p' -> 'p' | Mark `IsEndOfWord = true` | `void` |
-| `Insert` | `"apple"` | Reuses 'a'-'p'-'p' -> 'l' -> 'e' | Mark `IsEndOfWord = true` | `void` |
-| `Search` | `"app"` | Root -> 'a' -> 'p' -> 'p' | Reached node with `IsEndOfWord == true` | **True** |
-| `Search` | `"appl"` | Root -> 'a' -> 'p' -> 'p' -> 'l' | Node exists, but `IsEndOfWord == false` | **False** |
-| `StartsWith`| `"appl"` | Root -> 'a' -> 'p' -> 'p' -> 'l' | Node exists! Prefix valid | **True** |
+| `Insert` | `"app"` | Root -> `'a'` -> `'p'` -> `'p'` | Mark `IsEndOfWord = true` on second `'p'` | `void` |
+| `Insert` | `"apple"` | Reuses `'a'`->`'p'`->`'p'` -> `'l'` -> `'e'` | Mark `IsEndOfWord = true` on `'e'` | `void` |
+| `Search` | `"app"` | Root -> `'a'` -> `'p'` -> `'p'` | Reached node with `IsEndOfWord == true` (full word) | **True** |
+| `Search` | `"appl"` | Root -> `'a'` -> `'p'` -> `'p'` -> `'l'` | Node exists, but `IsEndOfWord == false` (prefix-only edge case) | **False** |
+| `StartsWith`| `"appl"` | Root -> `'a'` -> `'p'` -> `'p'` -> `'l'` | Node exists! Valid prefix even though not a full word | **True** |
+| `Search` | `"apz"` | Root -> `'a'` -> `'p'` -> `'z'` (`null`) | Missing character `'z'` under `'p'`; aborts early | **False** |
+| `StartsWith`| `"banana"` | Root -> `'b'` (`null`) | Missing root child `'b'`; aborts on step 1 | **False** |
+
+#### 3.7 Pattern Recognition Triggers (How to Spot This in Unseen Problems)
+When you are reading an unfamiliar problem in an interview, reach for a **Trie (Prefix Tree)** as soon as you notice these signals:
+- **Prefix-based queries:** You need to check `StartsWith`, build autocomplete suggestions, or group words that share common beginnings.
+- **Dictionary + character-by-character matching:** You are matching strings against a large word bank one character at a time (especially during grid backtracking or streaming input).
+- **Alphabet-bounded keys:** Strings consist of a small fixed alphabet (like 26 lowercase letters) where `O(L)` lookup independent of dictionary size `N` beats sorting or hashing all prefixes.
 
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Fixed 26-Array TrieNode):** Industry standard for fixed English alphabets. Provides maximum CPU instruction pipelining, contiguous memory strides, and zero hash-collision overhead.
-- **Approach 2 (Hash Map Child Pointers):** Choose when the character set is arbitrary (Unicode, UTF-8, full ASCII) or when memory constraints are tight on sparse alphabets where most of the 26 pointers would be null.
+You have two main ways to store child pointers inside each node, and knowing when to pick each one is a great senior-level signal:
+- **Approach 1 (Fixed 26-Array `TrieNode`):** This is the industry standard when the problem guarantees lowercase English letters. Because the array has a fixed size of 26, CPU cache locality is high and you avoid all hash-collision overhead.
+- **Approach 2 (Hash Map Child Pointers):** Switch to a `Dictionary<char, TrieNode>` (or `dict` in Python) whenever the character set is large or unknown (such as full ASCII, Unicode, or emojis), or when words are very long and sparse so allocating 26 slots per node would waste too much memory.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Node Definition:** Define `TrieNode` containing `TrieNode[] Children = new TrieNode[26]` and `bool IsEndOfWord`.
-- **Step 2: Helper Resolution:** Implement `FindNode(string str)` to share traversal logic between `Search` and `StartsWith`.
-- **Step 3: Concrete Implementations:** `Search` tests `node != null && node.IsEndOfWord`; `StartsWith` tests `node != null`.
+- **Step 1 — Define the Node:** Start by designing `TrieNode` with `TrieNode[] Children = new TrieNode[26]` and `bool IsEndOfWord`.
+- **Step 2 — Extract a Shared Helper:** Write a private `FindNode(string str)` helper that walks the tree for any string and returns the final node (or `null` if the path breaks). This keeps `Search` and `StartsWith` completely DRY.
+- **Step 3 — Wire Up the Public API:** `Search` simply checks `node != null && node.IsEndOfWord`, while `StartsWith` checks `node != null`.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: Dictionary Child Pointers:**
-  - Replace `TrieNode[26]` with `Dictionary<char, TrieNode>`.
-  - Saves memory on sparse trees, but introduces dictionary hashing overhead, GC references, and pointer indirection on every character transition.
+If you choose **Approach 2 (Dictionary Child Pointers)**, you replace `TrieNode[26]` with `Dictionary<char, TrieNode>`. That saves memory when most nodes only have 1 or 2 children, which is common in real-world dictionaries. The trade-off is a slightly higher constant factor on every character step due to hashing and pointer indirection, though the Big-O time remains `O(L)` amortized.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -122,14 +129,18 @@ Trace operations: `Insert("app")`, `Insert("apple")`, `Search("app")`, `Search("
 | :--- | :--- | :--- |
 | **Time Complexity (Insert / Search / Prefix)** | O(L) / O(L) / O(L) | O(L) amortized / O(L) / O(L) |
 | **Auxiliary Space** | O(26 x Sum L) pointers | O(Sum L) dynamic dictionary nodes |
+| **Output Space** | O(1) boolean | O(1) boolean |
 | **CPU Cache Locality** | High (fixed offset indexing) | Moderate (hash table bucket chasing) |
 | **Alphabet Adaptability** | Low (fixed to 26 lowercase English) | High (supports all Unicode characters) |
 | **In-Place Mutability** | Non-destructive structural tree | Non-destructive structural tree |
 | **Streaming Suitability** | High (processes stream character by character) | High |
 
+#### 4.5 What to Say Out Loud (Interview Talk Track)
+> *"A `HashSet` gives me `O(L)` exact word lookups, but it cannot answer `StartsWith` without storing every prefix of every word, which blows up space to `O(N * L^2)`. Instead, I will build a Prefix Tree where each node represents a character along a shared prefix path and holds a boolean `IsEndOfWord` flag. Because the alphabet is strictly 26 lowercase English letters, a fixed-size array of 26 child pointers gives us `O(1)` transitions per character and `O(L)` time for `Insert`, `Search`, and `StartsWith`—completely independent of how many words are in the dictionary. If we needed to support Unicode or save memory on sparse trees, we could swap the 26-slot array for a hash map."*
+
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -282,6 +293,59 @@ public class TrieHashMap
 }
 ```
 
+#### Implementation 3: Python 3.11+ (Dictionary-Based & Fixed-Array)
+```python
+class TrieNode:
+    def __init__(self) -> None:
+        # Dictionary keeps memory compact on sparse alphabets while preserving O(1) lookup
+        self.children: dict[str, TrieNode] = {}
+        # Distinguishes a complete dictionary word from a mere prefix
+        self.is_end_of_word: bool = False
+
+
+class Trie:
+    def __init__(self) -> None:
+        # Dummy root node representing the empty prefix ""
+        self._root = TrieNode()
+
+    def insert(self, word: str) -> None:
+        if not word:
+            return
+
+        curr = self._root
+        for ch in word:
+            # Allocate a child node only when this character branch is seen for the first time
+            if ch not in curr.children:
+                curr.children[ch] = TrieNode()
+            curr = curr.children[ch]
+
+        # Mark the terminal node as a valid complete word
+        curr.is_end_of_word = True
+
+    def search(self, word: str) -> bool:
+        if not word:
+            return False
+
+        node = self._find_node(word)
+        # Exact match requires both a complete path and the end-of-word flag
+        return node is not None and node.is_end_of_word
+
+    def starts_with(self, prefix: str) -> bool:
+        if not prefix:
+            return False
+
+        # Prefix match only requires the path to exist, regardless of is_end_of_word
+        return self._find_node(prefix) is not None
+
+    def _find_node(self, text: str) -> TrieNode | None:
+        curr = self._root
+        for ch in text:
+            curr = curr.children.get(ch)
+            if curr is None:
+                return None
+        return curr
+```
+
 ---
 
 ## 100. Design Add and Search Words Data Structure (LeetCode #211)
@@ -322,88 +386,83 @@ Imagine an automated directory assistant at an enterprise phone switchboard.
 - When an exact name like `"alice"` is spelled out, the switchboard follows a single direct wire at each letter: `'a' -> 'l' -> 'i' -> 'c' -> 'e'`.
 - But when a wildcard symbol `'.'` is encountered (like saying *"any letter here"*), the switchboard splits the inquiry signal into 26 parallel lines, testing every non-empty corridor simultaneously.
 - If any one of those 26 exploratory signals reaches a verified employee extension (`IsEndOfWord == true`) at the end of the query, the call connects successfully (`return true`).
-This is an **NFA (Non-Deterministic Finite Automaton)** executed atop a Prefix Tree.
+In other words, we are running a branching wildcard search directly on top of our Prefix Tree—following single deterministic paths for normal letters and splitting across active children only when we hit a dot.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-Searching a flat array of words using Regular Expressions evaluates every stored word (O(N x L)).
-Generating all combinations of words with dots pre-computed into a Hash Set explodes combinatorially: a 25-letter word has 2^25 ~ 3.35 x 10^7 wildcard configurations.
-A Trie with branching DFS executes exact searches in strict O(L) time, and restricts wildcard branching strictly to active branches that actually exist in the dictionary.
+Searching a flat array of words using Regular Expressions evaluates every stored word (`O(N x L)`).
+Generating all combinations of words with dots pre-computed into a Hash Set explodes combinatorially: a 25-letter word has `2^25 ~ 3.35 x 10^7` wildcard configurations.
+A Trie with branching DFS executes exact searches in strict `O(L)` time, and restricts wildcard branching strictly to active branches that actually exist in the dictionary.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**Deterministic vs Non-Deterministic Branching Invariant:**
-At character index k of `word`:
-1. **Deterministic Branch (word[k] in ['a'..'z']):**
-   - Lookup idx = word[k] - 'a'.
-   - If `node.Children[idx] == null`, return `false`.
-   - Step forward: `DfsSearch(word, k + 1, node.Children[idx])`.
-2. **Non-Deterministic Branch (word[k] == '.'):**
-   - Iterate all 26 possible children i in [0 ... 25].
-   - For every non-null child `node.Children[i]`:
-     if DfsSearch(word, k + 1, node.Children[i]) == true => return true immediately!
-   - Short-circuit evaluation ensures remaining branches are skipped once a single matching path is discovered.
+#### 3.3 The Breakthrough Insight & How It Works
+**Deterministic vs. Wildcard Branching:**
+Imagine standing at character index `k` of `word` while holding a pointer to `node` in our Trie. You only ever have two situations:
+1. **Exact Letter (`word[k]` is `'a'..'z'`):** There is no guesswork here. You look up `idx = word[k] - 'a'`. If `node.Children[idx]` is `null`, this path is a dead end so you return `false`. Otherwise, you take a single step down into `DfsSearch(word, k + 1, node.Children[idx])`.
+2. **Wildcard Dot (`word[k] == '.'`):** Because a dot can match *any* letter, you loop through all 26 child slots (`0` to `25`). For every child that actually exists (`node.Children[i] != null`), you recursively test `DfsSearch(word, k + 1, node.Children[i])`. The moment *any* branch returns `true`, you short-circuit and return `true` immediately without wasting time checking the remaining letters.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+#### 3.4 Visual Architecture & Pointer Roles
 
-```text
-WILDCARD BRANCHING SEARCH ARCHITECTURE:
-Target: ".ad"
-Root
- ├── Node('b') ──> Node('a') ──> Node('d') [IsEnd: true]
- ├── Node('d') ──> Node('a') ──> Node('d') [IsEnd: true]
- └── Node('m') ──> Node('a') ──> Node('d') [IsEnd: true]
+```mermaid
+flowchart LR
+    R["🌳 _root"] -->|"'.' wildcard"| B["Node 'b'"]
+    R -->|"'.' wildcard"| D["Node 'd'"]
+    R -->|"'.' wildcard"| M["Node 'm'"]
+    B -->|"'a'"| BA["Node 'a'"]
+    BA -->|"'d'"| BAD["Node 'd' ✅ Short-circuit true"]
+    D -->|"'a' -&gt; 'd'"| DAD["⏭️ Skipped after match"]
+    M -->|"'a' -&gt; 'd'"| MAD["⏭️ Skipped after match"]
 
-At index 0 ('.'):
-Branch DFS simultaneously into 'b', 'd', 'm'!
-First child 'b' succeeds: matches 'a' -> 'd' (IsEnd=true)
-Short-circuit return: true!
+    style R fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style BAD fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style DAD fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style MAD fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
-- `index`: Active character position in the query string `word` (0 <= index <= word.Length).
-- `node`: Active TrieNode in the tree hierarchy.
-- **Base Case Invariant:** When `index == word.Length`, query string has been fully consumed. Return `node.IsEndOfWord`.
+Keep your eye on these three roles during the recursion:
+- `index` tracks our current character position in the query string `word` (`0 <= index <= word.Length`).
+- `node` tracks the current `TrieNode` we are standing on in the tree.
+- **Base Case:** When `index == word.Length`, we have matched every character of the query. All that remains is checking `node.IsEndOfWord` so we don't accidentally report a prefix as a full word.
 
 #### 3.5 State Transition Triggers & Decision Gates
-At each call `DfsSearch(word, index, node)`:
-1. **Null Gate:** If `node == null`, return `false`.
-2. **Terminal Gate:** If `index == word.Length`, return `node.IsEndOfWord`.
-3. **Character Gate:**
-   - If c != '.': Recurse `DfsSearch(word, index + 1, node.Children[c - 'a'])`.
-   - If c == '.': Loop i = 0 ... 25. For each `node.Children[i] != null`, if recursive call returns `true`, return `true`.
-4. **Failure Gate:** Return `false` if no child path succeeded.
+At each recursive call `DfsSearch(word, index, node)`, you walk through four clear gates:
+1. **Null Gate:** If `node == null`, we stepped off the tree, so return `false`.
+2. **Terminal Gate:** If `index == word.Length`, the entire query has been consumed; return `node.IsEndOfWord`.
+3. **Character Gate:** If `c != '.'`, follow the single deterministic child `node.Children[c - 'a']`. If `c == '.'`, loop `i = 0 ... 25` and recurse on each non-null child, returning `true` on the first match.
+4. **Failure Gate:** If the loop finishes without any child returning `true`, return `false`.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Trace words added: `"bad"`, `"dad"`. Query: `Search(".ad")`.
+#### 3.6 Concrete Step-by-Step State Trace (Happy Path & Edge Cases)
+Assume we added `"bad"` and `"dad"` to the dictionary. Below we trace both a happy-path wildcard query `Search(".ad")` and three critical edge cases: all-dots `Search("...")`, dot-at-end `Search("ba.")`, and prefix-only `Search("ba")` (which must return `false`).
 
-| Call Frame | `index` | Query Char | Candidate Node | Action Taken | Result |
-| :---: | :---: | :---: | :---: | :--- | :---: |
-| **1** | 0 | `'.'` | `_root` | Branch into non-null children: 'b', 'd' | — |
-| **2** | 1 | `'a'` | Child `'b'` | Direct step to child `'a'` | — |
-| **3** | 2 | `'d'` | Child `'a'` | Direct step to child `'d'` | — |
-| **4** | 3 | Base | Child `'d'` | `index == 3`, `IsEndOfWord == true` | **True** |
-| **1** | — | — | — | Short-circuit! Returns `true` immediately | **True** |
+| Query | Call / Step | `index` | Query Char | Candidate Node | Action Taken | Result |
+| :--- | :---: | :---: | :---: | :---: | :--- | :---: |
+| `".ad"` | **1** | 0 | `'.'` | `_root` | Branch into non-null children: `'b'`, `'d'` | — |
+| `".ad"` | **2** | 1 | `'a'` | Child `'b'` | Direct step to child `'a'` | — |
+| `".ad"` | **3** | 2 | `'d'` | Child `'a'` | Direct step to child `'d'` (`IsEndOfWord == true`) | **True** (short-circuits `'d'`) |
+| `"..."` | **1–3** | 0–3 | `'.'`, `'.'`, `'.'` | `_root -> 'b' -> 'a' -> 'd'` | All-dots case explores first non-null 3-step path and hits `IsEndOfWord == true` | **True** |
+| `"ba."` | **1–3** | 0–3 | `'b'`, `'a'`, `'.'` | `_root -> 'b' -> 'a' -> 'd'` | Dot-at-end checks all non-null children of `'a'`; finds `'d'` with `IsEndOfWord == true` | **True** |
+| `"ba"` | **1–2** | 0–2 | `'b'`, `'a'` | `_root -> 'b' -> 'a'` | Consumed all characters (`index == 2`), but `node.IsEndOfWord == false` | **False** |
 
-Path for `'d'` is never even explored due to early exit!
+#### 3.7 Pattern Recognition Triggers (How to Spot This in Unseen Problems)
+Reach for **Trie + Branching DFS** whenever you see these clues:
+- **Dynamic dictionary with wildcard characters:** You have a stream of `AddWord` and `Search` calls where queries include wildcards like `'.'` or `'?'` that can match any character.
+- **Bounded wildcard count:** The problem limits the number of wildcards per query (for example, at most 2 or 3 dots), which keeps worst-case branching (`26^D * L`) tiny in practice.
+- **Need to prune dead prefixes early:** Unlike regex scanning over a flat word list, a Trie lets you stop exploring a wildcard branch the instant a child slot is `null`.
 
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Trie with Branching DFS):** The definitive standard. O(L) for `AddWord`. For `Search`, executes in O(L) for exact queries, and O(26^D * L) where D is the number of dots. With D <= 2, 26^2 = 676, running in under a millisecond.
-- **Approach 2 (Length-Grouped Word Lists):** Group words by length in a `Dictionary<int, List<string>>`. On search, scan all words of matching length and compare character by character. Degrades to O(N * L) when dictionary contains thousands of words of the same length.
+Let us compare the two main strategies you might consider in an interview:
+- **Approach 1 (Trie with Branching DFS):** This is the gold standard. `AddWord` runs in `O(L)` time, exact `Search` runs in `O(L)` time, and wildcard `Search` runs in `O(26^D * L)` where `D` is the number of dots. With `D <= 2`, `26^2 = 676`, so even worst-case wildcard queries finish in under a millisecond.
+- **Approach 2 (Length-Grouped Word Lists):** You could group words by length in a `Dictionary<int, List<string>>` and linearly scan every word of the matching length on `Search`. That is quick to code, but it degrades to `O(N * L)` when thousands of words share the same length.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Data Structure:** Standard `TrieNode` with 26 child pointers and `IsEndOfWord`.
-- **Step 2: AddWord:** Standard iterative pointer insertion.
-- **Step 3: Search Dispatch:** Delegate search to recursive `DfsSearch(word, 0, _root)`.
-- **Step 4: Branching Logic:** Check for dot vs letter, short-circuit on match.
+- **Step 1 — Reuse the Trie Foundation:** Start with the same `TrieNode` (`Children[26]` + `IsEndOfWord`) and iterative `AddWord` method from Problem #99.
+- **Step 2 — Switch `Search` to Recursive DFS:** Instead of a single `while` or `for` loop cursor, delegate `Search(word)` to `DfsSearch(word, 0, _root)` so wildcard dots can branch.
+- **Step 3 — Handle Both Cases Cleanly:** Follow one child for exact characters, loop over all 26 non-null children for `'.'`, and short-circuit as soon as any branch returns `true`.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: Length-Bucket String Scanning:**
-  - Group words into `Dictionary<int, List<string>>`.
-  - To search, iterate through all words in `buckets[word.Length]`.
-  - For each word, check if every non-dot character matches.
-  - While simple, it scales poorly when N = 10^5.
+If you take **Approach 2 (Length-Bucket String Scanning)**, you store words in `Dictionary<int, List<string>>` keyed by `word.Length`. `AddWord` is `O(1)`, and `Search` loops over `buckets[word.Length]` comparing characters while skipping `'.'`. While simple, it performs poorly when `N = 10^4` words all have length 5 or 6, whereas the Trie prunes mismatched prefixes immediately.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -417,9 +476,12 @@ Path for `'d'` is never even explored due to early exit!
 | **In-Place Mutability** | Non-destructive | Non-destructive |
 | **Streaming Suitability** | High | Low |
 
+#### 4.5 What to Say Out Loud (Interview Talk Track)
+> *"If there were no wildcards, a standard Trie would answer every `Search` in `O(L)` time. With `'.'` wildcards, a single pointer isn't enough because a dot can match any existing letter at that depth. So I'll keep the Trie for `O(L)` `AddWord` and exact `Search`, and switch `Search` to a recursive DFS helper: on a normal letter I follow that single child edge, and on a `'.'` I branch across all non-null children and short-circuit as soon as one branch returns `true`. Since the constraints cap wildcards at 2 dots per query, worst-case branching is at most `26^2 * L`, which is fast and avoids scanning the entire dictionary."*
+
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -514,6 +576,56 @@ public class WordDictionary
 }
 ```
 
+#### Implementation 2: Python 3.11+ (Trie with Wildcard Branching DFS)
+```python
+class WordNode:
+    def __init__(self) -> None:
+        self.children: dict[str, WordNode] = {}
+        self.is_end_of_word: bool = False
+
+
+class WordDictionary:
+    def __init__(self) -> None:
+        self._root = WordNode()
+
+    def add_word(self, word: str) -> None:
+        if not word:
+            return
+
+        curr = self._root
+        for ch in word:
+            if ch not in curr.children:
+                curr.children[ch] = WordNode()
+            curr = curr.children[ch]
+        curr.is_end_of_word = True
+
+    def search(self, word: str) -> bool:
+        if not word:
+            return False
+        return self._dfs_search(word, 0, self._root)
+
+    def _dfs_search(self, word: str, index: int, node: WordNode) -> bool:
+        # Base case: entire query consumed; check whether a stored word ends here
+        if index == len(word):
+            return node.is_end_of_word
+
+        ch = word[index]
+
+        # Deterministic case: follow the single matching character edge
+        if ch != ".":
+            child = node.children.get(ch)
+            if child is None:
+                return False
+            return self._dfs_search(word, index + 1, child)
+
+        # Wildcard case: branch across all existing children and short-circuit on first match
+        for child in node.children.values():
+            if self._dfs_search(word, index + 1, child):
+                return True
+
+        return False
+```
+
 ---
 
 ## 101. Word Search II (LeetCode #212)
@@ -559,89 +671,101 @@ Imagine an expedition through an ancient cavern grid looking for 30,000 known tr
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
 Running individual Word Search I queries evaluates:
-T = O(W x M * N x 4^L) = 30,000 x 144 * 4^10 ~ 4.53 x 10^12 operations
-By reversing the perspective—searching the board once guided by the Trie—every step on the grid simultaneously filters all 30,000 words in parallel. The search complexity collapses to O(M x N * 4 x 3^L-1) bounded by the maximum word length L <= 10.
+`T = O(W x M * N x 4^L) = 30,000 x 144 * 4^10 ~ 4.53 x 10^12` operations.
+By reversing the perspective—searching the board once guided by the Trie—every step on the grid simultaneously filters all 30,000 words in parallel. The search complexity collapses to `O(M x N * 4 x 3^(L-1))` bounded by the maximum word length `L <= 10`.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**Synchronous Dual-Graph Traversal Invariants:**
-1. **Direct String Embedding:** Store the full string reference `TrieNode.Word` at terminal nodes. When a match is found, add `currNode.Word` directly to `result`, eliminating all dynamic `StringBuilder` allocation churn!
-2. **Deduplication via In-Place Nullification:** After collecting a word, set `currNode.Word = null`. If another path reaches this same node later, it sees `Word == null` and avoids adding duplicates.
-3. **Dynamic Leaf Pruning (Subtree Trimming):**
-   Track `childCount` in each `TrieNode`. When a leaf node is matched or has all its children pruned:
-   parent.Children[idx] = null
-   Pruning empty subtrees permanently removes dead branches from the Trie, drastically accelerating subsequent grid scans!
+#### 3.3 The Breakthrough Insight & How It Works
+To make this fast enough for 30,000 words, we combine three clean ideas during our grid traversal:
+1. **Store the Full Word at Terminal Nodes:** Instead of building and tearing down a `StringBuilder` on every recursive step, we store `TrieNode.Word` directly on the terminal node. When we land on a match, we simply add `currNode.Word` to `result` in `O(1)`.
+2. **In-Place Deduplication:** The same word might be reachable along two different paths on the grid. The moment we collect `currNode.Word`, we immediately set `currNode.Word = null`. If another path reaches that same Trie node later, it sees `null` and skips it—no `HashSet` needed!
+3. **Dynamic Leaf Pruning:** We track `ChildCount` on each `TrieNode`. Once a branch finishes unwinding and we see that `currNode.ChildCount == 0 && currNode.Word == null`, we disconnect it from its parent (`parent.Children[idx] = null` and `parent.ChildCount--`). That permanently removes exhausted branches from the Trie so future grid cells never waste time walking down them again.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+#### 3.4 Visual Architecture & Pointer Roles
 
-```text
-SYNCHRONOUS GRID-TRIE BACKTRACKING:
-Grid Cell (r, c) ['o']  <====== Matches ======>  Trie Node root.Children['o' - 'a']
-       │                                                      │
-       ▼                                                      ▼
-Mask board[r][c] = '#'                                Advance Trie cursor to child
-Explore 4 neighbors (r±1, c±2)                        Verify parent.Children[neighbor] exists
-Restore board[r][c] = 'o'                             Prune child if child becomes empty leaf
+```mermaid
+flowchart LR
+    G["📍 Grid Cell (r, c)"] -->|"Match char in Trie?"| Gate{"🔍 Child Exists?"}
+    Gate -->|"No"| Stop["❌ Prune Immediately"]
+    Gate -->|"Yes"| Match["🎯 Collect Word & Nullify"]
+    Match --> Mask["🧱 Mask board["r"][c] = '#'"]
+    Mask --> Explore["🧭 Explore 4 Neighbors"]
+    Explore --> Undo["↩️ Restore Cell & Prune Empty Leaf ✂️"]
+
+    style G fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Stop fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style Match fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Undo fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
-- `board[r][c]`: Active grid room being explored.
-- `currNode`: Active node in the Prefix Tree corresponding to prefix spelled so far.
-- `result`: Aggregate collection of unique words discovered.
+Here are the three key variables you will track in every DFS call:
+- `board[r][c]` is the active grid cell we are currently standing on (temporarily masked with `'#'` while exploring its neighbors).
+- `currNode` is the Trie node that matches the prefix spelled from the start of this DFS path up to `(r, c)`.
+- `result` is our output list collecting each unique matched word once.
 
 #### 3.5 State Transition Triggers & Decision Gates
-At cell (r, c) with Trie node `parent`:
-1. **Existence Gate:** Let idx = board[r][c] - 'a'. Check `currNode = parent.Children[idx]`. If `currNode == null`, prune immediately!
-2. **Match Gate:** If `currNode.Word != null`, add `currNode.Word` to `result`, then set `currNode.Word = null` (deduplicate).
-3. **Choose Gate:** Mask `board[r][c] = '#'`.
-4. **Explore Gate:** Recurse across 4 adjacent orthogonal cells.
-5. **Undo Gate:** Restore `board[r][c] = letter`.
-6. **Prune Gate:** If `currNode` has 0 children remaining, set `parent.Children[idx] = null`.
+At cell `(r, c)` with parent Trie node `parent`, our DFS executes six clean gates in order:
+1. **Existence Gate:** Compute `idx = board[r][c] - 'a'` and look up `currNode = parent.Children[idx]`. If `currNode == null`, no dictionary word continues here, so return immediately.
+2. **Match Gate:** If `currNode.Word != null`, append `currNode.Word` to `result` and set `currNode.Word = null` so we never collect it twice.
+3. **Choose Gate:** Mark the cell visited in-place with `board[r][c] = '#'`.
+4. **Explore Gate:** Recurse into the 4 orthogonal neighbors `(nr, nc)` that are inside bounds and not masked with `'#'`.
+5. **Undo Gate:** Restore `board[r][c] = letter` on the way back up.
+6. **Prune Gate:** If `currNode` now has `ChildCount == 0` and `Word == null`, set `parent.Children[idx] = null` and decrement `parent.ChildCount`.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Trace: `board = [["o","a"],["e","t"]]`, `words = ["oa", "oat"]`.
-Trie built: Root -> 'o' -> 'a' (Word="oa") -> 't' (Word="oat").
+#### 3.6 Concrete Step-by-Step State Trace (Happy Path & Deduplication Edge Case)
+Consider `board = [["o","a"],["a","t"]]` and `words = ["oa", "oat"]`. Notice that `"oa"` can be formed along **two** paths: `(0,0) -> (0,1)` and `(0,0) -> (1,0)`. Let us trace how we find `"oa"` and `"oat"`, deduplicate the second `"oa"` path, and prune exhausted leaves:
+Trie built: `Root -> 'o' -> 'a' (Word="oa") -> 't' (Word="oat")`.
 
 | Step | Grid Cell (r, c) | Letter | Trie Node Reached | Action Taken | Words Found |
-| :---: | :---: | :---: | :---: | :--- | :--- |
-| **1** | (0, 0) | `'o'` | Node('o') | Matches! Mask with `'#'` | — |
-| **2** | (0, 1) | `'a'` | Node('a') | **Match! `Word == "oa"`** => Add `"oa"`, set `Word = null` | `["oa"]` |
-| **3** | (1, 1) | `'t'` | Node('t') | **Match! `Word == "oat"`** => Add `"oat"`, set `Word = null` | `["oa", "oat"]` |
-| **4** | Backtrack | — | Node('t') | Leaf has 0 children; prune Node('t') from Node('a') | — |
-| **5** | Backtrack | — | Node('a') | Leaf now has 0 children; prune Node('a') from Node('o') | — |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| **1** | (0, 0) | `'o'` | `Node('o')` | Matches! Mask `(0,0)` with `'#'` | — |
+| **2** | (0, 1) | `'a'` | `Node('a')` | **Match!** `Word == "oa"` -> Add `"oa"`, set `Word = null` | `["oa"]` |
+| **3** | (1, 1) | `'t'` | `Node('t')` | **Match!** `Word == "oat"` -> Add `"oat"`, set `Word = null` | `["oa", "oat"]` |
+| **4** | Backtrack | — | `Node('t')` | `ChildCount == 0 && Word == null`; prune `Node('t')` from `Node('a')` | — |
+| **5** | (1, 0) | `'a'` | `Node('a')` | **Duplicate path edge case:** `Node('a').Word` is already `null`, so `"oa"` is NOT added again! | `["oa", "oat"]` |
+| **6** | Backtrack | — | `Node('a')` | `ChildCount == 0 && Word == null`; prune `Node('a')` from `Node('o')` | — |
 
-Future scans from other cells instantly see `root.Children['o']` pruned!
+Future scans from other cells now see `root.Children['o']` pruned as well, skipping the entire branch in `O(1)`.
+
+#### 3.7 Pattern Recognition Triggers (How to Spot This in Unseen Problems)
+Reach for **Trie-Guided Grid Backtracking** whenever you see these signals:
+- **2D Grid + Large Word List:** You are asked to find *all* valid words from a dictionary (hundreds or thousands of words) on a character board.
+- **Repeated Grid Traversal Bottleneck:** Running a separate DFS per word would repeat the same grid prefixes thousands of times; inverting the search by putting the dictionary into a Trie lets one grid pass test all words at once.
+- **Exhausted Prefix Pruning:** When words are unique and the dictionary is large (`10^4+` words), removing matched leaf nodes dynamically prevents the DFS from re-exploring already-found prefixes.
 
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Trie with Dynamic Leaf Pruning):** Elite senior implementation. 10* faster than standard Trie backtracking on large benchmarks. Eliminates redundant work as words are discovered.
-- **Approach 2 (Standard Trie without Pruning):** Simpler to write, but wastes time re-traversing subtrees for words that have already been discovered.
+- **Approach 1 (Trie with Dynamic Leaf Pruning):** This is the elite senior implementation—often 10x faster than standard Trie backtracking on large benchmarks because it shrinks the Trie as words are discovered, eliminating redundant work across remaining grid cells.
+- **Approach 2 (Standard Trie without Pruning):** Slightly shorter to write, but it leaves empty branches in the Trie after words are found, causing later grid cells to keep re-traversing dead subtrees.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Trie Construction:** Insert all words from dictionary into Trie. Store full word string at terminal nodes.
-- **Step 2: Grid Initiation:** Iterate through all (r, c) cells. If `root.Children[board[r][c] - 'a'] != null`, launch DFS.
-- **Step 3: Synchronous Traversal & Masking:** Mask cell, explore 4 neighbors, unmask.
-- **Step 4: Pruning & Return:** Prune dead leaf nodes on backtrack unwind. Return `result`.
+- **Step 1 — Build the Trie:** Insert every word from `words` into the Trie, storing the full string `w` at the terminal node and incrementing `ChildCount` whenever a new child is allocated.
+- **Step 2 — Launch Grid DFS:** Loop over every `(r, c)` cell on the board. Only start DFS if `root.Children[board[r][c] - 'a']` is non-null.
+- **Step 3 — Synchronous Traversal & Masking:** Collect and nullify `currNode.Word`, mask `board[r][c] = '#'`, explore all 4 neighbors, and restore `board[r][c]`.
+- **Step 4 — Prune on Unwind:** After restoring the cell, if `currNode` has no active children and no remaining word, detach it from `parent` before returning.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: Standard Trie Traversal:**
-  - Omits leaf pruning. Uses `currNode.Word = null` for deduplication, but leaves empty nodes in the Trie, causing future grid searches to traverse dead ends repeatedly.
+If you omit leaf pruning (**Approach 2: Standard Trie Traversal**), you still get deduplication from `currNode.Word = null`, and the worst-case Big-O bound looks the same on paper. However, on dense boards with many overlapping prefixes (like `"aaaa..."`), failing to prune dead leaves can be the difference between passing comfortably and hitting Time Limit Exceeded.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
 | Metric | Approach 1: Trie with Leaf Pruning (Optimal) | Approach 2: Standard Trie Traversal |
 | :--- | :--- | :--- |
-| **Time Complexity (Best / Avg / Worst)** | O(Sum L + M * N * 4 * 3^L-1) | O(Sum L + M * N * 4 * 3^L-1) (higher constant factor) |
+| **Time Complexity (Best / Avg / Worst)** | O(Sum L + M * N * 4 * 3^(L-1)) | O(Sum L + M * N * 4 * 3^(L-1)) (higher constant factor) |
 | **Auxiliary Space** | O(Sum L) Trie + O(L) stack depth | O(Sum L) Trie + O(L) stack depth |
 | **Output Space** | O(W) matched words | O(W) matched words |
 | **Cache Locality** | High | High |
 | **In-Place Mutability** | Temporary board masking (restored) | Temporary board masking (restored) |
 | **Streaming Suitability** | High | High |
 
+#### 4.5 What to Say Out Loud (Interview Talk Track)
+> *"Running Word Search I once for each of the 30,000 words would repeat the same grid prefixes over and over and time out. Instead, I'll invert the problem: I'll insert all target words into a Trie, then run backtracking on the board once while stepping through the Trie in lockstep. Whenever a cell's letter isn't a child of the current Trie node, I prune that path immediately. To avoid `StringBuilder` allocations and duplicate results, I'll store the full word on the terminal node and set it to `null` once collected. Finally, I'll track child counts so I can prune exhausted leaf nodes on the way back up—shrinking the Trie dynamically as words are found."*
+
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -764,4 +888,70 @@ public class Solution
         }
     }
 }
+```
+
+#### Implementation 2: Python 3.11+ (Trie with Dynamic Leaf Pruning)
+```python
+class SearchTrieNode:
+    def __init__(self) -> None:
+        self.children: dict[str, SearchTrieNode] = {}
+        # Store the full word directly at terminal nodes to avoid string-builder overhead
+        self.word: str | None = None
+
+
+class Solution:
+    def find_words(self, board: list[list[str]], words: list[str]) -> list[str]:
+        if not board or not board[0] or not words:
+            return []
+
+        # Step 1: Build the Prefix Trie from all target words
+        root = SearchTrieNode()
+        for w in words:
+            curr = root
+            for ch in w:
+                if ch not in curr.children:
+                    curr.children[ch] = SearchTrieNode()
+                curr = curr.children[ch]
+            curr.word = w
+
+        rows, cols = len(board), len(board[0])
+        result: list[str] = []
+
+        def dfs(r: int, c: int, parent: SearchTrieNode) -> None:
+            letter = board[r][c]
+            curr_node = parent.children.get(letter)
+
+            # Prune immediately if no dictionary word continues with this character
+            if curr_node is None:
+                return
+
+            # Collect the word once and nullify to prevent duplicate results
+            if curr_node.word is not None:
+                result.append(curr_node.word)
+                curr_node.word = None
+
+            # Choose: mark cell as visited in-place
+            board[r][c] = "#"
+
+            # Explore 4 orthogonal neighbors
+            for dr, dc in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] != "#":
+                    if board[nr][nc] in curr_node.children:
+                        dfs(nr, nc, curr_node)
+
+            # Undo: restore the original board character
+            board[r][c] = letter
+
+            # Dynamic leaf pruning: remove exhausted branches so future scans skip them
+            if not curr_node.children and curr_node.word is None:
+                del parent.children[letter]
+
+        # Step 2: Launch Trie-guided DFS from every valid starting cell
+        for r in range(rows):
+            for c in range(cols):
+                if board[r][c] in root.children:
+                    dfs(r, c, root)
+
+        return result
 ```

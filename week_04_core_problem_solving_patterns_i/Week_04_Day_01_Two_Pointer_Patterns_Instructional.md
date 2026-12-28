@@ -10,7 +10,7 @@
 
 *By the end of this module, you will be able to:*
 
-- 🎬 **Internalize** why sorted order provides monotonic guarantees that allow safely discarding search candidates in `O(1)` time per step.
+- 🎬 **Internalize** why sorted order (where values only move in one direction, also called monotonic order) allows safely discarding search candidates in `O(1)` time per step.
 - ⚙️ **Implement** opposing calipers (`left` / `right`) and same-direction (`read` / `write`) two-pointer patterns with zero memorization.
 - 🎨 **Architect** zero-allocation `Span<T>` routines in C# (.NET 8/9) and clean, idiomatic Python (3.11+) that pass strict FAANG production bar tests.
 - 🛑 **Spot and Defuse** the three classic interview traps: unsorted pointer traps, self-pairing index boundary errors, and duplicate handling in multi-pointer expansions (3Sum/4Sum).
@@ -29,46 +29,30 @@ Yes, syntactically. But algorithmically, it represents something profound: **tur
 
 Let's anchor this with two everyday physical metaphors you will never forget.
 
-```
-================================================================================
-          METAPHOR 1: THE GROCERY STORE CHECKOUT ($20 GIFT CARD)
-================================================================================
+### Metaphor 1: The Grocery Store Checkout (\$20 Gift Card)
 
-Imagine you are standing in a boutique grocery store with a $20 gift card.
-The store policy says: "Pick exactly two distinct items whose prices sum to $20."
-Crucially, all items on the store shelves are arranged in strict sorted order:
+Imagine you are standing in a boutique grocery store with a \$20 gift card. The store policy says: *"Pick exactly two distinct items whose prices sum to \$20."* Crucially, all items on the store shelves are arranged in strict sorted order from cheapest to most expensive:
 
-  [$2 Gum]  [$4 Milk]  [$7 Bread]  [$11 Cheese]  [$15 Olive Oil]  [$19 Steak]
-   Index 0    Index 1    Index 2     Index 3        Index 4         Index 5
+`[$2 Gum (0), $4 Milk (1), $7 Bread (2), $11 Cheese (3), $15 Olive Oil (4), $19 Steak (5)]`
 
-You place your left hand on the cheapest item ($2 Gum) and your right hand on
-the most expensive item ($19 Steak).
+You place your **left hand** on the cheapest item (`$2 Gum`, index `0`) and your **right hand** on the most expensive item (`$19 Steak`, index `5`).
 
-Sum = $2 + $19 = $21.
+1. **Step 1 (`$2 + $19 = $21`):** The total is \$1 too high. Ask yourself: *Can the `$19 Steak` pair with any other item on the shelf to reach \$20?* No—pairing `$19` with `$4 Milk` gives `$23`, and pairing it with `$7 Bread` gives `$26`. Because `$2 Gum` is the absolute cheapest item in the store, if `$19 Steak` overshoots with `$2 Gum`, it will overshoot with every remaining item. You safely discard `$19 Steak` forever and slide your right hand inward to `$15 Olive Oil`.
+2. **Step 2 (`$2 + $15 = $17`):** Now the sum is too small. Since `$15 Olive Oil` is the most expensive item remaining, `$2 Gum` can never reach \$20 with anything left on the shelf. You discard `$2 Gum` forever and slide your left hand rightward to `$4 Milk`.
+3. **Steps 3–5 (Converging to the Answer):**
+   - `$4 + $15 = $19` (too small) -> Move left hand to `$7 Bread`.
+   - `$7 + $15 = $22` (too large) -> Move right hand to `$11 Cheese`.
+   - `$7 + $11 = $18` (too small) -> Move left hand to `$11 Cheese` (hands meet -> no valid pair exists).
 
-Total is $1 too high! Now ask yourself:
-Can the $19 Steak pair with ANY other item on the shelf and sum to $20?
-- If you pair $19 with $4 Milk  -> $23 (Even higher!)
-- If you pair $19 with $7 Bread -> $26 (Way too high!)
+| Step | Left Hand | Right Hand | Current Sum | Comparison vs. \$20 | Action & Why It Is Safe |
+| :---: | :--- | :--- | :---: | :---: | :--- |
+| **1** | `$2 Gum` | `$19 Steak` | `$21` | Too high | Discard `$19 Steak` (`right--`); even the cheapest item overshoots |
+| **2** | `$2 Gum` | `$15 Olive Oil` | `$17` | Too low | Discard `$2 Gum` (`left++`); even the priciest item falls short |
+| **3** | `$4 Milk` | `$15 Olive Oil` | `$19` | Too low | Discard `$4 Milk` (`left++`) |
+| **4** | `$7 Bread` | `$15 Olive Oil` | `$22` | Too high | Discard `$15 Olive Oil` (`right--`) |
+| **5** | `$7 Bread` | `$11 Cheese` | `$18` | Too low | Advance `left++` -> Pointers meet, search ends |
 
-Because the shelf is SORTED, the $2 Gum is the absolute cheapest item in the store.
-If the $19 Steak cannot make $20 with the cheapest item, it can NEVER make $20
-with anyone. You safely put the $19 Steak back on the shelf and discard it forever.
-
-You move your right hand inward to $15 Olive Oil.
-New Sum = $2 + $15 = $17.
-Now the sum is too small! Can the $2 Gum pair with anything left to reach $20?
-The most expensive item remaining is $15 ($17 total). The $2 Gum is hopeless!
-You discard the $2 Gum forever and slide your left hand rightward to $4 Milk.
-
-Total = $4 + $15 = $19 (too small) -> Left moves to $7 Bread.
-Total = $7 + $15 = $22 (too large) -> Right moves to $11 Cheese.
-Total = $7 + $11 = $18 (too small) -> Left moves to $11 (Crossed / Not found).
-
-Notice what just happened: In exactly 5 moves, you evaluated all possible pairs
-without ever checking all 15 combinations!
-================================================================================
-```
+Notice what just happened: in **5 moves**, you evaluated all possible pairs without ever checking all 15 brute-force combinations!
 
 ### Metaphor 2: The Caliper Squeeze & The Conductor's Batons
 
@@ -97,35 +81,34 @@ This invariant guarantees that **no valid pair is ever missed**, reducing the se
 
 ### Opposing Pointers vs. Same-Direction Pointers
 
+**Pattern A: Opposing Pointers (Converging)**
+Used for pair sums (`Two Sum II`, `3Sum`), palindromes, and caliper area optimization (`Container With Most Water`). `left` starts at index `0` and `right` starts at `N - 1`; they converge inward (`while (left < right)`) until they meet.
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    L["👉 Left (0)<br/>Value: 2"] -->|"L++ moves right"| M["📦 Sorted Array<br/>[2, 7, 11, 15, 18, 22, 27, 35]"]
+    R["👈 Right (N - 1)<br/>Value: 35"] -->|"R-- moves left"| M
+    M --> C{"While Left &lt; Right<br/>Pointers converge inward"}
+
+    style L fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
+    style R fill:#fce4ec,stroke:#c2185b,stroke-width:2px,color:#880e4f
+    style M fill:#f5f5f5,stroke:#616161,stroke-width:2px,color:#212121
+    style C fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c
 ```
-================================================================================
-                   PATTERN A: OPPOSING POINTERS (CONVERGING)
-================================================================================
-Used for: Pair sums (Two Sum II, 3Sum), Palindromes, Caliper Area (Container With Most Water)
 
-Indices:   0       1       2       3       4       5       6       7
-Values:  [ 2   |   7   |  11   |  15   |  18   |  22   |  27   |  35  ]
-           ▲                                                       ▲
-           │                                                       │
-         Left ────────────────►                         ◄──────── Right
-         Starts at index 0                               Starts at index N - 1
-         Advances rightward (L++)                        Advances leftward (R--)
-         Pointers converge inward until they meet: while (Left < Right)
+**Pattern B: Same-Direction Pointers (Read / Write)**
+Used for in-place deduplication and array compaction (`Remove Duplicates`, `Move Zeroes`). Both pointers move left-to-right at varying speeds (`read >= write`), where `write` anchors the end of the valid prefix `nums[0 ... write - 1]` and `read` scans ahead.
 
-================================================================================
-                 PATTERN B: SAME-DIRECTION POINTERS (READ / WRITE)
-================================================================================
-Used for: In-place deduplication, Array compaction (Remove Element, Move Zeroes)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    W["✍️ Write (Anchor)<br/>Marks valid prefix end"] -->|"Advances on unique item"| A["📦 Array: [1, 1, 2, 2, 3, 4, 4, 5]<br/>Valid prefix: nums["0 ... Write - 1"]"]
+    R["🔍 Read (Explorer)<br/>Scans ahead left-to-right"] -->|"Always Read &gt;= Write"| A
 
-Indices:   0       1       2       3       4       5       6       7
-Values:  [ 1   |   1   |   2   |   2   |   3   |   4   |   4   |   5  ]
-           ▲       ▲
-           │       │
-         Write   Read ───────────────────────────────────────────►
-         Anchor  Explorer scans ahead
-         Tracks valid prefix: nums[0 ... Write - 1]
-         Both pointers advance left-to-right at varying speeds: Read >= Write
-================================================================================
+    style W fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    style R fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#4a148c
+    style A fill:#f5f5f5,stroke:#616161,stroke-width:2px,color:#212121
 ```
 
 ### Two-Pointer Strategy Decision Flow
@@ -137,15 +120,15 @@ Use this decision tree whenever an interviewer gives you an array or sequence pr
 flowchart TD
     Start["🎯 Array / Sequence Problem"] --> Q1{"Is the array sorted<br/>or can we sort it in O(N log N)?"}
     
-    Q1 -->|No / Must preserve original indices| Unsorted["⚡ Unsorted & Index-Sensitive<br/>👉 Use Hash Map / Hash Set (O(N) space)<br/>Example: Two Sum I, Subarray Sum Equals K"]
+    Q1 -->|"No / Must preserve original indices"| Unsorted["⚡ Unsorted & Index-Sensitive<br/>👉 Use Hash Map / Hash Set (O(N) space)<br/>Example: Two Sum I, Subarray Sum Equals K"]
     
-    Q1 -->|Yes / Already sorted or sortable| Q2{"What is the target objective?"}
+    Q1 -->|"Yes / Already sorted or sortable"| Q2{"What is the target objective?"}
     
-    Q2 -->|Find Pair / Triplet Sum| OpposingSum["🏹 Opposing Pointers (Calipers)<br/>left = 0, right = N - 1<br/>Squeeze based on sum vs target<br/>Examples: Two Sum II, 3Sum, Valid Palindrome"]
+    Q2 -->|"Find Pair / Triplet Sum"| OpposingSum["🏹 Opposing Pointers (Calipers)<br/>left = 0, right = N - 1<br/>Squeeze based on sum vs target<br/>Examples: Two Sum II, 3Sum, Valid Palindrome"]
     
-    Q2 -->|In-Place Compaction / Deduplication| SameDir["🚀 Same-Direction (Read / Write)<br/>write = 1, read = 1<br/>Overwrite duplicate entries in-place<br/>Examples: Remove Duplicates, Move Zeroes"]
+    Q2 -->|"In-Place Compaction / Deduplication"| SameDir["🚀 Same-Direction (Read / Write)<br/>write = 1, read = 1<br/>Overwrite duplicate entries in-place<br/>Examples: Remove Duplicates, Move Zeroes"]
     
-    Q2 -->|Trapping Water / Area Optimization| OpposingArea["🌊 Greedy Boundary Squeeze<br/>left = 0, right = N - 1<br/>Advance the strictly shorter wall<br/>Examples: Container With Most Water, Trapping Rain Water"]
+    Q2 -->|"Trapping Water / Area Optimization"| OpposingArea["🌊 Greedy Boundary Squeeze<br/>left = 0, right = N - 1<br/>Advance the strictly shorter wall<br/>Examples: Container With Most Water, Trapping Rain Water"]
 
     style Start fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
     style Q1 fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c
@@ -164,41 +147,10 @@ flowchart TD
 
 Let's trace `numbers = [2, 7, 11, 15]` with `target = 9`.
 
-```
-Initial State:
-  Index:     0      1      2      3
-  Array:   [ 2  ,   7  ,  11  ,  15  ]
-             ▲                    ▲
-             │                    │
-            L=0                  R=3
-
-Step 1:
-  Calculate Sum: numbers[0] + numbers[3] = 2 + 15 = 17
-  Compare: 17 > 9 (Sum is too large!)
-  Action: Discard rightmost element (15). Decrement R: R = 2.
-
-  Index:     0      1      2      3
-  Array:   [ 2  ,   7  ,  11  ,  15  ]
-             ▲             ▲
-             │             │
-            L=0           R=2
-
-Step 2:
-  Calculate Sum: numbers[0] + numbers[2] = 2 + 11 = 13
-  Compare: 13 > 9 (Still too large!)
-  Action: Discard 11. Decrement R: R = 1.
-
-  Index:     0      1      2      3
-  Array:   [ 2  ,   7  ,  11  ,  15  ]
-             ▲      ▲
-             │      │
-            L=0    R=1
-
-Step 3:
-  Calculate Sum: numbers[0] + numbers[1] = 2 + 7 = 9
-  Compare: 9 == 9 (MATCH FOUND!)
-  Action: Return 1-based indices: [0 + 1, 1 + 1] => [1, 2].
-```
+- **Initial State:** `numbers = [2, 7, 11, 15]`, `L = 0` (`2`), `R = 3` (`15`).
+- **Step 1:** Calculate sum: `numbers[0] + numbers[3] = 2 + 15 = 17`. Since `17 > 9`, the sum is too large. Discard the rightmost element (`15`) and decrement `R` to `2` (`numbers[2] = 11`).
+- **Step 2:** Calculate sum: `numbers[0] + numbers[2] = 2 + 11 = 13`. Since `13 > 9`, the sum is still too large. Discard `11` and decrement `R` to `1` (`numbers[1] = 7`).
+- **Step 3:** Calculate sum: `numbers[0] + numbers[1] = 2 + 7 = 9`. Since `9 == 9`, a match is found! Return 1-based indices `[0 + 1, 1 + 1]`, which is `[1, 2]`.
 
 #### State Trace Table
 | Step | `L` Index | `R` Index | `nums[L]` | `nums[R]` | `Current Sum` | `Target` | Decision / Invariant Action |
@@ -213,50 +165,12 @@ Step 3:
 
 Let's trace `nums = [1, 1, 2, 2, 3]`. Objective: Compact unique elements in-place with `O(1)` memory.
 
-```
-Initial State:
-  Index:      0     1     2     3     4
-  Array:   [  1  ,  1  ,  2  ,  2  ,  3  ]
-              ▲     ▲
-              │     │
-           write=1 read=1
-  Invariant: nums[0 ... write - 1] contains unique elements seen so far.
-             nums[write - 1] = 1.
-
-Step 1 (read = 1):
-  Compare: nums[read] (1) vs nums[write - 1] (1) -> EQUAL (Duplicate detected!)
-  Action: Ignore duplicate. Advance read to 2.
-  Array:   [ 1, 1, 2, 2, 3 ]
-             ▲     ▲
-             W=1   R=2
-
-Step 2 (read = 2):
-  Compare: nums[read] (2) vs nums[write - 1] (1) -> DIFFERENT!
-  Action: Copy nums[read] into nums[write]. Advance both W and R.
-  Write Operation: nums[1] = 2
-  Array:   [ 1, 2, 2, 2, 3 ]
-                ▲     ▲
-                W=2   R=3
-
-Step 3 (read = 3):
-  Compare: nums[read] (2) vs nums[write - 1] (2) -> EQUAL (Duplicate detected!)
-  Action: Ignore. Advance read to 4.
-  Array:   [ 1, 2, 2, 2, 3 ]
-                ▲        ▲
-                W=2      R=4
-
-Step 4 (read = 4):
-  Compare: nums[read] (3) vs nums[write - 1] (2) -> DIFFERENT!
-  Action: Copy nums[read] into nums[write]. Advance both W and R.
-  Write Operation: nums[2] = 3
-  Array:   [ 1, 2, 3, 2, 3 ]
-                   ▲        ▲
-                   W=3      R=5 (Out of bounds -> Loop terminates)
-
-Final State:
-  Valid Unique Prefix: nums[0 ... 2] = [1, 2, 3]
-  Return count k = write = 3.
-```
+- **Initial State:** `nums = [1, 1, 2, 2, 3]`, `write = 1`, `read = 1`. Invariant: `nums[0 ... write - 1]` holds unique elements seen so far (`nums[write - 1] = 1`).
+- **Step 1 (`read = 1`):** Compare `nums[1]` (`1`) vs `nums[write - 1]` (`1`). They are equal (duplicate detected), so skip it and advance `read` to `2`. Buffer: `[1, 1, 2, 2, 3]`, `write = 1`.
+- **Step 2 (`read = 2`):** Compare `nums[2]` (`2`) vs `nums[write - 1]` (`1`). They are different! Write `nums[1] = 2`, then advance `write` to `2` and `read` to `3`. Buffer: `[1, 2, 2, 2, 3]`.
+- **Step 3 (`read = 3`):** Compare `nums[3]` (`2`) vs `nums[write - 1]` (`2`). Equal (duplicate detected), so skip it and advance `read` to `4`. Buffer: `[1, 2, 2, 2, 3]`, `write = 2`.
+- **Step 4 (`read = 4`):** Compare `nums[4]` (`3`) vs `nums[write - 1]` (`2`). Different! Write `nums[2] = 3`, then advance `write` to `3` and `read` to `5` (loop terminates).
+- **Final State:** The valid unique prefix is `nums[0 ... 2] = [1, 2, 3]`. Return count `k = write = 3`.
 
 #### State Trace Table
 | `read` | `nums[read]` | `nums[write - 1]` | Match? | Action | Array Buffer State | `write` |
@@ -321,20 +235,20 @@ This ensures strict triplet uniqueness in `O(1)` auxiliary space without needing
 
 ### Trap 1: Attempting Two Pointers on an Unsorted Array
 
-```
-❌ ROOKIE BLUNDER
---------------------------------------------------------------------------------
-int[] nums = { 3, 1, 4, 2 }; // UNSORTED! Target = 5
+> [!WARNING]
+> **❌ Rookie Blunder:** Two-pointer discarding relies on sorted, one-directional order (monotonicity). Without sorted order, incrementing `left` might increase *or* decrease the value, causing you to skip valid pairs.
+
+```csharp
+// ❌ WRONG: Running two pointers on an unsorted array
+int[] nums = { 3, 5, 2, 1 }; // UNSORTED! Target = 5
 int left = 0, right = nums.Length - 1;
 while (left < right)
 {
-    int sum = nums[left] + nums[right]; // 3 + 2 = 5 (Found!)
-    // But what if target was 5 and nums was { 3, 5, 2, 1 }?
-    // Left=3, Right=1 -> Sum=4 < 5 -> left++ -> Left=5, Right=1 -> Sum=6 > 5 -> right--
+    int sum = nums[left] + nums[right];
+    // Left=3, Right=1 -> Sum=4 < 5 -> left++
+    // Left=5, Right=1 -> Sum=6 > 5 -> right--
     // Misses 3 + 2 = 5 completely!
 }
-// Why it fails: Two-pointer discarding relies strictly on monotonicity.
-// Without sorted order, incrementing left might increase OR decrease the value!
 ```
 
 ```csharp
@@ -362,20 +276,20 @@ public int[] TwoSum(int[] nums, int target)
 
 ### Trap 2: Loop Condition Blunder — `left <= right` vs `left < right`
 
-```
-❌ ROOKIE BLUNDER
---------------------------------------------------------------------------------
-// Finding two distinct numbers that sum to target
+> [!WARNING]
+> **❌ Rookie Blunder:** Using `left <= right` allows `left == right`, which pairs an element with itself when the remaining value happens to be `target / 2`.
+
+```csharp
+// ❌ WRONG: Allowing left == right pairs index 1 with itself
+// Consider nums = [1, 3, 4], target = 6
 while (left <= right) // ⚠️ DANGER: allows left == right
 {
     int sum = nums[left] + nums[right];
     if (sum == target) return new int[] { left, right }; // BUG!
 }
-// Consider nums = [1, 3, 4], target = 6
 // Iteration 1: L=0 (1), R=2 (4) -> sum = 5 < 6 -> left++
 // Iteration 2: L=1 (3), R=2 (4) -> sum = 7 > 6 -> right--
-// Iteration 3: L=1 (3), R=1 (3) -> sum = 3 + 3 = 6 == target!
-// Returns indices [1, 1]! You paired index 1 with ITSELF!
+// Iteration 3: L=1 (3), R=1 (3) -> sum = 3 + 3 = 6 == target -> Returns [1, 1]!
 ```
 
 ```csharp
@@ -395,11 +309,13 @@ while (left < right) // Guarantees left != right at all times
 
 ---
 
-### Trap 3: Forgetting Duplicate Skips in 3Sum (Exploding Combinatorics)
+### Trap 3: Forgetting Duplicate Skips in 3Sum (Generating Duplicate Triplets)
 
-```
-❌ ROOKIE BLUNDER
---------------------------------------------------------------------------------
+> [!WARNING]
+> **❌ Rookie Blunder:** Advancing `left++` and `right--` by only one step after finding a match—or forgetting to skip duplicate outer anchors—causes your solution to emit the same triplet multiple times.
+
+```csharp
+// ❌ WRONG: Missing outer anchor skip and inner duplicate skip
 for (int i = 0; i < nums.Length - 2; i++)
 {
     // Forgetting: if (i > 0 && nums[i] == nums[i - 1]) continue;
@@ -442,7 +358,7 @@ Deliver this exact 3-sentence script to your FAANG interviewer before typing a s
 > 
 > *At each step, if the sum exceeds the target, decrementing the right pointer safely discards that maximum element because no remaining element can pair with it without overshooting; conversely, if the sum is deficient, incrementing the left pointer safely discards the minimum element.*
 > 
-> *Because each iteration monotonically reduces the distance between pointers by at least 1, the algorithm strictly terminates in `O(N)` time with `O(1)` auxiliary space and zero heap allocations."*
+> *Because each iteration steadily shrinks the distance between pointers by at least 1 (moving in one direction without backtracking), the algorithm strictly terminates in `O(N)` time with `O(1)` auxiliary space and zero heap allocations."*
 
 ---
 
@@ -506,20 +422,23 @@ def two_sum_sorted(numbers: list[int], target: int) -> list[int]:
     
     Time Complexity: O(N) | Auxiliary Space: O(1)
     """
+    # Guard clause: need at least two distinct elements to form a pair
     if len(numbers) < 2:
         return []
 
     left: int = 0
     right: int = len(numbers) - 1
 
+    # Strictly < ensures we never pair an element with itself
     while left < right:
         current_sum: int = numbers[left] + numbers[right]
         if current_sum == target:
+            # LeetCode 167 contract requires 1-based indexing
             return [left + 1, right + 1]
         elif current_sum < target:
-            left += 1
+            left += 1  # Sum is too small: discard left element permanently
         else:
-            right -= 1
+            right -= 1  # Sum is too large: discard right element permanently
 
     return []
 ```
@@ -578,16 +497,20 @@ def remove_duplicates(numbers: list[int]) -> int:
     
     Time Complexity: O(N) | Auxiliary Space: O(1)
     """
+    # Guard clause: lists of size 0 or 1 are already deduplicated
     if len(numbers) <= 1:
         return len(numbers)
 
+    # 'write' anchors the end of the unique prefix; index 0 is always unique
     write: int = 1
+
+    # 'read' scans ahead to discover the next distinct value
     for read in range(1, len(numbers)):
         if numbers[read] != numbers[write - 1]:
-            numbers[write] = numbers[read]
+            numbers[write] = numbers[read]  # Compact unique value into prefix
             write += 1
 
-    return write
+    return write  # First 'write' elements hold the unique values
 ```
 
 #### 📊 Explicit Complexity Deconstruction
@@ -787,6 +710,10 @@ def max_area(height: list[int]) -> int:
     
     Time Complexity: O(N) | Auxiliary Space: O(1)
     """
+    # Guard clause: need at least two walls to trap water
+    if len(height) < 2:
+        return 0
+
     left: int = 0
     right: int = len(height) - 1
     max_water: int = 0
@@ -797,6 +724,8 @@ def max_area(height: list[int]) -> int:
         if current_water > max_water:
             max_water = current_water
 
+        # Invariant: the shorter wall caps the water height. Moving the taller
+        # wall inward only shrinks width without raising the cap, so advance the shorter wall.
         if height[left] < height[right]:
             left += 1
         else:
@@ -863,13 +792,13 @@ Master these problems in sequence. They reinforce the exact invariants covered t
 ## 🎙️ 6 FAANG BAR-RAISER DRILL QUESTIONS
 
 1. **Q:** *"Why does the Two Sum II opposing pointer strategy fail on an unsorted array?"*
-   - **Answer:** The strategy relies on monotonicity: `nums[L] <= nums[L+1]` and `nums[R-1] <= nums[R]`. Without this guarantee, incrementing `L` could either increase or decrease the sum, destroying the mathematical proof that allows discarding candidates.
+   - **Answer:** The strategy relies on sorted, one-directional order (monotonicity): `nums[L] <= nums[L+1]` and `nums[R-1] <= nums[R]`. Without this guarantee, incrementing `L` could either increase or decrease the sum, destroying the mathematical proof that allows discarding candidates.
 2. **Q:** *"In LeetCode 26 (Remove Duplicates), what does 'in-place' strictly mean from an OS memory perspective?"*
    - **Answer:** It means zero heap allocations (`O(1)` auxiliary space). The array is modified in its existing contiguous memory chunk, returning integer `k` representing the valid prefix boundary `[0 ... k - 1]`.
 3. **Q:** *"In Container With Most Water, prove why moving the taller wall can never result in a larger area."*
    - **Answer:** `Area = min(h[L], h[R]) * (R - L)`. If `h[L] < h[R]`, the current area is bounded by `h[L]`. Moving `R` inward reduces width from `(R - L)` to `(R - 1 - L)`. Even if the new wall at `R - 1` is infinite, the height is still capped at `h[L]`. Thus, area strictly decreases. Only moving the shorter wall `L` has any possibility of uncovering a taller bottleneck.
 4. **Q:** *"How do you avoid duplicate triplets in 3Sum without using a hash set?"*
-   - **Answer:** Sort the array first. Skip duplicate values at the outer loop with `if (i > 0 && nums[i] == nums[i - 1]) continue;`. When a zero-sum match is found inside the caliper loop, advance `L` while `nums[L] == nums[L + 1]` and decrement `R` while `nums[R] == nums[R - 1]`.
+   - **Answer:** Sort the array first. Skip duplicate values at the outer loop with `if (i > 0 && nums[i] == nums[i - 1]) continue;`. When a zero-sum match is found inside the caliper loop, capture `leftVal = nums[left]` and advance `left++` while `left < right && nums[left] == leftVal`, and capture `rightVal = nums[right]` and decrement `right--` while `left < right && nums[right] == rightVal`—so both pointers land strictly past all duplicates rather than stopping on the last duplicate.
 5. **Q:** *"When would you choose a Hash Map over Two Pointers for Two Sum?"*
    - **Answer:** When the array is unsorted and we are either strictly required to maintain `O(N)` time without paying `O(N log N)` sort cost, or when we must return original array indices that sorting would scramble.
 6. **Q:** *"What is the advantage of passing `ReadOnlySpan<T>` in C# two-pointer implementations?"*

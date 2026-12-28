@@ -279,12 +279,12 @@ flowchart TD
     Start["📦 Input Frequency Table<br/>(Symbol -&gt; Count)"] --> InitHeap["⚡ Populate Min-Heap<br/>PriorityQueue of Leaf Nodes"]
     InitHeap --> HeapCheck{"Heap Size &gt; 1?"}
     
-    HeapCheck -->|Yes: More than 1 node| PopMin["✂️ Pop Two Lowest Frequency Nodes<br/>Left = Min1, Right = Min2"]
+    HeapCheck -->|"Yes: More than 1 node"| PopMin["✂️ Pop Two Lowest Frequency Nodes<br/>Left = Min1, Right = Min2"]
     PopMin --> CreateParent["🔗 Synthesize Internal Parent Node<br/>Parent.Freq = Left.Freq + Right.Freq<br/>Parent.Left = Left, Parent.Right = Right"]
     CreateParent --> PushParent["📥 Push Parent back into Min-Heap"]
     PushParent --> HeapCheck
     
-    HeapCheck -->|No: Exactly 1 node remains| FinalRoot["👑 Root of Huffman Tree<br/>Ready for DFS Code Generation"]
+    HeapCheck -->|"No: Exactly 1 node remains"| FinalRoot["👑 Root of Huffman Tree<br/>Ready for DFS Code Generation"]
     FinalRoot --> GenerateTable["🗺️ DFS Traverse Tree<br/>Left = '0', Right = '1'<br/>Generate Char -&gt; Bitstring Map"]
 
     classDef default fill:#f8f9fa,stroke:#37474f,stroke-width:2px,color:#263238

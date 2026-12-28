@@ -37,14 +37,8 @@ Now imagine your calendar is handed to you on 500 loose sticky notes scattered r
 
 How do you fix this in real life? **You line them up by start time!**
 
-```
-Raw Unsorted Sticky Notes (Chaos):
-  [15, 18], [2, 6], [1, 3], [8, 10]  <-- Quadratic O(N^2) pairwise comparisons
-
-Sorted by Start Time (Order & Predictability):
-  [1, 3]  ───>  [2, 6]  ───>  [8, 10]  ───>  [15, 18]
-  (t = 1)       (t = 2)       (t = 8)        (t = 15)
-```
+- **Raw Unsorted Sticky Notes (Chaos):** `[15, 18]`, `[2, 6]`, `[1, 3]`, `[8, 10]` -> requires `O(N^2)` pairwise comparisons.
+- **Sorted by Start Time (Order & Predictability):** `[1, 3]` (`t = 1`) -> `[2, 6]` (`t = 2`) -> `[8, 10]` (`t = 8`) -> `[15, 18]` (`t = 15`).
 
 ### The Sacred Invariant
 
@@ -63,39 +57,16 @@ Sorted by Start Time (Order & Predictability):
 
 ### The 6 Canonical Overlap Relationships
 
-In 1D Cartesian coordinate space, any two arbitrary intervals `A` and `B` can relate in exactly **6 possible ways**:
+In 1D coordinate space, any two arbitrary intervals `A` and `B` can relate in exactly **6 possible ways**:
 
-```
-1. Completely Disjoint Before (A is strictly before B):
-   A: [───────]
-   B:             [───────]
-   Condition: A.end < B.start  ==>  NO OVERLAP
-
-2. Overlapping End (A starts first, B overlaps A's end):
-   A: [───────────]
-   B:        [───────────]
-   Condition: A.start <= B.start <= A.end <= B.end  ==>  OVERLAP (Extend End)
-
-3. Enclosed Within (B is completely inside A):
-   A: [─────────────────────]
-   B:        [───────]
-   Condition: A.start <= B.start and B.end <= A.end  ==>  OVERLAP (A Absorbs B)
-
-4. Spanning Over (A is completely inside B):
-   A:        [───────]
-   B: [─────────────────────]
-   Condition: B.start <= A.start and A.end <= B.end  ==>  OVERLAP (B Absorbs A)
-
-5. Overlapping Start (B starts first, A overlaps B's end):
-   A:        [───────────]
-   B: [───────────]
-   Condition: B.start <= A.start <= B.end <= A.end  ==>  OVERLAP (Extend End)
-
-6. Completely Disjoint After (A is strictly after B):
-   A:             [───────]
-   B: [───────]
-   Condition: B.end < A.start  ==>  NO OVERLAP
-```
+| # | Relationship | Example `A` | Example `B` | Condition | Outcome |
+| :---: | :--- | :---: | :---: | :--- | :--- |
+| **1** | **Completely Disjoint Before** | `[1, 3]` | `[5, 7]` | `A.end < B.start` | No overlap (`A` is strictly before `B`) |
+| **2** | **Overlapping End** | `[1, 5]` | `[3, 7]` | `A.start <= B.start <= A.end <= B.end` | Overlap (Extend `A.end` to `B.end`) |
+| **3** | **Enclosed Within** | `[1, 8]` | `[3, 5]` | `A.start <= B.start` and `B.end <= A.end` | Overlap (`A` absorbs `B`) |
+| **4** | **Spanning Over** | `[3, 5]` | `[1, 8]` | `B.start <= A.start` and `A.end <= B.end` | Overlap (`B` absorbs `A`) |
+| **5** | **Overlapping Start** | `[3, 7]` | `[1, 5]` | `B.start <= A.start <= B.end <= A.end` | Overlap (Extend `B.end` to `A.end`) |
+| **6** | **Completely Disjoint After** | `[5, 7]` | `[1, 3]` | `B.end < A.start` | No overlap (`A` is strictly after `B`) |
 
 ### The Magic of Sorting: Collapsing 6 Cases into 2
 
@@ -123,15 +94,15 @@ Action:    A is finalized! Commit A to results.
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start["🚀 Input Intervals Array"] --> Sort["⚡ Step 1: Sort by start time<br/><code>intervals.Sort(by start)</code>"]
-    Sort --> Init["📦 Step 2: Initialize<br/><code>current = intervals(0)</code><br/><code>merged = ()</code>"]
+    Start["🚀 Input Intervals Array"] --> Sort["⚡ Step 1: Sort by start time<br/>&lt;code&gt;intervals.Sort(by start)&lt;/code&gt;"]
+    Sort --> Init["📦 Step 2: Initialize<br/>&lt;code&gt;current = intervals(0)&lt;/code&gt;<br/>&lt;code&gt;merged = ()&lt;/code&gt;"]
     Init --> Loop{"🔄 Has next interval?"}
-    Loop -->|Yes| Check{"🔍 Overlap Check:<br/><code>next.start &le; current.end?</code>"}
-    Check -->|✅ Yes: Overlap| Merge["🛠️ Greedy Merge:<br/><code>current.end = max(current.end, next.end)</code>"]
-    Check -->|❌ No: Gap Detected| Push["💾 Push & Reset:<br/><code>merged.Add(current)</code><br/><code>current = next</code>"]
+    Loop -->|"Yes"| Check{"🔍 Overlap Check:<br/>&lt;code&gt;next.start &le; current.end?&lt;/code&gt;"}
+    Check -->|"✅ Yes: Overlap"| Merge["🛠️ Greedy Merge:<br/>&lt;code&gt;current.end = max(current.end, next.end)&lt;/code&gt;"]
+    Check -->|"❌ No: Gap Detected"| Push["💾 Push & Reset:<br/>&lt;code&gt;merged.Add(current)&lt;/code&gt;<br/>&lt;code&gt;current = next&lt;/code&gt;"]
     Merge --> Loop
     Push --> Loop
-    Loop -->|No: Exhausted| FinalPush["🏁 Finalize Trailing Span:<br/><code>merged.Add(current)</code>"]
+    Loop -->|"No: Exhausted"| FinalPush["🏁 Finalize Trailing Span:<br/>&lt;code&gt;merged.Add(current)&lt;/code&gt;"]
     FinalPush --> Done["🎯 Return Merged Array"]
 
     style Start fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
@@ -154,15 +125,11 @@ flowchart TD
 Let's trace our algorithm by hand on a classic input:
 `intervals = [[1, 3], [2, 6], [8, 10], [15, 18]]`
 
-```
-Timeline Axis:
-0   1   2   3   4   5   6   7   8   9  10  11  12  13  14  15  16  17  18
-┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───>
-    [───]                      (Interval 0: [1, 3])
-        [───────────]          (Interval 1: [2, 6])
-                                [───────]          (Interval 2: [8, 10])
-                                                            [───────────] (Interval 3: [15, 18])
-```
+Here is how the sorted intervals sit along the timeline from `t = 0` to `t = 18`:
+- **Interval 0:** `[1, 3]` (spans `1` to `3`)
+- **Interval 1:** `[2, 6]` (spans `2` to `6`, overlapping with Interval 0 between `2` and `3`)
+- **Interval 2:** `[8, 10]` (spans `8` to `10`, leaving a gap after `6`)
+- **Interval 3:** `[15, 18]` (spans `15` to `18`, leaving a gap after `10`)
 
 #### Step-by-Step Execution:
 

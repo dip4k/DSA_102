@@ -170,19 +170,18 @@ FAANG Rule: You MUST guard against overflow BEFORE executing `rev * 10`!
 
 When you declare `string s = "Hello"`, here is the exact memory representation in 64-bit CLR (.NET) or JVM:
 
-```text
-Stack Frame               Managed Heap (64-bit Object Layout)
-+----------------+        +-------------------------------------------------------+
-| strRef (8B)    |───────>| MethodTable / Type Pointer (8 bytes)                  |
-+----------------+        | SyncBlock Index / Monitor Header (8 bytes)            |
-                          | Array Length: 5            (4 bytes)                  |
-                          | Cached HashCode / Padding  (4 bytes)                  |
-                          +-------------------------------------------------------+
-                          | Contiguous Char Buffer (UTF-16 in C#, 2 bytes/char):  |
-                          | ['H', 'e', 'l', 'l', 'o', '\0'] (12 bytes)            |
-                          +-------------------------------------------------------+
-                          Total Heap Footprint: 8 + 8 + 4 + 4 + 12 = 36 bytes
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Stack["📦 Stack Frame<br/>strRef (8 bytes)"] --> Header["🏷️ Managed Heap: Object Header (24 bytes)<br/>MethodTable (8B) • SyncBlock (8B) • Length: 5 (4B) • Hash/Pad (4B)"]
+    Header --- Buffer["🔤 Contiguous UTF-16 Char Buffer (12 bytes)<br/>['H', 'e', 'l', 'l', 'o', '\\0'] (2 bytes/char)"]
+
+    style Stack fill:#e1f5fe,stroke:#0288d1,color:#01579b,stroke-width:2px
+    style Header fill:#fff9c4,stroke:#fbc02d,color:#f57f17,stroke-width:2px
+    style Buffer fill:#e8f5e9,stroke:#388e3c,color:#1b5e20,stroke-width:2px
 ```
+
+**Total Heap Footprint:** `8 + 8 + 4 + 4 + 12 = 36 bytes` (plus 8-byte stack reference).
 
 Because this memory block is allocated with an exact fixed size and marked immutable, you can never stretch it in-place.
 
@@ -216,15 +215,13 @@ Total Copies = O(N) linear time; ZERO intermediate garbage objects!
 
 Signed 32-bit integers represent values using Two's Complement. The highest bit (Bit 31) is the sign bit (`0 = positive`, `1 = negative`):
 
-```text
-Bit 31 (Sign Bit)                                                 Bit 0
-  │                                                                 │
-  ▼                                                                 ▼
-[ 0 ][ 1 ][ 1 ][ 1 ] ... [ 1 ][ 1 ][ 1 ][ 1 ] = +2,147,483,647 (int.MaxValue)
-  │
-  └── Adding 1 causes carry to cascade into Bit 31:
-  ▼
-[ 1 ][ 0 ][ 0 ][ 0 ] ... [ 0 ][ 0 ][ 0 ][ 0 ] = -2,147,483,648 (int.MinValue)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    MaxVal["✅ +2,147,483,647 (int.MaxValue)<br/>Sign Bit 31: [0] | Bits 30..0: [111...1111]"] -->|"+ 1 (Carry cascades into Sign Bit 31)"| MinVal["❌ -2,147,483,648 (int.MinValue)<br/>Sign Bit 31: [1] | Bits 30..0: [000...0000]"]
+
+    style MaxVal fill:#e8f5e9,stroke:#388e3c,color:#1b5e20,stroke-width:2px
+    style MinVal fill:#ffebee,stroke:#d32f2f,color:#b71c1c,stroke-width:2px
 ```
 
 #### The Asymmetry Trap:

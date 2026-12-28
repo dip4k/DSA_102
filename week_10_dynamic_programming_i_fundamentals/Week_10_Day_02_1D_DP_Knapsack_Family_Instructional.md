@@ -509,18 +509,18 @@ Item cascades and can be reused infinitely!
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start["🎯 Knapsack Problem Encountered<br/>Capacity <code>W</code>, Items with <code>weight</code> and <code>value</code>"] --> ReuseCheck{"Can each item be<br/>reused infinitely?"}
+    Start["🎯 Knapsack Problem Encountered<br/>Capacity &lt;code&gt;W&lt;/code&gt;, Items with &lt;code&gt;weight&lt;/code&gt; and &lt;code&gt;value&lt;/code&gt;"] --> ReuseCheck{"Can each item be<br/>reused infinitely?"}
     
-    ReuseCheck -->|"No (At most once)"| BoundedBranch["📦 0/1 Knapsack Family<br/><i>(LC 416, LC 494, LC 1049)</i>"]
-    ReuseCheck -->|"Yes (Unlimited supply)"| UnboundedBranch["♾️ Unbounded Knapsack Family<br/><i>(LC 322, LC 518, Rod Cutting)</i>"]
+    ReuseCheck -->|"No (At most once)"| BoundedBranch["📦 0/1 Knapsack Family<br/>&lt;i&gt;(LC 416, LC 494, LC 1049)&lt;/i&gt;"]
+    ReuseCheck -->|"Yes (Unlimited supply)"| UnboundedBranch["♾️ Unbounded Knapsack Family<br/>&lt;i&gt;(LC 322, LC 518, Rod Cutting)&lt;/i&gt;"]
     
-    BoundedBranch --> BoundedLoop["⚡ 1D Loop Direction:<br/><b>BACKWARD</b> from <code>W</code> down to <code>item.weight</code>"]
-    BoundedLoop --> BoundedReason["🛡️ Invariant:<br/>Reads un-mutated values from previous item<br/><code>dp(w - weight)</code> holds row <code>i - 1</code>"]
+    BoundedBranch --> BoundedLoop["⚡ 1D Loop Direction:<br/>&lt;b&gt;BACKWARD&lt;/b&gt; from &lt;code&gt;W&lt;/code&gt; down to &lt;code&gt;item.weight&lt;/code&gt;"]
+    BoundedLoop --> BoundedReason["🛡️ Invariant:<br/>Reads un-mutated values from previous item<br/>&lt;code&gt;dp(w - weight)&lt;/code&gt; holds row &lt;code&gt;i - 1&lt;/code&gt;"]
     
     UnboundedBranch --> OrderCheck{"Are we finding<br/>Combinations or<br/>Permutations?"}
     
-    OrderCheck -->|"Combinations or Min Coins"| UnboundedLoop["⚡ 1D Loop Direction:<br/><b>FORWARD</b> from <code>coin</code> up to <code>Amount</code><br/>Outer Loop: Coins | Inner: Amounts"]
-    OrderCheck -->|"Permutations (Order matters)"| PermLoop["⚡ Permutation Loop:<br/>Outer Loop: <b>Amounts</b><br/>Inner Loop: <b>Coins</b>"]
+    OrderCheck -->|"Combinations or Min Coins"| UnboundedLoop["⚡ 1D Loop Direction:<br/>&lt;b&gt;FORWARD&lt;/b&gt; from &lt;code&gt;coin&lt;/code&gt; up to &lt;code&gt;Amount&lt;/code&gt;<br/>Outer Loop: Coins | Inner: Amounts"]
+    OrderCheck -->|"Permutations (Order matters)"| PermLoop["⚡ Permutation Loop:<br/>Outer Loop: &lt;b&gt;Amounts&lt;/b&gt;<br/>Inner Loop: &lt;b&gt;Coins&lt;/b&gt;"]
     
     UnboundedLoop --> UnboundedReason["🛡️ Invariant:<br/>Reads freshly mutated values from current round<br/>Cascades item reuse"]
     PermLoop --> UnboundedReason

@@ -20,6 +20,42 @@ public class ListNode
 }
 ```
 
+```python
+from typing import Optional
+
+
+class ListNode:
+    def __init__(self, val: int = 0, next: Optional["ListNode"] = None) -> None:
+        self.val = val
+        self.next = next
+```
+
+### Linked List Pattern Decision Tree
+
+```mermaid
+flowchart TD
+    Start["🔗 Linked List Problem"] --> Q1{"Need to modify
+head or merge?"}
+    Q1 -->|"Yes"| P1["🧱 Sentinel Dummy Node
+(Merge, Remove Nth, K-Group)"]
+    Q1 -->|"No"| Q2{"Detect cycle or
+find midpoint?"}
+    Q2 -->|"Yes"| P2["🐢⚡ Fast & Slow Pointers
+(Cycle, Middle, Reorder)"]
+    Q2 -->|"No"| Q3{"Reverse links
+in-place?"}
+    Q3 -->|"Yes"| P3["🔄 Three-Pointer Reversal
+(prev, curr, nextTemp)"]
+    Q3 -->|"No"| P4["📊 Min-Heap or Divide & Conquer
+(Merge K Sorted Lists)"]
+
+    style Start fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style P1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style P2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style P3 fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    style P4 fill:#fce4ec,stroke:#c2185b,color:#880e4f
+```
+
 ---
 
 ## 29. Reverse Linked List (LeetCode #206)
@@ -55,53 +91,47 @@ public class ListNode
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
 Imagine a line of train cars coupled in one direction: each car has a latch hooking only onto the car ahead. You stand between two cars. To invert the train's travel direction, you must decouple the forward link and reconnect it backward. However, the moment you unhook the car in front of you, the rest of the train rolls away into the void unless you hold onto it with a third hand. Thus, reversing a singly linked list is fundamentally an exercise in **safely caching the forward universe** (`nextTemp`) before inverting the current local coupling (`curr.next = prev`).
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-A naive approach pushes all node references onto an auxiliary LIFO stack or extracts all values into a dynamic array (`O(N)` space), and then reconstructs a brand-new list or overwrites values. This incurs O(N) auxiliary heap memory allocations, triggers garbage collection pressure, and does not alter the underlying structural node links. A brute-force pointer chase that seeks the tail node on every iteration to build a reversed chain degrades to quadratic time:
-T(N) = Sum(k=1..N) k = (N(N+1)) / (2) => O(N^2)
-Eliminating this redundancy requires an in-place, single-pass O(N) rewiring where each pointer is redirected exactly once.
+#### 3.2 Why the Naive Approach Wastes Work
+A naive approach pushes all node references onto an auxiliary stack or extracts all values into a dynamic array (`O(N)` space), and then reconstructs a brand-new list or overwrites values. That costs `O(N)` extra heap memory, creates unnecessary allocations, and doesn't actually rewire the original node links. A brute-force pointer chase that walks to the tail on every step is even worse, taking `O(N^2)` time because you re-scan the remaining chain over and over. To beat both, we want a single-pass `O(N)` in-place rewiring where each pointer is redirected once.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-We maintain an invariant partition splitting the linked list into two disjoint sublists at every step:
-1. **Reversed Prefix:** A valid reversed list ending at `null` with its new head pointed to by `prev`.
-2. **Unreversed Suffix:** The remaining original list starting at `curr`.
+#### 3.3 The Core Insight & Why It Works
+Think of the list as two separate pieces at every step of the loop:
+1. **The Reversed Front:** A valid reversed list ending at `null`, with its new head pointed to by `prev`.
+2. **The Unreversed Rest:** The remaining original nodes starting at `curr`.
 
-The loop invariant states:
-for all node u in Reversed Prefix, u.next = predecessor(u)
-for all node v in Unreversed Suffix, v.next = successor(v)
-By caching `curr.next` into `nextTemp` before overwriting `curr.next = prev`, we safely transfer node `curr` from the head of the unreversed suffix to become the new head of the reversed prefix without losing the unreversed chain.
+At every step, every node before `curr` already points backward to its predecessor, and every node from `curr` onward still points forward as it originally did. By saving `curr.next` in `nextTemp` *before* we overwrite `curr.next = prev`, we safely move `curr` from the front of the unreversed rest to the front of the reversed front—without ever dropping the rest of the chain.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Whenever a problem asks you to reverse a full list, reverse a sublist between positions `left` and `right`, check if a linked list is a palindrome in `O(1)` space, or reorder halves in-place, reach for the **three-pointer reversal (`prev`, `curr`, `nextTemp`)** pattern.
 
-```text
-INITIAL STATE:
-prev = null, curr = Node(1)
+#### 3.4 Pointer Roles & Step-by-Step Mechanics
 
-DURING ITERATION:
-[ Reversed Prefix (Settled) ]       [ Active Node ]       [ Unreversed Suffix (Unexplored) ]
-... <- (1) <- prev                  curr                  nextTemp -> (3) -> (4) -> null
-└─────────┬─────────┘               └───┬───┘             └───────────────┬────────────────┘
-  Fully inverted links              Rewiring target       Preserved forward link
+**Initial State:** `prev = null`, `curr = Node(1)`
 
-TRANSITION STEP:
-curr.next = prev  ===>  prev <- curr (prepended to settled prefix)
-prev = curr       ===>  advances settled boundary to curr
-curr = nextTemp   ===>  advances active cursor to unexplored head
-```
+**During Iteration:**
+- **Reversed Front (Settled):** `... <- (1) <- prev` (links already flipped)
+- **Active Node:** `curr` (the node we are flipping right now)
+- **Unreversed Rest (Unexplored):** `nextTemp -> (3) -> (4) -> null` (saved forward link)
 
-- `prev`: Points to the head of the already reversed sublist (Settled territory). Initially `null`.
-- `curr`: Points to the active candidate node undergoing edge inversion.
-- `nextTemp`: Ephemeral lookahead pointer securing access to the unexplored remainder.
+**Each Step Moves Three Things:**
+1. `curr.next = prev` -> flips `curr` to point backward to `prev`.
+2. `prev = curr` -> slides the settled boundary forward to `curr`.
+3. `curr = nextTemp` -> slides the active cursor forward to the saved next node.
 
-#### 3.5 State Transition Triggers & Decision Gates
+- `prev`: Tracks the head of the already-reversed front (starts at `null`).
+- `curr`: Tracks the node we are currently rewiring.
+- `nextTemp`: Temporary bookmark so we don't lose the rest of the list when we flip `curr.next`.
+
+#### 3.5 Key Decisions at Every Step
 At each step of `while (curr != null)`:
-1. **Cache Gate:** `nextTemp = curr.next` (Mandatory: do not decouple `curr` before caching `nextTemp`).
-2. **Rewire Gate:** `curr.next = prev` (Invert direction; `curr` now points backward).
-3. **Advance Settled Frontier:** `prev = curr` (`curr` becomes the new head of the reversed prefix).
-4. **Advance Exploration Cursor:** `curr = nextTemp` (`curr` steps to the next unreversed node).
-5. **Termination Condition:** When `curr == null`, all nodes have crossed into the settled partition. Return `prev`.
+1. **Save first:** `nextTemp = curr.next` (Never flip `curr.next` before saving where the rest of the list lives).
+2. **Flip link:** `curr.next = prev` (Point `curr` backward).
+3. **Advance `prev`:** `prev = curr` (`curr` is now the new head of the reversed front).
+4. **Advance `curr`:** `curr = nextTemp` (Move on to the next unreversed node).
+5. **Done:** When `curr == null`, every node has been flipped. Return `prev`.
 
 #### 3.6 Concrete Step-by-Step State Trace
-Trace input: `head = [1 -> 2 -> 3 -> null]`
+**Happy Path:** `head = [1 -> 2 -> 3 -> null]`
 
 | Step | `prev` | `curr` | `nextTemp` | Rewiring Action (`curr.next`) | Resulting Reversed Chain |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -113,6 +143,13 @@ Trace input: `head = [1 -> 2 -> 3 -> null]`
 | **Iter 3** | `2` | `3` | `null` | `3.next = 2` | `3 -> 2 -> 1 -> null` |
 | **After 3** | `3` | `null`| `null`| State shift: `prev=3, curr=null` | `3 -> 2 -> 1 -> null` |
 | **End** | `3` | `null`| — | Loop terminates (`curr == null`) | Return `prev` (`3`) |
+
+**Edge-Case Dry Runs:**
+- **Empty list (`head = []`):** The guard `head == null` triggers immediately and returns `null` without entering the loop.
+- **Single node (`head = [1]`):** The guard `head.next == null` triggers immediately and returns `1` unchanged (even without the guard, one iteration sets `1.next = null`, `prev = 1`, `curr = null`, and returns `1`).
+
+#### 3.7 What to Say Out Loud (45-Minute Interview Talk Track)
+> "A quick brute-force idea would be to copy the node values into an array or stack and rebuild the list in reverse, which takes `O(N)` time and `O(N)` extra space. We can do better by rewiring the `next` pointers in-place for `O(1)` space. The catch is that once I point `curr.next` backward to `prev`, I lose my link to the rest of the list—so I'll save `curr.next` in a temporary pointer first, flip the link, and slide both `prev` and `curr` forward until `curr` hits `null`."
 
 ---
 
@@ -226,6 +263,59 @@ public class SolutionRecursive
 
 ---
 
+### 6. Production Python Implementations
+
+#### Implementation 1: Iterative Three-Pointer (Optimal `O(1)` Space)
+```python
+from typing import Optional
+
+
+class Solution:
+    def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        # Guard: Empty list or single node requires no rewiring
+        if head is None or head.next is None:
+            return head
+
+        prev: Optional[ListNode] = None  # Settled frontier: head of reversed prefix
+        curr: Optional[ListNode] = head  # Active frontier: node being redirected
+
+        while curr is not None:
+            # Cache the forward pointer before decoupling curr.next
+            next_temp = curr.next
+            # Invert the local pointer to reference predecessor
+            curr.next = prev
+            # Advance settled frontier and exploration cursor
+            prev = curr
+            curr = next_temp
+
+        # prev now rests on the former tail, which is the new head
+        return prev
+```
+
+#### Implementation 2: Recursive Post-Order (`O(N)` Call Stack)
+```python
+from typing import Optional
+
+
+class SolutionRecursive:
+    def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        # Base Case: Empty list or reached the original tail node
+        if head is None or head.next is None:
+            return head
+
+        # Reverse the remaining sublist; new_head propagates up unchanged
+        new_head = self.reverseList(head.next)
+
+        # head.next is now the tail of the reversed sublist; point it back to head
+        head.next.next = head
+        # Break original forward link to avoid a 2-node cycle
+        head.next = None
+
+        return new_head
+```
+
+---
+
 ## 30. Merge Two Sorted Lists (LeetCode #21)
 
 | Attribute | Specification |
@@ -259,49 +349,39 @@ public class SolutionRecursive
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
 Picture two sorted conveyor belts delivering items to a single packing station. At each instant, the operator looks at the items at the front of both belts, picks the smaller one, and attaches it to the end of the finished line. A **sentinel dummy node** acts as a permanent immovable anchor peg driven into the ground: rather than writing complex conditional branches to figure out which belt provides the very first item (the true head), we anchor our building chain to the dummy node and let the cursor append uniformly.
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-A naive approach might extract all values from both lists into a dynamic array, call `Array.Sort` (O((M+N) log(M+N)) time), and allocate an entirely new linked list (O(M+N) space). This completely discards the pre-existing sorted invariant of both lists and creates unnecessary heap allocations. Furthermore, without a sentinel node, an implementation must branch on every iteration to check `if (mergedHead == null)`, adding redundant condition checks.
+#### 3.2 Why the Naive Approach Wastes Work
+A naive approach might dump all values from both lists into an array, sort the array (`O((M + N) log(M + N))` time), and allocate a brand-new linked list (`O(M + N)` space). That throws away the fact that both lists are already sorted and wastes heap memory. Also, if you skip the sentinel dummy node, you have to write extra `if (mergedHead == null)` checks just to pick the very first node.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-Both lists are pre-sorted:
-list1_0 <= list1_1 <= ... <= list1_M-1, list2_0 <= list2_1 <= ... <= list2_N-1
-By comparing only the active heads `p1.val` and `p2.val`, we greedily select min(p1.val, p2.val), maintaining the sorted invariant of the merged list. Crucially, when one list is exhausted, the remaining elements of the other list are already sorted and strictly greater than or equal to all merged elements; we can attach the entire remainder in a single O(1) pointer assignment:
-tail.next = (p1 != null) \ ? \ p1 : p2
+#### 3.3 The Core Insight & Why It Works
+Because both lists are already sorted from smallest to largest, the smallest remaining node overall *must* be sitting at the front of either `list1` (`p1`) or `list2` (`p2`). At each step, we simply compare `p1.val` and `p2.val`, attach the smaller node to `tail.next`, and advance that list's pointer. Even better: as soon as one list runs out, everything left in the other list is already sorted and greater than or equal to what we've merged so far, so we can splice the entire remainder in one `O(1)` step with `tail.next = p1 ?? p2`.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Whenever a problem asks you to build a new list from scratch, merge sorted lists, or modify/delete the `head` node without awkward `if (head == null)` special cases, immediately create a **sentinel `dummy` node** and return `dummy.next`.
 
-```text
-SENTINEL ANCHOR & CURSOR ARCHITECTURE:
+#### 3.4 Pointer Roles & Step-by-Step Mechanics
 
-[ dummy (val: -1) ] -> [ 1 ] -> [ 1 ] -> [ tail ]
-                         ▲                 ▲
-                         └─ Settled Chain ─┘
-                                           tail.next -> ?
+**Sentinel Anchor & Cursor Flow:**
+1. **Settled Chain:** `dummy (-1) -> 1 -> 1 -> tail` (`tail` always points to the last settled node).
+2. **Active Streams:** `p1 -> 2 -> 4 -> null` and `p2 -> 3 -> 4 -> null`.
+3. **Comparison & Splice:** Since `p1.val (2) <= p2.val (3)`, we splice `tail.next = p1`, advance `p1 = p1.next`, and advance `tail = tail.next`.
 
-ACTIVE STREAM 1: p1 -> [ 2 ] -> [ 4 ] -> null
-ACTIVE STREAM 2: p2 -> [ 3 ] -> [ 4 ] -> null
+- `dummy`: Anchor node sitting right before the real merged head, eliminating null-head edge cases.
+- `tail`: Builder pointer that always points to the last node we attached.
+- `p1`, `p2`: Read cursors scanning `list1` and `list2`.
 
-DECISION:
-p1.val (2) <= p2.val (3) ==> tail.next = p1; p1 = p1.next; tail = tail.next
-```
-
-- `dummy`: Invariant anchor node preceding the merged list. Eliminates null-head edge cases.
-- `tail`: Scribe pointer tracking the last node of the settled merged chain.
-- `p1`, `p2`: Traversal cursors scanning `list1` and `list2`.
-
-#### 3.5 State Transition Triggers & Decision Gates
+#### 3.5 Key Decisions at Every Step
 At each step of `while (p1 != null && p2 != null)`:
-- **Decision Gate:** If `p1.val <= p2.val`:
-  - `tail.next = p1` (splice `p1` to merged tail).
-  - `p1 = p1.next` (advance stream 1).
-- **Else:**
-  - `tail.next = p2` (splice `p2` to merged tail).
-  - `p2 = p2.next` (advance stream 2).
-- **Tail Advance:** `tail = tail.next` (maintain tail invariant).
-- **Residual Splice Gate:** Once the loop terminates, exactly one of `p1` or `p2` may be non-null. Execute `tail.next = p1 ?? p2`.
+- **Compare:** If `p1.val <= p2.val`:
+  - `tail.next = p1` (attach `p1` to the merged chain).
+  - `p1 = p1.next` (advance `list1`).
+- **Otherwise:**
+  - `tail.next = p2` (attach `p2` to the merged chain).
+  - `p2 = p2.next` (advance `list2`).
+- **Advance `tail`:** `tail = tail.next` so `tail` stays at the end of the merged list.
+- **Attach remainder:** Once the loop ends, at most one list still has nodes left. Run `tail.next = p1 ?? p2`.
 
 #### 3.6 Concrete Step-by-Step State Trace
-Trace input: `list1 = [1, 2, 4]`, `list2 = [1, 3, 4]`
+**Happy Path:** `list1 = [1, 2, 4]`, `list2 = [1, 3, 4]`
 
 | Step | `p1.val` | `p2.val` | Decision (`<=`) | Spliced Node | `tail` Position | Remaining Streams |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -311,6 +391,13 @@ Trace input: `list1 = [1, 2, 4]`, `list2 = [1, 3, 4]`
 | **Iter 3** | `4` | `3` | `p2 < p1` | Node `3` (from L2) | `... -> 3(L2)` | L1: `[4]`, L2: `[4]` |
 | **Iter 4** | `4` | `4` | `p1 <= p2` | Node `4` (from L1) | `... -> 4(L1)` | L1: `null`, L2: `[4]` |
 | **Residual**| `null`| `4` | Loop exited | Attach `p2` (`4`) | `... -> 4(L2)` | Done in O(1) |
+
+**Edge-Case Dry Runs:**
+- **One empty list (`list1 = []`, `list2 = [0]`):** `p1` is `null`, so the `while` loop never runs. The residual step sets `dummy.next = p2` (`[0]`), and we return `dummy.next` (`[0]`).
+- **Both empty (`list1 = []`, `list2 = []`):** The `while` loop never runs, `tail.next = null`, and `dummy.next` returns `null` (`[]`).
+
+#### 3.7 What to Say Out Loud (45-Minute Interview Talk Track)
+> "We could collect all values into an array and sort them in `O((M + N) log(M + N))` time, but that ignores the fact that both lists are already sorted. Instead, I'll use a sentinel `dummy` node so I don't need special-case logic for the head, walk both lists with two pointers, and always splice the smaller node onto `tail.next`. Once one list finishes, I can attach the remaining sorted tail in `O(1)` time, giving `O(M + N)` time and `O(1)` extra space."
 
 ---
 
@@ -329,10 +416,10 @@ Trace input: `list1 = [1, 2, 4]`, `list2 = [1, 3, 4]`
 #### 4.3 Alternative Approaches Analysis
 - **Recursive Merge Formulation:**
   - Base cases: If `list1 == null`, return `list2`. If `list2 == null`, return `list1`.
-  - Relation:
-    Merge(L_1, L_2) = L_1 -> Merge(L_1.next, L_2) if L_1.val <= L_2.val
-L_2 -> Merge(L_1, L_2.next) otherwise
-  - Call stack depth equals M + N.
+  - Recursive step:
+    - If `list1.val <= list2.val`, attach `list1` to `Merge(list1.next, list2)` and return `list1`.
+    - Otherwise, attach `list2` to `Merge(list1, list2.next)` and return `list2`.
+  - Call stack depth equals `M + N`.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -424,6 +511,65 @@ public class SolutionRecursive
 
 ---
 
+### 6. Production Python Implementations
+
+#### Implementation 1: Iterative with Sentinel (Optimal `O(1)` Space)
+```python
+from typing import Optional
+
+
+class Solution:
+    def mergeTwoLists(
+        self, list1: Optional[ListNode], list2: Optional[ListNode]
+    ) -> Optional[ListNode]:
+        # Sentinel dummy node removes null-head branching
+        dummy = ListNode(-1)
+        tail = dummy
+
+        p1, p2 = list1, list2
+
+        while p1 is not None and p2 is not None:
+            if p1.val <= p2.val:
+                tail.next = p1
+                p1 = p1.next
+            else:
+                tail.next = p2
+                p2 = p2.next
+            tail = tail.next
+
+        # Attach whichever sorted remainder is non-empty in O(1)
+        tail.next = p1 if p1 is not None else p2
+        return dummy.next
+```
+
+#### Implementation 2: Recursive Merge (`O(M + N)` Stack Space)
+```python
+from typing import Optional
+
+
+class SolutionRecursive:
+    def mergeTwoLists(
+        self, list1: Optional[ListNode], list2: Optional[ListNode]
+    ) -> Optional[ListNode]:
+        # Base cases: when one list is exhausted, the other is already sorted
+        if list1 is None:
+            return list2
+        if list2 is None:
+            return list1
+
+        # Pick the smaller head so the sorted order holds, then merge the rest
+        if list1.val <= list2.val:
+            # Attach the merged remainder to list1.next and bubble list1 up as head
+            list1.next = self.mergeTwoLists(list1.next, list2)
+            return list1
+        else:
+            # Attach the merged remainder to list2.next and bubble list2 up as head
+            list2.next = self.mergeTwoLists(list1, list2.next)
+            return list2
+```
+
+---
+
 ## 31. Linked List Cycle (LeetCode #141)
 
 | Attribute | Specification |
@@ -458,63 +604,61 @@ public class SolutionRecursive
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
 Envision two runners on a running track: a Tortoise moving at speed 1 and a Hare moving at speed 2. If the track is a straight open highway, the Hare will reach the end (`null`) and the run will terminate. However, if the track loops back into a closed circuit, both runners will eventually enter the loop. Because the Hare runs twice as fast as the Tortoise, the distance between them shrinks by exactly 1 meter per second inside the loop. The Hare is mathematically guaranteed to lap and collide with the Tortoise without ever skipping past it.
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-The naive approach uses a hash set (`HashSet<ListNode>`) to store the reference of every visited node. On each step, it checks whether the current node exists in the set:
-- **Time:** O(N)
-- **Space:** O(N) auxiliary memory allocations
-This violates the strict O(1) memory constraint, allocates heap memory for thousands of pointers, and triggers significant garbage collector overhead. Another flawed naive approach marks visited nodes by altering their values to a magic sentinel (e.g. `val = int.MinValue`), which corrupts input data and fails in multi-threaded read environments.
+#### 3.2 Why the Naive Approach Wastes Work
+The naive approach stores every visited node reference in a `HashSet<ListNode>` and checks on each step whether we've seen the current node before. That runs in `O(N)` time, but uses `O(N)` extra heap memory—which violates the strict `O(1)` space requirement and adds garbage collection overhead. Another flawed shortcut is mutating `node.val` to a magic sentinel (like `int.MinValue`) to mark visited nodes, which corrupts the input data and breaks in read-only or concurrent environments.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-Floyd's Cycle-Finding Algorithm (Tortoise and Hare) proves that a speed differential of 1 guarantees collision inside a cycle:
-1. Let the non-cycle linear segment have length m.
-2. Let the cycle have length C.
-3. When `slow` reaches the start of the cycle (after m steps), `fast` has taken 2m steps and is already at some position k = (2m - m) mod C = m mod C inside the cycle.
-4. The distance from `fast` to `slow` along the direction of traversal is d = (C - (m mod C)) mod C.
-5. On each subsequent iteration:
-   - `slow` advances 1 step.
-   - `fast` advances 2 steps.
-   - The relative distance between `fast` and `slow` decreases by:
-     Delta d = 2 - 1 = 1 node per iteration
-6. Because Delta d = 1 is an integer that divides any cycle length C, `fast` cannot leap over `slow`. Collision occurs within at most C iterations after `slow` enters the cycle. Total iterations <= m + C = N => O(N) time.
+#### 3.3 The Core Insight & Why It Works
+Floyd's Cycle-Finding Algorithm (Tortoise and Hare) works because of a simple speed difference: `slow` moves 1 node per step, and `fast` moves 2 nodes per step.
+- **If there is no cycle:** `fast` reaches `null` first and we immediately return `false`.
+- **If there is a cycle of length `C`:** Both pointers eventually enter the loop. Once both are inside the cycle, `fast` closes the distance to `slow` by `2 - 1 = 1` node on every single tick. Because the gap shrinks by exactly 1 each step, `fast` can never jump over `slow`—within at most `C` steps inside the cycle, they are guaranteed to land on the exact same node. Total steps are at most `N`, giving `O(N)` time and `O(1)` space.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Whenever a problem asks for cycle detection, finding the start of a cycle, finding a list's midpoint, or finding a duplicate in a read-only array (`LeetCode #287`) using **`O(1)` extra space**, reach for **Floyd's Fast & Slow Pointers**.
 
-```text
-STEM (Length m)                     CYCLE (Length C)
-head -> (0) -> (1) -> ... -> [ Entry ] -> (e1) -> (e2)
-                               ▲                   │
-                               │                   ▼
-                             (e4) <────────────── (e3)
+#### 3.4 Pointer Roles & Visual Loop
 
-INVARIANT AT TICK t:
-distance(slow) = t
-distance(fast) = 2t
-Inside cycle: relative distance decreases strictly by 1 per tick:
-d_{t+1} = (d_t - 1) mod C
+```mermaid
+flowchart LR
+    H["🏁 head (0)"] --> N1["(1)"] --> E["🎯 Cycle Entry"]
+    E --> C1["(e1)"] --> C2["(e2)"] --> C3["(e3)"] --> C4["(e4)"] --> E
+
+    style H fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style E fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
-- `slow`: Advances 1 node per iteration.
-- `fast`: Advances 2 nodes per iteration. Lookahead guard: `fast != null && fast.next != null`.
+**Why They Must Collide:**
+- After `t` steps, `slow` has moved `t` nodes and `fast` has moved `2t` nodes.
+- Once both are in the cycle, the gap between `fast` and `slow` shrinks by 1 node on every tick until it hits 0.
 
-#### 3.5 State Transition Triggers & Decision Gates
-1. **Boundary Guard:** If `head == null || head.next == null`, return `false`.
+- `slow`: Moves 1 node per step.
+- `fast`: Moves 2 nodes per step, guarded by `fast != null && fast.next != null`.
+
+#### 3.5 Key Decisions at Every Step
+1. **Boundary Guard:** If `head == null || head.next == null`, return `false` (0 or 1 node with no self-loop can't cycle).
 2. **Loop Condition:** `while (fast != null && fast.next != null)`
-   - If `fast` or `fast.next` hits `null`, the list is acyclic; loop terminates and returns `false`.
-3. **Advance Gate:**
+   - If `fast` or `fast.next` hits `null`, there is no cycle; exit and return `false`.
+3. **Advance Both:**
    - `slow = slow.next`
    - `fast = fast.next.next`
-4. **Collision Gate:**
-   - `if (slow == fast)` => cycle detected, return `true`.
+4. **Check Collision:**
+   - `if (slow == fast)` -> `fast` has lapped `slow` inside a cycle, so return `true`.
 
 #### 3.6 Concrete Step-by-Step State Trace
-Trace input: `head = [3 -> 2 -> 0 -> -4 -> (back to 2)]` (m=1, C=3)
+**Happy Path (Cycle):** `head = [3 -> 2 -> 0 -> -4 -> (back to 2)]` (cycle entry at `2`, cycle length `3`)
 
 | Tick | `slow` Node (`val`) | `fast` Node (`val`) | Distance Apart in Cycle | Collision Check (`slow == fast`) |
 | :--- | :--- | :--- | :--- | :--- |
 | **0** | Node `3` | Node `3` | Outside cycle | Not checked at entry |
-| **1** | Node `2` (cycle entry)| Node `0` | Fast is 1 ahead (d=2 behind) | `2 != 0` |
-| **2** | Node `0` | Node `2` (cycled) | Fast is 2 ahead (d=1 behind) | `0 != 2` |
-| **3** | Node `-4`| Node `-4` (cycled)| Fast caught slow (d=0) | `slow == fast` => **Return `true`** |
+| **1** | Node `2` (cycle entry)| Node `0` | Fast is 1 ahead (2 behind) | `2 != 0` |
+| **2** | Node `0` | Node `2` (cycled) | Fast is 2 ahead (1 behind) | `0 != 2` |
+| **3** | Node `-4`| Node `-4` (cycled)| Fast caught slow (gap 0) | `slow == fast` => **Return `true`** |
+
+**Edge-Case Dry Runs:**
+- **Single node, no cycle (`head = [1]`, `pos = -1`):** `head.next == null`, so the boundary guard immediately returns `false`.
+- **Two-node cycle (`head = [1, 2]`, `pos = 0`):** Tick 0 starts at `1`. Tick 1: `slow` moves to `2`, `fast` moves `1 -> 2 -> 1` (back to `1`). Tick 2: `slow` moves to `1`, `fast` moves `1 -> 2 -> 1`. Now `slow == fast` at Node `1` -> returns `true`.
+
+#### 3.7 What to Say Out Loud (45-Minute Interview Talk Track)
+> "The straightforward way to detect a cycle is a `HashSet` of visited node references, which is `O(N)` time and `O(N)` space. Since the follow-up asks for `O(1)` space, I'll use Floyd's Tortoise and Hare: a `slow` pointer moving 1 step and a `fast` pointer moving 2 steps. If the list ends at `null`, `fast` hits it first and we return `false`. If there's a cycle, `fast` closes the gap by 1 node every step inside the loop, so they're guaranteed to meet in `O(N)` time."
 
 ---
 
@@ -622,6 +766,57 @@ public class SolutionHashSet
 
 ---
 
+### 6. Production Python Implementations
+
+#### Implementation 1: Floyd's Fast & Slow Pointers (Optimal `O(1)` Space)
+```python
+from typing import Optional
+
+
+class Solution:
+    def hasCycle(self, head: Optional[ListNode]) -> bool:
+        # Empty list or single isolated node cannot form a cycle
+        if head is None or head.next is None:
+            return False
+
+        slow = head
+        fast = head
+
+        # Fast scouts two steps ahead; hitting None proves the list is acyclic
+        while fast is not None and fast.next is not None:
+            slow = slow.next
+            fast = fast.next.next
+
+            if slow is fast:
+                return True
+
+        return False
+```
+
+#### Implementation 2: HashSet Visited Nodes (`O(N)` Auxiliary Space)
+```python
+from typing import Optional
+
+
+class SolutionHashSet:
+    def hasCycle(self, head: Optional[ListNode]) -> bool:
+        if head is None or head.next is None:
+            return False
+
+        visited: set[ListNode] = set()
+        curr: Optional[ListNode] = head
+
+        while curr is not None:
+            if curr in visited:
+                return True
+            visited.add(curr)
+            curr = curr.next
+
+        return False
+```
+
+---
+
 ## 32. Remove Nth Node From End of List (LeetCode #19)
 
 | Attribute | Specification |
@@ -656,51 +851,41 @@ public class SolutionHashSet
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
 Imagine holding a rigid measuring rod of length n + 1 nodes. You place the front of the rod at the start of the list and slide the entire rod forward until the front end drops off the edge of the list into `null`. Because the rod has a fixed length of n + 1, its back end must now be resting on the node immediately preceding the node that must be deleted. Splicing `slow.next = slow.next.next` unhooks the target node in a single move.
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-A two-pass approach first traverses the entire list of length L to compute L (O(N) operations), and then performs a second traversal to step L - n - 1 times to reach the predecessor node. This requires two passes over memory, degrading cache efficiency and failing completely in a streaming environment where nodes cannot be rewound.
+#### 3.2 Why the Naive Approach Wastes Work
+A two-pass approach walks the entire list once to count its length `L` (`O(N)`), then walks a second time for `L - n - 1` steps to reach the node right before the one we want to delete. That doubles the memory reads and fails completely if you only get one streaming pass over the nodes. You also end up needing a special `if (n == length)` branch when the head itself is deleted.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-To delete the n-th node from the end without a second pass, we must position a pointer at index L - n - 1 (0-indexed from a sentinel dummy node).
-- Let a sentinel `dummy` node point to `head`. The total length from `dummy` to `null` is L + 1.
-- Advance `fast` pointer by n + 1 steps ahead of `slow` (both starting at `dummy`).
-- The invariant maintained during subsequent synchronized stepping is:
-index(fast) - index(slow) = n + 1
-- When `fast` reaches `null` (index L + 1):
-index(slow) = (L + 1) - (n + 1) = L - n
-Node L - n is the exact node *before* the target node to be deleted!
+#### 3.3 The Core Insight & Why It Works
+If we place a sentinel `dummy` node right before `head`, the list has `L + 1` nodes from `dummy` to the end. Now suppose we keep two pointers, `slow` and `fast`, separated by a fixed gap of `n + 1` steps:
+- Start both `slow` and `fast` at `dummy`.
+- Move `fast` forward `n + 1` times so it sits `n + 1` nodes ahead of `slow`.
+- Slide both pointers forward together one step at a time until `fast` hits `null`.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+Because `fast` is `n + 1` steps ahead when it steps off the end (`null`), `slow` is sitting `n + 1` nodes back from `null`—which is the exact node *right before* the `n`-th node from the end!
 
-```text
-SENTINEL GAP ARCHITECTURE:
-n = 2, gap = n + 1 = 3 steps
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Whenever a problem asks for the `k`-th node from the end in **one pass** (or finding/removing a node at a fixed offset from the tail), reach for a **fixed-gap two-pointer window (`n + 1` lead) plus a sentinel `dummy` node**.
 
-dummy -> [ 1 ] -> [ 2 ] -> [ 3 ] -> [ 4 ] -> [ 5 ] -> null
-  ▲                         ▲
-slow                      fast (advanced n + 1 = 3 steps)
+#### 3.4 Pointer Roles & Step-by-Step Mechanics
 
-SYNCHRONIZED SLIDING UNTIL fast == null:
-dummy -> [ 1 ] -> [ 2 ] -> [ 3 ] -> [ 4 ] -> [ 5 ] -> null
-                             ▲                         ▲
-                            slow                      fast
+**Sentinel Gap Flow (`n = 2`, `gap = n + 1 = 3` steps):**
+1. **Anchor:** `dummy -> [1] -> [2] -> [3] -> [4] -> [5] -> null`. Both `slow` and `fast` start at `dummy`.
+2. **Create Gap:** Advance `fast` by `n + 1 = 3` steps so `slow` is at `dummy` and `fast` is at `[3]`.
+3. **Synchronized Slide:** Move `slow` and `fast` together until `fast == null`. Now `slow` rests on `[3]`, immediately before target `[4]`.
+4. **Deletion:** Rewire `slow.next = slow.next.next` so `[3]` links directly to `[5]`.
 
-DELETION ACTION:
-slow.next = slow.next.next  ===> Node 3 skips Node 4 and links to Node 5
-```
+- `dummy`: Anchor node prepended to `head`. Makes deleting the first node identical to deleting any middle node.
+- `fast`: Lead scout placed `n + 1` steps ahead.
+- `slow`: Trailing pointer that lands on the target's predecessor.
 
-- `dummy`: Sentinel prepended to `head`. Guarantees that deleting the first node (`head`) is structurally identical to deleting an internal node.
-- `fast`: Scout pointer advanced n + 1 steps ahead.
-- `slow`: Predecessor pointer that trails `fast` by exactly n + 1 steps.
-
-#### 3.5 State Transition Triggers & Decision Gates
-1. **Initialize Sentinel:** `ListNode dummy = new ListNode(0, head); fast = dummy; slow = dummy;`
-2. **Scout Lead Creation:** Loop n + 1 times: `fast = fast.next`.
-3. **Synchronized Traversal:** `while (fast != null) { fast = fast.next; slow = slow.next; }`
-4. **Bypass Deletion:** `slow.next = slow.next.next`
-5. **Return:** `dummy.next`
+#### 3.5 Key Decisions at Every Step
+1. **Attach Sentinel:** `ListNode dummy = new ListNode(0, head); fast = dummy; slow = dummy;`
+2. **Open the Gap:** Loop `n + 1` times: `fast = fast.next`.
+3. **Slide Together:** `while (fast != null) { fast = fast.next; slow = slow.next; }`
+4. **Unlink Target:** `slow.next = slow.next.next`
+5. **Return Head:** `dummy.next`
 
 #### 3.6 Concrete Step-by-Step State Trace
-Trace input: `head = [1 -> 2 -> 3 -> 4 -> 5]`, `n = 2`
+**Happy Path:** `head = [1 -> 2 -> 3 -> 4 -> 5]`, `n = 2`
 
 | Phase | `slow` Position | `fast` Position | Gap Distance | Invariant / Action |
 | :--- | :--- | :--- | :--- | :--- |
@@ -714,6 +899,13 @@ Trace input: `head = [1 -> 2 -> 3 -> 4 -> 5]`, `n = 2`
 | **Deletion** | Node `3` | `null` | — | `3.next = 3.next.next (Node 5)` |
 
 Result: `[1 -> 2 -> 3 -> 5 -> null]`
+
+**Edge-Case Dry Runs:**
+- **Deleting the head node (`head = [1, 2]`, `n = 2`, so `n == length`):** After `n + 1 = 3` steps, `fast` moves `dummy -> 1 -> 2 -> null`. The sync loop doesn't run because `fast` is already `null`. `slow` is still on `dummy`, so `dummy.next = dummy.next.next` unlinks Node `1` and returns `[2]`.
+- **Single node (`head = [1]`, `n = 1`):** After `n + 1 = 2` steps, `fast` moves `dummy -> 1 -> null`. `slow` stays on `dummy`, `dummy.next = null`, and we return `[]`.
+
+#### 3.7 What to Say Out Loud (45-Minute Interview Talk Track)
+> "The two-pass solution counts the length `L` first and then walks `L - n` steps, which works in `O(N)` time and `O(1)` space, though it reads the list twice. To do it in a single pass, I'll prepend a `dummy` node so deleting the head needs no special case, then advance `fast` by `n + 1` steps ahead of `slow`. When I slide both together until `fast` hits `null`, `slow` lands right on the predecessor of the target node, and one pointer skip removes it."
 
 ---
 
@@ -835,6 +1027,69 @@ public class SolutionTwoPass
 
 ---
 
+### 6. Production Python Implementations
+
+#### Implementation 1: One-Pass Fast/Slow Gap with Sentinel (Optimal `O(1)` Space)
+```python
+from typing import Optional
+
+
+class Solution:
+    def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+        # Sentinel dummy node handles removing the head node uniformly
+        dummy = ListNode(0, head)
+        fast: Optional[ListNode] = dummy
+        slow: Optional[ListNode] = dummy
+
+        # Advance fast by n + 1 steps to lock in the predecessor gap
+        for _ in range(n + 1):
+            if fast is None:
+                return head
+            fast = fast.next
+
+        # Slide both pointers until fast falls off the end
+        while fast is not None:
+            fast = fast.next
+            slow = slow.next  # type: ignore[assignment]
+
+        # slow now points to the node immediately before the target
+        if slow is not None and slow.next is not None:
+            slow.next = slow.next.next
+
+        return dummy.next
+```
+
+#### Implementation 2: Two-Pass Length Calculation (`O(1)` Auxiliary Space)
+```python
+from typing import Optional
+
+
+class SolutionTwoPass:
+    def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+        # Pass 1: Compute total length
+        length = 0
+        curr = head
+        while curr is not None:
+            length += 1
+            curr = curr.next
+
+        # Edge case: Target is the head node
+        if n == length:
+            return head.next if head is not None else None
+
+        # Pass 2: Advance to predecessor at index (length - n - 1)
+        curr = head
+        for _ in range(length - n - 1):
+            curr = curr.next  # type: ignore[union-attr]
+
+        if curr is not None and curr.next is not None:
+            curr.next = curr.next.next
+
+        return head
+```
+
+---
+
 ## 33. Reorder List (LeetCode #143)
 
 | Attribute | Specification |
@@ -868,64 +1123,53 @@ public class SolutionTwoPass
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
 Imagine a long strip of paper printed with sequential numbers. You fold the paper in half, tear it at the crease, and flip the right half upside-down so the original end is now on top. Finally, you take cards alternating from the top of the left stack and the top of the right stack, weaving them together like teeth on a zipper. This composite problem is solved by chaining **three foundational linked list primitives**: (1) Halving via Tortoise & Hare, (2) In-place list reversal, and (3) Two-pointer interleaved weaving.
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-A naive approach stores all node references in a dynamic array or deque (`List<ListNode>`) requiring O(N) auxiliary memory allocations. Weaving elements from both ends (`l++`, `r--`) achieves O(N) time but wastes heap memory and violates strict in-place constraints. A brute-force pointer chase that searches for the tail node on every step degrades to O(N^2) time:
-T(N) = Sum(k=1..N/2) (N - 2k) => O(N^2)
+#### 3.2 Why the Naive Approach Wastes Work
+A naive approach copies all node references into a dynamic array (`List<ListNode>`), which costs `O(N)` extra heap memory. You can then weave from both ends (`left++`, `right--`) in `O(N)` time, but that fails if the interviewer wants strict `O(1)` extra space. A brute-force pointer chase that walks to the tail on every single step is even worse, degrading to `O(N^2)` time.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-By partitioning the problem into 3 distinct O(N) time, O(1) space phases, we achieve optimal performance:
-1. **Phase 1 (Split):** Fast and slow pointers find the exact midpoint. `slow.next` is decoupled (`slow.next = null`) to produce two clean disjoint sublists:
-   - First half: L_0 -> L_1 -> ... -> L_floor((n-1)/2)
-   - Second half: L_floor((n-1)/2) + 1 -> ... -> L_n
-2. **Phase 2 (Reverse Second Half):** Standard three-pointer reversal on the second half transforms it into:
-   - L_n -> L_n-1 -> ...
-3. **Phase 3 (Interleave Weave):** Simultaneously step through both lists, weaving one node from each:
-   - Wire L_0 -> L_n -> L_1 -> L_n-1 ...
+#### 3.3 The Core Insight & Why It Works
+Instead of storing nodes in an array, we can solve this in `O(N)` time and `O(1)` space by snapping together three classic linked-list moves:
+1. **Split at the midpoint:** Use `slow` and `fast` pointers so `slow` lands at the end of the first half. Cut the link with `slow.next = null` to get two clean halves (for odd lengths, the first half has one extra node; for even lengths, both halves have the exact same length).
+2. **Reverse the second half:** Run our standard three-pointer reversal on the second half so its nodes now run from the original tail inward.
+3. **Weave the two halves together:** Step through both halves side-by-side (`p1` and `p2`), alternating `p1 -> p2 -> next_p1` until the second half runs out.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Whenever a problem asks you to fold a list from both ends, check a palindrome linked list in `O(1)` space (`LeetCode #234`), or pair front-and-back nodes without extra memory, reach for the **Fast/Slow Split + In-Place Reversal + Interleave** combo.
 
-```text
-PHASE 1: SPLIT
-Original: 1 -> 2 -> 3 -> 4 -> 5 -> null
-          ▲         ▲         ▲
-        head       slow      fast (fast.next.next == null)
+#### 3.4 Pointer Roles & Step-by-Step Mechanics
 
-Disconnect:
-Half 1: 1 -> 2 -> 3 -> null
-Half 2: 4 -> 5 -> null
+```mermaid
+flowchart LR
+    P1["✂️ Phase 1: Split at Mid
+(slow at 3, fast at 5)"] --&gt; P2["🔄 Phase 2: Reverse Half 2
+(4->5 becomes 5->4)"]
+    P2 --> P3["🧵 Phase 3: Interleave Weave
+(1->5->2->4->3)"]
 
-PHASE 2: REVERSE SECOND HALF
-Half 2 reversed: 5 -> 4 -> null (anchored by 'p2')
-
-PHASE 3: INTERLEAVE WEAVE
-p1 -> [ 1 ] -> [ 2 ] -> [ 3 ] -> null
-p2 -> [ 5 ] -> [ 4 ] -> null
-
-Weave action:
-temp1 = p1.next (2)
-temp2 = p2.next (4)
-p1.next = p2 (1 -> 5)
-p2.next = temp1 (5 -> 2)
-p1 = temp1 (2), p2 = temp2 (4)
+    style P1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style P2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style P3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
-- `slow`, `fast`: Cursors for finding the midpoint in Phase 1.
-- `prev`, `curr`: Cursors for reversing the second half in Phase 2.
-- `p1`, `p2`: Weave cursors alternating nodes in Phase 3.
-- `temp1`, `temp2`: Lookahead pointers caching next nodes during weaving.
+1. **Phase 1 (Split):** For `1 -> 2 -> 3 -> 4 -> 5 -> null`, `slow` stops at `3` (`fast.next.next == null`). Sever `slow.next = null` into Half 1 (`1 -> 2 -> 3 -> null`) and Half 2 (`4 -> 5 -> null`).
+2. **Phase 2 (Reverse Second Half):** Half 2 becomes `5 -> 4 -> null`, anchored by `p2`.
+3. **Phase 3 (Interleave Weave):** Cache `temp1 = p1.next` (`2`) and `temp2 = p2.next` (`4`), wire `p1.next = p2` (`1 -> 5`) and `p2.next = temp1` (`5 -> 2`), then advance `p1 = temp1`, `p2 = temp2`.
 
-#### 3.5 State Transition Triggers & Decision Gates
-- **Phase 1 Guard:** `while (fast.next != null && fast.next.next != null)`
-  - Guarantees `slow` lands on the end of the first half for both odd and even lengths.
-- **Decouple Gate:** `ListNode secondHalf = slow.next; slow.next = null;`
-- **Phase 2 Reversal:** Standard iterative reversal of `secondHalf`.
-- **Phase 3 Weave Guard:** `while (p2 != null)` (since second half is always <= first half in length).
+- `slow`, `fast`: Find the midpoint in Phase 1.
+- `prev`, `curr`: Reverse the second half in Phase 2.
+- `p1`, `p2`: Walk the two halves side-by-side during Phase 3.
+- `temp1`, `temp2`: Save the next nodes before rewiring so we don't drop either half.
+
+#### 3.5 Key Decisions at Every Step
+- **Phase 1 Loop:** `while (fast.next != null && fast.next.next != null)` ensures `slow` lands at the end of the first half for both odd and even list lengths.
+- **Cut the List:** `ListNode secondHalf = slow.next; slow.next = null;`
+- **Phase 2 Reversal:** Standard three-pointer reversal starting at `secondHalf`.
+- **Phase 3 Weave:** `while (p2 != null)` (the second half is never longer than the first half):
   - `temp1 = p1.next; temp2 = p2.next;`
   - `p1.next = p2; p2.next = temp1;`
   - `p1 = temp1; p2 = temp2;`
 
 #### 3.6 Concrete Step-by-Step State Trace
-Trace input: `head = [1 -> 2 -> 3 -> 4 -> 5]`
+**Happy Path (Odd Length):** `head = [1 -> 2 -> 3 -> 4 -> 5]`
 
 | Phase | Action / Pointers | Resulting State |
 | :--- | :--- | :--- |
@@ -934,6 +1178,13 @@ Trace input: `head = [1 -> 2 -> 3 -> 4 -> 5]`
 | **Phase 3: Weave 1** | Wire `1.next = 5`, `5.next = 2` | `1 -> 5 -> 2`, `p1 = 2`, `p2 = 4` |
 | **Phase 3: Weave 2** | Wire `2.next = 4`, `4.next = 3` | `1 -> 5 -> 2 -> 4 -> 3`, `p1 = 3`, `p2 = null` |
 | **Termination** | `p2 == null` => Loop terminates | Fully reordered: `[1 -> 5 -> 2 -> 4 -> 3]` |
+
+**Edge-Case Dry Runs:**
+- **Even-length list (`head = [1, 2, 3, 4]`):** In Phase 1, `slow` stops at `2` (`fast` is at `3`, `fast.next.next == null`). Splitting gives Half 1 `[1, 2]` and Half 2 `[3, 4]`. Phase 2 reverses Half 2 to `[4, 3]`. Phase 3 weaves `1 -> 4 -> 2 -> 3` (`temp1` is `null` on the second weave, so `3.next = null` terminates cleanly).
+- **Single node (`head = [1]`):** The boundary guard `head.next == null` returns immediately with `[1]` unchanged.
+
+#### 3.7 What to Say Out Loud (45-Minute Interview Talk Track)
+> "A quick `O(N)`-space option is putting all node pointers into an array and weaving from `left` and `right` inward. To hit `O(1)` extra space instead, I'll compose three primitives: first use fast and slow pointers to split the list at the midpoint, then reverse the second half in-place, and finally weave the two halves together one node at a time."
 
 ---
 
@@ -1091,6 +1342,84 @@ public class SolutionArrayBuffer
 
 ---
 
+### 6. Production Python Implementations
+
+#### Implementation 1: In-Place Three-Phase Pipeline (Optimal `O(1)` Space)
+```python
+from typing import Optional
+
+
+class Solution:
+    def reorderList(self, head: Optional[ListNode]) -> None:
+        # Lists of length 0, 1, or 2 are already reordered
+        if head is None or head.next is None or head.next.next is None:
+            return
+
+        # Phase 1: Locate midpoint and split into two independent halves
+        slow, fast = head, head
+        while fast.next is not None and fast.next.next is not None:
+            slow = slow.next  # type: ignore[assignment]
+            fast = fast.next.next
+
+        second_half = slow.next
+        slow.next = None  # Terminate first half cleanly
+
+        # Phase 2: In-place reversal of the second half
+        prev: Optional[ListNode] = None
+        curr = second_half
+        while curr is not None:
+            next_temp = curr.next
+            curr.next = prev
+            prev = curr
+            curr = next_temp
+
+        # Phase 3: Interleave first half (p1) and reversed second half (p2)
+        p1: Optional[ListNode] = head
+        p2: Optional[ListNode] = prev
+        while p2 is not None and p1 is not None:
+            temp1 = p1.next
+            temp2 = p2.next
+            p1.next = p2
+            p2.next = temp1
+            p1 = temp1
+            p2 = temp2
+```
+
+#### Implementation 2: Array Index Buffer (`O(N)` Memory)
+```python
+from typing import Optional
+
+
+class SolutionArrayBuffer:
+    def reorderList(self, head: Optional[ListNode]) -> None:
+        # Guard: Lists of length 0, 1, or 2 are already in reordered form
+        if head is None or head.next is None or head.next.next is None:
+            return
+
+        # Collect node references in order so we can jump directly to both ends
+        nodes: list[ListNode] = []
+        curr: Optional[ListNode] = head
+        while curr is not None:
+            nodes.append(curr)
+            curr = curr.next
+
+        # Rewire pointers from the outside in using opposing indices
+        left, right = 0, len(nodes) - 1
+        while left < right:
+            nodes[left].next = nodes[right]
+            left += 1
+            # Stop early for even-length lists once left and right meet
+            if left == right:
+                break
+            nodes[right].next = nodes[left]
+            right -= 1
+
+        # Explicitly terminate the new tail to avoid leaving a cycle
+        nodes[left].next = None
+```
+
+---
+
 ## 34. Merge K Sorted Lists (LeetCode #23)
 
 | Attribute | Specification |
@@ -1127,59 +1456,63 @@ public class SolutionArrayBuffer
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
 Imagine k airport check-in lines, all feeding into a single boarding gate. At any given moment, the gate agent only needs to compare the passengers standing at the very front of each of the k lines. To do this efficiently, the agent maintains a small scoreboard of size k (a Min-Heap). The agent calls the passenger with the lowest ticket number, and immediately invites the next passenger from that exact same line to join the scoreboard. Alternatively, the lines can be paired up and merged two by two in rounds, like a tennis tournament bracket.
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-1. **Iterative Linear Merge (One-by-One):** Merging list 1 with list 2, then merging the result with list 3, and so on. If each list has L nodes, list 1 is traversed k-1 times. Total comparisons:
-   Sum(i=1..k) i * L = L * (k(k+1)) / (2) => O(N * k)
-   When k = 10^4, O(N * k) ~ 10^8 operations, causing Time Limit Exceeded (TLE).
-2. **Collect and Sort:** Dumping all N node values into an array and running `Array.Sort` (O(N log N) time and O(N) space) completely ignores that all k sublists are already sorted.
+#### 3.2 Why the Naive Approach Wastes Work
+1. **Merging One-by-One:** Merging list 1 with list 2, then merging that result with list 3, and so on, forces nodes from the first list to be re-scanned up to `k - 1` times. That degrades to `O(N * k)` time—so when `k = 10^4`, it times out.
+2. **Collect and Sort:** Dumping all `N` node values into an array and sorting takes `O(N log N)` time and `O(N)` extra space, throwing away the fact that all `k` lists are already sorted.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-The search for the global minimum among k active candidates can be optimized to O(log k) using two distinct paradigms:
-- **Paradigm A (Min-Heap / PriorityQueue):** Maintain a heap of size at most k. The heap top is always the absolute minimum across all active stream heads. Extracting the minimum and inserting its successor takes O(log k). Repeating for all N nodes yields:
-  T(N) = N * O(log k) => O(N log k)
-  *Crucial for streaming:* Only requires O(k) memory; nodes can arrive on-the-fly over a network.
-- **Paradigm B (Divide & Conquer Tournament Merge):** Merge pairs of lists iteratively. In round 1, merge k lists into k/2 lists. In round 2, merge into k/4 lists. Number of rounds is ceil(log_2 k). In each round, every node is touched exactly once => O(N log k) time and strictly O(1) auxiliary space.
+#### 3.3 The Core Insight & Why It Works
+Instead of scanning all `k` heads on every step (`O(k)`) or sorting everything from scratch (`O(N log N)`), we can find the smallest active node in `O(log k)` time using two complementary strategies:
+- **Strategy A (Min-Heap / PriorityQueue):** Keep at most `k` nodes in a Min-Heap—one current head from each non-empty list. Pop the smallest node (`O(log k)`), attach it to `tail.next`, and push its `.next` node into the heap. Doing this for all `N` nodes gives `O(N log k)` time and `O(k)` space, which is ideal for live streaming data.
+- **Strategy B (Divide & Conquer Tournament Merge):** Pair up the `k` lists and merge each pair into `k / 2` lists, then `k / 4`, and so on like a tournament bracket. Every round touches all `N` nodes once, and there are `log2(k)` rounds, giving `O(N log k)` time and `O(1)` extra space.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Whenever a problem gives you `k` sorted streams, sorted arrays, or sorted linked lists and asks to merge them or find the smallest range covering all `k` lists (`LeetCode #632`), reach for a **Min-Heap of size `k`** (for streaming) or **Divide & Conquer pairwise merging** (for `O(1)` space batch merging).
 
-```text
-MIN-HEAP PARADIGM:
-PriorityQueue of capacity k:
-Heap State: [ (1 from L1), (1 from L2), (2 from L3) ]
-Dequeue min -> Node 1(L1). tail.next = Node 1(L1).
-Enqueue successor -> Node 4(L1).
-Heap State: [ (1 from L2), (2 from L3), (4 from L1) ]
+#### 3.4 Pointer Roles & Visual Tournament
 
-DIVIDE & CONQUER TOURNAMENT BRACKET:
-Round 0:  [L0]   [L1]   [L2]   [L3]   [L4]   [L5]
-           └──────┬─┘    └──────┬─┘    └──────┬─┘
-Round 1:      [M01]          [M23]          [M45]
-                └──────────────┬─┘            │
-Round 2:                     [M0123]        [M45]
-                               └──────────────┬─┘
-Round 3:                                  [M_ALL]  (Total rounds: ceil(log2 k))
+**Min-Heap Paradigm (Capacity `k`):**
+1. **Seed Heap:** `[1 (L1), 1 (L2), 2 (L3)]`.
+2. **Extract & Refill:** Dequeue `1 (L1)`, attach `tail.next = 1 (L1)`, and enqueue its successor `4 (L1)`.
+3. **Updated Heap:** `[1 (L2), 2 (L3), 4 (L1)]`.
+
+**Divide & Conquer Tournament Bracket (`k = 4` Lists):**
+
+```mermaid
+flowchart TD
+    L0["📄 L0"] --> M01["🔗 M01"]
+    L1["📄 L1"] --> M01
+    L2["📄 L2"] --> M23["🔗 M23"]
+    L3["📄 L3"] --> M23
+    M01 --> MALL["🏆 M_ALL"]
+    M23 --> MALL
+
+    style L0 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style L1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style L2 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style L3 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style M01 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style M23 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style MALL fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
-- `tail`: Scribe cursor tracking the merged list.
-- `minHeap`: Stores `(ListNode, int val)` tuple of size at most k.
-- `interval`: Step interval for Divide & Conquer pairing (1, 2, 4, 8, ...).
+- `tail`: Builder pointer tracking the end of the merged list.
+- `minHeap`: Stores at most `k` active head nodes ordered by `val`.
+- `interval`: Pairing stride (`1, 2, 4, ...`) for the Divide & Conquer rounds.
 
-#### 3.5 State Transition Triggers & Decision Gates
+#### 3.5 Key Decisions at Every Step
 - **Heap Approach:**
-  - Enqueue all non-null `lists[i]`.
-  - While `minHeap.Count > 0`:
-    - `smallest = minHeap.Dequeue()`
-    - `tail.next = smallest; tail = tail.next;`
-    - If `smallest.next != null` => `minHeap.Enqueue(smallest.next, smallest.next.val)`
+  - Push every non-null `lists[i]` into `minHeap`.
+  - While `minHeap` is non-empty:
+    - Pop `smallest`, append to `tail.next`, and advance `tail`.
+    - If `smallest.next != null`, push `smallest.next` into `minHeap`.
 - **Divide & Conquer Approach:**
-  - `interval = 1`
+  - Start with `interval = 1`.
   - While `interval < k`:
-    - For `i = 0; i + interval < k; i += interval * 2`:
-      - `lists[i] = MergeTwoLists(lists[i], lists[i + interval])`
-    - `interval *= 2`
+    - Merge `lists[i]` with `lists[i + interval]` for `i = 0, 2 * interval, 4 * interval, ...`.
+    - Double `interval *= 2`.
 
 #### 3.6 Concrete Step-by-Step State Trace
-Trace input: `lists = [[1, 4, 5], [1, 3, 4], [2, 6]]` (k=3)
+**Happy Path:** `lists = [[1, 4, 5], [1, 3, 4], [2, 6]]` (k=3)
 
 | Round / Step | Action | Active Heap / Merged Pairs | Merged Result So Far |
 | :--- | :--- | :--- | :--- |
@@ -1192,6 +1525,14 @@ Trace input: `lists = [[1, 4, 5], [1, 3, 4], [2, 6]]` (k=3)
 | **Step 6** | Dequeue `4(L2)`, no successor | Heap: `[5(L1), 6(L3)]` | `... -> 4 -> 4` |
 | **Step 7** | Dequeue `5(L1)`, no successor | Heap: `[6(L3)]` | `... -> 4 -> 5` |
 | **Step 8** | Dequeue `6(L3)`, no successor | Heap: `[]` (empty) | `... -> 5 -> 6` |
+
+**Edge-Case Dry Runs:**
+- **Empty outer array (`lists = []`):** The boundary guard `lists.Length == 0` returns `null` (`[]`) immediately.
+- **Array of empty lists (`lists = [[]]`):** Every `headNode` is `null`, so nothing is pushed to `minHeap`; the loop is skipped and `dummy.next` returns `null` (`[]`).
+- **Mixed empty and non-empty (`lists = [[], [1, 3]]`):** Only `[1, 3]` is pushed into the heap, producing `[1, 3]`.
+
+#### 3.7 What to Say Out Loud (45-Minute Interview Talk Track)
+> "Merging the lists one by one would take `O(N * k)` time because early nodes get re-scanned every round, and flattening into an array to sort takes `O(N log N)` time and `O(N)` space. Instead, we can keep a Min-Heap of the `k` current heads so each pop-and-push takes `O(log k)`—giving `O(N log k)` time and `O(k)` space. Or, if we want `O(1)` extra space, we can pair-merge the lists in tournament rounds like merge sort, which also runs in `O(N log k)` time."
 
 ---
 
@@ -1343,6 +1684,88 @@ public class SolutionDivideAndConquer
 
 ---
 
+### 6. Production Python Implementations
+
+#### Implementation 1: Min-Heap (`heapq`) (Optimal for Streaming)
+```python
+import heapq
+from typing import Optional
+
+
+class Solution:
+    def mergeKLists(self, lists: list[Optional[ListNode]]) -> Optional[ListNode]:
+        if not lists:
+            return None
+
+        # Store (val, tie_breaker_index, node) so ListNode never needs __lt__
+        min_heap: list[tuple[int, int, ListNode]] = []
+        for idx, head_node in enumerate(lists):
+            if head_node is not None:
+                heapq.heappush(min_heap, (head_node.val, idx, head_node))
+
+        dummy = ListNode(0)
+        tail = dummy
+        counter = len(lists)
+
+        while min_heap:
+            _, _, smallest = heapq.heappop(min_heap)
+            tail.next = smallest
+            tail = tail.next
+
+            if smallest.next is not None:
+                heapq.heappush(min_heap, (smallest.next.val, counter, smallest.next))
+                counter += 1
+
+        return dummy.next
+```
+
+#### Implementation 2: Divide and Conquer Pairwise Merging (`O(1)` Auxiliary Space)
+```python
+from typing import Optional
+
+
+class SolutionDivideAndConquer:
+    def mergeKLists(self, lists: list[Optional[ListNode]]) -> Optional[ListNode]:
+        # Guard: empty input array has no lists to merge
+        if not lists:
+            return None
+
+        interval = 1
+        k = len(lists)
+
+        # Tournament merge: pair lists separated by `interval`, halving active lists each round
+        while interval < k:
+            for i in range(0, k - interval, interval * 2):
+                lists[i] = self._merge_two_lists(lists[i], lists[i + interval])
+            # Double the stride so the next round merges the newly combined lists
+            interval *= 2
+
+        return lists[0]
+
+    @staticmethod
+    def _merge_two_lists(
+        l1: Optional[ListNode], l2: Optional[ListNode]
+    ) -> Optional[ListNode]:
+        # Sentinel dummy avoids null-head special cases while splicing
+        dummy = ListNode(0)
+        tail = dummy
+
+        while l1 is not None and l2 is not None:
+            if l1.val <= l2.val:
+                tail.next = l1
+                l1 = l1.next
+            else:
+                tail.next = l2
+                l2 = l2.next
+            tail = tail.next
+
+        # Attach whichever sorted remainder is non-empty in O(1)
+        tail.next = l1 if l1 is not None else l2
+        return dummy.next
+```
+
+---
+
 ## 35. Reverse Nodes in K-Group (LeetCode #25)
 
 | Attribute | Specification |
@@ -1376,51 +1799,59 @@ public class SolutionDivideAndConquer
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
 Picture a train made of cargo containers. An inspection crane is programmed to reverse containers in batches of k. Before touching a single coupling, the crane sends a scout forward to count k containers. If fewer than k containers remain before the end of the track, the crane halts and leaves them untouched. If a full batch of k exists, the crane uncouples the batch, flips its internal order, connects the previous train segment to the batch's new head, and wires the batch's new tail to the unreversed remainder.
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-A naive algorithm copies node values into an array, reverses subarrays of length k, and writes values back. This violates the strict problem requirement prohibiting value mutation and wastes O(N) auxiliary space. An improper pointer reversal attempt that starts inverting links before verifying that k nodes exist will find itself midway through an incomplete tail block, requiring an expensive, bug-prone second reversal to restore original order.
+#### 3.2 Why the Naive Approach Wastes Work
+A naive approach copies node values into an array, reverses slices of size `k`, and writes the values back. That violates the rule against modifying node values and wastes `O(N)` extra space. Even if you reverse pointers in-place, starting to flip links *before* checking that `k` nodes remain will trap you halfway through an incomplete tail group—forcing a messy second pass to undo the reversal.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-The **Lookahead Probe Invariant**: Before initiating any pointer inversion on a candidate group, advance a scout pointer `k` steps forward:
-- If `probe == null` before reaching k steps, the remaining group has length < k. Immediately terminate and leave the sublist untouched.
-- If k valid nodes are verified, decouple the subsegment and apply the standard 3-pointer reversal algorithm for exactly k iterations.
+#### 3.3 The Core Insight & Why It Works
+Use a **lookahead probe** before touching any pointer:
+- Starting from `groupPrev` (the node right before the current group), step a `kth` scout forward `k` times.
+- If `kth` hits `null` before `k` steps, fewer than `k` nodes remain—stop immediately and leave the tail untouched.
+- Otherwise, reverse those `k` nodes in-place. Notice that the node that started as the **head** of this group (`groupPrev.next`) automatically becomes the **tail** of the reversed group! By seeding `prev = groupNext` (the node right after the `k`-group), the group's new tail already points to the rest of the list, and we just stitch `groupPrev.next = prev` and advance `groupPrev` to that new tail.
 
-Crucial structural invariant:
-- The node that was the **head** of the k-group before reversal becomes the **tail** of the k-group after reversal.
-- Therefore, `head.next` must be connected to the result of reversing the subsequent k-groups.
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Whenever a problem asks you to reverse or transform a linked list in **fixed-size chunks of `k`** while leaving any partial remainder untouched (`LeetCode #25`, `Swap Nodes in Pairs #24`), reach for a **lookahead probe of size `k` + sentinel `groupPrev` + subsegment reversal**.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+#### 3.4 Pointer Roles & Step-by-Step Mechanics
 
-```text
-LOOKAHEAD & REVERSAL ARCHITECTURE (k = 3):
+```mermaid
+flowchart LR
+    Start["🔍 Probe k nodes
+from groupPrev"] --&gt; Check{"k nodes
+found?"}
+    Check -->|"No (&lt; k)"| Stop["🛑 Leave tail
+untouched & return"]
+    Check -->|"Yes (= k)"| Rev["🔄 Reverse k nodes
+in-place"]
+    Rev --> Stitch["🧵 Stitch groupPrev
+& advance to new tail"]
+    Stitch --> Start
 
-[ dummy ] -> [ 1 ] -> [ 2 ] -> [ 3 ] -> [ 4 ] -> [ 5 ] -> null
-  ▲                               ▲
-groupPrev                       probe (stepped k = 3 times; valid group confirmed)
-
-REVERSE 3 NODES:
-Group [1 -> 2 -> 3] becomes [3 -> 2 -> 1]
-
-STITCHING:
-groupPrev.next = 3 (new group head)
-1.next = 4 (former head '1' is now tail, wired to next unexplored node '4')
-groupPrev = 1 (advance anchor for next k-group)
+    style Check fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style Stop fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style Rev fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Stitch fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
-- `dummy`: Sentinel anchor guarding the overall head.
-- `groupPrev`: Pointer to the node immediately preceding the current k-group.
-- `probe`: Scout pointer checking for k available nodes.
-- `curr`, `prev`: Pointers executing the internal k-node reversal.
+**Lookahead & Stitching Steps (`k = 3` on `dummy -> 1 -> 2 -> 3 -> 4 -> 5 -> null`):**
+1. **Probe:** Step `kth` 3 times from `groupPrev` (`dummy`) to confirm nodes `1, 2, 3` exist.
+2. **Reverse:** Invert `[1 -> 2 -> 3]` into `[3 -> 2 -> 1]`.
+3. **Stitch:** Wire `groupPrev.next = 3` (new group head) and `1.next = 4` (former head `1` is now tail, linked to `4`), then advance `groupPrev = 1`.
 
-#### 3.5 State Transition Triggers & Decision Gates
-1. **Lookahead Gate:** Run `probe` from `curr` for k steps. If `probe == null` at any step i < k, return `head` (or break loop).
-2. **Reverse k Nodes:** Execute k iterations of:
+- `dummy`: Sentinel anchor before the overall head.
+- `groupPrev`: Node immediately before the current `k`-group.
+- `kth` / `probe`: Scout pointer checking that `k` nodes exist before any reversal starts.
+- `curr`, `prev`: Pointers performing the `k`-node in-place reversal.
+
+#### 3.5 Key Decisions at Every Step
+1. **Lookahead Check:** Step `kth` `k` times from `groupPrev`. If `kth == null` at any step, return `dummy.next` immediately.
+2. **Reverse `k` Nodes:** Seed `prev = groupNext` (`kth.next`) and loop `k` times:
    - `nextTemp = curr.next; curr.next = prev; prev = curr; curr = nextTemp;`
-3. **Stitch Gate:**
-   - In recursive form: `head.next = ReverseKGroup(curr, k); return prev;`
-   - In iterative form: Wire `groupPrev.next = prev`, former head's `next = curr`, and shift `groupPrev = formerHead`.
+3. **Stitch & Advance:**
+   - Wire `groupPrev.next = prev` (connects previous segment to the new group head).
+   - Advance `groupPrev = groupHead` (the former head is now the tail right before the next group).
 
 #### 3.6 Concrete Step-by-Step State Trace
-Trace input: `head = [1 -> 2 -> 3 -> 4 -> 5]`, `k = 2`
+**Happy Path:** `head = [1 -> 2 -> 3 -> 4 -> 5]`, `k = 2`
 
 | Iteration | Group Candidate | Lookahead Probe (k=2) | Reversal Result | Stitched Chain |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1428,6 +1859,13 @@ Trace input: `head = [1 -> 2 -> 3 -> 4 -> 5]`, `k = 2`
 | **Group 2** | Nodes `3, 4` | Probe finds `3, 4` => valid | `4 -> 3` | `... -> 1 -> 4 -> 3` |
 | **Group 3** | Node `5` | Probe hits `null` at step 1 (< 2) | Untouched (`5`) | `... -> 3 -> 5 -> null` |
 | **Return** | Complete | — | — | `[2 -> 1 -> 4 -> 3 -> 5]` |
+
+**Edge-Case Dry Runs:**
+- **`k == 1` (`head = [1, 2, 3]`, `k = 1`):** The boundary guard `k <= 1` triggers immediately and returns `head` unchanged (`[1, 2, 3]`).
+- **Exact multiple `n % k == 0` (`head = [1, 2, 3, 4]`, `k = 2`):** Group 1 reverses `[1, 2]` -> `[2, 1]`; Group 2 reverses `[3, 4]` -> `[4, 3]` with `groupNext = null`, so `3.next = null`. On the next loop, `kth` steps from `3` to `null` on step 1 and returns `[2, 1, 4, 3]`.
+
+#### 3.7 What to Say Out Loud (45-Minute Interview Talk Track)
+> "A naive approach would copy values into an array and reverse slices of size `k`, which violates the no-value-mutation rule and uses `O(N)` space. Instead, I'll use a `dummy` node and a `groupPrev` anchor. Before reversing any group, I'll send a scout pointer `k` steps ahead—if it hits `null`, I stop and leave the tail alone. Otherwise, I reverse those `k` nodes in-place, stitch `groupPrev` to the new head, and advance `groupPrev` to the former head, giving `O(N)` time and `O(1)` space."
 
 ---
 
@@ -1567,4 +2005,76 @@ public class SolutionRecursive
         return prev;
     }
 }
+```
+
+---
+
+### 6. Production Python Implementations
+
+#### Implementation 1: Iterative Lookahead with Sentinel (Optimal `O(1)` Space)
+```python
+from typing import Optional
+
+
+class Solution:
+    def reverseKGroup(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        if head is None or k <= 1:
+            return head
+
+        dummy = ListNode(0, head)
+        group_prev: ListNode = dummy
+
+        while True:
+            # Lookahead probe: verify at least k nodes remain
+            kth: Optional[ListNode] = group_prev
+            for _ in range(k):
+                kth = kth.next
+                if kth is None:
+                    return dummy.next
+
+            group_next = kth.next
+            # Seed prev with group_next so the reversed group's tail links automatically
+            prev: Optional[ListNode] = group_next
+            curr = group_prev.next
+            group_head = group_prev.next  # Becomes the tail after reversal
+
+            for _ in range(k):
+                next_temp = curr.next  # type: ignore[union-attr]
+                curr.next = prev       # type: ignore[union-attr]
+                prev = curr
+                curr = next_temp
+
+            group_prev.next = prev
+            group_prev = group_head  # type: ignore[assignment]
+```
+
+#### Implementation 2: Recursive Lookahead Formulation (`O(N/k)` Stack Space)
+```python
+from typing import Optional
+
+
+class SolutionRecursive:
+    def reverseKGroup(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        if head is None or k <= 1:
+            return head
+
+        # Probe k nodes ahead before reversing
+        probe: Optional[ListNode] = head
+        for _ in range(k):
+            if probe is None:
+                return head
+            probe = probe.next
+
+        # Reverse exactly k nodes
+        prev: Optional[ListNode] = None
+        curr: Optional[ListNode] = head
+        for _ in range(k):
+            next_temp = curr.next  # type: ignore[union-attr]
+            curr.next = prev       # type: ignore[union-attr]
+            prev = curr
+            curr = next_temp
+
+        # head is now the tail of this reversed block
+        head.next = self.reverseKGroup(curr, k)
+        return prev
 ```

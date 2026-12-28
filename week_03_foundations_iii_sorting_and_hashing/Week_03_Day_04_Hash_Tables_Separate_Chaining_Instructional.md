@@ -29,16 +29,12 @@ Binary search cannot save you without paying an `O(N log N)` sorting toll every 
 
 Enter the **Hash Table**.
 
-```
-Search Cost Comparison (N = 1,000,000 items):
-┌─────────────────────────┬──────────────────────────┬─────────────────────────┐
-│ Linear Search           │ Binary Search            │ Hash Table (Separate    │
-│                         │                          │ Chaining)               │
-├─────────────────────────┼──────────────────────────┼─────────────────────────┤
-│ Up to 1,000,000 steps   │ ~20 comparisons          │ 1 to 2 memory jumps!    │
-│ O(N)                    │ O(log N)                 │ O(1) expected           │
-└─────────────────────────┴──────────────────────────┴─────────────────────────┘
-```
+**Search Cost Comparison (`N = 1,000,000` items):**
+
+| Linear Search | Binary Search | Hash Table (Separate Chaining) |
+| :--- | :--- | :--- |
+| Up to 1,000,000 steps | ~20 comparisons | 1 to 2 memory jumps! |
+| `O(N)` | `O(log N)` | `O(1)` expected |
 
 ---
 
@@ -46,20 +42,21 @@ Search Cost Comparison (N = 1,000,000 items):
 
 Imagine you manage a central international mail distribution hub handling millions of letters every single hour.
 
-```
-Incoming Mail: "apple", "banana", "cherry", "date"...
-                   │
-                   ▼
-     ┌───────────────────────────┐
-     │  Optical Zip Code Scanner │  <── (The Hash Function)
-     │   Maps Address -> Bin #   │
-     └─────────────┬─────────────┘
-                   │
-       ┌───────────┼───────────┬───────────┐
-       ▼           ▼           ▼           ▼
-   ┌───────┐   ┌───────┐   ┌───────┐   ┌───────┐
-   │ Bin 0 │   │ Bin 1 │   │ Bin 2 │   │ Bin 3 │  <── (Bucket Array [0..M-1])
-   └───────┘   └───────┘   └───────┘   └───────┘
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Mail["✉️ Incoming Mail<br/>'apple', 'banana', 'cherry', 'date'..."] --> Scanner["⚡ Optical Zip Code Scanner<br/>(The Hash Function: Maps Address to Bin #)"]
+    Scanner --> B0["📦 Bin 0"]
+    Scanner --> B1["📦 Bin 1"]
+    Scanner --> B2["📦 Bin 2"]
+    Scanner --> B3["📦 Bin 3"]
+
+    style Mail fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Scanner fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style B0 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style B1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style B2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style B3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 1. **The Mail Arrival:** Letters pour in with arbitrary sender names ("Alice", "Bob", "Charlie").
@@ -75,24 +72,12 @@ A hash function is not magic; it is a mathematical compressor. It maps an infini
 
 To be production-ready, every hash function must uphold **four non-negotiable laws**:
 
-```
-                              THE HASH FUNCTION CONTRACT
-  ┌──────────────────────┬────────────────────────────────────────────────────────┐
-  │ 1. Determinism       │ Same input MUST ALWAYS produce the identical hash code.│
-  │                      │ If hash("user_42") is 0x7F2A now, it MUST be 0x7F2A    │
-  │                      │ 5 hours later in the same execution run.               │
-  ├──────────────────────┼────────────────────────────────────────────────────────┤
-  │ 2. Uniformity        │ Keys must scatter evenly across all M buckets without  │
-  │                      │ clustering or favoring specific indices.               │
-  ├──────────────────────┼────────────────────────────────────────────────────────┤
-  │ 3. Avalanche Effect  │ Flipping a single bit in the input string must scramble│
-  │                      │ roughly 50% of the bits in the output hash code.       │
-  │                      │ "cat" vs "bat" must yield wildly different integers!   │
-  ├──────────────────────┼────────────────────────────────────────────────────────┤
-  │ 4. O(1) Speed        │ The hash computation must be fast and lightweight,     │
-  │                      │ consuming negligible CPU cycles per key.               │
-  └──────────────────────┴────────────────────────────────────────────────────────┘
-```
+| Law | Requirement |
+| :--- | :--- |
+| **1. Determinism** | Same input MUST ALWAYS produce the identical hash code. If `hash("user_42")` is `0x7F2A` now, it MUST be `0x7F2A` 5 hours later in the same execution run. |
+| **2. Uniformity** | Keys must scatter evenly across all `M` buckets without clustering or favoring specific indices. |
+| **3. Avalanche Effect** | Flipping a single bit in the input string must scramble roughly 50% of the bits in the output hash code. `"cat"` vs `"bat"` must yield wildly different integers! |
+| **4. `O(1)` Speed** | The hash computation must be fast and lightweight, consuming negligible CPU cycles per key. |
 
 ---
 
@@ -116,12 +101,11 @@ Let's trace a hash table with capacity `M = 4` (indices `0`, `1`, `2`, `3`).
 
 We use the modulo formula: `bucketIndex = (hash(key) & 0x7FFFFFFF) % 4`.
 
-```
-Our Toy Keys and Hash Values:
-- "apple"   ──> hash = 5   ──> 5 % 4 = 1
-- "banana"  ──> hash = 13  ──> 13 % 4 = 1  <── COLLISION with "apple"!
-- "cherry"  ──> hash = 7   ──> 7 % 4 = 3
-```
+| Toy Key | Hash Value | Modulo (`hash % 4`) | Result |
+| :--- | :---: | :---: | :--- |
+| `"apple"` | `5` | `5 % 4 = 1` | Bucket `1` |
+| `"banana"` | `13` | `13 % 4 = 1` | Bucket `1` (**COLLISION** with `"apple"`!) |
+| `"cherry"` | `7` | `7 % 4 = 3` | Bucket `3` |
 
 #### Step 1: Insert `("apple", 10)`
 - Hash `"apple"`: `5 % 4 = 1`.
@@ -129,13 +113,12 @@ Our Toy Keys and Hash Values:
 - Create node `["apple" : 10 | null]`. Bucket `1` points to it.
 - Table Count `N = 1`.
 
-```
-Bucket Array:
-[ 0 ] ──> null
-[ 1 ] ──> [ "apple" : 10 | null ]
-[ 2 ] ──> null
-[ 3 ] ──> null
-```
+| Bucket | Chain State |
+| :---: | :--- |
+| `[ 0 ]` | `null` |
+| `[ 1 ]` | `["apple" : 10] -> null` |
+| `[ 2 ]` | `null` |
+| `[ 3 ]` | `null` |
 
 #### Step 2: Insert `("banana", 20)` — COLLISION!
 - Hash `"banana"`: `13 % 4 = 1`.
@@ -144,13 +127,12 @@ Bucket Array:
 - Reached end of chain: Append `["banana" : 20 | null]` to the tail (or prepend to head).
 - Table Count `N = 2`.
 
-```
-Bucket Array:
-[ 0 ] ──> null
-[ 1 ] ──> [ "apple" : 10 | Next ] ──> [ "banana" : 20 | null ]  <── COLLISION CHAIN!
-[ 2 ] ──> null
-[ 3 ] ──> null
-```
+| Bucket | Chain State |
+| :---: | :--- |
+| `[ 0 ]` | `null` |
+| `[ 1 ]` | `["apple" : 10] -> ["banana" : 20] -> null` **(COLLISION CHAIN)** |
+| `[ 2 ]` | `null` |
+| `[ 3 ]` | `null` |
 
 #### Step 3: Insert `("cherry", 30)`
 - Hash `"cherry"`: `7 % 4 = 3`.
@@ -158,26 +140,22 @@ Bucket Array:
 - Create node `["cherry" : 30 | null]`.
 - Table Count `N = 3`.
 
-```
-Bucket Array:
-[ 0 ] ──> null
-[ 1 ] ──> [ "apple" : 10 | Next ] ──> [ "banana" : 20 | null ]
-[ 2 ] ──> null
-[ 3 ] ──> [ "cherry" : 30 | null ]
-```
+| Bucket | Chain State |
+| :---: | :--- |
+| `[ 0 ]` | `null` |
+| `[ 1 ]` | `["apple" : 10] -> ["banana" : 20] -> null` |
+| `[ 2 ]` | `null` |
+| `[ 3 ]` | `["cherry" : 30] -> null` |
 
 #### Step 4: Lookup `Get("banana")`
-- Hash `"banana"`: `13 % 4 = 1`.
-- Jump directly to Bucket `1` in `O(1)` time.
-- Traverse the chain:
-  - Check Node 1: Key is `"apple"`. `"apple" == "banana"`? **False**. Follow `Next` pointer.
-  - Check Node 2: Key is `"banana"`. `"banana" == "banana"`? **True**! Match found!
-- Return Value: `20`.
+1. Hash `"banana"`: `13 % 4 = 1`.
+2. Jump directly to Bucket `1` in `O(1)` time.
+3. Traverse the chain:
+   - Check Node 1: Key is `"apple"`. `"apple" == "banana"`? **False**. Follow `Next` pointer.
+   - Check Node 2: Key is `"banana"`. `"banana" == "banana"`? **True**! Match found!
+4. Return Value: `20`.
 
-```
-Lookup Path:
-Bucket[1] ──> [ "apple" : 10 ] (Mismatch) ──> [ "banana" : 20 ] (HIT! Return 20)
-```
+> **Lookup Path:** `Bucket[1] -> ["apple" : 10] (Mismatch) -> ["banana" : 20] (HIT! Return 20)`
 
 ---
 
@@ -215,7 +193,7 @@ The fundamental utility of a hash table is turning an `O(N^2)` brute-force searc
 
 **Classic Problem:** Given an array of integers, return `true` if any value appears at least twice.
 
-```
+```text
 Naive Approach:
 For every element i (0 to N-1):
     For every element j (i+1 to N-1):
@@ -225,7 +203,7 @@ Time: O(N^2) | Space: O(1)
 Hash Table Approach:
 Initialize seen = new HashSet<int>()
 For each num in nums:
-    if seen.Contains(num) -> return true   <── O(1) expected lookup!
+    if seen.Contains(num) -> return true   // O(1) expected lookup!
     seen.Add(num)
 return false
 Time: O(N) | Space: O(N)
@@ -262,18 +240,33 @@ Key engineering requirements:
 
 Understanding hash table performance requires understanding how modern hardware accesses memory:
 
-```text
-CONTIGUOUS MEMORY (L1/L2 Cache Friendly)         HEAP-ALLOCATED NODES (Pointer Chasing)
-┌─────────────────────────────────────────┐     ┌──────────────────────────────────────┐
-│ Bucket Array: Memory Address: 0x1000   │     │ Node at 0x8400:                      │
-│ [ 0 ] -> 0x8400                         │────>│ Key: "apple" | Val: 10 | Next: 0x9200│
-│ [ 1 ] -> null                           │     └───────────────────┬──────────────────┘
-│ [ 2 ] -> 0x7100                         │                         │
-│ [ 3 ] -> null                           │                         ▼
-└─────────────────────────────────────────┘     ┌──────────────────────────────────────┐
-                                                │ Node at 0x9200:                      │
-                                                │ Key: "banana" | Val: 20 | Next: null │
-                                                └──────────────────────────────────────┘
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph RAM["Contiguous Memory (L1/L2 Cache Friendly)"]
+        B0["Bucket [0] -&gt; 0x8400"]
+        B1["Bucket [1] -&gt; null"]
+        B2["Bucket [2] -&gt; 0x7100"]
+        B3["Bucket [3] -&gt; null"]
+    end
+
+    subgraph Heap["Heap-Allocated Nodes (Pointer Chasing)"]
+        N1["📦 Node at 0x8400<br/>Key: 'apple' | Val: 10<br/>Next: 0x9200"]
+        N2["📦 Node at 0x9200<br/>Key: 'banana' | Val: 20<br/>Next: null"]
+        N3["📦 Node at 0x7100<br/>Key: 'cherry' | Val: 30<br/>Next: null"]
+    end
+
+    B0 --> N1
+    N1 --> N2
+    B2 --> N3
+
+    style B0 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style B1 fill:#eceff1,stroke:#607d8b,color:#263238
+    style B2 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style B3 fill:#eceff1,stroke:#607d8b,color:#263238
+    style N1 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style N2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style N3 fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
 > [!IMPORTANT]
@@ -324,39 +317,38 @@ flowchart TD
 
 When the load factor `alpha = Count / Capacity` exceeds `0.75`, the table doubles its capacity to prevent chains from elongating.
 
-```text
-REHASHING TRACE: Resizing from M = 4 to M = 8 (Count = 4, alpha = 4/4 = 1.0 > 0.75)
+**Rehashing Trace:** Resizing from `M = 4` to `M = 8` (`Count = 4`, `alpha = 4 / 4 = 1.0 > 0.75`).
 
-Before Resize: Capacity M = 4, Elements N = 4
-Formula: idx = hash % 4
+1. **Before Resize (`M = 4`, `N = 4`, `idx = hash % 4`):**
 
-Bucket Array [0..3]:
-[ 0 ] ──> [ "cat" : 10 ] (hash: 8  -> 8 % 4 = 0)
-          └──> [ "act" : 4 ] (hash: 12 -> 12 % 4 = 0)  <── Collision Chain!
-[ 1 ] ──> [ "dog" : 7  ] (hash: 5  -> 5 % 4 = 1)
-[ 2 ] ──> null
-[ 3 ] ──> [ "fish": 9  ] (hash: 7  -> 7 % 4 = 3)
+| Bucket | Chain State |
+| :---: | :--- |
+| `[ 0 ]` | `["cat" : 10] (hash 8 -> 0)` -> `["act" : 4] (hash 12 -> 0)` **(Collision Chain)** |
+| `[ 1 ]` | `["dog" : 7] (hash 5 -> 1)` |
+| `[ 2 ]` | `null` |
+| `[ 3 ]` | `["fish" : 9] (hash 7 -> 3)` |
 
-Resize Triggered: Allocate new bucket array of size 2 * M = 8.
-New Formula: idx = hash % 8
+2. **Resize Triggered:** Allocate a new bucket array of size `2 * M = 8` and rehash each node with `idx = hash % 8`:
 
-Rehashing Each Node:
-  - "cat"  (hash: 8)  : 8 % 8  = 0  ──> Bucket [ 0 ]
-  - "act"  (hash: 12) : 12 % 8 = 4  ──> Bucket [ 4 ]  <── COLLISION RESOLVED!
-  - "dog"  (hash: 5)  : 5 % 8  = 5  ──> Bucket [ 5 ]
-  - "fish" (hash: 7)  : 7 % 8  = 7  ──> Bucket [ 7 ]
+| Key | Hash | New Index (`hash % 8`) | Result |
+| :--- | :---: | :---: | :--- |
+| `"cat"` | `8` | `8 % 8 = 0` | Bucket `[ 0 ]` |
+| `"act"` | `12` | `12 % 8 = 4` | Bucket `[ 4 ]` (**Collision Resolved!**) |
+| `"dog"` | `5` | `5 % 8 = 5` | Bucket `[ 5 ]` |
+| `"fish"` | `7` | `7 % 8 = 7` | Bucket `[ 7 ]` |
 
-After Resize: Capacity M = 8, Elements N = 4 (alpha = 4 / 8 = 0.50)
-Bucket Array [0..7]:
-[ 0 ] ──> [ "cat"  : 10 ] ──> null
-[ 1 ] ──> null
-[ 2 ] ──> null
-[ 3 ] ──> null
-[ 4 ] ──> [ "act"  : 4  ] ──> null  (Split away from bucket 0!)
-[ 5 ] ──> [ "dog"  : 7  ] ──> null
-[ 6 ] ──> null
-[ 7 ] ──> [ "fish" : 9  ] ──> null
-```
+3. **After Resize (`M = 8`, `N = 4`, `alpha = 4 / 8 = 0.50`):**
+
+| Bucket | Chain State |
+| :---: | :--- |
+| `[ 0 ]` | `["cat" : 10] -> null` |
+| `[ 1 ]` | `null` |
+| `[ 2 ]` | `null` |
+| `[ 3 ]` | `null` |
+| `[ 4 ]` | `["act" : 4] -> null` *(Split away from bucket 0!)* |
+| `[ 5 ]` | `["dog" : 7] -> null` |
+| `[ 6 ]` | `null` |
+| `[ 7 ]` | `["fish" : 9] -> null` |
 
 ---
 
@@ -364,36 +356,44 @@ Bucket Array [0..7]:
 
 In production engineering, separate chaining comes in 3 primary architectural variations:
 
-```text
-VARIATION 1: Singly Linked List Buckets (Standard / Classic)
-Bucket [ 2 ] ───> [ KeyA:ValA | Next ] ───> [ KeyB:ValB | Next ] ───> null
-- Pros: Minimal node overhead (just 1 reference pointer `Next`).
-- Cons: Deletion requires tracking the predecessor node; linear scan O(K).
+1. **Singly Linked List Buckets (Standard / Classic):**
+   `Bucket [2] -> [KeyA:ValA | Next] -> [KeyB:ValB | Next] -> null`
+   - **Pros:** Minimal node overhead (just 1 reference pointer `Next`).
+   - **Cons:** Deletion requires tracking the predecessor node; linear scan `O(K)`.
 
-VARIATION 2: Doubly Linked List Buckets (LRU-Integrated)
-Bucket [ 2 ] ───> [ Prev | KeyA:ValA | Next ] <===> [ Prev | KeyB:ValB | Next ]
-- Pros: Node can unlink itself in O(1) time if pointer is held (essential for LRU Caches).
-- Cons: 2 pointers per node (16 bytes pointer overhead on 64-bit platforms).
+2. **Doubly Linked List Buckets (LRU-Integrated):**
+   `Bucket [2] -> [Prev | KeyA:ValA | Next] <-> [Prev | KeyB:ValB | Next]`
+   - **Pros:** Node can unlink itself in `O(1)` time if its pointer is held (essential for LRU Caches).
+   - **Cons:** 2 pointers per node (16 bytes of pointer overhead on 64-bit platforms).
 
-VARIATION 3: Treeification into Self-Balancing Trees (Java 8+ HashMap)
-When an individual bucket chain exceeds TREEIFY_THRESHOLD (default = 8) and total
-table capacity >= 64, convert the linked list into a balanced Red-Black Tree.
+3. **Treeification into Self-Balancing Trees (Java 8+ `HashMap`):**
+   When an individual bucket chain exceeds `TREEIFY_THRESHOLD` (default = `8`) and total table capacity is at least `64`, the linked list is converted into a balanced Red-Black Tree:
 
-Chain length < 8 (Linked List):
-Bucket [ 2 ] ───> [ K1 ] ───> [ K2 ] ───> [ K3 ] ───> [ K4 ] ───> [ K5 ] ───> [ K6 ] ───> [ K7 ]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Bucket["📦 Bucket [2]<br/>(Chain &gt;= 8 nodes)"] --> K4["⚫ K4 (Black)"]
+    K4 --> K2["🔴 K2 (Red)"]
+    K4 --> K6["🔴 K6 (Red)"]
+    K2 --> K1["⚫ K1"]
+    K2 --> K3["⚫ K3"]
+    K6 --> K5["⚫ K5"]
+    K6 --> K7["⚫ K7"]
+    K7 --> K8["🔴 K8 (Red)"]
 
-Chain length >= 8 (Treeified into Red-Black Tree):
-Bucket [ 2 ] ───>           [ K4 (Black) ]
-                           /              \
-                  [ K2 (Red) ]          [ K6 (Red) ]
-                 /            \        /            \
-             [ K1 ]          [ K3 ]  [ K5 ]        [ K7 ]
-                                                     \
-                                                    [ K8 (Red) ]
-
-- Pros: Defeats Hash-Flooding DoS attacks! Worst-case lookup drops from O(N) to O(log K).
-- Cons: Additional memory overhead for tree pointers (Left, Right, Parent) and color bit.
+    style Bucket fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style K4 fill:#263238,stroke:#90a4ae,color:#ffffff
+    style K1 fill:#263238,stroke:#90a4ae,color:#ffffff
+    style K3 fill:#263238,stroke:#90a4ae,color:#ffffff
+    style K5 fill:#263238,stroke:#90a4ae,color:#ffffff
+    style K7 fill:#263238,stroke:#90a4ae,color:#ffffff
+    style K2 fill:#b71c1c,stroke:#ef9a9a,color:#ffffff
+    style K6 fill:#b71c1c,stroke:#ef9a9a,color:#ffffff
+    style K8 fill:#b71c1c,stroke:#ef9a9a,color:#ffffff
 ```
+
+   - **Pros:** Defeats Hash-Flooding DoS attacks! Worst-case bucket lookup drops from `O(N)` to `O(log K)`.
+   - **Cons:** Additional memory overhead for tree pointers (`Left`, `Right`, `Parent`) and a color bit.
 
 ---
 
@@ -977,22 +977,16 @@ class ChainedHashTable(Generic[K, V]):
 
 ## 📌 KEY TAKEAWAYS & SUMMARY
 
-```
-                      SEPARATE CHAINING MASTER CHEAT SHEET
-┌─────────────────────────────────┬─────────────────────────────────────────────┐
-│ Core Mechanism                  │ Array of M buckets holding linked lists.    │
-├─────────────────────────────────┼─────────────────────────────────────────────┤
-│ Average Complexity (SUHA)       │ Lookup: O(1) | Insert: O(1) | Delete: O(1)  │
-├─────────────────────────────────┼─────────────────────────────────────────────┤
-│ Adversarial Worst Case          │ O(N) lookup when all keys collide into 1 bin│
-├─────────────────────────────────┼─────────────────────────────────────────────┤
-│ Load Factor Standard            │ alpha = N / M <= 0.75                       │
-├─────────────────────────────────┼─────────────────────────────────────────────┤
-│ Resizing Rule                   │ Double capacity (2M) & rehash all elements  │
-├─────────────────────────────────┼─────────────────────────────────────────────┤
-│ Cardinal Rule of Hash Keys      │ KEYS MUST BE IMMUTABLE!                     │
-└─────────────────────────────────┴─────────────────────────────────────────────┘
-```
+### Separate Chaining Master Cheat Sheet
+
+| Dimension | Standard Rule |
+| :--- | :--- |
+| **Core Mechanism** | Array of `M` buckets holding linked lists. |
+| **Average Complexity (SUHA)** | Lookup: `O(1)` \| Insert: `O(1)` \| Delete: `O(1)` |
+| **Adversarial Worst Case** | `O(N)` lookup when all keys collide into 1 bin |
+| **Load Factor Standard** | `alpha = N / M <= 0.75` |
+| **Resizing Rule** | Double capacity (`2M`) & rehash all elements |
+| **Cardinal Rule of Hash Keys** | **KEYS MUST BE IMMUTABLE!** |
 
 > **The Senior Engineer Mindset:** *"Hash tables represent systems design in miniature: trading worst-case guarantees for average-case brilliance through randomization. By mastering hash distribution, memory layouts, and collision mitigation, you master the foundational engine of modern computing."*
 

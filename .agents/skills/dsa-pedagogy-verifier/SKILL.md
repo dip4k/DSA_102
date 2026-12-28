@@ -23,8 +23,8 @@ When auditing or generating any file in `week_xy` or reviewing a problem explana
 | **1. Beginner Fluency & Tone** | Conversational, encouraging, clear. Uses "You and I" pair-programming tone. Concepts explained in simple everyday terms. | Reads like an academic textbook or discrete math paper. Overly formal, dry, or intimidating language. |
 | **2. Jargon Elimination** | Jargon is stripped or immediately decoded into physical intuition. (e.g., "Two fingers moving inward" instead of "Opposing pointer monotonic boundary convergence"). | Heavy use of academic jargon ("governing mathematical invariant", "optimal substructure theorem", "discard-safety axiom"). |
 | **3. Progressive Scaffolding** | Follows the **Intuitive 4-Step Ladder**: 1) Real-world hook, 2) Visual step trace, 3) Simple warm-up, 4) Classic FAANG interview problem. | "Hard-First" approach: throwing hard problems (e.g. Trapping Rain Water, Edit Distance) at the learner before warm-ups. |
-| **4. Intuitive Visuals & Traces** | Uses clear ASCII diagrams, concrete number traces, and simple visual tables showing variables after every step. | Abstract graphs with empty placeholder nodes, or purely algebraic notation without step-by-step numbers. |
-| **5. FAANG Interview Pragmatism** | Prepares the candidate for 45-minute live rounds: clarifying questions, verbal communication script, clean idiomatic code, edge cases. | Focuses on hardware cache lines, compiler internals, or 3-page formal proofs that an interviewer will never ask. |
+| **4. Intuitive Visuals & Traces** | Uses Mermaid diagrams (flowcharts, trees, graphs), numbered step flows, and structured trace tables showing variables after every step. Zero box-drawing ASCII art. | Box-drawing ASCII diagrams (`┌┐└┘│─`), abstract graphs with empty placeholder nodes, or purely algebraic notation without step-by-step numbers. |
+| **5. FAANG Interview Pragmatism & Dual Code** | Prepares the candidate for 45-minute live rounds: clarifying questions, verbal communication script, complete commented C# & Python code, edge cases, and long-term pattern thinking. | Missing C# or Python code, uncommented code, or 3-page formal proofs that an interviewer will never ask. |
 
 ---
 
@@ -92,9 +92,9 @@ Run this mode when asked to analyze or check any file in `week_xy`:
 2. **Check Progressive Ladder:** Ensure it does NOT start with a Hard problem before simple warm-ups.
 3. **Check Visual Clarity & Pragmatic Format Selection:**
    - Detect and flag empty or broken placeholder diagrams (e.g. `R --> N1["State"]`).
+   - Flag all box-drawing ASCII art (`┌┐└┘├┤┬┴┼│─╔╗╚╝║═`) and multi-line ASCII boxes; convert them to Mermaid diagrams, numbered step flows, or structured Markdown trace tables.
    - Flag artificial star/tree diagrams (`R --> N1, N2...`) used on linear steps, dry-runs, bullet points, or failure modes; convert them to clean numbered steps, markdown trace tables, or warning callouts.
    - Retain Mermaid for decision branching flowcharts, binary/AVL trees, Tries, and graph structures.
-   - Retain ASCII diagrams for in-place array layouts, pointer positions, and memory buffers where text art is clearer.
 4. **Enforce Noise Reduction (Metadata & Trivia Removal):** Flag and remove generic external tool lists (VisuAlgo, Python Tutor, Mermaid Live Editor, etc.) and textbook trivia comparisons that do not serve live FAANG interview mastery.
 5. **Enforce GitHub Markdown (Zero LaTeX):** Flag all instances of unescaped LaTeX math (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`, `\to`, `\frac`) and replace with standard Markdown backticks (`O(N)`, `10^5`, `->`).
 6. **Web Search Verification:** Use the `search_web` tool to verify problem constraints, LeetCode numbers, edge cases, and current FAANG interview expectations.

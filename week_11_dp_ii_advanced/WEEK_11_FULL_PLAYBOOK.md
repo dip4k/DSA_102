@@ -165,77 +165,29 @@ Answer: max(dp[root][0], dp[root][1])
 ```
 
 **Inline Trace: Tree with Values**
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    TA["A (10)"]:::rootNode --> TB["B (5)"]:::internalNode
+    TA --> TC["C (3)"]:::leafNode
+    TB --> TD["D (2)"]:::leafNode
+    TB --> TE["E (4)"]:::leafNode
+
+    classDef rootNode fill:#0d47a1,stroke:#82b1ff,stroke-width:2px,color:#ffffff
+    classDef internalNode fill:#37474f,stroke:#90a4ae,stroke-width:2px,color:#ffffff
+    classDef leafNode fill:#1b5e20,stroke:#81c784,stroke-width:2px,color:#ffffff
 ```
-Tree:
-    A(10)
-    /   \
-   B(5)  C(3)
-  /  \
-D(2) E(4)
 
-Compute (post-order):
-  D: dp[D][0] = 0,     dp[D][1] = 2 (leaf)
-  E: dp[E][0] = 0,     dp[E][1] = 4 (leaf)
-  B: dp[B][0] = max(0, 2) + max(0, 4) = 2 + 4 = 6
-     dp[B][1] = 5 + 0 + 0 = 5 (children can't be included)
-  C: dp[C][0] = 0,     dp[C][1] = 3 (leaf)
-  A: dp[A][0] = max(5, 6) + max(0, 3) = 6 + 3 = 9
-     dp[A][1] = 10 + 6 + 0 = 16 (wait, this seems wrong... let me recalculate)
-     
-Actually dp[A][1] = 10 + dp[B][0] + dp[C][0] = 10 + 6 + 0 = 16
-But this violates constraint: if A is included, B can't be.
-Let me recheck transitions...
+| Post-Order Step | Node (Value) | `dp[node][0]` (Exclude Node) | `dp[node][1]` (Include Node) | Reasoning |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `D (2)` | `0` | `2` | Leaf node: either skip (`0`) or take (`2`) |
+| 2 | `E (4)` | `0` | `4` | Leaf node: either skip (`0`) or take (`4`) |
+| 3 | `B (5)` | `max(0,2) + max(0,4) = 6` | `5 + 0 + 0 = 5` | If `B` is skipped, take best of `D` and `E` (`2 + 4 = 6`); if `B` is taken, skip `D` and `E` |
+| 4 | `C (3)` | `0` | `3` | Leaf node: either skip (`0`) or take (`3`) |
+| 5 | `A (10)` | `max(6,5) + max(0,3) = 9` | `10 + dp[B][0] + dp[C][0] = 16` | If `A` is taken, `B` and `C` are skipped, so we use `dp[B][0] = 6` (`D + E`) and `dp[C][0] = 0` |
 
-CORRECT:
-  dp[B][0] = max(dp[D][0], dp[D][1]) + max(dp[E][0], dp[E][1])
-           = max(0, 2) + max(0, 4) = 2 + 4 = 6
-  dp[B][1] = 5 + dp[D][0] + dp[E][0] = 5 + 0 + 0 = 5
-  
-  dp[A][0] = max(dp[B][0], dp[B][1]) + max(dp[C][0], dp[C][1])
-           = max(6, 5) + max(0, 3) = 6 + 3 = 9
-  dp[A][1] = 10 + dp[B][0] + dp[C][0] = 10 + 6 + 0 = 16 (WRONG)
-  
-Wait, if A is included, children can't be, so:
-  dp[A][1] = 10 + dp[B][0] + dp[C][0] = 10 + 6 + 0 = 16
-
-But dp[B][0] = 6 means not including B but including its children.
-If A is included, B is adjacent to A, so B can't be included.
-But dp[B][0] doesn't require B to not be included; it just says B is not in the solution.
-
-Hmm, I think the state definition needs clarification:
-dp[node][0] = max independent set value in subtree, where node is NOT selected
-dp[node][1] = max independent set value in subtree, where node IS selected
-
-With this:
-  dp[B][0] = max value from B's subtree without selecting B = max(dp[D][0], dp[D][1]) + max(dp[E][0], dp[E][1])
-           = max(0, 2) + max(0, 4) = 2 + 4 = 6
-  
-  dp[B][1] = max value from B's subtree with B selected = B.value + dp[D][0] + dp[E][0]
-           = 5 + 0 + 0 = 5
-  
-  But if A is included, B is NOT in the subset. So we use dp[B][0]:
-  dp[A][1] = 10 + dp[B][0] + dp[C][0] = 10 + 6 + 0 = 16 (NO)
-  
-This still seems off. Let me reconsider:
-
-If A is included, neither B nor C can be included (they're children/adjacent).
-So we can't just add dp[B][0]; we need to track "I want max value from B's subtree, but B can't be selected".
-But dp[B][0] allows any combination in B's subtree as long as B isn't selected.
-Actually, that's exactly what we want!
-
-So dp[A][1] = 10 + dp[B][0] + dp[C][0]
-But dp[B][0] = 6 and dp[C][0] = 0
-So dp[A][1] = 10 + 6 + 0 = 16
-
-But wait, can we achieve 16? Let's see:
-- A is selected (10)
-- B is not selected, but we use dp[B][0] = 6, which comes from selecting D (2) and E (4)
-- C is not selected (0)
-Total: 10 + 2 + 4 = 16 ✓
-
-Answer: max(dp[A][0], dp[A][1]) = max(9, 16) = 16
-Optimal set: {A, D, E} with values 10 + 2 + 4 = 16 ✓
-```
+**Answer:** `max(dp[A][0], dp[A][1]) = max(9, 16) = 16` (optimal set: `{A, D, E}` with values `10 + 2 + 4 = 16`).
 
 Time: O(n) | Space: O(n)
 
@@ -351,6 +303,159 @@ For `k = 2` colors (Red, Blue):
 - **Total Valid Colorings:** `1 + 1 = 2`.
 
 Time: `O(N * K)` | Space: `O(N * K)`
+
+---
+
+### 💻 Complete Idiomatic Code: Tree DP (C# & Python)
+
+Below are complete, runnable implementations of **Maximum Independent Set on a Tree** (LeetCode 337 pattern) and **Tree Diameter** using post-order DFS.
+
+#### C# (.NET 8/9)
+```csharp
+using System;
+using System.Collections.Generic;
+
+public sealed class TreeNode
+{
+    public int Val { get; }
+    public List<TreeNode> Children { get; } = new();
+
+    public TreeNode(int val) => Val = val;
+}
+
+public static class TreeDpSolver
+{
+    /// <summary>
+    /// Computes the Maximum Independent Set sum on a general tree in O(N) time.
+    /// </summary>
+    public static int MaxIndependentSet(TreeNode? root)
+    {
+        if (root is null) return 0;
+        var (excludeRoot, includeRoot) = DfsMis(root);
+        return Math.Max(excludeRoot, includeRoot);
+    }
+
+    private static (int Exclude, int Include) DfsMis(TreeNode node)
+    {
+        // Base/accumulate: if we include this node, we start with its value.
+        // If we exclude this node, we start at 0 and take the best of each child.
+        int exclude = 0;
+        int include = node.Val;
+
+        foreach (var child in node.Children)
+        {
+            var (childExclude, childInclude) = DfsMis(child);
+
+            // Node excluded -> children are free to be included or excluded
+            exclude += Math.Max(childExclude, childInclude);
+
+            // Node included -> children MUST be excluded to avoid adjacent selection
+            include += childExclude;
+        }
+
+        return (exclude, include);
+    }
+
+    /// <summary>
+    /// Computes the Tree Diameter (longest path in edges) in O(N) time.
+    /// </summary>
+    public static int TreeDiameter(TreeNode? root)
+    {
+        if (root is null) return 0;
+        int maxDiameter = 0;
+        DfsHeight(root, ref maxDiameter);
+        return maxDiameter;
+    }
+
+    private static int DfsHeight(TreeNode node, ref int maxDiameter)
+    {
+        // Track the top two deepest downward paths from this node's children
+        int top1 = 0;
+        int top2 = 0;
+
+        foreach (var child in node.Children)
+        {
+            int branchEdges = 1 + DfsHeight(child, ref maxDiameter);
+            if (branchEdges >= top1)
+            {
+                top2 = top1;
+                top1 = branchEdges;
+            }
+            else if (branchEdges > top2)
+            {
+                top2 = branchEdges;
+            }
+        }
+
+        // Longest path turning at this node connects its two deepest child branches
+        maxDiameter = Math.Max(maxDiameter, top1 + top2);
+        return top1;
+    }
+}
+```
+
+#### Python (3.11+)
+```python
+from dataclasses import dataclass, field
+from typing import Optional
+
+
+@dataclass
+class TreeNode:
+    val: int
+    children: list["TreeNode"] = field(default_factory=list)
+
+
+def max_independent_set(root: Optional[TreeNode]) -> int:
+    """Computes the Maximum Independent Set sum on a general tree in O(N) time."""
+    if root is None:
+        return 0
+
+    def dfs(node: TreeNode) -> tuple[int, int]:
+        # Returns (exclude_node_best, include_node_best)
+        exclude = 0
+        include = node.val
+
+        for child in node.children:
+            child_exclude, child_include = dfs(child)
+            # If node is excluded, children can either be included or excluded
+            exclude += max(child_exclude, child_include)
+            # If node is included, children must be excluded
+            include += child_exclude
+
+        return exclude, include
+
+    return max(dfs(root))
+
+
+def tree_diameter(root: Optional[TreeNode]) -> int:
+    """Computes the Tree Diameter (longest path in edges) in O(N) time."""
+    if root is None:
+        return 0
+
+    max_diameter = 0
+
+    def dfs_height(node: TreeNode) -> int:
+        nonlocal max_diameter
+        # Track the two deepest downward edge counts among children
+        top1 = 0
+        top2 = 0
+
+        for child in node.children:
+            branch_edges = 1 + dfs_height(child)
+            if branch_edges >= top1:
+                top2 = top1
+                top1 = branch_edges
+            elif branch_edges > top2:
+                top2 = branch_edges
+
+        # Path turning through `node` combines the two deepest child branches
+        max_diameter = max(max_diameter, top1 + top2)
+        return top1
+
+    dfs_height(root)
+    return max_diameter
+```
 
 ---
 
@@ -540,23 +645,23 @@ You can't do stage 3 until stages 1 AND 2 are done. You can't start stage 4 unti
 
 ### 🖼 Visualizing Topological Order
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    F["Foundation (0d)"]:::rootNode --> Fr["Framing (10d)"]:::internalNode
+    Fr --> E["Electrical (8d)"]:::internalNode
+    Fr --> P["Plumbing (7d)"]:::internalNode
+    E --> D["Drywall (5d)"]:::internalNode
+    P --> D
+    D --> Pa["Paint (3d)"]:::leafNode
+
+    classDef rootNode fill:#0d47a1,stroke:#82b1ff,stroke-width:2px,color:#ffffff
+    classDef internalNode fill:#37474f,stroke:#90a4ae,stroke-width:2px,color:#ffffff
+    classDef leafNode fill:#1b5e20,stroke:#81c784,stroke-width:2px,color:#ffffff
 ```
-DAG with tasks and durations:
 
-          Foundation (0)
-               |
-            Framing (10)
-           /   |   \
-      Elec(8)  |   Plumb(7)
-           \   |   /
-           Drywall (5)
-              |
-            Paint (3)
-
-Topological order: Foundation → Framing → {Elec, Plumb} → Drywall → Paint
-
-(Note: Elec and Plumb can be done in parallel, both after Framing, before Drywall)
-```
+**Topological order:** `Foundation -> Framing -> {Electrical, Plumbing} -> Drywall -> Paint`
+*(Note: Electrical and Plumbing can run in parallel after Framing, and both must finish before Drywall.)*
 
 **DP State:**
 ```
@@ -675,6 +780,130 @@ Slack:
   D: 9-9=0 (critical)
 
 Critical path: A → C → D (total time = 11 days)
+```
+
+---
+
+### 💻 Complete Idiomatic Code: DAG DP / Critical Path (C# & Python)
+
+Below are complete, runnable implementations of **Critical Path (Longest Weighted Path in a DAG)** using Kahn's Topological Sort in `O(V + E)` time.
+
+#### C# (.NET 8/9)
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class DagDpSolver
+{
+    /// <summary>
+    /// Computes the minimum project completion time (critical path length)
+    /// given task durations and directed dependency edges (u -> v means u must finish before v).
+    /// Throws InvalidOperationException if a cycle is detected.
+    /// </summary>
+    public static int CriticalPathDuration(int n, int[] duration, IReadOnlyList<(int U, int V)> dependencies)
+    {
+        if (n <= 0) return 0;
+
+        var adj = new List<int>[n];
+        for (int i = 0; i < n; i++) adj[i] = new List<int>();
+
+        int[] inDegree = new int[n];
+        foreach (var (u, v) in dependencies)
+        {
+            adj[u].Add(v);
+            inDegree[v]++;
+        }
+
+        // Earliest finish time for each task
+        int[] earliestFinish = new int[n];
+        var queue = new Queue<int>();
+
+        for (int i = 0; i < n; i++)
+        {
+            if (inDegree[i] == 0)
+            {
+                earliestFinish[i] = duration[i];
+                queue.Enqueue(i);
+            }
+        }
+
+        int processed = 0;
+        int projectEnd = 0;
+
+        while (queue.Count > 0)
+        {
+            int u = queue.Dequeue();
+            processed++;
+            projectEnd = Math.Max(projectEnd, earliestFinish[u]);
+
+            foreach (int v in adj[u])
+            {
+                // Task v cannot start until all prerequisites u have finished
+                earliestFinish[v] = Math.Max(earliestFinish[v], earliestFinish[u] + duration[v]);
+                inDegree[v]--;
+                if (inDegree[v] == 0)
+                {
+                    queue.Enqueue(v);
+                }
+            }
+        }
+
+        if (processed != n)
+            throw new InvalidOperationException("Cycle detected: graph is not a valid DAG.");
+
+        return projectEnd;
+    }
+}
+```
+
+#### Python (3.11+)
+```python
+from collections import deque
+
+
+def critical_path_duration(n: int, duration: list[int], dependencies: list[tuple[int, int]]) -> int:
+    """
+    Computes the minimum project completion time (critical path length) in O(V + E) time.
+    Raises ValueError if the dependency graph contains a cycle.
+    """
+    if n <= 0:
+        return 0
+
+    adj: list[list[int]] = [[] for _ in range(n)]
+    in_degree = [0] * n
+
+    for u, v in dependencies:
+        adj[u].append(v)
+        in_degree[v] += 1
+
+    # Earliest finish time for each task
+    earliest_finish = [0] * n
+    queue: deque[int] = deque()
+
+    for i in range(n):
+        if in_degree[i] == 0:
+            earliest_finish[i] = duration[i]
+            queue.append(i)
+
+    processed = 0
+    project_end = 0
+
+    while queue:
+        u = queue.popleft()
+        processed += 1
+        project_end = max(project_end, earliest_finish[u])
+
+        for v in adj[u]:
+            # v can only finish after its slowest prerequisite finishes plus v's own duration
+            earliest_finish[v] = max(earliest_finish[v], earliest_finish[u] + duration[v])
+            in_degree[v] -= 1
+            if in_degree[v] == 0:
+                queue.append(v)
+
+    if processed != n:
+        raise ValueError("Cycle detected: graph is not a valid DAG.")
+
+    return project_end
 ```
 
 ---
@@ -824,19 +1053,16 @@ Imagine planning a party with 10 friends. Some guests can't both attend (conflic
 
 ### 🖼 Visualizing Bitmask Representation
 
-```
-Cities: 0, 1, 2, 3
-Bitmask: Each bit represents whether city is visited
+For cities `0, 1, 2, 3`, each bit represents whether a city has been visited:
 
-  Bitmask (binary) | Cities in subset
-  00000            | { }
-  00001            | {0}
-  00010            | {1}
-  00011            | {0, 1}
-  00100            | {2}
-  ...
-  01111            | {0, 1, 2, 3} (all visited)
-```
+| Bitmask (Binary) | Cities in Subset |
+| :--- | :--- |
+| `0000` | `{ }` |
+| `0001` | `{0}` |
+| `0010` | `{1}` |
+| `0011` | `{0, 1}` |
+| `0100` | `{2}` |
+| `1111` | `{0, 1, 2, 3}` (all visited) |
 
 **DP State for TSP:**
 ```
@@ -942,6 +1168,119 @@ Example: Items [2, 3, 5], target = 5
     dp[5] += dp[0] = 1 (subset {5})
   
   Result: dp[5] = 2 (subsets {2,3} and {5})
+```
+
+---
+
+### 💻 Complete Idiomatic Code: Bitmask DP — TSP (C# & Python)
+
+Below are complete, runnable implementations of the **Traveling Salesman Problem (TSP)** using Bitmask DP in `O(2^N * N^2)` time.
+
+#### C# (.NET 8/9)
+```csharp
+using System;
+
+public static class BitmaskDpSolver
+{
+    private const int Inf = int.MaxValue / 4;
+
+    /// <summary>
+    /// Solves the Traveling Salesman Problem starting and ending at city 0.
+    /// Returns the minimum tour cost, or -1 if no complete tour exists.
+    /// </summary>
+    public static int TravelingSalesman(int[][] cost)
+    {
+        int n = cost.Length;
+        if (n == 0) return 0;
+        if (n == 1) return cost[0][0];
+
+        int totalMasks = 1 << n;
+        int[,] dp = new int[totalMasks, n];
+
+        for (int mask = 0; mask < totalMasks; mask++)
+            for (int i = 0; i < n; i++)
+                dp[mask, i] = Inf;
+
+        // Base case: start at city 0 with only city 0 visited
+        dp[1, 0] = 0;
+
+        for (int mask = 1; mask < totalMasks; mask++)
+        {
+            for (int last = 0; last < n; last++)
+            {
+                if ((mask & (1 << last)) == 0 || dp[mask, last] >= Inf)
+                    continue;
+
+                for (int next = 0; next < n; next++)
+                {
+                    // Skip already visited cities or unreachable edges
+                    if ((mask & (1 << next)) != 0 || cost[last][next] >= Inf)
+                        continue;
+
+                    int nextMask = mask | (1 << next);
+                    dp[nextMask, next] = Math.Min(
+                        dp[nextMask, next],
+                        dp[mask, last] + cost[last][next]);
+                }
+            }
+        }
+
+        int fullMask = totalMasks - 1;
+        int bestTour = Inf;
+
+        for (int last = 1; last < n; last++)
+        {
+            if (dp[fullMask, last] < Inf && cost[last][0] < Inf)
+            {
+                bestTour = Math.Min(bestTour, dp[fullMask, last] + cost[last][0]);
+            }
+        }
+
+        return bestTour >= Inf ? -1 : bestTour;
+    }
+}
+```
+
+#### Python (3.11+)
+```python
+def traveling_salesman(cost: list[list[int]]) -> int:
+    """
+    Solves the Traveling Salesman Problem starting and ending at city 0
+    using Bitmask DP in O(2^N * N^2) time. Returns -1 if no tour exists.
+    """
+    n = len(cost)
+    if n == 0:
+        return 0
+    if n == 1:
+        return cost[0][0]
+
+    inf = 10**12
+    total_masks = 1 << n
+    dp = [[inf] * n for _ in range(total_masks)]
+
+    # Base case: start at city 0 with only bit 0 set
+    dp[1][0] = 0
+
+    for mask in range(1, total_masks):
+        for last in range(n):
+            if not (mask & (1 << last)) or dp[mask][last] >= inf:
+                continue
+
+            for nxt in range(n):
+                if (mask & (1 << nxt)) or cost[last][nxt] >= inf:
+                    continue
+
+                next_mask = mask | (1 << nxt)
+                candidate = dp[mask][last] + cost[last][nxt]
+                if candidate < dp[next_mask][nxt]:
+                    dp[next_mask][nxt] = candidate
+
+    full_mask = total_masks - 1
+    best_tour = min(
+        (dp[full_mask][last] + cost[last][0] for last in range(1, n) if cost[last][0] < inf),
+        default=inf,
+    )
+    return -1 if best_tour >= inf else best_tour
 ```
 
 ---
@@ -1139,6 +1478,116 @@ Effect:
   Worst case: still O(2^n)
   Best case: O(n) with tight bounds
   Average: 10-50× speedup
+```
+
+---
+
+### 💻 Complete Idiomatic Code: 1D State-Compressed DP (C# & Python)
+
+Below are complete, runnable implementations of **Space-Compressed Subset Sum / Coin Change** reducing 2D `O(N * Target)` space down to `O(Target)`.
+
+#### C# (.NET 8/9)
+```csharp
+using System;
+
+public static class SpaceCompressedDp
+{
+    /// <summary>
+    /// Counts the number of subsets summing to `target` using O(target) space.
+    /// Iterates backward over sums to ensure each item is used at most once (0/1 Knapsack).
+    /// </summary>
+    public static int CountSubsetsWithSum(int[] nums, int target)
+    {
+        if (target < 0) return 0;
+
+        int[] dp = new int[target + 1];
+        dp[0] = 1; // One way to form sum 0: empty subset
+
+        foreach (int num in nums)
+        {
+            if (num < 0 || num > target) continue;
+
+            // Backward iteration prevents reusing `num` multiple times in the same pass
+            for (int s = target; s >= num; s--)
+            {
+                dp[s] += dp[s - num];
+            }
+        }
+
+        return dp[target];
+    }
+
+    /// <summary>
+    /// Minimum coins to make `amount` (Unbounded Knapsack) using O(amount) space.
+    /// Iterates forward over sums to allow unlimited reuse of each coin.
+    /// </summary>
+    public static int MinCoins(int[] coins, int amount)
+    {
+        if (amount < 0) return -1;
+        int inf = amount + 1;
+        int[] dp = new int[amount + 1];
+        Array.Fill(dp, inf);
+        dp[0] = 0;
+
+        foreach (int coin in coins)
+        {
+            if (coin <= 0) continue;
+
+            // Forward iteration allows reusing the same coin multiple times
+            for (int a = coin; a <= amount; a++)
+            {
+                dp[a] = Math.Min(dp[a], dp[a - coin] + 1);
+            }
+        }
+
+        return dp[amount] > amount ? -1 : dp[amount];
+    }
+}
+```
+
+#### Python (3.11+)
+```python
+def count_subsets_with_sum(nums: list[int], target: int) -> int:
+    """
+    Counts subsets summing to `target` in O(target) space.
+    Backward iteration ensures each item is used at most once.
+    """
+    if target < 0:
+        return 0
+
+    dp = [0] * (target + 1)
+    dp[0] = 1  # Empty subset
+
+    for num in nums:
+        if num < 0 or num > target:
+            continue
+        # Iterate backward so dp[s - num] reflects the previous item's state
+        for s in range(target, num - 1, -1):
+            dp[s] += dp[s - num]
+
+    return dp[target]
+
+
+def min_coins(coins: list[int], amount: int) -> int:
+    """
+    Minimum coins to make `amount` in O(amount) space.
+    Forward iteration allows unlimited reuse of each coin.
+    """
+    if amount < 0:
+        return -1
+
+    inf = amount + 1
+    dp = [inf] * (amount + 1)
+    dp[0] = 0
+
+    for coin in coins:
+        if coin <= 0:
+            continue
+        # Iterate forward so a coin can build upon itself
+        for a in range(coin, amount + 1):
+            dp[a] = min(dp[a], dp[a - coin] + 1)
+
+    return -1 if dp[amount] > amount else dp[amount]
 ```
 
 ---
@@ -1404,15 +1853,10 @@ After Week 11, you're ready for:
 
 **WEEK 11 COMPLETE** ✅
 
-**Total Content:** ~25,000 words across 5 days + optional days  
-**Visuals:** 20+ inline ASCII diagrams and traces  
+**Total Content:** 5 days (Core Days 1–3 + Optional Days 4–5)  
+**Visuals:** Mermaid diagrams, structured trace tables, and complete C# & Python implementations  
 **Practice:** 40+ problems across difficulty levels  
 **Integration:** Real systems, production scenarios, mastery progression
-
----
-
-**Format:** Markdown (.md)  
-**Verified:** ✅ All sections complete, self-check passed
 
 ---
 

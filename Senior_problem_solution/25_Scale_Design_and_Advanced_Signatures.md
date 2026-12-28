@@ -1,21 +1,11 @@
 ﻿# Phase 25 — Scale, Design & Advanced Signatures
 
 > **Curriculum Phase:** 25  
+> **Source Curriculum:** [`Senior_dsa_question_list.md`](../Senior_dsa_question_list.md) — Phase 25 (Problems #154–#164, 11 Problems)  
 > **Topic Domain:** Scaled Stream Counters, Time-Indexed Key-Value Stores, Weighted Interval DP, 2-Coloring Graphs, Matrix DAG Memoization, Combinatorial Scheduling, and Origin-Destination Transit Aggregators  
-> **Problems Covered:** #154 – #164 (11 Problems)  
-> **Target Mastery:** Bounded circular ring buffers, MVCC floor binary search, graph division transitivity, monotonic elevation DAGs, weighted interval non-overlapping DP, suffix inversion permutations, multi-calendar sweep-line gaps, 2-coloring bipartite invariants, permutation recurrence combinatorics, and dual-table transit analytics.
-
----
-
-
-# Phase 25: Scale, Design & Advanced Signatures
-
-> **Focus:** Scaled Stream Counters, Ring Buffers, Time-Indexed Binary Search, Multi-Version Key-Value Stores, Weighted Graph Transitive Division, Dynamic Topological DAG Memoization, and High-Throughput Invariants.  
-> **Source Curriculum:** [`Senior_dsa_question_list.md`](../Senior_dsa_question_list.md) — Phase 25 (Part 1: Problems #154–#158)  
 > **Target Level:** Senior / Staff / Lead Software Engineer (Google, Meta, Netflix, Uber Signature Patterns)  
-> **Language & Runtime:** C# 12 / .NET 8 & 9 (Idiomatic, Concurrency-aware, Zero-allocation where applicable)
-
----
+> **Languages & Runtimes:** **C# 12 / .NET 8 & 9** (Primary, concurrency-aware, zero-allocation where applicable) & **Python 3.11+** (Secondary)  
+> **Target Mastery:** Bounded circular ring buffers, MVCC floor binary search, graph division transitivity, monotonic elevation DAGs, weighted interval non-overlapping DP, suffix inversion permutations, multi-calendar sweep-line gaps, 2-coloring bipartite invariants, permutation recurrence combinatorics, and dual-table transit analytics.
 
 ---
 
@@ -44,13 +34,18 @@
   - **Single Node:** `[1]` returns `[1]`.
   - **Degenerate Left-Skewed Tree (`1 -> 2 -> 3 -> null`):** No right children exist anywhere. Every left child is completely unobstructed from the right view and must be captured: `[1, 2, 3]`.
   - **Asymmetric Jagged Tree (Right Subtree Shorter Than Left Subtree):**
-    ```text
-          1
-        /   \
-       2     3
-        \
-         4
+
+    ```mermaid
+    %%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+    graph TD
+        A1["✅ 1 (Depth 0)"] --> A2["2 (Depth 1, Shadowed)"]
+        A1 --> A3["✅ 3 (Depth 1)"]
+        A2 --> A4["✅ 4 (Depth 2, Visible)"]
+        style A1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+        style A3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+        style A4 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
     ```
+
     Depth 0 sees `1`, depth 1 sees `3` (occludes `2`), depth 2 sees `4` (no node exists at depth 2 in right subtree). Result: `[1, 3, 4]`.
   - **Complete Binary Tree vs Full Tree:** Symmetric levels must strictly pick the right child.
 
@@ -58,28 +53,38 @@
 
 ### 2. Summary & Sample Input / Output
 
-- **Conceptual Essence:** 1D vertical orthogonal projection of a 2D hierarchical graph. For every discrete vertical coordinate (depth y), find argmax_x node(x, y). This can be solved via **Level-Order BFS Snapshots** (extracting the last element of each queue snapshot) or **Reverse Pre-Order DFS** (`Root -> Right -> Left`, recording a node if and only if its depth matches the current output list count).
+- **Conceptual Essence:** We want the single rightmost visible node at each depth level of a binary tree. You can solve this cleanly with either a **Level-Order BFS** (grabbing the last node out of each level's queue snapshot) or a **Right-First DFS** (`Root -> Right -> Left`, recording a node the very first time we reach a new depth).
 - **Sample 1:**
   - **Input:** `root = [1, 2, 3, null, 5, null, 4]`
   - **Output:** `[1, 3, 4]`
   - **Diagram:**
-    ```text
-           1            <--- Visible: 1
-         /   \
-        2     3         <--- Visible: 3 (occludes 2)
-         \     \
-          5     4       <--- Visible: 4 (occludes 5)
+
+    ```mermaid
+    %%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+    graph TD
+        S1_1["✅ 1 (Visible)"] --> S1_2["2 (Occluded)"]
+        S1_1 --> S1_3["✅ 3 (Visible)"]
+        S1_2 --> S1_5["5 (Occluded)"]
+        S1_3 --> S1_4["✅ 4 (Visible)"]
+        style S1_1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+        style S1_3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+        style S1_4 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
     ```
+
 - **Sample 2 (Asymmetric Jagged):**
   - **Input:** `root = [1, 2, 3, 4]`
   - **Output:** `[1, 3, 4]`
   - **Diagram:**
-    ```text
-           1            <--- Visible: 1
-         /   \
-        2     3         <--- Visible: 3
-       /
-      4                 <--- Visible: 4 (unobstructed left leaf)
+
+    ```mermaid
+    %%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+    graph TD
+        S2_1["✅ 1 (Visible)"] --> S2_2["2 (Occluded)"]
+        S2_1 --> S2_3["✅ 3 (Visible)"]
+        S2_2 --> S2_4["✅ 4 (Unobstructed Left Leaf)"]
+        style S2_1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+        style S2_3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+        style S2_4 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
     ```
 - **Sample 3 (Empty Tree):**
   - **Input:** `root = []`
@@ -90,64 +95,53 @@
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine shining a powerful horizontal spotlight from the far right horizon toward a mountain range with trees planted along its ridges. The light casts shadows westward. Any tree that has an eastern neighbor standing at the exact same elevation is completely engulfed in shadow and invisible. Only the easternmost tree at each distinct elevation line catches the light. To catalog what a surveyor sees from the eastern horizon, you simply walk down from the mountain peak elevation-by-elevation, writing down the first tree you see at each contour.
+Imagine you and I are standing on the far right side of a mountain range with trees planted along its ridges, shining a horizontal spotlight toward the left. Any tree that has another tree standing to its east at the exact same height gets completely hidden in shadow. Only the easternmost tree at each height catches the light. To list what we see from top to bottom, we just walk down level by level and write down the first tree we spot from the right at each depth.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A naive approach computes the (x, y) coordinates of every node in the tree using Cartesian mapping, stores all coordinates in a hash map `Dictionary<int, List<int>>` grouped by depth y, sorts every list by horizontal offset x, and picks the maximum.
-- **Wasted Work:** Allocating auxiliary coordinate maps, tracking horizontal displacements, and sorting nodes at every depth.
-- **Algorithmic Inefficiency:** O(N log N) or O(N) with heavy heap allocations for coordinates that are never needed. Tree traversal order already encodes depth and lateral hierarchy naturally.
+A naive approach computes `(x, y)` coordinates for every node, groups them in a hash map by depth `y`, sorts each level by horizontal offset `x`, and picks the largest `x`. That allocates extra coordinate maps and wastes `O(N log N)` time sorting nodes when the tree's own traversal order already gives us depth and left-to-right position for free.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Invariant 1 (BFS Level Snapshot):**
-  When processing level d in a FIFO queue of size K:
-  queue = [u_d, 0, u_d, 1, ..., u_d, K-1]
-  If children are enqueued in canonical `left`-then-`right` order, then node u_d, K-1 is deterministically the rightmost node at depth d. Its value is appended to the result, while all prior K - 1 nodes are consumed purely to discover their children.
-- **Invariant 2 (DFS Depth-Ledger Occlusion):**
-  If we traverse the tree recursively in **Reverse Pre-Order** (`Root` -> `Right` -> `Left`):
-  At any point in time, `result.Count` represents the total number of depth levels visited so far.
-  Because the right branch is explored strictly before the left branch, the *very first* node to reach depth d is mathematically guaranteed to be the rightmost node at depth d.
-  Therefore, the decision gate is purely:
-  if depth == result.Count => result.Add(node.val)
-  Any subsequent node arriving at depth d (from leftward branches) observes depth < result.Count and is immediately ignored (occluded).
+#### 3.3 The Breakthrough Insight & Pattern Trigger
+- **BFS Level Snapshot:** When we process a level of size `K` in a standard queue (enqueuing `left` then `right`), the `K`-th node we pop (`i == K - 1`) is guaranteed to be the rightmost node at that depth.
+- **Right-First DFS (First-Visit Depth Rule):** If we instead walk the tree in `Root -> Right -> Left` order, `result.Count` tells us how many depth levels we have already seen. Because we always visit the right branch before the left branch, the *very first* node we visit at depth `d` is guaranteed to be the rightmost one at that depth. So we only add a node when `depth == result.Count`—any node arriving later at that same depth from the left is shadowed and skipped.
+- **How to Spot This Pattern in Unseen Problems:** Whenever a tree problem asks for a "side view," "level-by-level summary" (like level averages or largest value per row), or "first/last node at each depth," immediately reach for **BFS with a frozen `levelSize`** or **depth-tracked DFS**.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Level-Order BFS Snapshot Invariant:
--------------------------------------------------------------------------------
-Queue State at Level d:
-[ u_{d, 0} (Leftmost)  -->  u_{d, 1}  -->  ...  -->  u_{d, K-1} (Rightmost) ]
- └───────────────────────┬──────────────────────┘    └──────────┬──────────┘
-             Internal Level Nodes (Shadowed)              Visible Node
-                    (Children enqueued)                 (Pushed to Result)
-
-Occlusion Plane (Camera at Right Infinity):
-              1                │ Camera
-            /   \              │
-           2     3   <=========│ Level 1: Sees 3 (2 is occluded)
-            \                  │
-             4       <=========│ Level 2: Sees 4 (unobstructed)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    N1["🌳 1 (Depth 0)"] --> N2["2 (Depth 1, Shadowed)"]
+    N1 --> N3["✅ 3 (Depth 1, Visible)"]
+    N2 --> N4["✅ 4 (Depth 2, Visible)"]
+    Cam["📷 Right Camera"] -.->|"Sees 1"| N1
+    Cam -.->|"Sees 3"| N3
+    Cam -.->|"Sees 4"| N4
+    style N1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style N3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style N4 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style N2 fill:#eceff1,stroke:#607d8b,color:#37474f
+    style Cam fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
 ```
+
+- **BFS Queue Snapshot Invariant:** At depth `d`, the queue holds `[u_{d,0}, u_{d,1}, ..., u_{d,K-1}]` in strict left-to-right order. The first `K - 1` nodes are shadowed (consumed only to enqueue their children), while the final node `u_{d,K-1}` is visible from the right.
 
 #### 3.5 State Transition Triggers & Decision Gates
 
-```text
-BFS Traversal:
-1. Initialize queue with root. While queue is not empty:
-2. Snapshot level size: K = queue.Count.
-3. For i = 0 to K - 1:
-   a. Dequeue current node.
-   b. If i == K - 1: Append node.val to result.
-   c. If node.left != null: Enqueue node.left.
-   d. If node.right != null: Enqueue node.right.
+**BFS Traversal:**
+1. Initialize the queue with `root`. While the queue is not empty, repeat steps 2–3.
+2. Snapshot the current level width: `K = queue.Count`.
+3. Loop `i` from `0` to `K - 1`:
+   - Dequeue `node`.
+   - If `i == K - 1`, append `node.val` to `result`.
+   - If `node.left` is non-null, enqueue `node.left`.
+   - If `node.right` is non-null, enqueue `node.right`.
 
-DFS Traversal:
-1. Recurse(node, depth):
-   a. If node == null: Return.
-   b. If depth == result.Count: result.Add(node.val) [Occlusion Gate].
-   c. Recurse(node.right, depth + 1) [Priority: Right First].
-   d. Recurse(node.left, depth + 1)  [Fallback: Left Second].
-```
+**DFS Reverse Pre-Order Traversal:**
+1. Define `Recurse(node, depth)`:
+   - Base case: if `node` is null, return.
+   - Occlusion gate: if `depth == result.Count`, append `node.val` to `result`.
+   - Priority branch: `Recurse(node.right, depth + 1)`.
+   - Fallback branch: `Recurse(node.left, depth + 1)`.
 
 #### 3.6 Concrete Step-by-Step State Trace
 
@@ -195,7 +189,7 @@ Final Output: `[1, 3, 4]`. Terminated in 3 level iterations visiting each of the
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -287,8 +281,8 @@ public class SolutionBinaryTreeRightSideView
     }
 
     /// <summary>
-    /// Approach 2: Optimal DFS Reverse Pre-Order (Root -> Right -> Left).
-    /// Uses the occlusion ledger invariant: the first node to reach a depth is visible.
+    /// Approach 2: Optimal DFS Right-First Traversal (Root -> Right -> Left).
+    /// First-visit rule: the first node to reach a depth is the rightmost visible node.
     /// </summary>
     /// <param name="root">Root of the binary tree.</param>
     /// <returns>List of visible node values from top to bottom.</returns>
@@ -311,9 +305,9 @@ public class SolutionBinaryTreeRightSideView
             return;
         }
 
-        // Occlusion Invariant: If currentDepth equals visibleNodes.Count, this node is the
-        // first node encountered at this depth level. Because of Root -> Right -> Left traversal,
-        // it is strictly the rightmost node at this depth.
+        // First-Visit Depth Rule: If currentDepth equals visibleNodes.Count, this node is the
+        // first node encountered at this depth. Because we visit Right before Left,
+        // it is guaranteed to be the rightmost node at this depth.
         if (currentDepth == visibleNodes.Count)
         {
             visibleNodes.Add(node.val);
@@ -324,6 +318,72 @@ public class SolutionBinaryTreeRightSideView
         ExploreRightFirst(node.left, currentDepth + 1, visibleNodes);
     }
 }
+```
+
+#### Python Implementation (3.11+)
+
+```python
+from collections import deque
+from typing import Optional
+
+
+class TreeNode:
+    def __init__(
+        self,
+        val: int = 0,
+        left: Optional["TreeNode"] = None,
+        right: Optional["TreeNode"] = None,
+    ) -> None:
+        self.val = val
+        self.left = left
+        self.right = right
+
+
+def right_side_view_bfs(root: Optional[TreeNode]) -> list[int]:
+    """
+    Approach 1: Optimal BFS Level-Order Snapshot.
+    Time: O(N) | Auxiliary Space: O(W) where W is max level width.
+    """
+    if root is None:
+        return []
+
+    visible: list[int] = []
+    queue: deque[TreeNode] = deque([root])
+
+    while queue:
+        # Freeze the current level width before enqueuing child nodes
+        level_size = len(queue)
+        for i in range(level_size):
+            node = queue.popleft()
+            # Only the rightmost node at this depth is unobstructed
+            if i == level_size - 1:
+                visible.append(node.val)
+            if node.left is not None:
+                queue.append(node.left)
+            if node.right is not None:
+                queue.append(node.right)
+
+    return visible
+
+
+def right_side_view_dfs(root: Optional[TreeNode]) -> list[int]:
+    """
+    Approach 2: Optimal DFS Reverse Pre-Order (Root -> Right -> Left).
+    Time: O(N) | Auxiliary Space: O(H) recursion stack.
+    """
+    visible: list[int] = []
+
+    def explore(node: Optional[TreeNode], depth: int) -> None:
+        if node is None:
+            return
+        # First node to reach `depth` via Right-first traversal is the rightmost node
+        if depth == len(visible):
+            visible.append(node.val)
+        explore(node.right, depth + 1)
+        explore(node.left, depth + 1)
+
+    explore(root, 0)
+    return visible
 ```
 
 ---
@@ -346,6 +406,9 @@ public class SolutionBinaryTreeRightSideView
    - *Trap:* Re-instantiating queues across multiple tree queries in streaming engines.
    - *Defense:* Pre-size the queue or reuse collections across frames in high-frequency graphics pipelines.
 
+### 7. What to Say Out Loud (Live Interview Talk Track)
+> *"To see the tree from the right side, we need the rightmost node at each depth—note that a left-subtree node is still visible if the right subtree ends earlier. I can do a standard level-order BFS and snapshot `queue.Count` at the start of each level so I record only the last node popped. That visits every node once in `O(N)` time and `O(W)` space (where `W` is the max tree width), or I can use a `Root -> Right -> Left` DFS to drop space to `O(H)` on balanced trees by recording the first node I see at each depth."*
+
 ---
 ---
 
@@ -365,7 +428,7 @@ public class SolutionBinaryTreeRightSideView
   - `void Hit(int timestamp)`: Records a hit that happened at `timestamp` (in seconds). Several hits may arrive at the exact same timestamp.
   - `int GetHits(int timestamp)`: Returns the number of hits received in the past 5 minutes from `timestamp` (i.e., the time window [timestamp - 299, timestamp]).
 - **Assumptions & Contracts:**
-  - All calls are made in chronological order (i.e., `timestamp` is monotonically non-decreasing: t_1 <= t_2 <= ... <= t_k).
+  - All calls arrive in chronological order (each `timestamp` is greater than or equal to the previous one: `t_1 <= t_2 <= ... <= t_k`).
   - Several hits may arrive concurrently or at the exact same second.
   - The time window is strictly 300 seconds inclusive: any hit at t_hit <= timestamp - 300 has expired and must not be counted.
 - **Key Constraints:**
@@ -400,70 +463,51 @@ public class SolutionBinaryTreeRightSideView
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine a clock face with 300 second ticks (a roulette wheel of 5 minutes). Every incoming hit places a marble in the bucket pointed to by the second hand (`timestamp % 300`). If the second hand completes a full revolution and lands on that bucket 5 minutes later, it dumps out the old stale marbles from 5 minutes ago and starts fresh with 1 marble. When asked for total hits, the operator takes 300 quick glances at all buckets on the wheel, adding up only the buckets whose label matches the current 5-minute revolution. The wheel never grows, never shrinks, and never leaks memory.
+Imagine you and I are watching a clock face with 300 second ticks—like a 5-minute roulette wheel. Every incoming hit drops a marble into the bucket at `timestamp % 300`. When the second hand comes all the way around 5 minutes later and lands on that same bucket, we dump out the old, expired marbles and start fresh with `1`. When someone asks for total hits, we just glance around the 300 buckets and add up the ones whose timestamp is still within the last 300 seconds. The wheel never grows, never shrinks, and never leaks memory.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-- **Naive Approach 1 (Queue of Timestamps):** Store every single hit as an integer in `Queue<int>`.
-  - Under heavy traffic (10^6 hits/sec), the queue accumulates 3 x 10^8 integers in 300 seconds ~ 1.2 GB of RAM.
-  - `GetHits` must dequeue millions of elements one-by-one, triggering CPU spikes and GC stalls.
-- **Naive Approach 2 (Dynamic Array + Binary Search):** Store all timestamps in a dynamic array. To query, binary search for timestamp - 299.
-  - Array grows monotonically without bounds, leading to an eventual Out-Of-Memory (OOM) crash in production.
+- **Naive Approach 1 (Queue of Timestamps):** Storing every single hit in a `Queue<int>` works for tiny inputs, but under heavy traffic (e.g., `10^6` hits/sec), the queue balloons to hundreds of millions of entries in 5 minutes and triggers huge GC stalls when dequeuing expired hits.
+- **Naive Approach 2 (Dynamic Array + Binary Search):** Appending every timestamp to a growing list leaks memory forever until the service crashes with Out-Of-Memory.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Fixed Window Discrete Bucketing:**
-  The temporal window is strictly constant (W = 300 seconds). Any discrete time T maps to bucket index:
-  idx = T mod 300
-- **The Bucket Epoch Invariant:**
-  Each slot i in [0, 299] maintains two scalar values:
-  1. `times[i]`: The exact epoch timestamp of the last hit registered in this bucket.
-  2. `hits[i]`: The aggregated hit volume accumulated during second `times[i]`.
-- **State Transition Logic on `Hit(t)`:**
-  idx = t mod 300
-  if times[idx] == t => hits[idx] <- hits[idx] + 1
-  if times[idx] != t => times[idx] <- t, hits[idx] <- 1
-  *(Overwrites expired data from 300+ seconds ago in O(1)!)*
-- **Summation Invariant on `GetHits(t)`:**
-  A bucket i is valid if and only if:
-  t - times[i] < 300
-  TotalHits = Sum(i=0..299) ( hits[i] where (t - times[i] < 300) )
-  Summing 300 integer registers takes < 100 nanoseconds on modern CPUs with SIMD auto-vectorization.
+#### 3.3 The Breakthrough Insight & Pattern Trigger
+- **Fixed Circular Buckets:** Because the window is fixed at `W = 300` seconds, any timestamp `T` maps to slot `idx = T % 300`.
+- **Two Parallel Arrays:** Each slot `i` in `[0, 299]` stores `times[i]` (the second that bucket currently represents) and `hits[i]` (how many hits landed in that second).
+  - On `Hit(t)`: if `times[idx] == t`, we increment `hits[idx]`. Otherwise, the old data is at least 300 seconds stale, so we overwrite `times[idx] = t` and reset `hits[idx] = 1`.
+  - On `GetHits(t)`: we loop `i = 0..299` and sum `hits[i]` wherever `t - times[i] < 300`. Summing 300 integers takes under a microsecond.
+- **How to Spot This Pattern in Unseen Problems:** Whenever a design problem asks for a **sliding-window count or rate over a fixed time window** (like rate limiters, moving averages, or trailing-N-minute metrics) and mentions **high write volume or bursty traffic at the same timestamp**, reach for a **fixed circular ring buffer** instead of a raw queue.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Fixed 300-Slot Circular Ring Buffer:
--------------------------------------------------------------------------------
-Index:        0       1       2      ...     298     299
-times[]:   [ 300 ] [   1 ] [   2 ]   ...   [ 298 ] [ 299 ]
-hits[]:    [   5 ] [   1 ] [   3 ]   ...   [   0 ] [  12 ]
-               │       │
-               │       └─ Stale check at t = 301:
-               │          (301 - 1 = 300 >= 300) -> EXPIRED! Ignore.
-               └───────── Valid check at t = 301:
-                          (301 - 300 = 1 < 300)  -> VALID! Add 5.
-
-Window Validity Condition:
-[ t - 299 ..................................................... t ]
-  Valid Window (Length = 300 sec)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Hit["⚡ Hit(t)"] --> Mod["idx = t % 300"]
+    Mod --> Check{"times["idx"] == t?"}
+    Check -->|"Yes (Same sec)"| Inc["hits["idx"] += 1"]
+    Check -->|"No (New epoch)"| Reset["times["idx"] = t, hits["idx"] = 1"]
+    Query["🔍 GetHits(t)"] --> Scan["Scan i = 0..299"]
+    Scan --> Gate{"t - times["i"] &lt; 300?"}
+    Gate -->|"✅ Valid"| Sum["total += hits["i"]"]
+    Gate -->|"❌ Expired"| Skip["Ignore stale bucket"]
+    style Hit fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Query fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Sum fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Skip fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
+
+- **Window Validity Condition:** A bucket `i` contributes to `GetHits(t)` if and only if `t - times[i] < 300`, covering the exact 300-second window `[t - 299, t]`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 
-```text
-Operation: Hit(timestamp)
-1. idx = timestamp % 300.
-2. If times[idx] == timestamp:
-   -> Atomic increment: hits[idx]++.
-3. Else:
-   -> Overwrite: times[idx] = timestamp, hits[idx] = 1.
+**Operation `Hit(timestamp)`:**
+1. Compute the circular slot: `idx = timestamp % 300`.
+2. If `times[idx] == timestamp`, increment `hits[idx]++` (same second).
+3. Otherwise, overwrite stale epoch data: `times[idx] = timestamp` and `hits[idx] = 1`.
 
-Operation: GetHits(timestamp)
-1. total = 0.
-2. Loop i from 0 to 299:
-   -> If (timestamp - times[i]) < 300:
-        total += hits[i].
-3. Return total.
-```
+**Operation `GetHits(timestamp)`:**
+1. Initialize `total = 0`.
+2. Loop `i` from `0` to `299`: if `timestamp - times[i] < 300`, add `hits[i]` to `total`.
+3. Return `total`.
 
 #### 3.6 Concrete Step-by-Step State Trace
 
@@ -511,7 +555,7 @@ Operations: `Hit(1)`, `Hit(2)`, `Hit(3)`, `GetHits(4)`, `Hit(6)`, `GetHits(6)`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -674,6 +718,48 @@ public sealed class ConcurrentHitCounter : IDisposable
 }
 ```
 
+#### Python Implementation (3.11+)
+
+```python
+import threading
+
+
+class HitCounter:
+    """
+    Bounded-memory 300-second circular ring buffer.
+    Hit(): O(1) | GetHits(): O(300) = O(1) | Auxiliary Space: O(300) = O(1).
+    """
+
+    WINDOW_SIZE = 300
+
+    def __init__(self) -> None:
+        self._times = [0] * self.WINDOW_SIZE
+        self._hits = [0] * self.WINDOW_SIZE
+        self._lock = threading.Lock()
+
+    def hit(self, timestamp: int) -> None:
+        """Record a hit at `timestamp` seconds in O(1) time."""
+        idx = timestamp % self.WINDOW_SIZE
+        with self._lock:
+            if self._times[idx] == timestamp:
+                # Same second: accumulate hit volume
+                self._hits[idx] += 1
+            else:
+                # Epoch rollover: overwrite stale bucket from >= 300s ago
+                self._times[idx] = timestamp
+                self._hits[idx] = 1
+
+    def get_hits(self, timestamp: int) -> int:
+        """Return total hits in [timestamp - 299, timestamp]."""
+        with self._lock:
+            # Strict `< WINDOW_SIZE` excludes hits at or before `timestamp - 300`
+            return sum(
+                self._hits[i]
+                for i in range(self.WINDOW_SIZE)
+                if timestamp - self._times[i] < self.WINDOW_SIZE
+            )
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -694,6 +780,9 @@ public sealed class ConcurrentHitCounter : IDisposable
    - *Trap:* Putting a naive `lock(this)` on both `Hit` and `GetHits`.
    - *Failure:* Reader threads block each other; throughput collapses under load.
    - *Defense:* Use `ReaderWriterLockSlim` or striped lock partitioning across independent bucket shards.
+
+### 7. What to Say Out Loud (Live Interview Talk Track)
+> *"A simple `Queue<int>` works for low traffic, but if we get millions of hits per second it will blow up memory. Since the window is fixed at 300 seconds, I'll use a fixed-size circular ring buffer of two 300-element arrays: `times[300]` and `hits[300]` indexed by `timestamp % 300`. On `Hit`, I either increment the bucket if the second matches or overwrite stale data; on `GetHits`, I sum every bucket where `timestamp - times[i] < 300`. That gives us strictly `O(1)` time and `O(1)` bounded memory, and we can add a `ReaderWriterLockSlim` if we need thread safety."*
 
 ---
 ---
@@ -734,7 +823,7 @@ public sealed class ConcurrentHitCounter : IDisposable
 
 ### 2. Summary & Sample Input / Output
 
-- **Conceptual Essence:** Multi-Version Concurrency Control (MVCC) snapshot store. Combine an associative map `Dictionary<string, List<(int Timestamp, string Value)>>` with **Right-Biased Floor Binary Search**. Because `Set` calls arrive in strictly increasing timestamp order, the per-key list is monotonically sorted by construction, enabling O(log K) retrieval with O(1) append.
+- **Conceptual Essence:** Think of this as a versioned snapshot store. We combine a hash map `Dictionary<string, List<(int Timestamp, string Value)>>` with a **Right-Biased Binary Search**. Because `Set` calls arrive in strictly increasing timestamp order, each key's list is already sorted by time, giving us `O(1)` appends and `O(log K)` lookups.
 - **Sample Execution Trace:**
   - `TimeMap timeMap = new TimeMap();`
   - `timeMap.Set("foo", "bar", 1);  // store "foo" : "bar" at t = 1`
@@ -750,78 +839,46 @@ public sealed class ConcurrentHitCounter : IDisposable
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Think of Git commit history on a specific branch. Each `Set` operation is a new commit with an incrementing commit ID (timestamp). When a client calls `Get(key, timestamp)`, they are asking: *"What was the state of this file at 3:00 PM yesterday?"* You do not need to rewrite git history; you simply scan the commit log and find the newest commit created at or before 3:00 PM. Since commits are chronologically ordered, you binary search the commit history in logarithmic time.
+Think of Git commit history on a single branch. Each `Set` is a new commit with an increasing timestamp. When someone calls `Get(key, timestamp)`, they are asking you and me: *"What was the latest value of this key at or before this time?"* Since the commit log for that key is already in chronological order, we don't scan backward one by one—we binary search for the newest commit whose timestamp is `<= target`.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-- **Linear Reverse Scan (O(K) per read):** Storing values in a list and iterating from end to beginning to find the first entry <= timestamp. Under 10^5 writes to the same key, every `Get` call scans tens of thousands of items, degrading system throughput to O(Q x K).
-- **Dense Timeline Map:** Storing every discrete timestamp in a hash map `Dictionary<int, string>` by copying values forward for all seconds in between. This consumes astronomical memory (10^7 integers per key) and is completely unscalable.
+- **Linear Reverse Scan (`O(K)` per read):** Walking backward from the end of the list degrades to `O(Q * K)` under heavy reads on a hot key.
+- **Dense Timeline Map:** Storing a value for every single integer second up to `10^7` wastes massive memory and is completely unscalable.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Temporal Monotonicity Invariant:**
-  For any key K, the chronological list of entries:
-  L = [ (t_0, v_0), (t_1, v_1), ..., (t_m-1, v_m-1) ]
-  satisfies t_0 < t_1 < t_2 < ... < t_m-1 strictly.
-- **The Floor Predicate Partition:**
-  We seek the maximum index p in [0, m - 1] satisfying:
-  P(idx) == (L[idx].Timestamp <= target)
-  The boolean predicate array is monotonic:
-  [True, True, ..., True, False, False, ...]
-  Binary search finds the boundary in strictly floor(log_2 m) + 1 iterations.
-- **Right-Biased Binary Search Invariant:**
-  - Let mid = left + (right - left) / 2.
-  - If L[mid].Timestamp <= target:
-    - mid is a viable candidate. Record `candidateIndex = mid`.
-    - Because we want the *largest* timestamp <= target, search rightward: left <- mid + 1.
-  - Else (L[mid].Timestamp > target):
-    - mid is too new; discard right half: right <- mid - 1.
-  - Upon convergence, if `candidateIndex == -1`, no valid historical record exists => return `""`.
+#### 3.3 The Breakthrough Insight & Pattern Trigger
+- **Already-Sorted History:** For any key, the list `[(t_0, v_0), (t_1, v_1), ...]` is strictly increasing in `t` by contract (`t_0 < t_1 < ...`).
+- **Right-Biased Binary Search:** We want the *largest* index `mid` where `L[mid].Timestamp <= target`.
+  - If `L[mid].Timestamp <= target`: `mid` is a valid answer, so save `candidateIndex = mid` and keep pushing right (`left = mid + 1`) to see if there is a newer valid entry.
+  - Otherwise (`L[mid].Timestamp > target`): `mid` is too new, so shrink left (`right = mid - 1`).
+  - If `candidateIndex` stays `-1`, every recorded version is newer than `target`, so return `""`.
+- **How to Spot This Pattern in Unseen Problems:** Whenever a problem gives you **append-only chronological events** (timestamps, versions, stock prices, snapshots) and asks for **"the latest value at or before X,"** pair a **hash map of lists** with **upper-bound / floor binary search**.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Binary Search Search Space Partition:
--------------------------------------------------------------------------------
-Index:         0         1         2         3         4         5
-Timestamp:   [ 10 ]    [ 20 ]    [ 30 ]    [ 40 ]    [ 50 ]    [ 60 ]
-Target: 35
+| Index | 0 | 1 | 2 | 3 | 4 | 5 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Timestamp (`t`)** | `10` | `20` | `30` | `40` | `50` | `60` |
+| **Predicate (`t <= 35`)** | `True` | `True` | **`True` (Floor)** | `False` | `False` | `False` |
 
-Predicate:   (t <= 35) (t <= 35) (t <= 35) (t <= 35) (t <= 35) (t <= 35)
-Evaluation:    True      True      True     False     False     False
-                                     ▲
-                                     │
-                             Target Floor Entry
-                          (candidateIndex = 2 -> 30)
-
-Binary Search Cursor Movement:
-Left: 0, Right: 5  -> Mid: 2 (t=30 <= 35) -> candidate=2, Left = 3
-Left: 3, Right: 5  -> Mid: 4 (t=50 > 35)  -> Right = 3
-Left: 3, Right: 3  -> Mid: 3 (t=40 > 35)  -> Right = 2
-Left > Right -> Terminate! Return list[2].Value
-```
+**Binary Search Cursor Movement (Target = 35):**
+- **Step 1:** `left = 0, right = 5` -> `mid = 2` (`t = 30 <= 35`) -> record `candidate = 2`, advance `left = 3`.
+- **Step 2:** `left = 3, right = 5` -> `mid = 4` (`t = 50 > 35`) -> shrink `right = 3`.
+- **Step 3:** `left = 3, right = 3` -> `mid = 3` (`t = 40 > 35`) -> shrink `right = 2`.
+- **Terminate:** `left > right` -> return `list[2].Value`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 
-```text
-Set(key, value, timestamp):
-1. Query _store.TryGetValue(key, out list).
-2. If list does not exist:
-   -> Allocate list = new List<(int, string)>(), insert into _store.
-3. list.Add((timestamp, value)). [Guaranteed O(1) amortized append].
+**`Set(key, value, timestamp)`:**
+1. Look up `key` in `_store`. If absent, allocate a new `List<(int, string)>` and insert it.
+2. Append `(timestamp, value)` in `O(1)` amortized time (sorted by construction).
 
-Get(key, timestamp):
-1. Query _store.TryGetValue(key, out list).
-2. If list == null or list.Count == 0: Return "".
-3. If list[0].Timestamp > timestamp: Return "". [Early Exit Gate]
-4. Binary Search:
-   left = 0, right = list.Count - 1, candidate = -1.
-   While left <= right:
-     mid = left + (right - left) / 2.
-     If list[mid].Timestamp <= timestamp:
-        candidate = mid; left = mid + 1.
-     Else:
-        right = mid - 1.
-5. Return candidate == -1 ? "" : list[candidate].Value.
-```
+**`Get(key, timestamp)`:**
+1. Look up `key` in `_store`. If absent or empty, return `""`.
+2. Early exit gate: if `list[0].Timestamp > timestamp`, return `""`.
+3. Run right-biased binary search (`left = 0, right = list.Count - 1, candidate = -1`):
+   - If `list[mid].Timestamp <= timestamp`, set `candidate = mid` and `left = mid + 1`.
+   - Else, set `right = mid - 1`.
+4. Return `candidate == -1 ? "" : list[candidate].Value`.
 
 #### 3.6 Concrete Step-by-Step State Trace
 
@@ -871,7 +928,7 @@ Query: `Get("stock", 25)`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -981,6 +1038,47 @@ public sealed class TimeMap
 }
 ```
 
+#### Python Implementation (3.11+)
+
+```python
+from collections import defaultdict
+
+
+class TimeMap:
+    """
+    Time-indexed MVCC key-value store using per-key monotonic lists and floor binary search.
+    set(): O(1) amortized | get(): O(log K) where K is versions for `key`.
+    """
+
+    def __init__(self) -> None:
+        # Each key maps to a chronologically ordered list of (timestamp, value) pairs
+        self._store: dict[str, list[tuple[int, str]]] = defaultdict(list)
+
+    def set(self, key: str, value: str, timestamp: int) -> None:
+        """Append a versioned value; timestamps per key are strictly increasing."""
+        self._store[key].append((timestamp, value))
+
+    def get(self, key: str, timestamp: int) -> str:
+        """Return the value with the largest timestamp_prev <= timestamp, or ''."""
+        entries = self._store.get(key)
+        if not entries or entries[0][0] > timestamp:
+            return ""
+
+        left, right = 0, len(entries) - 1
+        candidate = -1
+
+        while left <= right:
+            mid = left + (right - left) // 2
+            if entries[mid][0] <= timestamp:
+                # Valid floor candidate; push rightward to find the latest one
+                candidate = mid
+                left = mid + 1
+            else:
+                right = mid - 1
+
+        return entries[candidate][1] if candidate != -1 else ""
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -999,8 +1097,11 @@ public sealed class TimeMap
    - *Defense:* Always use `left + (right - left) / 2` or `left + ((right - left) >> 1)`.
 4. **Out-of-Order Distributed Writes Failure:**
    - *Trap:* Assuming network packets always arrive in timestamp order across distributed nodes.
-   - *Failure:* If client clock skew causes t=90 to arrive after t=100, appending breaks the sorted invariant, invalidating future binary searches.
+   - *Failure:* If client clock skew causes t=90 to arrive after t=100, appending breaks the sorted order, invalidating future binary searches.
    - *Defense:* If distributed out-of-order writes are possible, use bisect insertion (`List.BinarySearch` to find insertion index) or `SortedDictionary<int, string>`.
+
+### 7. What to Say Out Loud (Live Interview Talk Track)
+> *"Because timestamps for each key arrive in strictly increasing order, I don't need a balanced tree—I can map each key to a simple dynamic list of `(timestamp, value)` pairs. That makes `Set` an `O(1)` amortized append with great cache locality. On `Get`, I run a right-biased binary search to find the largest timestamp `<= target` in `O(log K)` time, with fast guards for empty keys or timestamps before the first entry."*
 
 ---
 ---
@@ -1022,7 +1123,7 @@ public sealed class TimeMap
   - No contradictory equations exist (e.g., a/b = 2.0 and a/b = 3.0 will never co-exist).
   - The transitive property holds: if a/b = 2 and b/c = 3, then a/c = 2 x 3 = 6.
   - Reciprocal property holds: if a/b = 2, then b/a = 1 / 2 = 0.5.
-  - Reflexive identity holds: a/a = 1.0 **if and only if** a was observed in at least one input equation. If variable x was never mentioned in `equations`, x/x = -1.0.
+  - Self-division (`a / a`) equals `1.0` **if and only if** `a` appeared in at least one input equation. If variable `x` was never mentioned in `equations`, `x / x` must return `-1.0`.
 - **Key Constraints:**
   - 1 <= equations.Length <= 20
   - values.Length == equations.Length
@@ -1032,7 +1133,7 @@ public sealed class TimeMap
   - Variable strings have length 1 <= len <= 5 and consist of lowercase English letters.
 - **Senior Edge Cases to Defend:**
   - **Unregistered Query Variables:** Query contains a variable that never appeared in `equations` (e.g., x / a where x is unknown). Must return `-1.0` immediately.
-  - **Reflexive Query with Unknown Variable:** Query x / x where x never appeared. Must return `-1.0`, **not** 1.0.
+  - **Self-Division with Unknown Variable:** Query `x / x` where `x` never appeared. Must return `-1.0`, **not** `1.0`.
   - **Disconnected Graph Components:** a/b = 2.0 and c/d = 3.0. Query a / c has no connecting path. Must return `-1.0`.
   - **Immediate Self-Division with Known Variable:** a / a where a exists in equations. Must return `1.0`.
   - **Long Transitive Chains:** a/b=2, b/c=3, c/d=4, d/e=5 => a/e = 120.0. Must accumulate products without floating-point precision degradation.
@@ -1061,75 +1162,45 @@ public sealed class TimeMap
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine an international currency exchange desk. You hold US Dollars (USD) and want Japanese Yen (JPY). The desk doesn't have a direct conversion rate for USD -> JPY, but it has:
-USD -> EUR and EUR -> JPY
-By chaining the conversions along the path, your total multiplier is 0.92 x 160.0 = 147.2. If there is no sequence of trades connecting two currencies, no trade can occur (return `-1.0`). If someone asks for the exchange rate of Monopoly money to Monopoly money, the teller rejects it because Monopoly money isn't on the books!
+Imagine you and I are working at an international currency exchange desk. A customer holds US Dollars (`USD`) and wants Japanese Yen (`JPY`). We don't have a direct `USD -> JPY` rate on the board, but we know `USD -> EUR` (`0.92`) and `EUR -> JPY` (`160.0`). By chaining those two conversions along the path, we multiply `0.92 * 160.0 = 147.2`. If there is no chain of trades connecting two currencies, no conversion exists (`-1.0`). And if someone asks for the exchange rate of Monopoly money to Monopoly money, we reject it (`-1.0`) because it isn't on our books.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-- Running an unweighted All-Pairs Shortest Path (Floyd-Warshall) across all possible variable names when only a handful of queries are requested.
-- Forgetting a `visited` set during DFS/BFS, causing the search cursor to bounce infinitely between reciprocal edges A <-> B until a stack overflow occurs.
+- Running an All-Pairs Shortest Path algorithm (like Floyd-Warshall in `O(V^3)`) across all variables when only a handful of queries are asked.
+- Forgetting a `visited` set during DFS/BFS, which sends the search bouncing back and forth forever between `A -> B` and `B -> A` until the call stack overflows.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Consistency Guarantee:** The problem guarantees equations are mathematically consistent. Therefore, **any** simple path from C to D will yield the exact same cumulative product. We do not need Dijkstra's algorithm; a standard Depth-First Search (DFS) or Breadth-First Search (BFS) with a visited ledger is guaranteed to find the exact correct answer.
-- **Weighted Disjoint Set Union (DSU) Invariant (Staff Alternative):**
-  Instead of path search per query, we can maintain a Disjoint Set where each node stores:
-  1. `parent[x]`: The representative root of the connected component.
-  2. `weight[x]`: The ratio (x) / (parent[x]).
-  During `Find(x)`, path compression updates the weights multiplicatively:
-  weight[x] <- weight[x] * weight[oldParent]
-  When querying C / D:
-  - If C and D do not share the same root: Return `-1.0` (disconnected).
-  - If they share the same root R:
-    (C) / (R) = weight[C], (D) / (R) = weight[D] => (C) / (D) = (C/R) / (D/R) = (weight[C]) / (weight[D])
-  Query time drops to O(alpha(V)) ~ O(1)!
+#### 3.3 The Breakthrough Insight & Pattern Trigger
+- **Any Simple Path Works:** Because the problem guarantees equations don't contradict each other, *any* simple path from `C` to `D` gives the exact same product. A plain DFS or BFS with a `visited` set finds the answer in `O(V + E)` per query.
+- **Weighted Union-Find (for Massive Query Volume):** If `Q` is huge, we can store each node's `parent` and its ratio `weight[x] = x / parent[x]`. Path compression multiplies weights up to the root `R`, so any query `C / D` where both share root `R` is answered in `O(1)` via `weight[C] / weight[D]`.
+- **How to Spot This Pattern in Unseen Problems:** Whenever a problem gives **pairwise ratios, conversion rates, or relative equations** (`A / B = k`, currency exchange, unit conversion) and asks to evaluate arbitrary pairs, model it as a **bidirectional weighted graph** (forward weight `k`, reverse weight `1 / k`) and run **DFS/BFS** or **Weighted Union-Find**.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Graph Adjacency Representation:
--------------------------------------------------------------------------------
-Equations: a / b = 2.0,  b / c = 3.0
-
-       2.0                   3.0
-  [ a ] ───> [ b ]        [ b ] ───> [ c ]
-  [ a ] <─── [ b ]        [ b ] <─── [ c ]
-       0.5                   0.333...
-
-Query: a / c
-Path:  [ a ] ─────────> [ b ] ─────────> [ c ]
-Weight:         2.0              3.0
-Product: 2.0 * 3.0 = 6.0
-
-Weighted Union-Find Tree Representation:
-           [ Root: c ]
-          ↗ (weight: 3.0) 
-       [ b ]              weight[b] = b / c = 3.0
-      ↗ (weight: 2.0)
-   [ a ]                  After Path Compression:
-                          weight[a] = a / c = (a/b) * (b/c) = 6.0
-                          parent[a] = c
-Query a / b: weight[a] / weight[b] = 6.0 / 3.0 = 2.0
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+graph LR
+    A["📦 a"] -->|"2.0"| B["📦 b"]
+    B -->|"0.5"| A
+    B -->|"3.0"| C["🎯 c"]
+    C -->|"0.333"| B
+    style A fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style B fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style C fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
+
+- **Multiplicative Path Invariant:** For query `a / c`, traversing `a -> b -> c` multiplies edge weights: `2.0 * 3.0 = 6.0`.
+- **Weighted Union-Find Alternative:** Compresses `a` and `b` directly to root `c` (`weight[b] = 3.0`, `weight[a] = 6.0`), answering `a / b` in `O(1)` via `weight[a] / weight[b] = 6.0 / 3.0 = 2.0`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 
-```text
-Per Query: (src, dst)
-1. Verification Gate:
-   If src not in Graph OR dst not in Graph: Return -1.0.
-2. Identity Gate:
-   If src == dst: Return 1.0.
-3. Search Initialization:
-   visited = new HashSet<string>().
-4. DFS(curr, target, runningProduct):
-   a. If curr == target: Return runningProduct.
-   b. visited.Add(curr).
-   c. For each (neighbor, edgeWeight) in graph[curr]:
-      If neighbor not in visited:
-         result = DFS(neighbor, target, runningProduct * edgeWeight).
-         If result != -1.0: Return result.
-   d. Return -1.0.
-```
+**Per Query `(src, dst)`:**
+1. **Verification Gate:** If `src` or `dst` is absent from the graph, return `-1.0`.
+2. **Identity Gate:** If `src == dst`, return `1.0`.
+3. **Search Initialization:** Create `visited = new HashSet<string>()`.
+4. **Recursive `DFS(curr, target, runningProduct)`:**
+   - If `curr == target`, return `runningProduct`.
+   - Mark `curr` in `visited`.
+   - For each `(neighbor, edgeWeight)` of `curr`: if unvisited, recurse with `runningProduct * edgeWeight`; return the first result `!= -1.0`.
+   - Return `-1.0` if no path reaches `target`.
 
 #### 3.6 Concrete Step-by-Step State Trace
 
@@ -1174,7 +1245,7 @@ Given graph from a/b = 2.0, b/c = 3.0. Query: a / c
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -1252,7 +1323,7 @@ public class SolutionEvaluateDivision
                 continue;
             }
 
-            // Decision Gate 2: Reflexive identity for known variables
+            // Decision Gate 2: Self-division for known variables
             if (string.Equals(dividend, divisor, StringComparison.Ordinal))
             {
                 results[i] = 1.0;
@@ -1409,6 +1480,52 @@ public sealed class SolutionEvaluateDivisionUnionFind
 }
 ```
 
+#### Python Implementation (3.11+)
+
+```python
+from collections import defaultdict
+
+
+def calc_equation(
+    equations: list[list[str]],
+    values: list[float],
+    queries: list[list[str]],
+) -> list[float]:
+    """
+    Weighted Directed Graph + DFS Path Product.
+    Time: O(Q * (V + E)) | Auxiliary Space: O(V + E).
+    """
+    graph: dict[str, list[tuple[str, float]]] = defaultdict(list)
+
+    # Build bidirectional weighted graph: u/v = w implies v/u = 1/w
+    for (u, v), w in zip(equations, values):
+        graph[u].append((v, w))
+        graph[v].append((u, 1.0 / w))
+
+    def dfs(curr: str, target: str, acc: float, visited: set[str]) -> float:
+        if curr == target:
+            return acc
+        visited.add(curr)
+        for nxt, weight in graph[curr]:
+            if nxt not in visited:
+                res = dfs(nxt, target, acc * weight, visited)
+                if res != -1.0:
+                    return res
+        return -1.0
+
+    results: list[float] = []
+    for src, dst in queries:
+        if src not in graph or dst not in graph:
+            # Unknown variables cannot be evaluated even if src == dst
+            results.append(-1.0)
+        elif src == dst:
+            results.append(1.0)
+        else:
+            results.append(dfs(src, dst, 1.0, set()))
+
+    return results
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1426,8 +1543,11 @@ public sealed class SolutionEvaluateDivisionUnionFind
    - *Failure:* While constraints guarantee values[i] > 0, defensive enterprise code must validate `weight > 1e-9` before computing reciprocal to avoid `double.PositiveInfinity` or `NaN`.
 4. **Weighted DSU Multiplicative Inversion Error:**
    - *Trap:* Incorrectly calculating `_ratioToParent[rootX]` during `Union(x, y, val)`.
-   - *Failure:* Inverting the fraction leads to reciprocal answers (0.5 instead of 2.0).
-   - *Defense:* Derive the algebra explicitly: rootX / rootY = (x / y) * (y / rootY) / (x / rootX) = val * (ratio[y]) / (ratio[x]).
+   - *Failure:* Inverting the fraction leads to reciprocal answers (`0.5` instead of `2.0`).
+   - *Defense:* Derive the algebra explicitly: `rootX / rootY = (x / y) * (y / rootY) / (x / rootX) = val * ratio[y] / ratio[x]`.
+
+### 7. What to Say Out Loud (Live Interview Talk Track)
+> *"I'll model each variable as a node in a weighted directed graph: `A / B = k` gives an edge `A -> B` with weight `k` and a reverse edge `B -> A` with weight `1 / k`. To answer a query `C / D`, I first check that both variables actually exist in the graph—so an unknown `x / x` returns `-1.0`, not `1.0`—and then run a DFS with a `visited` set multiplying edge weights along the path in `O(V + E)` per query. If query volume were huge, we could upgrade to Weighted Union-Find for `O(1)` amortized queries."*
 
 ---
 ---
@@ -1493,68 +1613,42 @@ public sealed class SolutionEvaluateDivisionUnionFind
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine a mountain hiker walking along elevation contours. You are on a strict training regime: every step you take must be strictly uphill. Because you can only gain elevation, you can never possibly return to any spot you have previously visited. It is physically impossible to walk in a loop! Therefore, from any starting coordinates (r, c), the maximum number of uphill steps you can take is fixed and deterministic. Once you calculate the uphill potential from a peak or ridge, you write it on your topographic map (`memo[r, c]`). If you ever approach that spot from below in another trail, you immediately read the cached number instead of re-climbing the mountain.
+Imagine you and I are hiking on a mountain grid. Our one rule is that every step must go *strictly uphill*. Because you can only climb higher, you can never loop back to a spot you already stood on—walking in circles is impossible. That means the longest uphill trail starting from any cell `(r, c)` never changes. Once we figure out the best trail from a cell, we write that number on our map (`memo[r, c]`) so any lower trail that reaches it later can just read the cached number in `O(1)` instead of re-climbing the peak.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-- **Unmemoized Brute Force DFS:** Exploring all increasing paths from every cell without caching.
-  - At each cell, there are up to 4 branching choices.
-  - Worst-case time complexity: O(4^M x N).
-  - For a modest 200 x 200 grid (40,000 cells), 4^40,000 exceeds the number of atoms in the universe, causing immediate Time Limit Exceeded (TLE).
-- **Redundant Visited Tracking:** Allocating an auxiliary `bool[m, n] visited` matrix. Because the path is strictly increasing, you can never step back into an already-visited smaller cell. Tracking visited state is completely redundant and wastes cache lines.
+- **Unmemoized Brute Force DFS:** Re-exploring overlapping uphill paths from scratch takes `O(4^(M * N))` time and hits Time Limit Exceeded immediately on a `200 x 200` grid.
+- **Redundant Visited Tracking:** Allocating a `bool[m, n] visited` array is unnecessary because strictly increasing values already make cycles impossible.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **The Implicit DAG Invariant:**
-  Define directed graph G = (V, E) where:
-  V = { (r, c) | 0 <= r < m, 0 <= c < n }
-  E = { ((r, c), (nr, nc)) | (nr, nc) in Neighbors(r, c) AND matrix[nr][nc] > matrix[r][c] }
-  Since edges only point from strictly smaller to strictly larger values:
-  (u, v) in E => val(u) < val(v)
-  No cycle can exist: a path v_1 -> v_2 -> ... -> v_k -> v_1 would imply val(v_1) < val(v_1), a contradiction.
-- **Bellman's Principle of Optimal Substructure:**
-  Let L(r, c) be the length of the longest increasing path starting at (r, c).
-  L(r, c) = 1 + max ( { L(nr, nc) | (nr, nc) in Neighbors(r, c), matrix[nr][nc] > matrix[r][c] } union { 0 } )
-- **Memoization Guarantee:**
-  Each state (r, c) is computed exactly once and cached in `memo[r, c]`.
-  Each directed edge is evaluated at most once.
-  Total Time: O(V + E) = O(M * N + 4 * M * N) = O(M * N).
+#### 3.3 The Breakthrough Insight & Pattern Trigger
+- **Why No Cycles Can Exist (One-Way Uphill Graph):** Every valid move goes from a cell to a neighbor with a **strictly larger** value (`matrix[nr][nc] > matrix[r][c]`). Since values strictly increase along every step, you can never return to an earlier cell, making the grid an implicit Directed Acyclic Graph (DAG).
+- **Caching the Best Sub-Path:** The longest path starting at `(r, c)` is simply `1 + max(best path from any strictly larger neighbor)`—or `1` if no neighbor is larger. Caching each cell in `memo[r, c]` ensures every cell and its 4 edges are evaluated at most once, giving `O(M * N)` total time.
+- **How to Spot This Pattern in Unseen Problems:** Whenever a grid or graph problem enforces a **strictly increasing (or decreasing) move rule** and asks for the **longest path or total number of paths**, cycles are impossible—skip the `visited` set and use **Top-Down Memoized DFS** (or **Kahn's Topological Sort** if recursion depth is a concern).
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Implicit Directed Acyclic Graph (DAG) Overlay:
--------------------------------------------------------------------------------
-Matrix:                       Directed Graph (Edges point to STRICTLY GREATER):
-[ 9 ]  [ 9 ]  [ 4 ]           (9) <─── (6) <─── (2) <─── (1)
-  ▲      ▲      ▲                           ▲
-  │      │      │                           │
-[ 6 ]  [ 6 ]  [ 8 ]                        (1)
-  ▲             ▲
-  │             │             Longest Path: 1 -> 2 -> 6 -> 9 (Length = 4)
-[ 2 ]  [ 1 ]──>[ 1 ]
-
-Memoization Table State Transition:
-memo[r, c] = 0  => Unvisited state (Subproblem uncomputed)
-memo[r, c] > 0  => Settled state (Maximum path length from this cell is immutable)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    C1["🟢 (2,1) val=1"] -->|"⬆️"| C2["(2,0) val=2"]
+    C2 -->|"⬆️"| C6["(1,0) val=6"]
+    C6 -->|"⬆️"| C9["🎯 (0,0) val=9"]
+    C1B["(2,2) val=1"] -->|"⬆️"| C8["(1,2) val=8"]
+    style C1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style C2 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style C6 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style C9 fill:#fff8e1,stroke:#f57f17,color:#e65100
 ```
+
+- **Memoization State Transition:** `memo[r, c] == 0` marks an unvisited cell; `memo[r, c] > 0` marks a settled cell whose longest increasing path is immutable. Because edges only point to strictly greater values, cycles are impossible.
 
 #### 3.5 State Transition Triggers & Decision Gates
 
-```text
-Function ComputeLIP(r, c):
-1. Memoization Hit Gate:
-   If memo[r, c] > 0: Return memo[r, c].
-2. Base Potential:
-   maxPath = 1 (every cell is a valid path of length 1).
-3. 4-Directional Exploration:
-   For each (dr, dc) in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-     nr = r + dr, nc = c + dc.
-     If nr, nc within bounds AND matrix[nr][nc] > matrix[r][c]:
-        subLength = 1 + ComputeLIP(nr, nc).
-        maxPath = Max(maxPath, subLength).
-4. Settle State:
-   memo[r, c] = maxPath.
-   Return maxPath.
-```
+**Function `ComputeLIP(r, c)`:**
+1. **Memoization Hit Gate:** If `memo[r, c] > 0`, return `memo[r, c]`.
+2. **Base Potential:** Initialize `maxPath = 1` (every cell is a valid path of length 1).
+3. **4-Directional Exploration:** For each neighbor `(nr, nc)` in `[(-1, 0), (1, 0), (0, -1), (0, 1)]`:
+   - If `(nr, nc)` is in bounds and `matrix[nr][nc] > matrix[r][c]`, compute `1 + ComputeLIP(nr, nc)` and update `maxPath`.
+4. **Settle State:** Store `memo[r, c] = maxPath` and return `maxPath`.
 
 #### 3.6 Concrete Step-by-Step State Trace
 
@@ -1611,7 +1705,7 @@ Global Maximum: max_(r, c) memo[r, c] = 4.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -1808,6 +1902,37 @@ public sealed class SolutionLongestIncreasingPathTopological
 }
 ```
 
+#### Python Implementation (3.11+)
+
+```python
+from functools import lru_cache
+
+
+def longest_increasing_path(matrix: list[list[int]]) -> int:
+    """
+    Implicit DAG + Top-Down Memoized DFS.
+    Time: O(M * N) | Auxiliary Space: O(M * N).
+    """
+    if not matrix or not matrix[0]:
+        return 0
+
+    rows, cols = len(matrix), len(matrix[0])
+    directions = ((-1, 0), (1, 0), (0, -1), (0, 1))
+
+    @lru_cache(maxsize=None)
+    def dfs(r: int, c: int) -> int:
+        best = 1
+        curr_val = matrix[r][c]
+        for dr, dc in directions:
+            nr, nc = r + dr, c + dc
+            # Strictly increasing condition guarantees a DAG (no cycles, no visited set needed)
+            if 0 <= nr < rows and 0 <= nc < cols and matrix[nr][nc] > curr_val:
+                best = max(best, 1 + dfs(nr, nc))
+        return best
+
+    return max(dfs(r, c) for r in range(rows) for c in range(cols))
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1829,6 +1954,9 @@ public sealed class SolutionLongestIncreasingPathTopological
    - *Failure:* A single isolated cell with no valid neighbors returns `0` instead of `1`.
    - *Defense:* Initialize `maxSubPath = 1` because every individual cell forms a valid increasing path of length 1.
 
+### 7. What to Say Out Loud (Live Interview Talk Track)
+> *"Because every step must move to a strictly larger value, we can never revisit a cell or form a cycle—the grid is an implicit DAG. That means I don't need a `visited` array; I can run a DFS from every cell and cache the result in `memo[r, c]`, where each cell's answer is `1 + max(neighbors)` with strictly greater values. Every cell and edge is evaluated once, giving `O(M * N)` time and space, and if recursion depth on a `200 x 200` snake were a concern, we could switch to Kahn's topological sort."*
+
 ---
 
 ## 159. Maximum Profit in Job Scheduling (LeetCode #1235)
@@ -1847,9 +1975,9 @@ public sealed class SolutionLongestIncreasingPathTopological
   - A job is defined as a half-open interval [start, end) with profit p. Two jobs A and B are non-overlapping if and only if A.end <= B.start or B.end <= A.start.
   - The return value is the global maximum profit obtainable from any valid non-overlapping subset of jobs.
 - **Key Constraints:**
-  - 1 <= n == 	ext{startTime.Length} == 	ext{endTime.Length} == 	ext{profit.Length} <= 5 	imes 10^4
-  - 1 <= 	ext{startTime}[i] < 	ext{endTime}[i] <= 10^9
-  - 1 <= 	ext{profit}[i] <= 10^4
+  - `1 <= n == startTime.Length == endTime.Length == profit.Length <= 5 * 10^4`
+  - `1 <= startTime[i] < endTime[i] <= 10^9`
+  - `1 <= profit[i] <= 10^4`
 - **Senior Edge Cases to Defend:**
   - **Boundary Touching:** Job A ends at time t and Job B starts at time t. Both must be permitted to execute consecutively; the query must locate jobs satisfying endTime <= startTime, not endTime < startTime.
   - **Identical Start or End Times:** Multiple jobs sharing the exact same start or end times with differing durations and profits.
@@ -1857,7 +1985,7 @@ public sealed class SolutionLongestIncreasingPathTopological
   - **Strictly Dominated Long Jobs:** A long job spans [1, 100] for profit 5, while five short jobs span [1, 2], [2, 3], ... each with profit 10. Algorithm must reject greedy duration-to-profit heuristics and evaluate exact optimal substructure.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** This is the Weighted Interval Scheduling problem. Unweighted interval scheduling yields to greedy earliest-deadline-first (O(N log N)), but introducing non-uniform profits makes greedy choices sub-optimal. Dynamic programming with binary search over sorted end-times solves this: at each job i, evaluate the binary choice of either skipping job i (profit = dp[i-1]) or taking job i (profit = profit[i] + dp[	ext{latest compatible job } j]).
+- **Conceptual Essence:** This is the classic Weighted Interval Scheduling problem. When every job pays the same, a simple greedy earliest-finish-time choice works; once jobs have different profits, greedy choices fail. Instead, we sort the jobs by end time and use dynamic programming with binary search: for each job `i`, we either skip it (`dp[i - 1]`) or take it (`profit[i] + dp[latest compatible job p]`).
 - **Sample 1:**
   - **Input:** `startTime = [1,2,3,3]`, `endTime = [3,4,5,6]`, `profit = [50,10,40,70]`
   - **Output:** `120`
@@ -1870,36 +1998,32 @@ public sealed class SolutionLongestIncreasingPathTopological
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine a commercial freight charter aircraft available for rent. Job offers arrive from global shippers specifying takeoff time, landing time, and cash offer. If you greedily accept the job with the highest payout per hour, you might block off a pivotal landing window that could have accommodated three lucrative short hops. If you sort all flights strictly by landing time (chronological completion), at every flight's arrival you face a clean decision: *"If I accept this flight, my plane landed at time X. What was the richest historical schedule I could have flown that landed before this flight took off?"* Because all candidate predecessor schedules are already settled and sorted by landing time, a quick logarithmic binary lookup gives you the answer instantly.
+Imagine you and I are running a charter freight plane. Shippers send us job offers with a takeoff time, a landing time, and a payout. If we greedily grab the single highest-paying job or the shortest job, we might block out a key window that could have fit three smaller flights worth much more together. Instead, if we line up all offers by their **landing time**, at each offer we only have to answer one clean question: *"If I take this flight, it takes off at `S_i`—what's the most money I could have already made from flights that landed at or before `S_i`?"* Because our earlier answers are already sorted by landing time, a quick binary search gives us that best predecessor in `O(log N)`.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A brute-force backtracking tree branches on every job: include or exclude. With N = 5 	imes 10^4, the recursion tree evaluates 2^50000 subsets, causing catastrophic exponential time O(2^N). A naive DP table without binary search inspects all previous i - 1 jobs linearly to find the maximum profit compatible predecessor, degrading to O(N^2) = 2.5 	imes 10^9 operations, which hits TLE (Time Limit Exceeded) within 2 seconds. Sorting by end time establishes monotonicity, allowing the predecessor search to collapse from O(N) linear scan to O(log N) binary search.
+A brute-force backtracking tree tries taking or skipping every job, taking `O(2^N)` time. A plain DP table that scans backward one by one to find the latest non-overlapping job still takes `O(N^2)` (`~2.5 * 10^9` steps for `N = 5 * 10^4`), which times out. Sorting by end time lets us replace that `O(N)` backward scan with an `O(log N)` binary search.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Monotonic Prefix DP Invariant:**
-  Sort all N jobs monotonically by `endTime`: E_1 <= E_2 <= ... <= E_N.
-  Let DP[i] be the maximum profit attainable using any valid subset of the first i jobs (1-indexed).
-  DP[i] is monotonically non-decreasing: DP[0] <= DP[1] <= ... <= DP[N].
-- **The Binary State Transition:**
-  For job i = 1 ... N with parameters (S_i, E_i, P_i):
-  ext{Exclude job } i => 	ext{Profit} = DP[i - 1]
-  ext{Include job } i => 	ext{Profit} = P_i + DP[p]
-  where p = max { j in [0, i - 1] | E_j <= S_i }.
-  Therefore:
-  DP[i] = max(DP[i - 1], P_i + DP[p])
-  Since E_1 ... E_i-1 is sorted, index p is located in O(log i) time via binary search (upper bound of S_i over end times).
+#### 3.3 The Breakthrough Insight & Pattern Trigger
+- **Never-Decreasing Profit Prefix:** Sort all `N` jobs by `endTime` ascending (`E_1 <= E_2 <= ... <= E_N`). Let `dp[i]` be the best profit using any valid subset of the first `i` jobs (1-indexed). Because we can always choose to skip job `i`, `dp` never decreases: `dp[0] <= dp[1] <= ... <= dp[N]`.
+- **Two-Choice Recurrence:** For job `i` with `(S_i, E_i, P_i)`:
+  - **Skip job `i`:** profit is `dp[i - 1]`.
+  - **Take job `i`:** profit is `P_i + dp[p]`, where `p` is the latest job before `i` whose `endTime <= S_i`.
+  - So `dp[i] = max(dp[i - 1], P_i + dp[p])`.
+- **How to Spot This Pattern in Unseen Problems:** Whenever a problem gives **weighted intervals** (`[start, end, weight/profit]`) and asks for the **maximum total weight of non-overlapping intervals**, greedy won't work—reach for **Sort by End Time + DP + Binary Search**.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Sorted Jobs by EndTime:
-Index:          1           2          ...         p                  i
-Job:       [S1---E1)   [S2---E2)              [Sp---Ep)          [Si---------Ei)
-DP:          DP[1]       DP[2]                  DP[p]            DP[i] = max(...)
-               |           |                      |                      ^
-               +-----------+----------------------+                      |
-                         Monotonic Prefix: E_1 <= E_2 <= ... <= E_p <= S_i
-                         Binary Search finds latest 'p' where E_p <= S_i
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Prefix["📚 Prefix Jobs 1..p<br/>(E_p &lt;= S_i)"] -->|"Binary Search"| Gate{"Take Job i?"}
+    Gate -->|"Skip"| Skip["dp["i - 1"]"]
+    Gate -->|"Take"| Take["profit_i + dp["p"]"]
+    Skip --> Max["🎯 dp["i"] = max(Skip, Take)"]
+    Take --> Max
+    style Prefix fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Gate fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style Max fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 - `i`: Active DP cursor advancing through sorted jobs from 1 to N.
@@ -1911,7 +2035,7 @@ DP:          DP[1]       DP[2]                  DP[p]            DP[i] = max(...
 2. **Binary Search Gate (Find p):** Given S_i, perform binary search on `jobs[0 .. i - 2]`:
    - If `jobs[mid].End <= currentJob.Start`: valid compatibility candidate; record `p = mid + 1` and search right (`low = mid + 1`).
    - If `jobs[mid].End > currentJob.Start`: overlapping collision; search left (`high = mid - 1`).
-3. **Relaxation Gate:** Evaluate DP[i] = max(DP[i - 1], 	ext{currentJob.Profit} + DP[p]).
+3. **Relaxation Gate:** Evaluate `dp[i] = max(dp[i - 1], currentJob.Profit + dp[p])`.
 
 #### 3.6 Concrete Step-by-Step State Trace
 Input: `startTime = [1, 2, 3, 3]`, `endTime = [3, 4, 5, 6]`, `profit = [50, 10, 40, 70]`.
@@ -1941,14 +2065,14 @@ Termination: Final answer is DP[4] = 120.
   - Predictable execution, zero recursion overhead, optimal memory locality.
 - **Approach 2: Top-Down Memoized DFS with Binary Search on Start Times:**
   - Sorts jobs by `startTime`. Computes `dfs(i) = max(dfs(i + 1), profit[i] + dfs(nextJob))`.
-  - Equally optimal O(N log N) asymptotic complexity, but incurs call stack allocation for 5 	imes 10^4 frames.
+  - Equally optimal O(N log N) asymptotic complexity, but incurs call stack allocation for 5 * 10^4 frames.
 
 #### 4.2 Step-by-Step Natural Progression Flow
 1. **Contract Validation:** Check non-null references and matching lengths n.
 2. **Struct Packing:** Store elements in a contiguous `Job[]` value-type array (`struct Job { int Start, End, Profit; }`) to avoid reference pointer chasing.
 3. **Sorting:** Order array by `End` ascending using `Array.Sort(jobs, (a, b) => a.End.CompareTo(b.End))`.
 4. **Table Allocation:** Allocate `int[] dp = new int[n + 1]`.
-5. **Linear Iteration with Binary Search:** For each job i in [1, n], locate latest non-overlapping job p via custom binary search; assign dp[i] = max(dp[i - 1], 	ext{profit}_i + dp[p]).
+5. **Linear Iteration with Binary Search:** For each job `i` in `[1, n]`, locate latest non-overlapping job `p` via custom binary search; assign `dp[i] = max(dp[i - 1], profit_i + dp[p])`.
 6. **Result Emission:** Return dp[n].
 
 #### 4.3 Alternative Approaches Analysis
@@ -1966,7 +2090,7 @@ Termination: Final answer is DP[4] = 120.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -2170,13 +2294,46 @@ public class SolutionTopDown
 }
 ```
 
+#### Python Implementation (3.11+)
+
+```python
+from bisect import bisect_right
+
+
+def job_scheduling(
+    start_time: list[int],
+    end_time: list[int],
+    profit: list[int],
+) -> int:
+    """
+    Weighted Interval Scheduling via End-Time Sorting + Binary Search DP.
+    Time: O(N log N) | Auxiliary Space: O(N).
+    """
+    jobs = sorted(zip(end_time, start_time, profit))
+    end_times = [e for e, _, _ in jobs]
+    n = len(jobs)
+
+    # dp[i] = maximum profit achievable using a subset of the first i jobs (1-indexed)
+    dp = [0] * (n + 1)
+
+    for i, (end, start, val) in enumerate(jobs, start=1):
+        # Find count of jobs whose end_time <= current job's start_time
+        prev_idx = bisect_right(end_times, start, 0, i - 1)
+        dp[i] = max(dp[i - 1], val + dp[prev_idx])
+
+    return dp[n]
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
 - **Boundary Inclusivity Bug (`<=` vs `<`):** A frequent bug in interval scheduling is treating touching boundaries as overlapping. The problem contract explicitly states: *"If you choose a job that ends at time X, you will be able to start another job that starts at time X."* The binary search must look for `jobs[mid].End <= currentJob.Start`. Using `<` instead of `<=` incorrectly excludes valid contiguous jobs, causing sub-optimal answers.
 - **Heap Allocation Overhead via Object Classes:** Creating 50,000 reference-type class objects (`new Job(...)`) causes 50,000 individual heap allocations and GC generational promotion. Defining `Job` as a `readonly struct` allocates a single contiguous memory block on the managed heap (`new Job[n]`), drastically reducing memory overhead and maximizing L1/L2 data cache hit rates during sorting and binary search.
-- **Recursion Stack Exhaustion in Top-Down:** In .NET, deep recursion of 5 	imes 10^4 frames will consume approximately 48 bytes per stack frame pprox 2.4 MB, which may exceed the default thread stack size (1 MB on Windows 32-bit or secondary thread defaults) and trigger a fatal `StackOverflowException`. Production implementations should strongly favor the iterative bottom-up table approach.
-- **Large Timestamp Value Scale:** Timestamps range up to 10^9. Any attempt to use timestamp values as array indices (e.g. `int[] dp = new int[maxTime]`) causes instant catastrophic failure (`OutOfMemoryException`). DP state must index over discrete job entities (1 ... N), decoupling space complexity from the temporal span.
+- **Recursion Stack Exhaustion in Top-Down:** In .NET, deep recursion of `5 * 10^4` frames will consume approximately 48 bytes per stack frame (`approx 2.4 MB`), which may exceed the default thread stack size (1 MB on Windows 32-bit or secondary thread defaults) and trigger a fatal `StackOverflowException`. Production implementations should strongly favor the iterative bottom-up table approach.
+- **Large Timestamp Value Scale:** Timestamps range up to `10^9`. Any attempt to use timestamp values as array indices (e.g. `int[] dp = new int[maxTime]`) causes instant catastrophic failure (`OutOfMemoryException`). DP state must index over discrete job entities (`1 ... N`), decoupling space complexity from the temporal span.
+
+### 7. What to Say Out Loud (Live Interview Talk Track)
+> *"Because jobs have different profits, greedy earliest-end-time fails here. Instead, I'll sort the jobs by `endTime` and build a 1D DP where `dp[i]` is the best profit from the first `i` jobs. At each job, I either skip it (`dp[i - 1]`) or take it plus `dp[p]`, where `p` is the latest job ending `<= startTime[i]`, found via binary search. Sorting and `N` binary searches both take `O(N log N)` time and `O(N)` space, and packing jobs into a `struct` array avoids heap churn."*
 
 
 ---
@@ -2197,8 +2354,8 @@ public class SolutionTopDown
   - Lexicographical ordering compares elements index-by-index from left to right.
   - If no lexicographically greater permutation exists, the cyclic wrap-around contract mandates returning the globally minimal permutation (fully reversed/ascending).
 - **Key Constraints:**
-  - 1 <= 	ext{nums.Length} <= 100
-  - 0 <= 	ext{nums}[i] <= 100
+  - `1 <= nums.Length <= 100`
+  - `0 <= nums[i] <= 100`
 - **Senior Edge Cases to Defend:**
   - **Strictly Decreasing Array (Maximal Permutation):** E.g., `[5, 4, 3, 2, 1]`. No element satisfies nums[i] < nums[i + 1]. Pivot search exhausts to index -1. Algorithm must gracefully skip the successor swap and reverse the entire array to `[1, 2, 3, 4, 5]`.
   - **Duplicate Values:** E.g., `[1, 5, 1]` or `[2, 3, 1, 3, 3]`. Inequalities must be strictly defended: pivot condition requires strict inequality nums[i] < nums[i + 1]; successor search requires strict inequality nums[j] > nums[i]. Using non-strict <= or >= causes infinite loops or invalid swaps between equal elements.
@@ -2206,7 +2363,7 @@ public class SolutionTopDown
   - **Minimal Arrays (N <= 2):** Arrays of length 1 require zero mutations; length 2 executes at most one swap.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Narayana Pandita's classic 14th-century lexicographical generation algorithm. Identify the longest monotonically non-increasing (descending) suffix from right to left. The element immediately preceding this suffix is the *pivot*. To make the smallest possible increment, replace the pivot with the smallest element in the suffix that is strictly greater than the pivot. Finally, reverse the suffix into monotonically non-decreasing (ascending) order to make the remaining trailing digits minimal.
+- **Conceptual Essence:** This is the classic in-place next-permutation algorithm. Scan from right to left to find the longest descending (largest-to-smallest) suffix. The element just to the left of that suffix is our *pivot*. To make the smallest possible increase, swap the pivot with the smallest element in the suffix that is strictly larger than it, then reverse the suffix into ascending (smallest-to-largest) order so the tail is as small as possible.
 - **Sample 1:**
   - **Input:** `nums = [1, 2, 3]`
   - **Output:** `[1, 3, 2]`
@@ -2223,45 +2380,24 @@ public class SolutionTopDown
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Think of an automotive mechanical odometer or a combination lock. When the rightmost dials read `999`, they are saturated—they cannot increase any further without rolling over. To get the next number, you look for the first dial from the right that isn't saturated (has a smaller digit than its right neighbor). You increment that dial by the smallest possible amount, and reset all dials to its right to zeros (their smallest possible state). In permutations, a descending suffix is "saturated" (no rearrangement can make it larger). Finding the first smaller element left of the suffix gives the exact dial to increment; reversing the suffix resets it to the smallest possible ascending configuration.
+Think of an old mechanical car odometer or combination lock. When the rightmost dials read `999`, they are maxed out—no rearrangement of those dials can make a bigger number. To tick up to the very next value, you scan left until you find the first dial that isn't maxed out (smaller than the dial to its right), bump it up by the smallest possible step, and reset every dial to its right to its smallest setting. In an array, a descending suffix is "maxed out"; bumping the pivot just left of it and reversing the suffix into ascending order gives the exact next permutation.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A brute-force solution generates all N! permutations, sorts them lexicographically in O(N! * N log(N!)) time, finds the index of `nums`, and picks the subsequent array. For N = 100, 100! pprox 9.3 	imes 10^157, which exceeds the number of atoms in the observable universe. The in-place suffix analysis decouples the problem into O(N) localized pointer scans, inspecting at most 2N elements and achieving optimal O(1) memory.
+A brute-force solution generates all `N!` permutations and sorts them. For `N = 100`, `100! approx 9.3 * 10^157`, which is completely impossible. Scanning the suffix in-place touches each element at most twice in `O(N)` time and `O(1)` extra space.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Suffix Satiation Invariant:**
-  Any sequence S = [s_1, s_2, ..., s_k] sorted in non-increasing order (s_1 >= s_2 >= ... >= s_k) is already in its maximal lexicographical permutation. No reordering of S can produce a larger value.
-- **Pivot Invariant:**
-  Scanning right-to-left, the first index i where nums[i] < nums[i + 1] defines the pivot. The entire suffix nums[i + 1 ... N - 1] is guaranteed to be non-increasing.
-- **Minimal Increment Invariant:**
-  To achieve the *immediate next* lexicographical permutation, we must increase nums[i] by the minimal possible margin. We scan the suffix from right to left to find index j > i such that nums[j] > nums[i]. Because the suffix is non-increasing, the first element from the right greater than nums[i] is guaranteed to be the smallest element in the suffix strictly greater than nums[i].
-- **Inversion Invariant:**
-  After swapping nums[i] and nums[j], the suffix nums[i + 1 ... N - 1] remains strictly non-increasing. Reversing this suffix transforms it into monotonically non-decreasing (ascending) order, which is the mathematically minimal configuration for those trailing elements.
+#### 3.3 The Breakthrough Insight & Pattern Trigger
+- **Why the Descending Suffix Is Maxed Out:** Any slice sorted from largest to smallest (`s_1 >= s_2 >= ... >= s_k`) is already at its largest possible arrangement.
+- **Finding the Pivot & Smallest Bump:** Scanning right-to-left, the first index `i` where `nums[i] < nums[i + 1]` is the pivot. Everything to its right (`nums[i + 1 .. N - 1]`) is descending. Scanning that suffix from right to left for the first `nums[j] > nums[i]` gives the smallest element strictly larger than `nums[i]`.
+- **Why Reversing Works:** After swapping `nums[i]` and `nums[j]`, the suffix is *still* in descending order. Reversing it with two pointers flips it into ascending order—the smallest possible tail—in `O(N)` time without needing `Array.Sort`.
+- **How to Spot This Pattern in Unseen Problems:** Whenever a problem asks for the **"next greater permutation/number using the same digits"** in-place (`Next Permutation`, `Next Greater Element III`), immediately reach for **Find Pivot -> Swap with Smallest Greater Suffix Element -> Reverse Suffix**.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Step 1: Scan backward to find Pivot 'i' (nums[i] < nums[i+1])
-  nums:  [ 1 ,  5 ,  8 ,  4 ,  7 ,  6 ,  5 ,  3 ,  1 ]
-                            ^  \____________________/
-                         Pivot       Descending Suffix
-                         (i=3)       nums[4..8] is saturated
-
-Step 2: Scan backward in suffix to find Successor 'j' (nums[j] > nums[i])
-  nums:  [ 1 ,  5 ,  8 ,  4 ,  7 ,  6 ,  5 ,  3 ,  1 ]
-                            ^             ^
-                          i=3           j=6 (smallest element > 4)
-
-Step 3: Swap nums[i] and nums[j]
-  nums:  [ 1 ,  5 ,  8 ,  5 ,  7 ,  6 ,  4 ,  3 ,  1 ]
-                            ^  \____________________/
-                         Updated   Still Descending Suffix!
-
-Step 4: Reverse Suffix nums[i+1 .. N-1] in-place
-  nums:  [ 1 ,  5 ,  8 ,  5 ,  1 ,  3 ,  4 ,  6 ,  7 ]
-                         \__________________________/
-                          Ascending Minimal Suffix!
-```
+**4-Step In-Place Transformation on `[1, 5, 8, 4, 7, 6, 5, 3, 1]`:**
+- **Step 1 (Find Pivot `i`):** Scan backward for the first `nums[i] < nums[i + 1]`. Here `i = 3` (`4 < 7`), and the suffix `[7, 6, 5, 3, 1]` is saturated (descending).
+- **Step 2 (Find Successor `j`):** Scan backward in the suffix for the smallest element strictly greater than `nums[i]`. Here `j = 6` (`nums[6] = 5 > 4`).
+- **Step 3 (Swap `i` and `j`):** Swap `4` and `5` -> `[1, 5, 8, 5, 7, 6, 4, 3, 1]`. The suffix `[7, 6, 4, 3, 1]` remains strictly descending.
+- **Step 4 (Reverse Suffix):** Reverse `nums[i + 1 .. N - 1]` in-place -> `[1, 5, 8, 5, 1, 3, 4, 6, 7]` (minimal ascending suffix).
 
 - `i`: Pivot cursor, scanning from N - 2 down to 0.
 - `j`: Successor cursor, scanning from N - 1 down to i + 1.
@@ -2283,8 +2419,8 @@ Input: `nums = [1, 3, 5, 4, 2]` (N = 5).
 
 | Step | Operation | Cursors | Array State | Invariant Maintained |
 | :---: | :--- | :---: | :--- | :--- |
-| 1 | Locate Pivot | i = 3 	o nums[3]=4 >= nums[4]=2 (continue)<br>i = 2 	o nums[2]=5 >= nums[3]=4 (continue)<br>i = 1 	o nums[1]=3 < nums[2]=5 (STOP) | `[1, 3, 5, 4, 2]` | Suffix `[5, 4, 2]` is monotonically decreasing |
-| 2 | Locate Successor | j = 4 	o nums[4]=2 <= nums[1]=3 (continue)<br>j = 3 	o nums[3]=4 > nums[1]=3 (STOP) | `[1, 3, 5, 4, 2]` | `nums[3]=4` is smallest element in suffix > 3 |
+| 1 | Locate Pivot | i = 3 -> nums[3]=4 >= nums[4]=2 (continue)<br>i = 2 -> nums[2]=5 >= nums[3]=4 (continue)<br>i = 1 -> nums[1]=3 < nums[2]=5 (STOP) | `[1, 3, 5, 4, 2]` | Suffix `[5, 4, 2]` is monotonically decreasing |
+| 2 | Locate Successor | j = 4 -> nums[4]=2 <= nums[1]=3 (continue)<br>j = 3 -> nums[3]=4 > nums[1]=3 (STOP) | `[1, 3, 5, 4, 2]` | `nums[3]=4` is smallest element in suffix > 3 |
 | 3 | Swap Pivot & Successor | Swap `nums[1]` and `nums[3]` | `[1, 4, 5, 3, 2]` | Prefix updated to `[1, 4]`; suffix `[5, 3, 2]` is still descending |
 | 4 | Reverse Suffix | Reverse range [i + 1, N - 1] = [2, 4]<br>Swap `nums[2]` and `nums[4]` | `[1, 4, 2, 3, 5]` | Suffix converted to minimal ascending configuration |
 
@@ -2324,7 +2460,7 @@ Final Array: `[1, 4, 2, 3, 5]`. Next lexicographical permutation achieved.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -2445,6 +2581,38 @@ public class SolutionSpanOptimized
 }
 ```
 
+#### Python Implementation (3.11+)
+
+```python
+def next_permutation(nums: list[int]) -> None:
+    """
+    In-place lexicographical Next Permutation.
+    Time: O(N) | Auxiliary Space: O(1).
+    """
+    n = len(nums)
+    if n <= 1:
+        return
+
+    # Step 1: Find rightmost pivot where nums[pivot] < nums[pivot + 1]
+    pivot = n - 2
+    while pivot >= 0 and nums[pivot] >= nums[pivot + 1]:
+        pivot -= 1
+
+    # Step 2: If pivot exists, swap with the smallest greater element in the suffix
+    if pivot >= 0:
+        successor = n - 1
+        while nums[successor] <= nums[pivot]:
+            successor -= 1
+        nums[pivot], nums[successor] = nums[successor], nums[pivot]
+
+    # Step 3: Reverse the descending suffix into ascending order for the minimal tail
+    left, right = pivot + 1, n - 1
+    while left < right:
+        nums[left], nums[right] = nums[right], nums[left]
+        left += 1
+        right -= 1
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -2452,6 +2620,9 @@ public class SolutionSpanOptimized
 - **Successor Equality Trap:** When searching backward for the successor, using `nums[successor] < nums[pivot]` instead of `nums[successor] <= nums[pivot]` will select an element equal to the pivot. Swapping identical elements changes nothing, leaving the array in an invalid state after the suffix reverse. The condition must be strictly `nums[successor] <= nums[pivot]` to guarantee strict inequality upon swap.
 - **Redundant Suffix Sorting with `Array.Sort`:** A common anti-pattern is replacing the two-pointer suffix reversal with `Array.Sort(nums, pivot + 1, n - pivot - 1)`. Because the suffix is mathematically proven to be monotonically decreasing, reversing it with two pointers takes exactly floor(K / 2) swaps and `O(K)` time. Invoking introspective sort incurs unnecessary `O(K log K)` comparisons, stack frames, and function call overhead.
 - **Index Out-of-Bounds on Exhaustion:** When `nums` is strictly decreasing, `pivot` becomes `-1`. Defensive code must check `if (pivot >= 0)` before accessing `nums[pivot]` or attempting to locate a successor. If `pivot == -1`, the algorithm must smoothly transition to reversing the entire array from index `0` (`pivot + 1`) to `n - 1`.
+
+### 7. What to Say Out Loud (Live Interview Talk Track)
+> *"A descending suffix is already at its largest arrangement, so I scan from right to left to find the first dip `nums[i] < nums[i + 1]`. If one exists, I swap `nums[i]` with the rightmost element in the suffix that is strictly greater than `nums[i]`—the smallest possible bump. Since the suffix stays descending after the swap, I just reverse it with two pointers instead of sorting, giving `O(N)` time and `O(1)` extra space."*
 
 
 ---
@@ -2481,10 +2652,10 @@ public class SolutionSpanOptimized
   - Infinite outer intervals (e.g. (-infinity, min(start)) and (max(end), +infinity)) are explicitly excluded; only finite intermediate gaps are returned.
   - Free time intervals must have positive duration: if employee A works until time 3 and employee B starts at time 3, there is 0 free duration, so [3, 3] must not be emitted.
 - **Key Constraints:**
-  - 1 <= 	ext{schedule.Length} <= 50 (number of employees K)
-  - 0 <= 	ext{schedule}[i]	ext{.Length} <= 500
-  - Total intervals across all employees N <= 2.5 	imes 10^4
-  - 0 <= 	ext{start} < 	ext{end} <= 10^8
+  - `1 <= schedule.Length <= 50` (number of employees `K`)
+  - `0 <= schedule[i].Length <= 500`
+  - Total intervals across all employees `N <= 2.5 * 10^4`
+  - `0 <= start < end <= 10^8`
 - **Senior Edge Cases to Defend:**
   - **Touching Boundaries:** Employee 1 works [1, 3], Employee 2 works [3, 5]. Since 3 == 3, no common free time exists; algorithm must require curr.start > prevEnd (strict inequality).
   - **Completely Subsumed Intervals:** Employee 1 works [1, 10], Employee 2 works [2, 5]. The active `prevEnd` must not regress: `prevEnd = Math.Max(prevEnd, curr.end)`.
@@ -2506,42 +2677,32 @@ public class SolutionSpanOptimized
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine looking at a corporate conference room booking schedule with 50 separate calendar feeds. If you print every employee's calendar, cut out the busy strips, and paste them onto a single master glass wall, some strips will overlap and thicken. Once all strips are pasted down, you look through the glass wall for sections of clear daylight. Every clear patch where no colored paper exists between the first strip and the last strip is a collective open window where everyone can meet. Because each employee's calendar is already chronologically sorted, you don't need to dump all 25,000 papers into a box and sort them; you can just look at the next upcoming meeting from each of the 50 employees using a small desk organizer (min-heap).
+Imagine you and I are looking at 50 employees' calendars. If we cut out every busy block and tape them onto a single timeline wall, overlapping meetings stack on top of each other. Any stretch of bare wall between the first meeting and the last meeting is a time when *everyone* is free. Better yet, because each employee's calendar is already sorted by start time, we don't need to dump all `25,000` blocks into one giant pile and sort them—we can just watch the next upcoming meeting from each of the 50 employees using a small min-heap.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A naive approach constructs a timeline array of booleans `isBusy[10^8]`. With timestamps reaching 10^8, this requires 100 MB of memory and 10^8 operations, making it extremely inefficient and prone to memory pressure. A standard interval merge dumps all N intervals into an array and calls `Array.Sort`, which takes O(N log N) time and O(N) space. Since each employee's list of intervals is *already sorted*, sorting from scratch discards valuable pre-existing order. A K-way merge heap leverages the pre-sorted invariant to reduce auxiliary space to O(K) and time to O(N log K).
+Building a boolean timeline `isBusy[10^8]` wastes 100 MB of memory and `10^8` steps. Even flattening all `N` intervals and sorting them (`O(N log N)`) ignores the fact that each employee's list is *already sorted* and allocates `O(N)` extra memory. A K-way merge min-heap uses that pre-sorted structure to run in `O(N log K)` time and `O(K)` space.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Union Complement Invariant:**
-  Let U = igcup_i=1^K 	ext{schedule}[i] be the union of all busy intervals.
-  When U is expressed as a minimal sequence of disjoint sorted closed intervals [S_1, E_1], [S_2, E_2], ..., [S_m, E_m] with E_j < S_j+1, the set of all finite common free intervals is uniquely defined as:
-  ext{Free} = { [E_j, S_j+1] | 1 <= j < m AND E_j < S_j+1 }
-- **K-Way Stream Merge Invariant:**
-  Maintain a min-heap containing at most one interval from each employee stream: `(interval, empIdx, intervalIdx)`.
-  The heap root always presents the globally earliest unvisited interval across all employees.
-- **Running Horizon Invariant:**
-  Maintain `prevEnd` = maximum end time among all intervals processed so far.
-  When extracting next interval `curr`:
-  - If `curr.start > prevEnd`: A genuine common free interval exists: `[prevEnd, curr.start]`.
-  - Update running horizon: `prevEnd = Math.Max(prevEnd, curr.end)`.
+#### 3.3 The Breakthrough Insight & Pattern Trigger
+- **Merged Busy Horizon:** Every gap between consecutive merged busy blocks `[E_j, S_{j+1}]` (where `E_j < S_{j+1}`) is a finite common free window.
+- **K-Way Stream Merge:** Keep a min-heap of at most `K` entries—one active interval `(start, empIdx, intervalIdx)` per employee. Pop the earliest `curr`:
+  - If `curr.start > prevEnd`, nobody is busy in `[prevEnd, curr.start]`, so emit that gap!
+  - Either way, extend the busy horizon with `prevEnd = max(prevEnd, curr.end)` and push the next interval from that same employee.
+- **How to Spot This Pattern in Unseen Problems:** Whenever a problem gives **`K` already-sorted streams or interval lists** and asks to merge them or find gaps between them, reach for a **K-Way Min-Heap Merge** (`O(N log K)` time, `O(K)` space) instead of flattening and sorting everything.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Employee 0: [1---3)       [6---8)
-Employee 1:    [2-----5)              [9---11)
-Employee 2:          [4-----7)
-
-                       Min-Heap (size <= K)
-                    ┌─────────────────────────┐
-                    │ Extracts min start time │
-                    └────────────┬────────────┘
-                                 │
-                                 v
-Merged Horizon: [1-----------------------8)              [9---11)
-                                         ^                ^
-                                         |--- Free Gap ---|
-                                            [ 8 ,  9 )
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    S["📅 K Employee Schedules"] -->|"Seed 1st interval"| Heap["⛏️ Min-Heap (key: start)"]
+    Heap -->|"Pop curr"| Gap{"curr.start &gt; prevEnd?"}
+    Gap -->|"✅ Yes"| Emit["Emit Free Gap [prevEnd, curr.start]"]
+    Gap -->|"❌ No (Overlap)"| Extend["prevEnd = max(prevEnd, curr.end)"]
+    Emit --> Next["Push next interval from employee e"]
+    Extend --> Next
+    style S fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Heap fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style Emit fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 - `prevEnd`: Scalar cursor marking the rightmost boundary of the current contiguous busy cluster.
@@ -2583,7 +2744,7 @@ Final Result: `[[5, 6], [7, 9]]`.
 #### 4.1 Anchor Points & Approach Selection Criteria
 - **Approach 1: K-Way Merge via PriorityQueue (Optimal Space & Streaming):**
   - Uses `PriorityQueue<(int EmpIdx, int IntIdx), int>` keyed by `start`.
-  - Time: O(N log K) where K <= 50 is the number of employees, N <= 2.5 	imes 10^4 total intervals.
+  - Time: O(N log K) where K <= 50 is the number of employees, N <= 2.5 * 10^4 total intervals.
   - Auxiliary Space: O(K) — heap size never exceeds 50 entries. Ideal for memory-constrained distributed services.
 - **Approach 2: Flatten & Full Sort:**
   - Collects all N intervals into a flat `List<Interval>` and sorts in O(N log N) time.
@@ -2613,7 +2774,7 @@ Final Result: `[[5, 6], [7, 9]]`.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -2781,13 +2942,69 @@ public class SolutionFlattenSort
 }
 ```
 
+#### Python Implementation (3.11+)
+
+```python
+import heapq
+from dataclasses import dataclass
+
+
+@dataclass
+class Interval:
+    start: int
+    end: int
+
+
+def employee_free_time(schedule: list[list[Interval]]) -> list[Interval]:
+    """
+    K-Way Merge Sweep-Line using a bounded Min-Heap of size <= K.
+    Time: O(N log K) | Auxiliary Space: O(K).
+    """
+    min_heap: list[tuple[int, int, int, Interval]] = []
+
+    for emp_idx, emp_sched in enumerate(schedule):
+        if emp_sched:
+            first = emp_sched[0]
+            heapq.heappush(min_heap, (first.start, emp_idx, 0, first))
+
+    if not min_heap:
+        return []
+
+    _, emp_idx, item_idx, first = heapq.heappop(min_heap)
+    prev_end = first.end
+    if item_idx + 1 < len(schedule[emp_idx]):
+        nxt = schedule[emp_idx][item_idx + 1]
+        heapq.heappush(min_heap, (nxt.start, emp_idx, item_idx + 1, nxt))
+
+    free_gaps: list[Interval] = []
+    while min_heap:
+        _, emp_idx, item_idx, curr = heapq.heappop(min_heap)
+
+        if curr.start > prev_end:
+            # Strict gap between merged busy horizon and next interval
+            free_gaps.append(Interval(prev_end, curr.start))
+            prev_end = curr.end
+        else:
+            # Overlapping or touching: extend the busy horizon
+            prev_end = max(prev_end, curr.end)
+
+        if item_idx + 1 < len(schedule[emp_idx]):
+            nxt = schedule[emp_idx][item_idx + 1]
+            heapq.heappush(min_heap, (nxt.start, emp_idx, item_idx + 1, nxt))
+
+    return free_gaps
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
 - **Regressing `prevEnd` on Subsumed Intervals:** A catastrophic bug occurs when updating `prevEnd = curr.end` without `Math.Max`. If an employee has a long shift [1, 10] followed by another employee's short shift [2, 4], assigning `prevEnd = 4` regresses the busy horizon. A subsequent shift [5, 7] would falsely detect a free window [4, 5] even though Employee 1 is actively working until time 10. Always use `prevEnd = Math.Max(prevEnd, curr.end)`.
 - **Zero-Length Gap Ingestion (`>=` vs `>`):** When Employee A finishes at 3 and Employee B starts at 3, testing `curr.start >= prevEnd` would emit [3, 3]. The specification requires positive-length free time. Defend this invariant with strict inequality `curr.start > prevEnd`.
 - **Memory Pressure in Flatten & Sort:** If each employee's schedule contains thousands of intervals, flattening them into a single list allocates an O(N) contiguous collection on the large object heap (LOH) if N is large, triggering expensive Gen 2 garbage collections. The K-way merge pattern keeps memory bounded strictly to O(K), which for K <= 50 is a negligible footprint residing entirely in processor L1 cache.
-- **Unbounded Outer Intervals Trap:** Do not attempt to append (-infinity, 	ext{start}) or (	ext{end}, +infinity). The problem contract strictly defines output intervals as finite internal gaps between the first starting time and last ending time.
+- **Unbounded Outer Intervals Trap:** Do not attempt to append `(-infinity, start)` or `(end, +infinity)`. The problem contract strictly defines output intervals as finite internal gaps between the first starting time and last ending time.
+
+### 7. What to Say Out Loud (Live Interview Talk Track)
+> *"Everyone is free during the gaps between merged busy intervals. Since each of the `K` employee schedules is already sorted, I don't need to flatten and sort all `N` intervals—I can stream them through a min-heap of size `K` keyed by `start`. Whenever the next popped interval has `curr.start > prevEnd`, I emit `[prevEnd, curr.start]`, and I always update `prevEnd = max(prevEnd, curr.end)` so subsumed intervals don't shrink our busy horizon. That runs in `O(N log K)` time and `O(K)` space."*
 
 
 ---
@@ -2808,11 +3025,11 @@ public class SolutionFlattenSort
   - The graph is not guaranteed to be connected; it may consist of multiple disjoint components, trees, or isolated nodes.
   - Return boolean `true` if 2-colorable without monochromatic edges, else `false`.
 - **Key Constraints:**
-  - n == 	ext{graph.Length}
-  - 1 <= n <= 100
-  - 0 <= 	ext{graph}[u]	ext{.Length} < n
-  - 0 <= 	ext{graph}[u][i] <= n - 1
-  - `graph[u]` does not contain u (no self-loops).
+  - `n == graph.Length`
+  - `1 <= n <= 100`
+  - `0 <= graph[u].Length < n`
+  - `0 <= graph[u][i] <= n - 1`
+  - `graph[u]` does not contain `u` (no self-loops).
   - All values in `graph[u]` are distinct (no multi-edges).
 - **Senior Edge Cases to Defend:**
   - **Disconnected Components (Forests):** E.g., vertices {0, 1} form a bipartite component, while vertices {2, 3, 4} form an odd triangle. Traversal must loop through all vertices 0 ... n - 1 as potential BFS seeds; searching only from vertex 0 creates a false positive.
@@ -2822,7 +3039,7 @@ public class SolutionFlattenSort
   - **Complete Bipartite Graphs (K_m,n):** Densely connected across partitions with zero intra-partition edges.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** By Kőnig's 1936 theorem, a graph is bipartite if and only if it contains no odd-length cycles. This is algebraically equivalent to the 2-Colorability problem. We assign each visited node one of two colors (e.g. +1 or -1). When traversing an edge from node u to neighbor v, if v is uncolored, we paint it -color[u]. If v is already colored and color[v] == color[u], an odd cycle is detected and the graph cannot be bipartite.
+- **Conceptual Essence:** A classic graph rule says a graph can be split into two independent teams if and only if it has no odd-length cycles—which is the exact same thing as 2-coloring it. We paint each visited node one of two colors (`+1` or `-1`). Whenever we step from `u` to neighbor `v`, if `v` is uncolored we paint it `-color[u]`; if `v` already has the same color as `u`, we've hit an odd cycle and return `false`.
 - **Sample 1:**
   - **Input:** `graph = [[1,2,3],[0,2],[0,1,3],[0,2]]`
   - **Output:** `false`
@@ -2835,40 +3052,37 @@ public class SolutionFlattenSort
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine organizing an exhibition football scrimmage with two teams: Team Red and Team Blue. Whenever two players have a documented fierce rivalry (an edge in the graph), they must be assigned to opposing teams with different colored jerseys. You hand player 0 a Red jersey. All of player 0's rivals must receive Blue jerseys. In turn, all rivals of those Blue players must receive Red jerseys. As the wave spreads outward, if you ever find two players with a rivalry already wearing the same jersey color, the match is deadlocked—it is impossible to divide the players into two peaceful sides without rival teammates.
+Imagine you and I are splitting players into two scrimmage teams: Team Red and Team Blue. Every edge in the graph means "these two players are rivals and must be on opposite teams." We hand player `0` a Red jersey, give all of player `0`'s rivals Blue jerseys, give their rivals Red jerseys, and so on. If we ever run into two rivals already wearing the same color jersey, it's impossible to split them fairly, so we return `false`.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A brute-force approach generates all 2^n possible binary partition assignments of nodes into set A and set B, and for each assignment validates all E edges. For N = 100, 2^100 pprox 1.26 	imes 10^30 assignments, which is computationally intractable. Graph coloring via BFS or DFS constructs the partition deterministically in O(V + E) time by propagating constraints along edges.
+Trying all `2^n` possible ways to assign nodes to Team A and Team B takes exponential time (`2^100 approx 1.26 * 10^30`). Propagating colors with BFS or DFS checks every node and edge at most once in `O(V + E)` time.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **The Parity Alternation Invariant:**
-  In a bipartite graph, the shortest path between any two vertices in the same partition must have even length, and between vertices in different partitions must have odd length.
-- **Two-Color Constraint Propagation:**
-  Let C: V 	o {0, 1, -1} denote the coloring state (0 = 	ext{uncolored}, 1 = 	ext{Color A}, -1 = 	ext{Color B}).
-  For every edge (u, v) in E:
-  - If C(v) == 0 => C(v) <- -C(u).
-  - If C(v) == C(u) => 	ext{Monochromatic edge} => 	ext{Odd cycle} => 	ext{Graph is NOT bipartite}.
-- **Multi-Source Component Coverage:**
-  A graph G is bipartite if and only if every connected component G_1, G_2, ..., G_k of G is bipartite. Iterating through all vertices i in [0, n - 1] ensures that every component is explored.
+#### 3.3 The Breakthrough Insight & Pattern Trigger
+- **Two-Color Propagation:** Keep a 3-state array `colors` (`0` = unvisited, `1` = Team A, `-1` = Team B). For each edge `(u, v)`:
+  - If `colors[v] == 0`, paint it `-colors[u]` and enqueue `v`.
+  - If `colors[v] == colors[u]`, two neighbors share a color—an odd cycle exists, so return `false`.
+- **Check Every Component:** The graph might be disconnected, so we loop `i = 0 .. n - 1` and start a BFS from every uncolored node.
+- **How to Spot This Pattern in Unseen Problems:** Whenever a problem asks to **split items into two conflict-free groups** (`Possible Bipartition`, `Is Graph Bipartite?`, two-team scheduling with rivalries), immediately reach for **2-Coloring BFS/DFS** across all connected components.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-BFS Wavefront Color Alternation:
-
-Level 0 (Color +1):           [ Node 0 ]
-                                /     Level 1 (Color -1):      [ Node 1 ]   [ Node 3 ]
-                                \     /
-Level 2 (Color +1):           [ Node 2 ]
-
-Invariant: Edges cross ONLY between adjacent levels (Color +1 <-> Color -1).
-Conflict: If an edge exists between two nodes on the same level (e.g. Node 1 <-> Node 3),
-          both have Color -1 -> Monochromatic collision! Odd-length cycle proven!
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+graph TD
+    N0["🔵 Node 0 (Color +1)"] --- N1["🟠 Node 1 (Color -1)"]
+    N0 --- N3["🟠 Node 3 (Color -1)"]
+    N1 --- N2["🔵 Node 2 (Color +1)"]
+    N3 --- N2
+    N1 -.->|"❌ Same Color = Odd Cycle!"| N3
+    style N0 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style N2 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style N1 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style N3 fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
 - `i`: Active component scanning cursor traversing 0 ... n - 1.
 - `queue`: FIFO BFS queue holding vertices whose neighbors are awaiting color propagation.
-- `colors[]`: Trinary state vector where `colors[u] == 0` (unvisited), `1` (Team A), `-1` (Team B).
+- `colors[]`: 3-state array where `colors[u] == 0` (unvisited), `1` (Team A), `-1` (Team B).
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Component Sweep Gate:** Loop i = 0 ... n - 1. If `colors[i] != 0`, skip (component already certified). If `colors[i] == 0`, set `colors[i] = 1`, enqueue i, and initiate BFS.
@@ -2921,7 +3135,7 @@ Loop finishes; all vertices colored consistently. Returns `true`.
 
 #### 4.3 Alternative Approaches Analysis
 - **Adjacency Matrix Powers (A^k):** In graph theory, (A^k)_ii counts closed walks of length k. Bipartiteness requires all odd powers of A to have zero trace. Computing matrix multiplications takes O(V^2.8) or O(V^3) time—far inferior to O(V + E) BFS.
-- **Union-Find:** Operates in O((V + E) lpha(V)) time. Slightly slower than BFS due to tree pointer traversals, but excellent for incremental edge additions.
+- **Union-Find:** Operates in O((V + E) alpha(V)) time. Slightly slower than BFS due to tree pointer traversals, but excellent for incremental edge additions.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -2929,12 +3143,12 @@ Loop finishes; all vertices colored consistently. Returns `true`.
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **1. BFS 2-Coloring (Selected)** | O(1) | O(V + E) | O(V + E) | O(V) | O(1) | High (sequential queues) | Non-destructive | Offline |
 | **2. DFS 2-Coloring** | O(1) | O(V + E) | O(V + E) | O(V) (stack) | O(1) | Moderate | Non-destructive | Offline |
-| **3. Disjoint Set Union (2V)** | O(1) | O((V + E)lpha(V)) | O((V + E)lpha(V)) | O(V) | O(1) | High (flat arrays) | Non-destructive | Excellent (Online edges) |
+| **3. Disjoint Set Union (2V)** | O(1) | O((V + E)alpha(V)) | O((V + E)alpha(V)) | O(V) | O(1) | High (flat arrays) | Non-destructive | Excellent (Online edges) |
 | **4. Brute Force Partitioning** | O(E) | O(2^V * E) | O(2^V * E) | O(V) | O(1) | Low | Non-destructive | Unusable |
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -3069,13 +3283,51 @@ public class SolutionDfs
 }
 ```
 
+#### Python Implementation (3.11+)
+
+```python
+from collections import deque
+
+
+def is_bipartite(graph: list[list[int]]) -> bool:
+    """
+    Multi-Source BFS 2-Coloring across all connected components.
+    Time: O(V + E) | Auxiliary Space: O(V).
+    """
+    n = len(graph)
+    # 0 = unvisited, 1 = Team A, -1 = Team B
+    colors = [0] * n
+
+    for start in range(n):
+        if colors[start] != 0:
+            continue
+
+        colors[start] = 1
+        queue = deque([start])
+
+        while queue:
+            u = queue.popleft()
+            for v in graph[u]:
+                if colors[v] == 0:
+                    colors[v] = -colors[u]
+                    queue.append(v)
+                elif colors[v] == colors[u]:
+                    # Monochromatic edge proves an odd-length cycle
+                    return False
+
+    return True
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
 - **The Disconnected Component Blindspot:** The single most common bug in bipartite verification is starting BFS/DFS only from node `0` (`queue.Enqueue(0)` without an outer loop). If the graph consists of an even component containing node `0` and an isolated triangle {3, 4, 5}, the single BFS will declare the graph bipartite, producing an erroneous `true`. Always wrap traversal in an outer component sweep `for (int i = 0; i < n; i++)`.
 - **Boolean State Array Insufficiency:** Attempting to represent state using `bool[] visited` and `bool[] color` creates ambiguity: an unvisited node defaults to `false`, which is indistinguishable from color `false`. A trinary integer state `0` (unvisited), `1` (Color A), `-1` (Color B) represents visited status and color simultaneously in a single scalar value, eliminating dual-array synchronization bugs and memory overhead.
 - **Deep Recursion Call-Stack Exhaustion:** In graphs with 10^5 nodes structured as a long line graph (0-1-2-...-N), DFS recursion will create 10^5 stack frames, crashing with `StackOverflowException`. BFS uses a heap-allocated queue, handling arbitrary graph diameters without exhausting the call stack.
-- **Self-Loop and Parallel Edge Invariants:** If inputs come from an unvalidated API, verify that no node contains a self-loop (`v == u`). A self-loop (u, u) creates a cycle of length 1 (odd cycle), instantly rendering the graph non-bipartite.
+- **Self-Loop and Parallel Edge Invariants:** If inputs come from an unvalidated API, verify that no node contains a self-loop (`v == u`). A self-loop `(u, u)` creates a cycle of length 1 (odd cycle), instantly rendering the graph non-bipartite.
+
+### 7. What to Say Out Loud (Live Interview Talk Track)
+> *"A graph is bipartite if and only if it can be 2-colored with no two adjacent nodes sharing a color. I'll use a `colors` array (`0` unvisited, `1`, `-1`) and loop over every node `0 .. n - 1`—so disconnected components aren't missed—launching a BFS from each uncolored node. Whenever I see an uncolored neighbor I paint it `-colors[u]`; if a neighbor already has `colors[u]`, there's an odd cycle and I return `false`. This runs in `O(V + E)` time and `O(V)` space."*
 
 
 ---
@@ -3099,11 +3351,11 @@ public class SolutionDfs
   - 1 <= n <= 500
 - **Senior Edge Cases to Defend:**
   - **Base Case (n = 1):** Exactly one order: [P_1, D_1]. Returns 1.
-  - **Intermediate 64-Bit Arithmetic Overflow:** At n = 500, intermediate products `ans * i * (2*i - 1)` easily exceed `int.MaxValue` (2.14 	imes 10^9). Calculations must use `long` (64-bit integer) arithmetic before applying modulo 10^9 + 7 at each iterative step.
+  - **Intermediate 64-Bit Arithmetic Overflow:** At n = 500, intermediate products `ans * i * (2*i - 1)` easily exceed `int.MaxValue` (2.14 * 10^9). Calculations must use `long` (64-bit integer) arithmetic before applying modulo 10^9 + 7 at each iterative step.
   - **Upper Constraint (n = 500):** Without modulo, (1000)! / 2^500 has over 2,400 decimal digits. Continuous modular reduction prevents arbitrary-precision BigInteger allocation.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** This is a classic combinatorial slot-insertion problem. Suppose we have already formed a valid sequence of n - 1 orders containing 2(n - 1) = 2n - 2 events. There are (2n - 2) + 1 = 2n - 1 possible slots (before first, between elements, or after last) to insert the new pair (P_n, D_n). If we place both P_n and D_n in the same slot (with P_n immediately preceding D_n), there are 2n - 1 choices. If we place them in two distinct slots, there are inom{2n - 1}{2} choices. In total, there are (2n - 1) + inom{2n - 1}{2} = n(2n - 1) valid ways to insert the n-th order into any valid sequence of length 2n - 2.
+- **Conceptual Essence:** This is a clean slot-insertion counting problem. Suppose we already have a valid sequence for `n - 1` orders (`2n - 2` events), which creates `(2n - 2) + 1 = 2n - 1` gaps/slots where we can insert the new pair `(P_n, D_n)`. Placing both in the same slot (`P_n` right before `D_n`) gives `2n - 1` choices; placing them in two different slots gives `C(2n - 1, 2)` choices. Adding those together gives `(2n - 1) + C(2n - 1, 2) = n * (2n - 1)` valid ways for each existing sequence.
 - **Sample 1:**
   - **Input:** `n = 1`
   - **Output:** `1`
@@ -3111,78 +3363,61 @@ public class SolutionDfs
 - **Sample 2:**
   - **Input:** `n = 2`
   - **Output:** `6`
-  - **Explanation:** All valid sequences: `(P1, D1, P2, D2)`, `(P1, P2, D1, D2)`, `(P1, P2, D2, D1)`, `(P2, D2, P1, D1)`, `(P2, P1, D2, D1)`, `(P2, P1, D1, D2)`. Total = 1 	imes (2 	imes (2 	imes 2 - 1)) = 1 	imes 6 = 6.
+  - **Explanation:** All valid sequences: `(P1, D1, P2, D2)`, `(P1, P2, D1, D2)`, `(P1, P2, D2, D1)`, `(P2, D2, P1, D1)`, `(P2, P1, D2, D1)`, `(P2, P1, D1, D2)`. Total = 1 * (2 * (2 * 2 - 1)) = 1 * 6 = 6.
 - **Sample 3:**
   - **Input:** `n = 3`
   - **Output:** `90`
-  - **Explanation:** f(3) = f(2) 	imes 3 	imes (2 	imes 3 - 1) = 6 	imes 3 	imes 5 = 90.
+  - **Explanation:** f(3) = f(2) * 3 * (2 * 3 - 1) = 6 * 3 * 5 = 90.
 
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine a delivery driver's daily route notebook. You have already scheduled n - 1 deliveries into a strict timeline consisting of 2n - 2 milestone stops. A new customer calls in. You must insert their pickup P_n and delivery D_n into your schedule without altering the order of your existing stops. How many spaces can you write in? There are 2n - 1 blank spaces (margins and gaps). You can write P_n and D_n right next to each other in any single space (2n - 1 options). Or you can pick any two distinct spaces and write P_n in the earlier space and D_n in the later space (inom{2n - 1}{2} options). Because math guarantees (2n - 1) + rac{(2n - 1)(2n - 2)}{2} = n(2n - 1), every existing schedule sprouts exactly n(2n - 1) valid child schedules!
+Imagine you and I are managing a delivery driver's daily route sheet. We already have `n - 1` orders scheduled (`2n - 2` stops), and a new customer calls in. We need to slip their pickup `P_n` and delivery `D_n` into the existing list without changing the order of earlier stops. There are `2n - 1` spaces (before, between, and after existing stops). We can put `P_n` and `D_n` in the same space (`2n - 1` ways), or pick any two spaces—earlier for `P_n`, later for `D_n` (`C(2n - 1, 2)` ways). Simplifying `(2n - 1) + (2n - 1)(2n - 2) / 2` gives `n * (2n - 1)`, so every existing route branches into `n * (2n - 1)` valid new routes.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A brute-force solution generates all (2n)! permutations using recursive backtracking, filtering for sequences where index(P_i) < index(D_i). For n = 500, total permutations is 1000! pprox 4 	imes 10^2567, which would run longer than the age of the universe. Recognizing the combinatorial recurrence collapses the entire problem into a single loop of n iterations running in sub-millisecond O(N) time.
+Generating all `(2n)!` permutations with backtracking and filtering them takes `1000!` steps for `n = 500`, which is completely impossible. Using the step-by-step counting rule solves it in a single loop of `n` multiplications (`O(N)` time, `O(1)` space).
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Combinatorial Symmetry Formulation:**
-  Consider all (2n)! unconstrained permutations of the 2n events {P_1, D_1, ..., P_n, D_n}.
-  For any specific order i, by symmetry, P_i appears before D_i in exactly half (1/2) of the permutations.
-  Because the relative order of each pair (P_i, D_i) is independent of all other pairs, the fraction of permutations where *every* pair satisfies P_i < D_i is precisely (1/2)^n.
-  ext{Total Valid Sequences} = rac{(2n)!}{2^n}
-- **Factorial Product Decomposition:**
-  Notice the algebraic factorization:
-  rac{(2n)!}{2^n} = rac{1 	imes 2 	imes 3 	imes 4 	imes ... 	imes (2n - 1) 	imes 2n}{2 	imes 2 	imes ... 	imes 2}
-  Pair each even factor 2k with a 2 in the denominator: (2k) / 2 = k.
-  rac{(2n)!}{2^n} = Product(k=1..n) k 	imes (2k - 1)
-- **Inductive Dynamic Programming Recurrence:**
-  DP[1] = 1
-  DP[k] = (DP[k - 1] 	imes k 	imes (2k - 1)) mod 10^9 + 7
-  This invariant proves that we never need to compute large factorials or modular inverse division; we can compute the answer purely through forward modular multiplication.
+#### 3.3 The Breakthrough Insight & Pattern Trigger
+- **Half-and-Half Symmetry Trick:** Out of all `(2n)!` permutations of `2n` events, for any single order `i`, `P_i` appears before `D_i` in exactly half of them. Since each pair's relative order is independent, the total valid count is `(2n)! / 2^n`.
+- **Factoring Away the Division:** Pairing each even factor `2k` in `(2n)!` with a `2` in `2^n` cancels out the denominator (`2k / 2 = k`), leaving the product `Product(k=1..n) k * (2k - 1)`.
+- **Step-by-Step Counting Rule:**
+  - `dp[1] = 1`
+  - `dp[k] = (dp[k - 1] * k * (2k - 1)) mod (10^9 + 7)`
+  - No factorials and no modular division needed!
+- **How to Spot This Pattern in Unseen Problems:** Whenever a problem asks to **"count all valid orderings of `N` paired events where `A_i` must come before `B_i`"** (modulo `10^9 + 7`), reach for **Slot Insertion** or **Pairwise Symmetry (`(2n)! / 2^n`)** to derive an `O(N)` recurrence.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Insertion Space Architecture (Transition from n-1 to n):
+When transitioning from `n - 1` orders to `n` orders, the existing `2n - 2` events create `S = 2n - 1` insertion slots (before, between, and after existing events):
 
-Existing Events (length = 2n - 2):
-     [ E_1 ]     [ E_2 ]     [ E_3 ] ... [ E_{2n-2} ]
-  ^           ^           ^           ^            ^
-Slot 1      Slot 2      Slot 3      Slot 4      Slot (2n-1)
-
-Total Available Slots: S = 2n - 1
-
-Placement Strategy:
-1. P_n and D_n in same slot:               S choices = 2n - 1
-2. P_n and D_n in different slots:  C(S, 2) choices = (2n - 1)(2n - 2) / 2
-                                                     = (2n - 1)(n - 1)
-
-Sum of Choices = (2n - 1) * [1 + (n - 1)] = n * (2n - 1)
-```
+| Placement Strategy for `(P_n, D_n)` | Valid Slot Count | Algebraic Simplification |
+| :--- | :--- | :--- |
+| **Same slot** (`P_n` immediately before `D_n`) | `S = 2n - 1` | `2n - 1` |
+| **Different slots** (`P_n` in earlier slot, `D_n` in later slot) | `C(S, 2) = (2n - 1)(2n - 2) / 2` | `(2n - 1)(n - 1)` |
+| **Total choices for order `n`** | `(2n - 1) * [1 + (n - 1)]` | **`n * (2n - 1)`** |
 
 - `i`: Order index progressing from 2 to n.
 - `ans`: Cumulative valid sequences modulo 10^9 + 7.
-- `multiplier`: i 	imes (2i - 1), representing the branching factor for order i.
+- `multiplier`: `i * (2i - 1)`, representing the branching factor for order `i`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Base Case Initialization:** Set `long ans = 1`.
 2. **Inductive Loop Gate:** Iterate order count i from 2 to n:
    - Calculate available insertion slots: spaces = 2i - 1.
-   - Calculate combinatorial multiplier: ways = i 	imes spaces.
-   - Apply modular multiplication: ans = (ans 	imes ways) mod 10^9 + 7.
+   - Calculate combinatorial multiplier: ways = i * spaces.
+   - Apply modular multiplication: ans = (ans * ways) mod 10^9 + 7.
 3. **Termination Gate:** Cast `ans` to `int` and return.
 
 #### 3.6 Concrete Step-by-Step State Trace
 Trace for n = 1 ... 5 with Modulo 10^9 + 7:
 
-| Step i | Sequence Length Before (2i - 2) | Slots (2i - 1) | Multiplier i(2i - 1) | Calculation (ans_prev 	imes 	ext{mult}) | Cumulative `ans` Modulo 10^9+7 |
+| Step `i` | Sequence Length Before (`2i - 2`) | Slots (`2i - 1`) | Multiplier `i(2i - 1)` | Calculation (`ans_prev * mult`) | Cumulative `ans` Modulo `10^9+7` |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| i = 1 | 0 | 1 | 1 	imes 1 = 1 | Base Seed | **1** |
-| i = 2 | 2 | 3 | 2 	imes 3 = 6 | 1 	imes 6 = 6 | **6** |
-| i = 3 | 4 | 5 | 3 	imes 5 = 15 | 6 	imes 15 = 90 | **90** |
-| i = 4 | 6 | 7 | 4 	imes 7 = 28 | 90 	imes 28 = 2,520 | **2,520** |
-| i = 5 | 8 | 9 | 5 	imes 9 = 45 | 2,520 	imes 45 = 113,400 | **113,400** |
+| i = 1 | 0 | 1 | 1 * 1 = 1 | Base Seed | **1** |
+| i = 2 | 2 | 3 | 2 * 3 = 6 | 1 * 6 = 6 | **6** |
+| i = 3 | 4 | 5 | 3 * 5 = 15 | 6 * 15 = 90 | **90** |
+| i = 4 | 6 | 7 | 4 * 7 = 28 | 90 * 28 = 2,520 | **2,520** |
+| i = 5 | 8 | 9 | 5 * 9 = 45 | 2,520 * 45 = 113,400 | **113,400** |
 
 ---
 
@@ -3209,8 +3444,8 @@ Trace for n = 1 ... 5 with Modulo 10^9 + 7:
 - **2D DP Memoization `dp[unpicked][undelivered]`:**
   - Let `dp[p][d]` be the number of valid sequences with p pickups remaining and d deliveries remaining.
   - State transitions:
-    - Pick an order: p 	imes dp[p - 1][d]
-    - Deliver an order: (d - p) 	imes dp[p][d - 1] (can only deliver orders that have already been picked).
+    - Pick an order: p * dp[p - 1][d]
+    - Deliver an order: (d - p) * dp[p][d - 1] (can only deliver orders that have already been picked).
   - Time: O(N^2), Space: O(N^2). Valid and educational, but strictly inferior to O(N) time and O(1) space.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
@@ -3224,7 +3459,7 @@ Trace for n = 1 ... 5 with Modulo 10^9 + 7:
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -3324,13 +3559,35 @@ public class Solution2DDP
 }
 ```
 
+#### Python Implementation (3.11+)
+
+```python
+def count_orders(n: int) -> int:
+    """
+    Inductive Slot-Insertion Recurrence: DP[i] = DP[i - 1] * i * (2i - 1) mod (10^9 + 7).
+    Time: O(N) | Auxiliary Space: O(1).
+    """
+    if n <= 0:
+        raise ValueError("n must be a positive integer.")
+
+    mod = 1_000_000_007
+    ans = 1
+    for i in range(2, n + 1):
+        # i * (2i - 1) ways to place (P_i, D_i) into the 2i - 1 available slots
+        ans = (ans * i * (2 * i - 1)) % mod
+    return ans
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
 - **32-Bit Integer Multiplication Overflow:** In C#, multiplying two 32-bit integers that exceed 2^31 - 1 silently overflows without throwing an exception (in unchecked contexts), wrapping into negative values. If `totalWays` and `placementOptions` are evaluated as 32-bit `int`, the statement `(totalWays * placementOptions) % Modulo` wraps and produces erroneous negative outputs. Declare the accumulator as `long` and use `2L * i - 1`.
 - **Premature Factorial Division Trap:** A common mathematical misconception is attempting to calculate `(2n)! / (2^n) mod M` using regular integer division `Factorial(2*n) / Pow(2, n) % MOD`. In modular arithmetic, standard division does not distribute over modulo: `(A / B) mod M != (A mod M) / (B mod M)`. Division modulo `M` requires computing the modular multiplicative inverse `B^(-1) == B^(M - 2) mod M` via Fermat's Little Theorem. The inductive slot multiplication `i * (2i - 1)` completely eliminates the need for division or inverses.
 - **Unchecked BigInteger Heap Allocation:** Using `System.Numerics.BigInteger` to compute (2n)! and divide by 2^n will pass correctness tests, but dynamically allocates hundreds of heap buffers during digit multiplication, incurring severe memory allocation and garbage collection penalties. The scalar O(1) loop runs in under 1 microsecond with zero allocations.
-- **Boundary Discrepancy (n=0):** Ensure contracts defend against n <= 0 by throwing `ArgumentOutOfRangeException` rather than returning 1 or negative values.
+- **Boundary Discrepancy (`n = 0`):** Ensure contracts defend against `n <= 0` by throwing `ArgumentOutOfRangeException` rather than returning 1 or negative values.
+
+### 7. What to Say Out Loud (Live Interview Talk Track)
+> *"If I already have a valid sequence for `i - 1` orders, that's `2i - 2` events, which creates `2i - 1` slots where I can insert `(P_i, D_i)`. Putting both in the same slot gives `2i - 1` ways, and putting them in two different slots gives `C(2i - 1, 2)` ways—which simplifies cleanly to `i * (2i - 1)`. So I just multiply `ans = (ans * i * (2i - 1)) % MOD` from `2` to `n` using 64-bit `long` arithmetic in `O(N)` time and `O(1)` space."*
 
 
 ---
@@ -3355,12 +3612,12 @@ public class Solution2DDP
   - Answers within 10^-5 of the actual value will be accepted.
   - `GetAverageTime` will only be called after at least one customer has completed the specified route.
 - **Key Constraints:**
-  - 1 <= id, t <= 10^6
-  - 1 <= 	ext{stationName.Length}, 	ext{startStation.Length}, 	ext{endStation.Length} <= 10
+  - `1 <= id, t <= 10^6`
+  - `1 <= stationName.Length, startStation.Length, endStation.Length <= 10`
   - All station names consist of uppercase and lowercase English letters and digits.
-  - At most 2 	imes 10^4 total calls to `CheckIn`, `CheckOut`, and `GetAverageTime`.
+  - At most `2 * 10^4` total calls to `CheckIn`, `CheckOut`, and `GetAverageTime`.
 - **Senior Edge Cases to Defend:**
-  - **Passenger State Cleanup (Memory Leak Defense):** Customers check in and out repeatedly across days. If check-in entries are not explicitly removed from the active dictionary upon checkout, memory grows unbounded (O(	ext{Total Trips}) instead of O(	ext{Active Passengers})).
+  - **Passenger State Cleanup (Memory Leak Defense):** Customers check in and out repeatedly across days. If check-in entries are not explicitly removed from the active dictionary upon checkout, memory grows unbounded (`O(Total Trips)` instead of `O(Active Passengers)`).
   - **String Allocation & GC Churn in Route Keys:** Constructing keys via string interpolation `$"{startStation}->{endStation}"` allocates new string objects on every checkout and average query, driving Gen 0 garbage collection pauses. Production design uses a zero-allocation `readonly struct RouteKey : IEquatable<RouteKey>`.
   - **Numeric Precision & Overflow:** Total duration must be accumulated using a 64-bit `long` to defend against integer overflow in high-volume production deployments.
   - **Querying Non-Existent Routes:** In untrusted API layers, `GetAverageTime` must defend against routes with zero completed journeys by throwing a descriptive exception or returning a defined fallback.
@@ -3387,43 +3644,28 @@ public class Solution2DDP
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine the electronic turnstiles of the London Underground or New York Subway. When you tap your contactless card at an entrance gate, a lightweight session token is created in an active commuter cache recording where and when you entered. As you navigate the train tunnels, nothing else needs to track your train. When you tap out at your destination station, the turnstile computer pulls your entry record, calculates the travel time, adds the elapsed minutes and trip counter to a static ledger for that specific route (`Leyton -> Waterloo`), and completely destroys your personal trip record to protect privacy and reclaim RAM.
+Imagine you and I are designing the turnstile software for the London Underground. When a commuter taps in at an entrance gate, we store a tiny active-trip record (`station, time`) keyed by their card ID. When they tap out at their destination, we pull that record, compute `t - startTime`, add that duration and `+1` trip to the ledger for `(startStation, endStation)`, and **delete** their active-trip record so memory stays proportional to active riders—not everyone who ever rode the subway.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A naive approach stores a complete historical list of every trip duration for each route: `Dictionary<string, List<int>>`. When `GetAverageTime` is called, it iterates through all K stored durations, summing them and dividing by K. This causes O(K) time per query, high memory fragmentation, and unbounded heap growth. Storing running cumulative aggregates (	ext{totalDuration}, 	ext{tripCount}) collapses `GetAverageTime` to strict O(1) arithmetic with O(1) memory per route.
+Storing a `List<int>` of every trip duration for each route leaks unbounded memory and makes `GetAverageTime` take `O(K)` time to sum the list. Storing just two running numbers (`totalDuration`, `tripCount`) per route makes `GetAverageTime` instant (`O(1)`).
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Online Running Mean Invariant:**
-  The arithmetic mean of K samples is:
-  mu = rac{1}{K} Sum(i=1..K) d_i = rac{	ext{TotalDuration}}{	ext{TripCount}}
-  Because the mean depends only on the sufficient statistics S = Sum d_i and K, we only ever need to store the pair (S, K) for each route.
-  ext{Update: } S_new = S_old + Delta t, K_new = K_old + 1
-- **Ephemeral Session Invariant:**
-  An entry in `_activeCheckIns` exists if and only if the passenger is currently physically traveling between stations.
-  |	ext{\_activeCheckIns}| <= 	ext{Max Concurrent Active Passengers}
-  When a passenger checks out, removing their record immediately guarantees that auxiliary space is strictly bounded by active commuters rather than lifetime system traffic.
+#### 3.3 The Breakthrough Insight & Pattern Trigger
+- **Just Two Numbers Per Route:** An average is `mu = (1 / K) * Sum(d_i) = totalDuration / tripCount`. We only ever need `(totalDuration, tripCount)` per route—each `CheckOut` updates them in `O(1)` (`totalDuration += dt`, `tripCount += 1`).
+- **Bound Memory to Active Riders:** Evicting the passenger from `_activeCheckIns` on `CheckOut` keeps the active map bounded by concurrent riders (`|_activeCheckIns| <= Max Concurrent Active Passengers`), never total lifetime trips.
+- **How to Spot This Pattern in Unseen Problems:** Whenever a design problem tracks **paired start/end events per ID** (`CheckIn`/`CheckOut`, session duration, request latency) and asks for **route-level averages or totals in `O(1)`**, pair an **evict-on-complete active session map** with a **running `(sum, count)` aggregate map**.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Underground System Data Flow Architecture:
-
-1. CheckIn(id: 45, "Leyton", t: 3)
-   ┌────────────────────────────────┐
-   │ Active Check-In Map            │
-   │ [Key: 45] -> ("Leyton", t=3)   │
-   └────────────────────────────────┘
-
-2. CheckOut(id: 45, "Waterloo", t: 15)
-   Step A: Remove Key 45 -> duration = 15 - 3 = 12
-   Step B: RouteKey = ("Leyton", "Waterloo")
-   ┌───────────────────────────────────────────────────────────┐
-   │ Route Aggregates Map                                      │
-   │ [Key: ("Leyton", "Waterloo")] -> Total: 12, Count: 1      │
-   └───────────────────────────────────────────────────────────┘
-
-3. GetAverageTime("Leyton", "Waterloo")
-   Direct O(1) Probe -> 12 / 1 = 12.0
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    In["🚇 CheckIn(45, 'Leyton', 3)"] --> Active["Active Map<br/>45 -&gt; ('Leyton', 3)"]
+    Active -->|"CheckOut(45, 'Waterloo', 15)<br/>Evict & dt = 12"| Agg["Route Aggregates<br/>('Leyton','Waterloo') -&gt; (12, 1)"]
+    Agg -->|"GetAverageTime()"| Avg["🎯 12 / 1 = 12.0"]
+    style In fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Active fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style Agg fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    style Avg fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 - `_activeCheckIns`: Ephemeral hash table (`int id` -> `(string Station, int Time)`).
@@ -3496,7 +3738,7 @@ Input Operations:
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -3729,6 +3971,39 @@ public class ConcurrentUndergroundSystem
 }
 ```
 
+#### Python Implementation (3.11+)
+
+```python
+from collections import defaultdict
+
+
+class UndergroundSystem:
+    """
+    Dual-Table Transit Aggregator with O(1) CheckIn, CheckOut, and GetAverageTime.
+    Evicts completed trips from `_active_check_ins` to bound active-session memory.
+    """
+
+    def __init__(self) -> None:
+        # passenger_id -> (start_station, check_in_time)
+        self._active_check_ins: dict[int, tuple[str, int]] = {}
+        # (start_station, end_station) -> [total_duration, trip_count]
+        self._route_stats: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
+
+    def check_in(self, id: int, station_name: str, t: int) -> None:
+        self._active_check_ins[id] = (station_name, t)
+
+    def check_out(self, id: int, station_name: str, t: int) -> None:
+        # Pop active record so completed trips do not leak memory
+        start_station, start_time = self._active_check_ins.pop(id)
+        stats = self._route_stats[(start_station, station_name)]
+        stats[0] += t - start_time
+        stats[1] += 1
+
+    def get_average_time(self, start_station: str, end_station: str) -> float:
+        total_duration, trip_count = self._route_stats[(start_station, end_station)]
+        return total_duration / trip_count if trip_count > 0 else 0.0
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -3736,3 +4011,6 @@ public class ConcurrentUndergroundSystem
 - **String Concatenation GC Allocation Churn:** Keys created via `startStation + "_" + endStation` allocate a new `string` object on the heap on every checkout and every average query. Under a high load of 20,000 operations, this produces tens of megabytes of short-lived heap allocations, triggering Gen 0/1 GC pauses. Encapsulating the pair into a `readonly struct RouteKey` with custom `GetHashCode()` and `Equals()` achieves zero heap allocations.
 - **Integer Truncation in Running Average:** Performing integer division `aggregate.TotalDuration / aggregate.TripCount` truncates fractional seconds, failing precision tests. Always cast the numerator to `double`: `(double)TotalDuration / TripCount`.
 - **Directional Asymmetry Violation:** Route `A -> B` is physically distinct from route `B -> A` (e.g. uphill vs downhill, different track congestion). The route key must strictly preserve directionality: `RouteKey("Leyton", "Waterloo")` must not match `RouteKey("Waterloo", "Leyton")`. The custom `RouteKey` struct guarantees direction-preserving equality and hash codes.
+
+### 7. What to Say Out Loud (Live Interview Talk Track)
+> *"I'll separate active in-transit riders from completed route stats using two hash maps: `_activeCheckIns` maps `id -> (station, time)`, and `_routeStats` maps `(start, end) -> (totalDuration, tripCount)`. On `CheckOut`, I remove the rider's active entry so memory stays bounded by concurrent riders, compute `dt`, and add it to the route's running total and count. Using a `readonly struct RouteKey` avoids string-concatenation GC churn, and all three operations run in `O(1)` time."*

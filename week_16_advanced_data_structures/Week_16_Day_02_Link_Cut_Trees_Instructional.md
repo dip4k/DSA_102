@@ -132,15 +132,15 @@ Toy Trace of Access(x):
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Req{"🎯 Dynamic Forest Operation"} -->|Link u and v| L1["1. MakeRoot(u)<br/>u is root of its tree"]
+    Req{"🎯 Dynamic Forest Operation"} -->|"Link u and v"| L1["1. MakeRoot(u)<br/>u is root of its tree"]
     L1 --> L2["2. Check FindRoot(v) == u<br/>Prevent Cycle!"]
     L2 --> L3["3. parent(u) = v<br/>Edge created!"]
 
-    Req -->|Cut u and v| C1["1. MakeRoot(u)<br/>2. Access(v) & Splay(v)"]
+    Req -->|"Cut u and v"| C1["1. MakeRoot(u)<br/>2. Access(v) & Splay(v)"]
     C1 --> C2["3. Verify left(v) == u && right(u) == 0<br/>Direct edge check!"]
     C2 --> C3["4. left(v) = 0, parent(u) = 0<br/>Edge severed!"]
 
-    Req -->|QueryPath u to v| Q1["1. MakeRoot(u)<br/>2. Access(v) & Splay(v)"]
+    Req -->|"QueryPath u to v"| Q1["1. MakeRoot(u)<br/>2. Access(v) & Splay(v)"]
     Q1 --> Q2["3. Return aggregate at v<br/>(e.g., sub_xor(v))"]
 
     style Req fill:#e1f5fe,stroke:#0288d1,color:#01579b

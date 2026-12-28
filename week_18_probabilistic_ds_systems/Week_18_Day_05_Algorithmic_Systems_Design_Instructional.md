@@ -159,8 +159,8 @@ flowchart TD
     Key["Incoming Key K<br/>e.g. user_session_42"] --> HKey["h = Hash(K)<br/>e.g. MurmurHash3"]
     HKey --> BSearch["Binary Search Sorted Ring Hashes<br/>Find first node with hash &ge; h"]
     BSearch --> Found{"Found node with<br/>hash &ge; h?"}
-    Found -->|Yes| VNode["Selected Virtual Node = ring(idx)"]
-    Found -->|No: Wrap Around| Wrap["Wrap Around to Start of Ring!<br/>Selected Virtual Node = ring(0)"]
+    Found -->|"Yes"| VNode["Selected Virtual Node = ring(idx)"]
+    Found -->|"No: Wrap Around"| Wrap["Wrap Around to Start of Ring!<br/>Selected Virtual Node = ring(0)"]
     VNode --> Phys["Map Virtual Node &rarr; Physical Server ID"]
     Wrap --> Phys
     Phys --> Route["Route Request to Physical Server!"]

@@ -17,14 +17,14 @@
 
 > ⚡ **30-Second Executive Pattern Flashcard:**
 > - **Pattern Trigger:** Unsorted array + find pair summing to target value -> Complement Lookup.
-> - **Governing Invariant:** For current cursor i, its required complement (target - nums[i]) must already reside in historical ledger seen.
+> - **Key Rule:** As you scan left to right at index `i`, the exact partner you need (`target - nums[i]`) must already be sitting in your `seen` map from an earlier index.
 > - **Subtle Trap:** Self-matching duplicate elements (e.g. nums = [3], target = 6). Must probe seen *before* inserting nums[i].
 > - **Complexity:** **Time:** O(N) amortized | **Auxiliary Space:** O(N) hash table | **Output Space:** O(1)
 > - **Practice Runner:** Run `dotnet test --filter "FullyQualifiedName~Problem01_TwoSum"` or `python -m unittest discover -s Coding_Practice/Senior_Practice/python -p "test_problem01_two_sum.py"`
 
 > 🎙️ **Senior Interviewer Dialogue Script ("What to Say Out Loud"):**
 > - **The Lead-In (Clarify & Baseline):** *"We are tasked with finding two distinct indices whose values sum to target. The naive baseline compares every pair (i, j) using two nested loops in O(N^2) time and O(1) space. The bottleneck is redundant forward scanning with zero memory of the past."*
-> - **The Invariant Pivot:** *"By rewriting nums[i] + complement = target <=> complement = target - nums[i], we convert an uncertain O(N) future search into an O(1) historical lookup against our hash map."*
+> - **The Key Insight:** *"By rewriting nums[i] + complement = target as complement = target - nums[i], we turn an uncertain O(N) forward search into an O(1) historical lookup against our hash map."*
 > - **Senior Defense (Scale & Systems):** *"In C#, we pre-allocate dictionary capacity to prevent dynamic rehashing and GC pressure. For distributed streaming data (e.g. Azure Event Hubs / AWS Kinesis), we would partition by key modulus or use a bounded sliding window cache with TTL."*
 
 ### 1. Problem Detail & Constraints
@@ -67,23 +67,39 @@ for (int i = 0; i < n; i++)
         if (nums[i] + nums[j] == target) return new int[] { i, j };
 ```
 - **Total Comparisons:** (N(N - 1)) / (2) = O(N^2).
-- **Redundant Scans:** For every candidate i, the inner loop scans every element j > i afresh, with zero memory of previous scans. When nums[i] + nums[j] != target, the CPU completely discards this failed equality test. It re-evaluates the same numbers over and over again in different pairings. The search space is an upper triangular N x N matrix where each cell is probed naively without exploiting algebraic symmetry.
+- **Redundant Scans:** For every candidate `i`, the inner loop scans every element `j > i` afresh, with zero memory of previous scans. When `nums[i] + nums[j] != target`, the CPU completely discards this failed check and keeps re-testing the same numbers in different pairings. You end up checking every possible pair one by one, without using the simple fact that knowing one number and the target immediately tells you the exact partner you need.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Algebraic Inversion:** a + b = target <=> b = target - a.
-- **Complement Lookup Invariant:** A pair (i, j) with i < j exists such that nums[i] + nums[j] = target. When our traversal cursor reaches index j, index i has *already* been visited, processed, and registered in our historical hash map `seen`.
-- **Discard Safety:** By verifying the complement at index j against `seen`, we never need to look ahead into [j + 1 ... N - 1]. If nums[j] is part of the unique solution with some future element k > j, it will be safely discovered when the cursor arrives at k, because nums[j] will have been stored in `seen`. Thus, advancing the cursor without looking ahead is 100% safe.
+#### 3.3 The Breakthrough Insight & Key Rule
+- **Flipping the Equation:** `a + b = target` is the exact same as `b = target - a`. Once you know `a`, there is only one possible value `b` that can complete the pair.
+- **The Complement Lookup Rule:** Suppose the answer is at indices `(i, j)` with `i < j`. When our loop reaches the second number at index `j`, the first number at index `i` has *already* been visited and saved in our `seen` hash map.
+- **Why Skipping Ahead Is Safe:** By checking `seen` for the complement at index `j`, we never need to look ahead into `[j + 1 ... N - 1]`. If `nums[j]` is actually the *first* half of the answer (paired with some future element `k > j`), we don't miss it—we save `nums[j]` in `seen` now, and we will catch the pair when the loop reaches `k` later.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 At any execution step where cursor `i` points to candidate `nums[i]`:
 - `i`: Active read cursor traversing strictly left-to-right from 0 to N - 1.
 - `seen`: Hash map storing `{ value -> index }` for all indices k in [0, i - 1].
 
-```text
-[ 0 ................... i - 1 ]      [    i    ]      [ i + 1 .............. N - 1 ]
-└──────────────┬──────────────┘      └────┬────┘      └──────────────┬──────────────┘
-      Settled & Indexed in 'seen'        Current                Unexplored stream
-      (Historical Knowledge Base)    Target Probe
+| Array Region | Role | State |
+| :--- | :--- | :--- |
+| `[0 ... i - 1]` | Settled & Indexed in `seen` | Historical knowledge base (`value -> index`) |
+| `[i]` | Current Target Probe | Active element `nums[i]` |
+| `[i + 1 ... N - 1]` | Unexplored Stream | Not yet visited |
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}}}%%
+flowchart LR
+    Start["🔍 Inspect nums["i"]"] --> Calc["🎯 complement = target - nums["i"]"]
+    Calc --> Check{"complement in seen?"}
+    Check -->|"Yes"| Hit["✅ Return seen["complement"], i"]
+    Check -->|"No"| Store["📝 Store seen[nums[i]] = i"]
+    Store --> Next["➡️ Advance i + 1"]
+
+    style Start fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Calc fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style Check fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Hit fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Store fill:#eceff1,stroke:#546e7a,color:#263238
+    style Next fill:#e1f5fe,stroke:#0288d1,color:#01579b
 ```
 
 - **Invariant:**
@@ -309,6 +325,18 @@ def two_sum(nums: list[int], target: int) -> list[int]:
 | **Pattern Tags** | `#hash-set` `#lookup` `#early-exit` `#sorting` `#pigeonhole` |
 | **LeetCode Link** | [Contains Duplicate](https://leetcode.com/problems/contains-duplicate/) |
 
+> ⚡ **30-Second Executive Pattern Flashcard:**
+> - **Pattern Trigger:** Unsorted array + check if *any* value repeats -> HashSet Membership Check.
+> - **Key Rule:** `HashSet.Add(x)` checks and inserts in one step; the first `false` return proves a duplicate exists and lets us exit immediately.
+> - **Subtle Trap:** Calling `Contains(x)` followed by `Add(x)` does two hash lookups per element instead of one.
+> - **Complexity:** **Time:** O(N) average (O(1) best-case early exit) | **Auxiliary Space:** O(N) | **Output Space:** O(1)
+> - **Practice Runner:** Run `dotnet test --filter "FullyQualifiedName~Problem02_ContainsDuplicate"` or `python -m unittest discover -s Coding_Practice/Senior_Practice/python -p "test_problem02_contains_duplicate.py"`
+
+> 🎙️ **Senior Interviewer Dialogue Script ("What to Say Out Loud"):**
+> - **The Lead-In (Clarify & Baseline):** *"We need to detect whether any integer appears at least twice. The naive approach compares every pair in O(N^2) time, or sorts the array first in O(N log N) time. Sorting works if we want O(1) extra space, but it mutates the input."*
+> - **The Key Insight:** *"By streaming elements into a HashSet, each lookup and insert is O(1) amortized. The moment we see a number already in the set, we short-circuit and return true."*
+> - **Senior Defense (Scale & Systems):** *"In C#, pre-sizing the `HashSet<int>` with `nums.Length` avoids bucket array resizing. If the dataset exceeds RAM, we can sort externally, partition by hash range, or use a Bloom filter for probabilistic pre-filtering."*
+
 ### 1. Problem Detail & Constraints
 - **Formal Statement:** Given an integer array `nums`, return `true` if any value appears at least twice in the array, and return `false` if every element is distinct.
 - **Assumptions & Contracts:**
@@ -355,12 +383,11 @@ The brute-force approach compares each element with every other element via nest
 At index i scanning element `nums[i]`:
 - `seenSet`: Hash set containing unique elements from nums[0 ... i - 1].
 
-```text
-[ 0 ......... i - 1 ]            [   i   ]           [ i + 1 ......... N - 1 ]
-└─────────┬─────────┘            └───┬───┘           └───────────┬───────────┘
-   Verified Unique Set          Candidate Ingestion        Uninspected Elements
-   (Cardinality == i)
-```
+| Array Region | Role | State |
+| :--- | :--- | :--- |
+| `[0 ... i - 1]` | Verified Unique Set | Stored in `seenSet` (`Count == i`) |
+| `[i]` | Candidate Ingestion | Current element `nums[i]` |
+| `[i + 1 ... N - 1]` | Uninspected Elements | Remaining stream |
 
 - **Invariant:**
   1. `seenSet.Count == i`.
@@ -500,6 +527,41 @@ public class SolutionInPlaceSort
 
 ---
 
+### 6. Production Python 3.11+ Implementation
+
+```python
+"""
+Problem #2: Contains Duplicate (LeetCode #217)
+Language: Python 3.11+
+Approach: HashSet Membership Check with Early Short-Circuit
+Time Complexity: O(N) average, O(1) best-case early exit
+Auxiliary Space: O(N) for set storage
+"""
+
+
+def contains_duplicate(nums: list[int]) -> bool:
+    # Guard clause: an empty or single-element list cannot have duplicates
+    if not nums or len(nums) <= 1:
+        return False
+
+    seen: set[int] = set()
+
+    for num in nums:
+        # Short-circuit: stop as soon as we see a value already recorded
+        if num in seen:
+            return True
+        seen.add(num)
+
+    # All elements were unique
+    return False
+```
+
+#### ⚖️ C# vs. Python Senior Architectural Contrast
+- **Single-Probe vs. Two-Step Check:** C#'s `HashSet<int>.Add(num)` returns a `bool` (`false` if already present), combining lookup and insertion into one hash probe. Python's `set.add(num)` returns `None`, so we check `if num in seen:` before `seen.add(num)`.
+- **Alternative Python One-Liner:** `len(set(nums)) < len(nums)` is concise, but it builds the entire set even if the duplicate is at indices `0` and `1`. An explicit loop with early return preserves `O(1)` best-case exit.
+
+---
+
 
 ## 3. Valid Anagram (LeetCode #242)
 
@@ -509,6 +571,18 @@ public class SolutionInPlaceSort
 | **Priority** | ⚪ Reinforcement |
 | **Pattern Tags** | `#frequency-map` `#counting` `#string` `#fixed-alphabet` `#stackalloc` |
 | **LeetCode Link** | [Valid Anagram](https://leetcode.com/problems/valid-anagram/) |
+
+> ⚡ **30-Second Executive Pattern Flashcard:**
+> - **Pattern Trigger:** Two strings + check if one is a letter-for-letter rearrangement of the other -> Fixed-Size Frequency Balance.
+> - **Key Rule:** Use a 26-slot counter array (`'a'` to `'z'`). Add 1 for each letter in `s` and subtract 1 for each letter in `t`; if all 26 slots end at 0, they are anagrams.
+> - **Subtle Trap:** Forgetting the O(1) length-mismatch guard upfront, or ignoring Unicode/emoji follow-up questions.
+> - **Complexity:** **Time:** O(N) | **Auxiliary Space:** O(1) (fixed 26 slots) | **Output Space:** O(1)
+> - **Practice Runner:** Run `dotnet test --filter "FullyQualifiedName~Problem03_ValidAnagram"` or `python -m unittest discover -s Coding_Practice/Senior_Practice/python -p "test_problem03_valid_anagram.py"`
+
+> 🎙️ **Senior Interviewer Dialogue Script ("What to Say Out Loud"):**
+> - **The Lead-In (Clarify & Baseline):** *"First, if the two strings have different lengths, we can immediately return false in O(1). Sorting both strings takes O(N log N) time and allocates extra buffers."*
+> - **The Key Insight:** *"Since the input only uses lowercase English letters, there are only 26 possible characters. We can use a fixed 26-slot array—incrementing for `s` and decrementing for `t` in a single pass—and verify every slot returns to zero."*
+> - **Senior Defense (Scale & Systems):** *"In C#, `stackalloc int[26]` keeps the counter array on the stack with zero heap allocations. If the interviewer asks about arbitrary Unicode or emojis, we swap the 26-slot array for a `Dictionary<int, int>` keyed by UTF-32 codepoints."*
 
 ### 1. Problem Detail & Constraints
 - **Formal Statement:** Given two strings `s` and `t`, return `true` if `t` is an anagram of `s`, and `false` otherwise.
@@ -547,28 +621,22 @@ Imagine a two-pan laboratory balance scale equipped with 26 small containers, la
   ```
   - *Flaws:* O(N log N) time, allocates 4 separate heap objects (two `char[]` and two `string`), triggering garbage collector overhead for large strings.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Alphabet Cardinality Invariant:** Because characters are strictly lowercase English letters, the universe of possible symbols is fixed at |Sigma| = 26.
-- **Zero-Allocation Frequency Vector:** Instead of dynamic hashing or heap arrays, allocate an array of 26 integers on the CPU stack frame via `Span<int> charCounts = stackalloc int[26]`.
-- **Zero-Sum Balance Invariant:**
-  Sum(i=0..N-1) (I[s[i] = c] - I[t[i] = c]) = 0 for all c in ['a' ... 'z']
-  Processing s (incrementing) and t (decrementing) synchronously guarantees that any non-zero value at the end signals a frequency mismatch.
+#### 3.3 The Breakthrough Insight & Key Rule
+- **Fixed 26-Letter Alphabet:** Because the strings only contain lowercase English letters, there are only 26 possible characters (`'a'` through `'z'`).
+- **Zero-Allocation Counter Array:** Instead of a hash map or heap-allocated arrays, we can allocate 26 integers directly on the CPU stack using `Span<int> charCounts = stackalloc int[26]`.
+- **Zero-Sum Balance Rule:** As we walk both strings together, every letter in `s` adds `+1` to its bucket and every letter in `t` subtracts `-1` from its bucket. If `s` and `t` have the exact same letters in the exact same quantities, every single one of the 26 buckets will cancel out to `0` at the end. If any bucket is non-zero, they are not anagrams.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 Single synchronized cursor i moving 0 ... N - 1:
 - `s[i]`: Adds +1 to `charCounts[s[i] - 'a']`.
 - `t[i]`: Subtracts -1 from `charCounts[t[i] - 'a']`.
 
-```text
-s: [ 0 ......... i - 1 ]        [   i   ]        [ i + 1 ......... N - 1 ]
-   └─────────┬─────────┘        └───┬───┘        └───────────┬───────────┘
-      Processed (+1)              Current                  Pending
-t: [ 0 ......... i - 1 ]        [   i   ]        [ i + 1 ......... N - 1 ]
-   └─────────┬─────────┘        └───┬───┘        └───────────┬───────────┘
-      Processed (-1)              Current                  Pending
+| String | `[0 ... i - 1]` | `[i]` | `[i + 1 ... N - 1]` |
+| :--- | :--- | :--- | :--- |
+| `s` | Processed (`+1` to `charCounts`) | Current `s[i]` | Pending |
+| `t` | Processed (`-1` to `charCounts`) | Current `t[i]` | Pending |
 
-State: charCounts[0..25] stores net balance delta across processed prefixes
-```
+**Shared State:** `charCounts[0..25]` tracks the net balance delta across the processed prefixes of `s` and `t`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Gate 1 (Length Mismatch):** If `s.Length != t.Length`, return `false` immediately in O(1).
@@ -722,6 +790,61 @@ public class SolutionUnicodeAnagram
 
 ---
 
+### 6. Production Python 3.11+ Implementation
+
+```python
+"""
+Problem #3: Valid Anagram (LeetCode #242)
+Language: Python 3.11+
+Approach: Fixed 26-Slot Frequency Balance (and Unicode-Safe Dict Fallback)
+Time Complexity: O(N) single pass
+Auxiliary Space: O(1) for 26 lowercase letters
+"""
+
+
+def is_anagram(s: str, t: str) -> bool:
+    # Guard clause: mismatched lengths can never be anagrams
+    if len(s) != len(t):
+        return False
+
+    # Fixed 26-slot balance array for lowercase 'a'..'z'
+    counts = [0] * 26
+    base = ord("a")
+
+    # Single synchronized pass: +1 for s, -1 for t
+    for ch_s, ch_t in zip(s, t):
+        counts[ord(ch_s) - base] += 1
+        counts[ord(ch_t) - base] -= 1
+
+    # Every bucket must cancel out to 0
+    return all(count == 0 for count in counts)
+
+
+def is_anagram_unicode(s: str, t: str) -> bool:
+    """Unicode-safe follow-up using a frequency dictionary."""
+    if len(s) != len(t):
+        return False
+
+    counts: dict[str, int] = {}
+    for ch in s:
+        counts[ch] = counts.get(ch, 0) + 1
+
+    for ch in t:
+        remaining = counts.get(ch, 0)
+        if remaining == 0:
+            # Character missing or used more times in t than in s
+            return False
+        counts[ch] = remaining - 1
+
+    return True
+```
+
+#### ⚖️ C# vs. Python Senior Architectural Contrast
+- **Stack vs. Heap Allocation:** C#'s `stackalloc int[26]` allocates 104 bytes on the thread stack with zero Garbage Collector involvement. Python lists always live on the heap, though `[0] * 26` is tiny and fast.
+- **Unicode Handling:** In C#, UTF-16 `string` indexing requires `char.ConvertToUtf32` for surrogate pairs (like emojis). In Python 3, strings are already sequences of Unicode codepoints, so `dict[str, int]` handles emojis and international characters natively.
+
+---
+
 
 ## 4. Group Anagrams (LeetCode #49)
 
@@ -732,10 +855,22 @@ public class SolutionUnicodeAnagram
 | **Pattern Tags** | `#hash-map` `#canonical-representation` `#string` `#equivalence-class` |
 | **LeetCode Link** | [Group Anagrams](https://leetcode.com/problems/group-anagrams/) |
 
+> ⚡ **30-Second Executive Pattern Flashcard:**
+> - **Pattern Trigger:** List of strings + group words that are rearrangements of each other -> Standardized Key Grouping.
+> - **Key Rule:** Convert every word into the same canonical signature (either its sorted letters or its 26-letter frequency count) and use that signature as a hash map key.
+> - **Subtle Trap:** Using prime-number multiplication as a key overflows 64-bit integers on long words; stick to sorted strings or count tuples/strings.
+> - **Complexity:** **Time:** O(N * K log K) with sorted key, or O(N * K) with 26-count key | **Auxiliary Space:** O(N * K) | **Output Space:** O(N * K)
+> - **Practice Runner:** Run `dotnet test --filter "FullyQualifiedName~Problem04_GroupAnagrams"` or `python -m unittest discover -s Coding_Practice/Senior_Practice/python -p "test_problem04_group_anagrams.py"`
+
+> 🎙️ **Senior Interviewer Dialogue Script ("What to Say Out Loud"):**
+> - **The Lead-In (Clarify & Baseline):** *"Comparing every pair of words with an anagram check would take O(N^2 * K) time, which is too slow for 10,000 strings. Instead of comparing words to each other, we want every anagram to map to the exact same lookup key."*
+> - **The Key Insight:** *"If we sort a word's characters—or count its 26 letters—every anagram produces the exact same signature. Grouping then becomes a single pass into a dictionary mapping `signature -> list of original words`."*
+> - **Senior Defense (Scale & Systems):** *"For LeetCode's `K <= 100` constraint, sorting a `char[]` in L1 cache is often faster in practice than building a formatted count string. If words can be huge (`K >= 10^4`), we switch to the 26-count signature for strict O(N * K) time."*
+
 ### 1. Problem Detail & Constraints
 - **Formal Statement:** Given an array of strings `strs`, group the anagrams together. You can return the answer in any order.
 - **Assumptions & Contracts:**
-  - An anagram group is an equivalence class under permutation.
+  - An anagram group consists of words that are rearrangements (permutations) of the exact same letters.
   - Every string in `strs` belongs to exactly one group.
 - **Key Constraints:**
   - `1 <= strs.Length <= 10^4`
@@ -747,7 +882,7 @@ public class SolutionUnicodeAnagram
   - Large homogeneous arrays: Hundreds of words that are all anagrams of each other.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Partition an array of strings into equivalence classes by projecting each word onto an invariant canonical signature key.
+- **Conceptual Essence:** Group words together by giving every word a shared, standardized signature key so all its anagrams land in the same dictionary bucket.
 - **Sample 1:**
   - **Input:** `strs = ["eat","tea","tan","ate","nat","bat"]`
   - **Output:** `[["bat"],["nat","tan"],["ate","eat","tea"]]`
@@ -763,32 +898,34 @@ No matter how scrambled the envelope appears, its barcode is identical. The work
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
 - **Pairwise Comparison (O(N^2 * K)):** For N words of length K, testing all pairs (w_i, w_j) using `IsAnagram` requires (N(N - 1)) / (2) * O(K) operations. With N = 10^4, this equates to ~ 5 x 10^7 x K operations, causing massive Time Limit Exceeded (TLE) errors.
-- Redundant re-evaluation occurs because the algorithm treats anagram verification as an isolated binary test rather than recognizing it as an *equivalence relation* with a shared representative invariant.
+- Redundant re-evaluation occurs because the algorithm tests words one pair at a time instead of giving each anagram group a shared lookup key.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Canonical Projection Function f(w):**
-  Anagram(w_1, w_2) <=> f(w_1) = f(w_2)
-- Any word w can be projected into its canonical representative via two primary methods:
-  1. **Sorted Character Sequence:** f(w) = Sort(w). Time: O(K log K).
-  2. **Character Count Signature:** f(w) = Counts(w) (e.g., `#1#0#0...`). Time: O(K).
-- **Hash Table Invariant:** By using f(w) as the key in a `Dictionary<string, IList<string>>`, all elements belonging to the same equivalence class naturally accumulate in the exact same list in a single forward pass.
+#### 3.3 The Breakthrough Insight & Key Rule
+- **Standardized Key Rule `f(w)`:**
+  Two words `w_1` and `w_2` are anagrams if and only if they produce the exact same standardized key: `f(w_1) == f(w_2)`.
+- Any word `w` can be turned into its standardized key in two ways:
+  1. **Sorted Character Sequence:** `f(w) = Sort(w)`. Time: `O(K log K)`.
+  2. **Character Count Signature:** `f(w) = Counts(w)` (e.g., `#1#0#0...`). Time: `O(K)`.
+- **Hash Table Grouping:** By using `f(w)` as the key in a `Dictionary<string, IList<string>>`, all anagrams naturally land in the exact same list in a single forward pass.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 At word index i in `strs`:
 - `strs[i]`: Word being processed.
 - `groups`: Dictionary mapping `CanonicalKey -> List of original words`.
 
-```text
-[ strs[0] ... strs[i - 1] ]            [ strs[i] ]           [ strs[i + 1] ... strs[N - 1] ]
-└────────────┬────────────┘            └────┬────┘           └──────────────┬──────────────┘
-   Partitioned into Groups           Current Word                   Unprocessed
-   in 'groups' dictionary            Projection: f(w)
+| Array Region | Role | State |
+| :--- | :--- | :--- |
+| `[strs[0] ... strs[i - 1]]` | Partitioned into Groups | Indexed in `groups` dictionary |
+| `[strs[i]]` | Current Word | Projected via canonical key `f(w)` |
+| `[strs[i + 1] ... strs[N - 1]]` | Unprocessed | Remaining strings |
 
-Hash Table State:
-"aet" ───► [ "eat", "tea", "ate" ]
-"ant" ───► [ "tan", "nat" ]
-"abt" ───► [ "bat" ]
-```
+**Hash Table State (`groups`):**
+
+| Canonical Key | Grouped Words |
+| :--- | :--- |
+| `"aet"` | `["eat", "tea", "ate"]` |
+| `"ant"` | `["tan", "nat"]` |
+| `"abt"` | `["bat"]` |
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Canonical Key Generation:** For word w = strs[i], compute `key = GenerateKey(w)`.
@@ -949,6 +1086,60 @@ public class SolutionFrequencyKey
 
 ---
 
+### 6. Production Python 3.11+ Implementation
+
+```python
+"""
+Problem #4: Group Anagrams (LeetCode #49)
+Language: Python 3.11+
+Approach: Canonical Key Grouping (Sorted String Key & 26-Count Tuple Key)
+Time Complexity: O(N * K log K) for sorted key; O(N * K) for count-tuple key
+Auxiliary Space: O(N * K) for dictionary storage
+"""
+
+from collections import defaultdict
+
+
+def group_anagrams(strs: list[str]) -> list[list[str]]:
+    # Guard clause: empty input returns empty list
+    if not strs:
+        return []
+
+    groups: dict[str, list[str]] = defaultdict(list)
+
+    for word in strs:
+        # Sorting characters maps every anagram to the exact same string key
+        canonical_key = "".join(sorted(word))
+        groups[canonical_key].append(word)
+
+    return list(groups.values())
+
+
+def group_anagrams_linear(strs: list[str]) -> list[list[str]]:
+    """O(N * K) alternative using an immutable 26-count tuple as the dict key."""
+    if not strs:
+        return []
+
+    groups: dict[tuple[int, ...], list[str]] = defaultdict(list)
+    base = ord("a")
+
+    for word in strs:
+        counts = [0] * 26
+        for ch in word:
+            counts[ord(ch) - base] += 1
+
+        # Tuples of ints are hashable in Python, avoiding string-formatting overhead
+        groups[tuple(counts)].append(word)
+
+    return list(groups.values())
+```
+
+#### ⚖️ C# vs. Python Senior Architectural Contrast
+- **Tuple Keys vs. String Keys:** In Python, `tuple(counts)` is directly hashable and makes a clean `O(N * K)` dictionary key without building `"#1#0#2..."` strings. In C#, an `int[]` compares by reference rather than value, so we format a delimited string (or use a custom struct/comparer) when avoiding sorting.
+- **Bucket Initialization:** Python's `collections.defaultdict(list)` eliminates the `if (!groups.TryGetValue(...))` boilerplate required in C#.
+
+---
+
 
 ## 5. Longest Consecutive Sequence (LeetCode #128)
 
@@ -958,6 +1149,18 @@ public class SolutionFrequencyKey
 | **Priority** | ⭐ Core |
 | **Pattern Tags** | `#hash-set` `#sequence-building` `#array` `#O(n)` `#union-find` `#graph-components` |
 | **LeetCode Link** | [Longest Consecutive Sequence](https://leetcode.com/problems/longest-consecutive-sequence/) |
+
+> ⚡ **30-Second Executive Pattern Flashcard:**
+> - **Pattern Trigger:** Unsorted array + find longest consecutive run in strict O(N) time -> Sequence Head Filtering with HashSet.
+> - **Key Rule:** Put all numbers in a `HashSet`. Only start counting upward from `num` if `num - 1` is *not* in the set (meaning `num` is the true start of a chain).
+> - **Subtle Trap:** Iterating over the original `nums` array instead of the deduplicated `HashSet` wastes work on duplicate values; counting upward from non-head numbers degrades to O(N^2).
+> - **Complexity:** **Time:** O(N) | **Auxiliary Space:** O(N) | **Output Space:** O(1)
+> - **Practice Runner:** Run `dotnet test --filter "FullyQualifiedName~Problem05_LongestConsecutiveSequence"` or `python -m unittest discover -s Coding_Practice/Senior_Practice/python -p "test_problem05_longest_consecutive_sequence.py"`
+
+> 🎙️ **Senior Interviewer Dialogue Script ("What to Say Out Loud"):**
+> - **The Lead-In (Clarify & Baseline):** *"Sorting the array would let us scan for consecutive runs in O(N log N) time, but the prompt strictly requires O(N). Putting everything in a HashSet gives O(1) lookups, yet expanding from every number still degrades to O(N^2) on a sequence like `[1..N]`."*
+> - **The Key Insight:** *"We only expand from a number `x` when `x - 1` is absent from the set. That guarantees `x` is the true start of a streak, so each number is visited at most twice—once in the outer loop and once during a forward walk—keeping total work strictly O(N)."*
+> - **Senior Defense (Scale & Systems):** *"We iterate over the deduplicated `HashSet` rather than the raw array so duplicate values don't re-trigger expansions. If numbers arrive in a live stream and we need the longest streak after every insert, we can switch to Union-Find."*
 
 ### 1. Problem Detail & Constraints
 - **Formal Statement:** Given an unsorted array of integers `nums`, return the length of the longest consecutive elements sequence.
@@ -973,7 +1176,7 @@ public class SolutionFrequencyKey
   - All distinct disjoint elements: `nums = [10, 30, 50]` => `1`.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Find the diameter of the largest connected component in a continuous integer graph in strictly linear time.
+- **Conceptual Essence:** Find the length of the longest unbroken chain of consecutive numbers in strictly linear time.
 - **Sample 1:**
   - **Input:** `nums = [100, 4, 200, 1, 3, 2]`
   - **Output:** `4`
@@ -1005,29 +1208,31 @@ Once you spot an engine, you couple car x + 1, x + 2, x + 3, ... until no more c
     - For `3`: probes `4, 5` (3 checks).
     - Total operations: (N(N + 1)) / (2) = O(N^2) checks!
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **The Sequence Head Invariant:**
-  IsHead(x) <=> (x - 1) not in HashSet
-- If x - 1 in HashSet, then x is strictly an internal node or tail of an existing chain. Expanding from x is guaranteed to produce a streak *shorter* than the streak initiated by its true head. Therefore, skipping all internal nodes in O(1) is mathematically safe.
-- **Formal Proof of Amortized O(N) Runtime:**
-  - Let there be K disjoint consecutive sequences S_1, S_2, ..., S_K with lengths L_1, L_2, ..., L_K, where Sum(j=1..K) L_j <= N.
-  - For non-head elements: The `if (!set.Contains(x - 1))` check fails immediately => 1 hash probe per non-head element.
-  - For head elements: The `while` loop executes exactly L_j times for component S_j.
-  - Total set lookups across the entire algorithm:
-    Total Checks = N + Sum(j=1..K) L_j <= N + N = 2N
-  - Thus, the algorithm is bounded by strictly 2N lookups, guaranteeing O(N) linear time!
+#### 3.3 The Breakthrough Insight & Key Rule
+- **The Sequence Start Rule:**
+  A number `x` is the start of a consecutive streak if and only if `x - 1` is **not** in the `HashSet`.
+- If `x - 1` *is* in the `HashSet`, then `x` sits in the middle or at the end of a chain that starts earlier. Starting a count from `x` will always give a shorter streak than starting from its true beginning, so skipping `x` in `O(1)` is 100% safe.
+- **Why Total Work Is Guaranteed O(N) (Not O(N^2)):**
+  - Every number in the `HashSet` is checked once in the outer loop (`N` checks).
+  - The inner `while` loop *only* runs for true sequence starts, and each number in the set belongs to at most one consecutive chain—so the inner loop can only step through each number **at most once** across the entire run.
+  - That caps total `HashSet` lookups at `2N`, guaranteeing `O(N)` linear time!
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 - `numSet`: Hash set containing unique elements of `nums`.
 - `num`: Outer cursor traversing unique elements of `numSet`.
 - `currentNum`: Inner frontier cursor expanding forward from verified head.
 
-```text
-Decision Gate for Element x in numSet:
-  x - 1 in set?
-  ├── YES ──► Internal Node! SKIP immediately (0 work, O(1))
-  └── NO  ──► Sequence Head! Initiate forward expansion:
-              [ x ] ──► [ x + 1 ] ──► [ x + 2 ] ──► ... ──► [ x + L - 1 ]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}}}%%
+flowchart LR
+    Node["🔍 Element x in numSet"] --> Check{"x - 1 in numSet?"}
+    Check -->|"Yes"| Skip["⏭️ Internal Node: Skip in O(1)"]
+    Check -->|"No"| Head["🚂 Sequence Head: Expand x + 1, x + 2, ..."]
+
+    style Node fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Check fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Skip fill:#eceff1,stroke:#546e7a,color:#263238
+    style Head fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -1218,6 +1423,50 @@ public class SolutionUnionFind
 
 ---
 
+### 6. Production Python 3.11+ Implementation
+
+```python
+"""
+Problem #5: Longest Consecutive Sequence (LeetCode #128)
+Language: Python 3.11+
+Approach: HashSet Sequence-Start Filtering
+Time Complexity: O(N) — each unique element is visited at most twice
+Auxiliary Space: O(N) for set storage
+"""
+
+
+def longest_consecutive(nums: list[int]) -> int:
+    # Guard clause: empty input has streak 0
+    if not nums:
+        return 0
+
+    # Deduplicate and enable O(1) membership lookups
+    num_set = set(nums)
+    longest_streak = 0
+
+    # Iterate over num_set (not nums) so duplicate values are never re-checked
+    for num in num_set:
+        # Only start counting if `num` is the true start of a sequence
+        if (num - 1) not in num_set:
+            current_num = num
+            current_streak = 1
+
+            # Walk forward along the consecutive chain
+            while (current_num + 1) in num_set:
+                current_num += 1
+                current_streak += 1
+
+            longest_streak = max(longest_streak, current_streak)
+
+    return longest_streak
+```
+
+#### ⚖️ C# vs. Python Senior Architectural Contrast
+- **Deduplication Ergonomics:** Both `new HashSet<int>(nums)` in C# and `set(nums)` in Python deduplicate in `O(N)` time, and iterating over the set itself prevents duplicate elements in `nums` from re-triggering work.
+- **Constant Factors:** C#'s `HashSet<int>` stores raw 32-bit value types without boxing, whereas Python's `set` stores `PyObject*` pointers. Both achieve `O(N)` asymptotic runtime with identical `<= 2N` lookup bounds.
+
+---
+
 
 ## 6. Majority Element (LeetCode #169)
 
@@ -1227,6 +1476,18 @@ public class SolutionUnionFind
 | **Priority** | 🔥 High |
 | **Pattern Tags** | `#boyer-moore-voting` `#frequency` `#array` `#O(1)-space` `#bit-manipulation` |
 | **LeetCode Link** | [Majority Element](https://leetcode.com/problems/majority-element/) |
+
+> ⚡ **30-Second Executive Pattern Flashcard:**
+> - **Pattern Trigger:** Find element appearing strictly more than `N / 2` times in `O(N)` time and `O(1)` space -> Boyer-Moore Voting.
+> - **Key Rule:** Track a `candidate` and a `count`. Matching elements increment `count`; different elements decrement `count` (canceling out in pairs). When `count == 0`, adopt the current element as the new `candidate`.
+> - **Subtle Trap:** Boyer-Moore assumes a majority element *actually exists*. If the problem doesn't guarantee one, add a second `O(N)` pass to verify `candidate`'s frequency.
+> - **Complexity:** **Time:** O(N) | **Auxiliary Space:** O(1) | **Output Space:** O(1)
+> - **Practice Runner:** Run `dotnet test --filter "FullyQualifiedName~Problem06_MajorityElement"` or `python -m unittest discover -s Coding_Practice/Senior_Practice/python -p "test_problem06_majority_element.py"`
+
+> 🎙️ **Senior Interviewer Dialogue Script ("What to Say Out Loud"):**
+> - **The Lead-In (Clarify & Baseline):** *"A hash map counts frequencies in O(N) time and O(N) space, and sorting puts the majority at index `N // 2` in O(N log N) time. We can do better—O(N) time and strictly O(1) space—using Boyer-Moore Voting."*
+> - **The Key Insight:** *"Because the majority element appears more than half the time, even if every single non-majority element pairs up and cancels one majority element out, the majority element still has at least one survivor left at the end."*
+> - **Senior Defense (Scale & Systems):** *"Boyer-Moore streams in a single pass with just two scalar registers, making it ideal for large data streams. If the contract didn't guarantee a majority exists, I would add a second linear pass to confirm the final candidate's count exceeds `N / 2`."*
 
 ### 1. Problem Detail & Constraints
 - **Formal Statement:** Given an array `nums` of size n, return the majority element. The majority element is the element that appears more than floor(n / 2) times.
@@ -1277,13 +1538,11 @@ Two CPU registers track state:
 - `candidate`: The active champion currently holding the hill.
 - `count`: The surplus headcount of the current candidate over challengers.
 
-```text
-[ 0 ................... i - 1 ]            [   i   ]           [ i + 1 ......... N - 1 ]
-└──────────────┬──────────────┘            └───┬───┘           └───────────┬───────────┘
-   Prefix elements paired and canceled       Challenger              Unprocessed Stream
-   OR represented by 'candidate' with        num = nums[i]
-   positive surplus 'count'
-```
+| Array Region | Role | State |
+| :--- | :--- | :--- |
+| `[0 ... i - 1]` | Settled Prefix | Elements either paired and canceled out, or represented by `candidate` with surplus `count` |
+| `[i]` | Challenger | Current element `nums[i]` |
+| `[i + 1 ... N - 1]` | Unprocessed Stream | Remaining elements |
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Decision Gate 1 (Vacancy / Reseat):**
@@ -1433,6 +1692,44 @@ public class SolutionBitManipulation
 
 ---
 
+### 6. Production Python 3.11+ Implementation
+
+```python
+"""
+Problem #6: Majority Element (LeetCode #169)
+Language: Python 3.11+
+Approach: Boyer-Moore Voting Algorithm (Pairwise Cancellation)
+Time Complexity: O(N) single pass
+Auxiliary Space: O(1) — only two scalar variables
+"""
+
+
+def majority_element(nums: list[int]) -> int:
+    # Guard clause: empty list violates problem contract
+    if not nums:
+        raise ValueError("Input array cannot be empty.")
+
+    candidate = nums[0]
+    count = 0
+
+    for num in nums:
+        # When count hits 0, the previous prefix has balanced out completely
+        if count == 0:
+            candidate = num
+
+        # Reinforce matching candidate; cancel out against any challenger
+        count += 1 if num == candidate else -1
+
+    # Guaranteed to be the majority element under the problem contract
+    return candidate
+```
+
+#### ⚖️ C# vs. Python Senior Architectural Contrast
+- **Zero-Allocation Streaming:** Both C# and Python use just two scalar variables (`candidate` and `count`) with zero extra memory allocations, making both implementations `O(1)` auxiliary space and suitable for streaming iterators.
+- **Bitwise Follow-Up Note:** In C#, 32-bit `int` makes the 32-bit-plane approach straightforward. In Python, integers have arbitrary precision and two's-complement signs require explicit 32-bit masking (`num & 0xFFFFFFFF`), so Boyer-Moore is strongly preferred.
+
+---
+
 
 ## 7. Product of Array Except Self (LeetCode #238)
 
@@ -1442,6 +1739,18 @@ public class SolutionBitManipulation
 | **Priority** | ⭐ Core |
 | **Pattern Tags** | `#prefix-suffix-product` `#array` `#space-optimization` `#O(1)-aux-space` |
 | **LeetCode Link** | [Product of Array Except Self](https://leetcode.com/problems/product-of-array-except-self/) |
+
+> ⚡ **30-Second Executive Pattern Flashcard:**
+> - **Pattern Trigger:** Array product excluding `nums[i]` without using division -> Prefix & Suffix Product Split.
+> - **Key Rule:** `answer[i]` equals `(product of everything to the left of i) * (product of everything to the right of i)`. Store left products directly in `result`, then sweep right-to-left with a single `suffixProduct` variable.
+> - **Subtle Trap:** Using division fails on zeros and violates the problem contract; forgetting to initialize `result[0] = 1` and `suffixProduct = 1` breaks boundary elements.
+> - **Complexity:** **Time:** O(N) | **Auxiliary Space:** O(1) (output array excluded) | **Output Space:** O(N)
+> - **Practice Runner:** Run `dotnet test --filter "FullyQualifiedName~Problem07_ProductExceptSelf"` or `python -m unittest discover -s Coding_Practice/Senior_Practice/python -p "test_problem07_product_except_self.py"`
+
+> 🎙️ **Senior Interviewer Dialogue Script ("What to Say Out Loud"):**
+> - **The Lead-In (Clarify & Baseline):** *"Division is explicitly forbidden, and even if it weren't, zeros in the input would require special-case branching. A brute-force loop for each index takes O(N^2) time."*
+> - **The Key Insight:** *"The product of everything except `nums[i]` is simply the product of everything to the left of `i` multiplied by the product of everything to the right of `i`. We can compute left products directly into the output array in one forward pass, then multiply in right products using a single rolling variable in a backward pass."*
+> - **Senior Defense (Scale & Systems):** *"Reusing the output array eliminates the separate `left` and `right` arrays, bringing auxiliary heap space down to O(1) while keeping two sequential, cache-friendly array scans."*
 
 ### 1. Problem Detail & Constraints
 - **Formal Statement:** Given an integer array `nums`, return an array `answer` such that `answer[i]` is equal to the product of all the elements of `nums` except `nums[i]`.
@@ -1489,9 +1798,10 @@ Total Product Except Self = (Everything Behind) * (Everything Ahead)
     2. Crashes with `DivideByZeroException` when `nums[i] == 0`.
     3. If there are multiple zeros, managing division requires complex branch logic.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Algebraic Prefix/Suffix Split:**
-  answer[i] = Product(k != i) nums[k] = ( Product(k=0..i-1) nums[k] ) * ( Product(k=i+1..N-1) nums[k] )
+#### 3.3 The Breakthrough Insight & Key Rule
+- **Prefix and Suffix Split:**
+  For any index `i`, the product of all elements except `nums[i]` is simply:
+  `(product of nums[0 .. i - 1]) * (product of nums[i + 1 .. N - 1])`
 - **Output Array In-Place Reuse (O(1) Auxiliary Space):**
   - Allocate output array `result = new int[N]`.
   - **Pass 1 (Left to Right):** Build prefix products directly into `result`:
@@ -1501,11 +1811,11 @@ Total Product Except Self = (Everything Behind) * (Everything Ahead)
   - Result: Zero auxiliary arrays allocated! Auxiliary space is strictly O(1).
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
-- **Pass 1 (Forward Cursor i: 0 ... N - 1):**
-  - `result[i]` holds Product(k=0..i-1) nums[k]. (Convention: Product empty set = 1).
-- **Pass 2 (Backward Cursor i: N - 1 ... 0):**
-  - `suffixProduct` holds Product(k=i+1..N-1) nums[k].
-  - `result[i] <=ftarrow result[i] * suffixProduct`.
+- **Pass 1 (Forward Cursor `i`: `0 ... N - 1`):**
+  - `result[i]` holds the product of all elements to the left of `i`: `nums[0] * ... * nums[i - 1]` (with `result[0] = 1` since nothing is to the left of index 0).
+- **Pass 2 (Backward Cursor `i`: `N - 1 ... 0`):**
+  - `suffixProduct` holds the product of all elements to the right of `i`: `nums[i + 1] * ... * nums[N - 1]` (starting at `1` since nothing is to the right of index `N - 1`).
+  - `result[i] = result[i] * suffixProduct`.
 
 ```text
 Forward Pass:
@@ -1565,7 +1875,7 @@ Final `result = [24, 12, 8, 6]`. Correct!
 4. **Step 4: Return:** Return populated `result`.
 
 #### 4.3 Alternative Approaches Analysis
-- **Logarithmic Sums:** Product x_k = 10^Sum log_10 x_k. Flaw: Floating-point precision truncation and inability to handle negative numbers or zeros cleanly.
+- **Logarithmic Sums:** Converting multiplication into addition via logarithms and powers of 10 (`10^(log10(a) + log10(b) + ...)`). Flaw: Floating-point precision errors and inability to handle negative numbers or zeros cleanly.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -1676,3 +1986,44 @@ public class SolutionExplicitArrays
     }
 }
 ```
+
+---
+
+### 6. Production Python 3.11+ Implementation
+
+```python
+"""
+Problem #7: Product of Array Except Self (LeetCode #238)
+Language: Python 3.11+
+Approach: Prefix-Suffix Product Split (Output Array Reuse)
+Time Complexity: O(N) — two linear passes without division
+Auxiliary Space: O(1) — output list excluded per problem rules
+"""
+
+
+def product_except_self(nums: list[int]) -> list[int]:
+    # Guard clause: contract requires at least 2 elements
+    if not nums or len(nums) < 2:
+        raise ValueError("Input array must contain at least 2 elements.")
+
+    n = len(nums)
+    result = [1] * n
+
+    # Pass 1 (Left-to-Right): store product of all elements strictly left of i
+    prefix = 1
+    for i in range(n):
+        result[i] = prefix
+        prefix *= nums[i]
+
+    # Pass 2 (Right-to-Left): multiply by product of all elements strictly right of i
+    suffix = 1
+    for i in range(n - 1, -1, -1):
+        result[i] *= suffix
+        suffix *= nums[i]
+
+    return result
+```
+
+#### ⚖️ C# vs. Python Senior Architectural Contrast
+- **Integer Overflow Behavior:** C# uses 32-bit `int` (which the problem guarantees won't overflow for valid inputs), whereas Python integers have arbitrary precision and never overflow.
+- **Memory & Cache Locality:** C#'s `int[]` is a contiguous block of raw 32-bit integers, giving ideal CPU cache prefetching during both linear sweeps. Python's `list[int]` stores object references, though the two-pass `O(1)` auxiliary space pattern remains identical.

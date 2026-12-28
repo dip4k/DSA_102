@@ -14,7 +14,7 @@ By the end of this chapter, you will be able to:
 - ⚙️ **Implement** production-grade Floyd-Warshall in modern C# (.NET 8/9) and idiomatic Python (3.11+) featuring full path reconstruction (`next[i, j]`) and negative cycle detection.
 - 📐 **Prove** mechanically why the intermediate waypoint `k` loop **must** be strictly outermost, and explain how 2D memory in-place updates preserve the underlying 3D DP recurrence.
 - 🛑 **Diagnose & eliminate** the top 4 rookie traps: innermost-`k` loop ordering, integer overflow on `dist[i, k] + dist[k, j]`, applying `O(V^3)` to graphs with `V > 500`, and mishandling self-distance initialization.
--  solve **LeetCode 1334** (*Find the City With the Smallest Number of Neighbors at a Threshold Distance*) with clean, optimal, interview-ready code in both languages.
+- 🧩 **Solve** **LeetCode 1334** (*Find the City With the Smallest Number of Neighbors at a Threshold Distance*) with clean, optimal, interview-ready code in both languages.
 - 🎙️ **Deliver** a crisp 3-sentence verbal script and lead a 45-minute live technical interview with total architectural command.
 
 ---
@@ -35,15 +35,18 @@ Can you do better? What if you introduce an intermediate layover in Honolulu (Ci
 - **Segment 2 (`K -> B`):** 500 USD
 - **Total Detour Cost via `K`:** 400 USD + 500 USD = **900 USD**!
 
-```
-Direct Route:
-  [ City A ] ──────────────────────────────────────────────> [ City B ]
-                               1,200 USD
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    A1["🛫 City A"] -->|"Direct: 1,200 USD"| B1["🛬 City B"]
+    A2["🛫 City A"] -->|"400 USD"| K2["🔁 Layover City K"]
+    K2 -->|"500 USD (Total: 900 USD — Saved 300 USD!)"| B2["🛬 City B"]
 
-Detour Through Layover K:
-  [ City A ] ─────────────> [ City K ] ─────────────> [ City B ]
-               400 USD                    500 USD
-                        Total = 900 USD  (Saved 300 USD!)
+    style A1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style B1 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style A2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style K2 fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style B2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 By introducing City `K` as an allowable layover, you shaved 300 USD off the ticket price.
@@ -72,15 +75,12 @@ No complex priority queues. No recursion stacks. Just 4 lines of pure, cache-fri
 
 We will ascend our algorithmic ladder step-by-step, starting with a napkin trace on a 3-node graph, building the formal dynamic programming invariant, uncovering negative cycle detection, and culminating in canonical FAANG problems.
 
-```
-       [ Level 4: Edge Cases & Negative Cycle Divergence ] <-- Diagonal check: dist[i, i] < 0
-                      ^
-       [ Level 3: Classic FAANG Medium ]                   <-- LeetCode 1334 (Threshold Cities)
-                      ^
-       [ Level 2: Warm-Up: Transitive Closure ]            <-- Warshall Reachability Matrix
-                      ^
-       [ Level 1: The 3-Node Toy Napkin Trace ]            <-- Step-by-step for k = 0, 1, 2
-```
+| Level | Focus | Key Concept |
+| :--- | :--- | :--- |
+| **Level 1** | The 3-Node Toy Napkin Trace | Step-by-step DP transitions for `k = 0, 1, 2` |
+| **Level 2** | Warm-Up: Transitive Closure | Warshall reachability matrix |
+| **Level 3** | Classic FAANG Medium | LeetCode 1334 (Threshold Cities) |
+| **Level 4** | Edge Cases & Negative Cycle Divergence | Diagonal check: `dist[i, i] < 0` |
 
 ---
 
@@ -96,16 +96,17 @@ Let us trace Floyd-Warshall on a compact 3-node directed graph where every node 
   - `1 -> 2` (weight 1)
   - `2 -> 0` (weight 4)
 
-```
-3-Node Trace Graph:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    N0["0"] -->|"3"| N1["1"]
+    N0 -->|"8"| N2["2"]
+    N1 -->|"1"| N2
+    N2 -->|"4"| N0
 
-             ( 3 )
-    ( 0 ) -----------> ( 1 )
-      |  \               |
-      |   \ ( 8 )        | ( 1 )
-      |    \             |
-  (4) |     +--------->  v
-      +---------------- ( 2 )
+    style N0 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N1 fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style N2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 Notice the key tension:
@@ -162,7 +163,7 @@ Because `4 < 8`, `dist[0, 2]` will be updated from `8` to `4` via detour `0 -> 1
 
 #### Step 2: `k = 1` (Allow Vertex `1` as an Intermediate Waypoint)
 We test whether detouring through vertex `1` improves any pair `(i, j)`:
-`dist[i, j] = min(dist[i, j], dist[i, 1] + dist[1, 1])`
+`dist[i, j] = min(dist[i, j], dist[i, 1] + dist[1, j])`
 
 Pairs to evaluate:
 - `(0, 2)` via 1: `dist[0, 1] + dist[1, 2] = 3 + 1 = 4`.
@@ -271,15 +272,16 @@ Look at cycle `0 -> 1 -> 2 -> 0`:
 - `2 -> 0`: `-6`
 - **Total Cycle Cost:** `3 + 1 + (-6) = -2 < 0` (Negative Cycle!)
 
-```
-Negative Cycle Mechanics:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    C0["0"] -->|"3"| C1["1"]
+    C1 -->|"1"| C2["2"]
+    C2 -->|"-6 (Negative Cycle!)"| C0
 
-           ( 3 )
-  ( 0 ) -----------> ( 1 )
-    ^                  |
-    |                  | ( 1 )
-(-6)|                  v
-    +--------------- ( 2 )
+    style C0 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style C1 fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style C2 fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
 At stage `k = 2`, the algorithm evaluates self-distance `dist[0, 0]` through waypoint `2`:
@@ -296,43 +298,41 @@ At stage `k = 2`, the algorithm evaluates self-distance `dist[0, 0]` through way
 
 ## 🎨 PILLAR 3: PRAGMATIC VISUAL MODELS
 
-### ASCII 2D Distance Matrix Evolution Trace
+### 2D Distance Matrix Evolution Trace
 
 Here is the exact memory footprint of our 3-node graph as it transitions through each stage `k`:
 
-```
-===================================================================================
-INITIAL STATE (k = -1: Direct Edges Only)
-===================================================================================
-          Col 0       Col 1       Col 2
-Row 0 [     0,          3,          8    ]  (0->1=3, 0->2=8)
-Row 1 [    inf,         0,          1    ]  (1->2=1)
-Row 2 [     4,         inf,         0    ]  (2->0=4)
+**Initial State (`k = -1`: Direct Edges Only)**
 
-===================================================================================
-AFTER k = 0 (Waypoint {0} Unlocked)
-===================================================================================
-          Col 0       Col 1       Col 2
-Row 0 [     0,          3,          8    ]
-Row 1 [    inf,         0,          1    ]
-Row 2 [     4,        ⭐ 7,         0    ]  <-- Cell (2, 1) updated: 2->0 (4) + 0->1 (3) = 7
+| From \ To | `0` | `1` | `2` | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **`0`** | `0` | `3` | `8` | `0 -> 1 = 3`, `0 -> 2 = 8` |
+| **`1`** | `inf` | `0` | `1` | `1 -> 2 = 1` |
+| **`2`** | `4` | `inf` | `0` | `2 -> 0 = 4` |
 
-===================================================================================
-AFTER k = 1 (Waypoints {0, 1} Unlocked)
-===================================================================================
-          Col 0       Col 1       Col 2
-Row 0 [     0,          3,        ⭐ 4    ]  <-- Cell (0, 2) updated: 0->1 (3) + 1->2 (1) = 4
-Row 1 [    inf,         0,          1    ]
-Row 2 [     4,          7,          0    ]
+**After `k = 0` (Waypoint `{0}` Unlocked)**
 
-===================================================================================
-AFTER k = 2 (Waypoints {0, 1, 2} Unlocked — FINAL MATRIX)
-===================================================================================
-          Col 0       Col 1       Col 2
-Row 0 [     0,          3,          4    ]
-Row 1 [   ⭐ 5,         0,          1    ]  <-- Cell (1, 0) updated: 1->2 (1) + 2->0 (4) = 5
-Row 2 [     4,          7,          0    ]
-```
+| From \ To | `0` | `1` | `2` | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **`0`** | `0` | `3` | `8` | — |
+| **`1`** | `inf` | `0` | `1` | — |
+| **`2`** | `4` | ⭐ **`7`** | `0` | Cell `(2, 1)` updated: `2->0 (4) + 0->1 (3) = 7` |
+
+**After `k = 1` (Waypoints `{0, 1}` Unlocked)**
+
+| From \ To | `0` | `1` | `2` | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **`0`** | `0` | `3` | ⭐ **`4`** | Cell `(0, 2)` updated: `0->1 (3) + 1->2 (1) = 4` |
+| **`1`** | `inf` | `0` | `1` | — |
+| **`2`** | `4` | `7` | `0` | — |
+
+**After `k = 2` (Waypoints `{0, 1, 2}` Unlocked — Final Matrix)**
+
+| From \ To | `0` | `1` | `2` | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **`0`** | `0` | `3` | `4` | — |
+| **`1`** | ⭐ **`5`** | `0` | `1` | Cell `(1, 0)` updated: `1->2 (1) + 2->0 (4) = 5` |
+| **`2`** | `4` | `7` | `0` | — |
 
 ---
 
@@ -343,38 +343,28 @@ The following flowchart captures the nested triple-loop architecture, the overfl
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start["🚀 Initialize dist(V, V)<br/>dist(i, i) = 0, dist(u, v) = weight"] --> LoopK["🔄 Outermost Loop: Waypoint k from 0 to V - 1"]
-    
-    LoopK --> LoopI["🔄 Middle Loop: Source i from 0 to V - 1"]
-    LoopI --> LoopJ["🔄 Innermost Loop: Destination j from 0 to V - 1"]
-    
-    LoopJ --> CheckReach{"🔍 Can we route through k?<br/>dist(i, k) != INF &&<br/>dist(k, j) != INF"}
-    
-    CheckReach -- "No (Unreachable)" --> NextJ["⏭️ Advance j"]
+    Start["🚀 Initialize dist(V, V)<br/>dist(i, i) = 0, dist(u, v) = weight"] --> Loops["🔄 For each waypoint k, source i, dest j<br/>(k MUST be outermost loop)"]
+
+    Loops --> CheckReach{"🔍 Can we route through k?<br/>dist(i, k) != INF && dist(k, j) != INF"}
+
+    CheckReach -- "No (Unreachable)" --> Loops
     CheckReach -- "Yes" --> CheckShorter{"⚡ Is Detour Cheaper?<br/>dist(i, k) + dist(k, j) &lt; dist(i, j)"}
-    
+
     CheckShorter -- "Yes" --> Relax["🎯 Relax dist(i, j):<br/>dist(i, j) = dist(i, k) + dist(k, j)<br/>next(i, j) = next(i, k)"]
-    CheckShorter -- "No" --> NextJ
-    
-    Relax --> NextJ
-    NextJ --> EndJ{"🏁 j == V - 1?"}
-    EndJ -- "No" --> LoopJ
-    EndJ -- "Yes" --> EndI{"🏁 i == V - 1?"}
-    
-    EndI -- "No" --> LoopI
-    EndI -- "Yes" --> EndK{"🏁 k == V - 1?"}
-    
-    EndK -- "No" --> LoopK
-    EndK -- "Yes" --> CheckDiag{"🛑 Check Diagonal:<br/>Any dist(i, i) &lt; 0?"}
-    
+    CheckShorter -- "No" --> Loops
+
+    Relax -->|"Continue next (i, j, k)"| Loops
+    Loops -->|"All (k, i, j) complete"| CheckDiag{"🛑 Check Diagonal:<br/>Any dist(i, i) &lt; 0?"}
+
     CheckDiag -- "Yes" --> NegCycle["⚠️ Negative Cycle Detected!"]
     CheckDiag -- "No" --> Success["✅ Valid APSP Matrix Produced"]
 
     style Start fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
-    style LoopK fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Loops fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style CheckReach fill:#fff8e1,stroke:#f57f17,color:#e65100
     style CheckShorter fill:#ede7f6,stroke:#512da8,color:#311b92
     style Relax fill:#e8f8f5,stroke:#1abc9c,color:#0e6251
+    style CheckDiag fill:#fff3e0,stroke:#ef6c00,color:#e65100
     style NegCycle fill:#ffebee,stroke:#c62828,color:#b71c1c
     style Success fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
@@ -628,6 +618,9 @@ public sealed class FloydWarshallEngine
             if (start < 0 || start >= VertexCount || end < 0 || end >= VertexCount)
                 throw new ArgumentOutOfRangeException("Vertex indices out of valid graph bounds.");
 
+            if (start == end)
+                return Distances[start, end] == 0 ? [start] : [];
+
             if (NextHop[start, end] == -1 || Distances[start, end] >= Infinity)
                 return [];
 
@@ -798,6 +791,9 @@ class FloydWarshallEngine:
         if not (0 <= start < self.v and 0 <= end < self.v):
             raise IndexError("Vertex index out of graph bounds.")
         
+        if start == end:
+            return [start] if self.dist[start][end] == 0 else []
+
         if self.next_hop[start][end] == -1 or self.dist[start][end] == self.INF:
             return []
 
@@ -969,20 +965,14 @@ class Solution:
 
 When your interviewer asks: *"Why not just run Dijkstra `V` times?"*, refer to this precise trade-off comparison:
 
-```
-APSP Strategy Comparison:
-
-                      +-------------------+--------------------+--------------------+
-                      | Floyd-Warshall    | Dijkstra x V       | Johnson's Alg      |
-+---------------------+-------------------+--------------------+--------------------+
-| Time (Dense Graph)  | O(V^3)            | O(V^3 log V)       | O(V^3 log V)       |
-| Time (Sparse Graph) | O(V^3)            | O(V * E log V)     | O(V * E + V^2 logV)|
-| Space               | O(V^2)            | O(V + E)           | O(V^2)             |
-| Negative Edges?     | ✅ Yes            | ❌ Fails           | ✅ Yes             |
-| Negative Cycles?    | ✅ Detects        | ❌ Infinite loop   | ✅ Detects         |
-| Implementation      | ~10 lines         | Complex heap state | Multi-stage pipeline|
-+---------------------+-------------------+--------------------+--------------------+
-```
+| Metric | Floyd-Warshall | Dijkstra x `V` | Johnson's Algorithm |
+| :--- | :--- | :--- | :--- |
+| **Time (Dense Graph)** | `O(V^3)` | `O(V^3 log V)` | `O(V^3 log V)` |
+| **Time (Sparse Graph)** | `O(V^3)` | `O(V * E log V)` | `O(V * E + V^2 log V)` |
+| **Space** | `O(V^2)` | `O(V + E)` | `O(V^2)` |
+| **Negative Edges?** | ✅ Yes | ❌ Fails | ✅ Yes |
+| **Negative Cycles?** | ✅ Detects | ❌ Infinite loop | ✅ Detects |
+| **Implementation** | ~10 lines | Complex heap state | Multi-stage pipeline |
 
 ---
 
@@ -1010,7 +1000,7 @@ APSP Strategy Comparison:
 | **Course Schedule IV** | LeetCode #1462 | 🟡 Medium | Transitive closure reachability matrix (`isPrerequisite[i, j]`) | 15 mins |
 | **Evaluate Division** | LeetCode #399 | 🟡 Medium | Multiplicative all-pairs paths: `dist[i, j] = dist[i, k] * dist[k, j]` | 25 mins |
 | **Network Delay Time (All-Pairs Context)** | LeetCode #743 | 🟡 Medium | Compare SSSP (Dijkstra) vs APSP (Floyd-Warshall) trade-offs | 15 mins |
-| **Find All Anagrams in Graph / Path Finding** | Codeforces / HackerRank | 🔴 Hard | Floyd-Warshall with bitmask dynamic programming over small subsets | 35 mins |
+| **Minimum Cost to Convert String II** | LeetCode #2977 | 🔴 Hard | Floyd-Warshall on substring transformation graph + DP over string prefixes | 35 mins |
 
 ---
 

@@ -49,17 +49,26 @@ Yes. And the intuition doesn't come from heavy computer science theory — it co
 
 Imagine two runners, **Tortoise** (`slow`) and **Hare** (`fast`), lining up on a track:
 
-```
-Track Scenario A: Straight Road (Acyclic List)
-Start ─────────────────────────────────────────────────────────> Finish Line (null)
-🏃 Tortoise (1 m/s)
-🏃‍♂️💨 Hare (2 m/s)
-Result: Hare reaches the finish line (null) and stops. They never meet again!
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph Straight["Track A: Straight Road (Acyclic)"]
+        direction LR
+        S1["🏁 Start<br/>🐢 1x & 🐇 2x"] -->|"Hare pulls ahead"| F1["🛑 Finish (null)<br/>They never meet again"]
+    end
 
-Track Scenario B: Closed Circular Loop (Cyclic List)
-Start ──────> Entrance ──> [ Circular 400m Track Loop ]
-              Tortoise jogs at 1 lap per hour.
-              Hare sprints at 2 laps per hour.
+    subgraph Loop["Track B: Circular Loop (Cyclic)"]
+        direction LR
+        S2["🏁 Start"] --> E2["🚪 Entrance"]
+        E2 -->|"1 lap/hr vs 2 laps/hr"| M2["💥 Collision<br/>Hare laps Tortoise"]
+        M2 -->|"Closed 400m Loop"| E2
+    end
+
+    style S1 fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style F1 fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    style S2 fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style E2 fill:#fef3c7,stroke:#d97706,color:#78350f
+    style M2 fill:#dcfce7,stroke:#16a34a,color:#14532d
 ```
 
 - **If the track is an open straight path (acyclic list):** The Hare sprints ahead, reaches `null` at the end of the road, and the race terminates. They never cross paths again.
@@ -88,18 +97,23 @@ Most engineers freeze. They think they need to measure the loop, count nodes, or
 
 Why does this magic trick work every single time? Let's prove it with high school algebra in 4 lines:
 
-```
-Distance Variables:
-  L = Distance from Head to Cycle Entrance (linear prefix)
-  C = Total length (node count) of the cycle
-  a = Distance from Cycle Entrance to Meeting Point M
-  (C - a) = Remaining distance from Meeting Point M back to Cycle Entrance
+| Variable | Meaning |
+| :--- | :--- |
+| **`L`** | Distance from `Head` to `Cycle Entrance` (linear prefix) |
+| **`C`** | Total length (node count) of the cycle |
+| **`a`** | Distance from `Cycle Entrance` to `Meeting Point M` |
+| **`C - a`** | Remaining distance from `Meeting Point M` back to `Cycle Entrance` |
 
-Head ────────────> Cycle Entrance ───────> Meeting Point M
-  [ L steps ]             [ a steps ]
-                   ^                         │
-                   │                         ▼
-                   └───────── [ C - a steps ]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    H["🏁 Head"] -->|"L steps"| E["🚪 Cycle Entrance"]
+    E -->|"a steps"| M["💥 Meeting Point M"]
+    M -->|"C - a steps"| E
+
+    style H fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style E fill:#fef3c7,stroke:#d97706,color:#78350f
+    style M fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
 ```
 
 1. When `slow` and `fast` collide at `M`:
@@ -131,11 +145,20 @@ Let's never rely on abstract formulas alone. Let's do a physical napkin dry-run 
 
 ### 🪜 Toy Napkin Trace 1: Linked List Cycle & Entrance Detection
 Consider a 5-node list where node `5` loops back to node `3`:
-```
-Linear Prefix (L = 2):       1 ──> 2 ──> [3] ──> 4
-                                          ▲       │
-                                          │       ▼
-Cycle (C = 3):                            └─── 5 ─┘
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    N1["1"] --> N2["2"]
+    N2 -->|"L = 2"| N3["3 (Entrance)"]
+    N3 --> N4["4"]
+    N4 --> N5["5"]
+    N5 -->|"C = 3"| N3
+
+    style N1 fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    style N2 fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    style N3 fill:#fef3c7,stroke:#d97706,color:#78350f
+    style N4 fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style N5 fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
 ```
 - Node values: `1, 2, 3, 4, 5`
 - Cycle starts at node `3`.
@@ -266,19 +289,30 @@ Therefore, all numbers inevitably drop into the bounded finite range `[1, 243]`.
 
 ## 🎨 CHAPTER 3: PRAGMATIC VISUAL MODELS
 
-### ASCII Architectural Visual: The Linked List Lasso
+### Visual Model: The Linked List Lasso
 
-```
-                        CYCLE SEGMENT (Length C)
-                             [ Entrance ]
-                            ( Node E ) ──> ( Node )
-                               ▲              │
-                               │              ▼
-LINEAR SEGMENT (Length L)     ( Node ) <── ( Node M: Meeting Point )
-Head ──> ( N1 ) ──> ( N2 ) ───┘
-| <─────── L steps ────────> |
-                             | <── a ───> |
-                             | <────────── C - a ─────────> |
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph Linear["Linear Segment (Length L)"]
+        direction LR
+        H["🏁 Head"] --> N1["N1"] --> N2["N2"]
+    end
+
+    subgraph Cycle["Cycle Segment (Length C)"]
+        direction LR
+        E["🚪 Node E (Entrance)"] -->|"a steps"| M["💥 Node M (Meeting Point)"]
+        M -->|"C - a steps"| N4["Node"] --> E
+    end
+
+    N2 -->|"L steps total"| E
+
+    style H fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style N1 fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    style N2 fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    style E fill:#fef3c7,stroke:#d97706,color:#78350f
+    style M fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+    style N4 fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
 ```
 
 ---
@@ -290,9 +324,9 @@ Head ──> ( N1 ) ──> ( N2 ) ───┘
 flowchart TD
     Start["🎯 Linked List / Sequence Problem"] --> Q1{"What is your target objective?"}
     
-    Q1 -->|"Detect if loop exists"| Detect["🏃 Floyd's Cycle Detection<br/><code>slow: 1x, fast: 2x</code><br/>Collision = Cycle exists"]
+    Q1 -->|"Detect if loop exists"| Detect["🏃 Floyd's Cycle Detection<br/>&lt;code&gt;slow: 1x, fast: 2x&lt;/code&gt;<br/>Collision = Cycle exists"]
     Q1 -->|"Find entry point of loop"| Entry["🚪 Cycle Entrance (Floyd Phase 2)<br/>1. Collide at M<br/>2. Reset slow to head<br/>3. Both walk 1x to meet at entrance"]
-    Q1 -->|"Locate midpoint"| Mid["⚖️ Fast/Slow Midpoint<br/><code>fast != null && fast.next != null</code><br/>When fast hits end, slow is at middle"]
+    Q1 -->|"Locate midpoint"| Mid["⚖️ Fast/Slow Midpoint<br/>&lt;code&gt;fast != null && fast.next != null&lt;/code&gt;<br/>When fast hits end, slow is at middle"]
     Q1 -->|"Verify symmetry (Palindrome)"| Pal["🔄 Midpoint + Reverse Second Half<br/>1. Find mid with fast/slow<br/>2. Reverse 2nd half in-place<br/>3. Compare halves & restore"]
 
     style Start fill:#1e293b,stroke:#0ea5e9,stroke-width:2px,color:#f8fafc

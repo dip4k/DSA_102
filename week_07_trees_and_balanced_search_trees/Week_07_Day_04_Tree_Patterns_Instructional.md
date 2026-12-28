@@ -339,8 +339,8 @@ Turning Point = Root (Node 1)                Turning Point = Internal Node (Node
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Start["Visit Node curr"] --> CheckNull{"curr == null?"}
-    CheckNull -->|Yes| RetBase["Return Base Value<br/>(0 or null)"]
-    CheckNull -->|No| LeftCall["Recurse Left Subtree<br/>L = Dfs(curr.left)"]
+    CheckNull -->|"Yes"| RetBase["Return Base Value<br/>(0 or null)"]
+    CheckNull -->|"No"| LeftCall["Recurse Left Subtree<br/>L = Dfs(curr.left)"]
     LeftCall --> RightCall["Recurse Right Subtree<br/>R = Dfs(curr.right)"]
     RightCall --> Combine["Synthesize at curr<br/>(Turning Point Evaluation)"]
     Combine --> UpdateGlobal["Update Running Global Max<br/>max(Global, TurningSum)"]

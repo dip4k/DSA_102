@@ -3,6 +3,22 @@
 > **Focus:** Monotonic Invariants, Bracket Matching, Constant-Time Minimums, Reverse Polish Parsing, Next Greater Elements, and Histogram Area Maximization.  
 > **Source Curriculum:** [`Senior_dsa_question_list.md`](../Senior_dsa_question_list.md) — Phase 7 (Problems #36–#40)
 
+### Phase 07 Pattern Selection Guide
+
+```mermaid
+flowchart TD
+    Q["🔍 What does the problem ask?"] -->|"Match nested pairs or evaluate postfix"| S1["📚 Standard LIFO Stack<br/>(#36 Valid Parentheses, #38 RPN)"]
+    Q -->|"Track running min/max in O(1)"| S2["📉 Prefix-Min Tuple Stack<br/>(#37 Min Stack)"]
+    Q -->|"Find Next Greater / Warmer Element"| S3["⬇️ Monotonic Decreasing Stack<br/>(#39 Daily Temperatures)"]
+    Q -->|"Find Left & Right Smaller Walls"| S4["⬆️ Monotonic Increasing Stack<br/>(#40 Largest Rectangle)"]
+
+    style Q fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style S1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style S2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style S3 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style S4 fill:#fce4ec,stroke:#c2185b,color:#880e4f
+```
+
 ---
 
 ## 36. Valid Parentheses (LeetCode #20)
@@ -38,13 +54,13 @@
   - **Input:** `s = "([])"`
   - **Output:** `true`
 
-### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
+### 3. Intuition & Step-by-Step Mental Model
 
-#### 3.1 The Intuitive Spark & Conceptual Metaphor
-Think of nested parentheses as a stack of execution call frames or a set of Russian nesting dolls (Matryoshka). The function or block opened most recently must terminate and close before any enclosing outer function can close. If an inner function tries to return with an outer frame's signature (a mismatched closer) or an outer frame tries to close before the inner doll is packed away, structural syntax is violated. A LIFO stack precisely models this inner-to-outer resolution order.
+#### 3.1 The Intuition & Physical Analogy
+Think of nested brackets like a stack of Russian nesting dolls—or a stack of function calls in your code. Whichever doll you opened most recently *must* be the very first one you close before you can close any outer doll around it. If you open `(` then `[`, you have to close `]` before you can close `)`. If an inner scope tries to close with the wrong bracket type, or if you try to close something that was never opened, the structure is broken. A Last-In-First-Out (LIFO) stack naturally models this "most recently opened, first to be closed" rule.
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-A naive approach repeatedly searches for adjacent matching pairs `()`, `[]`, `{}` in the string and deletes them using string replacement:
+#### 3.2 The Brute-Force Baseline & Where It Slows Down
+If you wanted to brute-force this without a stack, you could repeatedly scan the string for adjacent matching pairs (`"()"`, `"[]"`, `"{}"`) and delete them:
 ```csharp
 while (s.Contains("()") || s.Contains("[]") || s.Contains("{}"))
 {
@@ -52,47 +68,50 @@ while (s.Contains("()") || s.Contains("[]") || s.Contains("{}"))
 }
 return s.Length == 0;
 ```
-This naive reduction scans and copies the string up to N/2 times. Each scan and reallocation takes O(N) time, causing quadratic complexity:
-T(N) = O(N^2)
-For N = 10^4, N^2 = 10^8 operations, causing excessive GC allocations and potential timeouts.
+The bottleneck here is repeated scanning and string copying. Each pass removes at least one pair, so in the worst case (like `"((((...))))"`), you run up to `N / 2` passes, and every pass scans and allocates a new `O(N)` string. That gives `O(N^2)` time, which for `N = 10^4` means up to `10^8` character operations and heavy garbage collection.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**The Expected-Closer Invariant:**
-Instead of pushing the opening bracket onto the stack and later using a hash map or switch statement to look up if the closing bracket matches, we push the **expected closing bracket** immediately upon encountering an opener:
-- When seeing `'('`, push `')'`
-- When seeing `'{'`, push `'}'`
-- When seeing `'['`, push `']'`
+#### 3.3 The Key Insight: Push What You Expect to See Later
+Instead of pushing the opening bracket onto the stack and later using a lookup table to check if a closing bracket matches, we can flip the mental model: **push the exact closing bracket you expect to see later**.
+- When you see `'('`, push `')'`.
+- When you see `'{'`, push `'}'`.
+- When you see `'['`, push `']'`.
 
-When a closing bracket arrives:
-1. The stack must not be empty (otherwise there is an orphaned closer without an opener).
-2. The popped character must match the incoming character exactly:
-   stack.Pop() == c
-This collapses the lookup gate into a single O(1) equality check with zero branching.
+Now, whenever a closing bracket arrives, you only need to check two things:
+1. Is the stack non-empty? (If it is empty, you have an extra closing bracket with no opener.)
+2. Does `stack.Pop() == c`? (If not, the brackets are mismatched or out of order.)
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+This turns every closing-bracket check into a single `O(1)` equality comparison.
 
-```text
-STRING INPUT: " ( [ { } ] ) "
-                 ▲
-                 Current Token: '{'
+> [!TIP]
+> **What to Say Out Loud (Interview Talk Track):**
+> "My brute-force baseline would be repeatedly stripping out adjacent `()`, `[]`, and `{}` pairs until the string stops shrinking, but that takes `O(N^2)` time because of repeated scans and string allocations. Since brackets always close in Last-In-First-Out order—the most recent opener must close first—I can do this in a single `O(N)` pass with a stack. Even cleaner: whenever I see an opener, I'll push its *expected closer* onto the stack so that when a closer arrives, I just pop and check for direct equality. Also, any odd-length string can immediately return `false` in `O(1)` time."
 
-STACK STATE (Stores expected closing brackets):
-Top -> [ '}' ]  <-- Expected closer for '{'
-       [ ']' ]  <-- Expected closer for '['
-       [ ')' ]  <-- Expected closer for '('
-Base ---------------------------------------
+> [!NOTE]
+> **How to Spot This Pattern in Unseen Problems:**
+> Reach for a standard LIFO stack whenever a problem asks you to validate **nested scopes, balanced pairs, or undo/backtrack** operations where the most recently opened item must be resolved before earlier ones (e.g., HTML/XML tag validation, file path simplification, or removing adjacent duplicates).
 
-TRANSITION ON NEXT CHAR:
-Incoming char: '}'
-Gate Check: stack.Count > 0 && stack.Pop() == '}'  ==> Match confirmed!
-New Stack Top -> [ ']' ]
+#### 3.4 How the Stack Moves (Step-by-Step Mechanics)
+Instead of picturing a static diagram, trace how the stack behaves as you scan `s = "([{}])"` from left to right:
+1. **Parity shortcut:** First check `s.Length % 2 != 0`. If the length is odd, pairs can never balance, so return `false` right away.
+2. **Reading openers (`'('`, `'['`, `'{'`):** At index 0 (`'('`), push `')'`. At index 1 (`'['`), push `']'`. At index 2 (`'{'`), push `'}'`. Your `expectedClosers` stack now holds `[')', ']', '}']` (with `'}'` on top).
+3. **Reading closers (`'}'`, `']'`, `')'`):** At index 3 (`'}'`), the stack is non-empty and the top is `'}'`, which matches! Pop it, leaving `[')', ']']`. Continue popping and matching `']'` and `')'`.
+4. **End of string:** The string is valid if and only if `expectedClosers` is completely empty at the end.
+
+#### 3.5 Decision Flow & Transition Rules
+```mermaid
+flowchart TD
+    C["🔍 Read char c"] -->|"Opener: ( { ["| P["📥 Push expected closer ) } ]"]
+    C -->|"Closer: ) } ]"| G{"❓ Stack non-empty AND<br/>top == c?"}
+    G -->|"✅ Yes"| POP["📤 Pop top & continue"]
+    G -->|"❌ No"| F["🛑 Return false immediately"]
+
+    style C fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style P fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style G fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style POP fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style F fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
-- `s[i]`: Scanning cursor stepping linearly through the string.
-- `expectedClosers`: LIFO stack storing the mirror closing bracket expected for each open scope.
-- **Parity Gate:** If `s.Length % 2 != 0`, return `false` immediately because pairs cannot form.
-
-#### 3.5 State Transition Triggers & Decision Gates
 1. **Odd Parity Check:** If `s.Length % 2 != 0`, return `false`.
 2. **Opening Gate:**
    - If `c == '('` => `Push(')')`
@@ -103,12 +122,12 @@ New Stack Top -> [ ']' ]
 4. **Final Scoping Check:**
    - At end of string, return `stack.Count == 0`. (If unclosed openers remain, count > 0).
 
-#### 3.6 Concrete Step-by-Step State Trace
-Trace input: `s = "([{}])"`
+#### 3.6 Dry Run & Edge-Case Traces
+**Happy Path:** `s = "([{}])"`
 
-| Step | Token `c` | Category | Action | Stack State (Top to Bottom) | Invariant Status |
+| Step | Token `c` | Category | Action | Stack State (Top to Bottom) | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **0** | — | — | Pre-allocate capacity N/2 | `[ ]` | Parity 6 \% 2 == 0 |
+| **0** | — | — | Pre-allocate capacity `N / 2` | `[ ]` | Length 6 is even |
 | **1** | `'('` | Opener | Push expected `')'` | `[ ')' ]` | Valid prefix |
 | **2** | `'['` | Opener | Push expected `']'` | `[ ']', ')' ]` | Valid prefix |
 | **3** | `'{'` | Opener | Push expected `'}'` | `[ '}', ']', ')' ]` | Valid prefix |
@@ -116,6 +135,11 @@ Trace input: `s = "([{}])"`
 | **5** | `']'` | Closer | Pop and compare with `']'` | `[ ')' ]` | Matched `']' == ']'` |
 | **6** | `')'` | Closer | Pop and compare with `')'` | `[ ]` | Matched `')' == ')'` |
 | **End**| — | — | Check `stack.Count == 0` | `[ ]` | **Return `true`** |
+
+**Edge-Case Dry Runs:**
+1. **Odd length (`s = "(()"`):** Length is `3` (`3 % 2 != 0`). The parity guard triggers before allocating the stack and immediately returns `false` in `O(1)` time.
+2. **Orphan closer (`s = ")"` or `s = "())("`):** For `s = ")"`, the parity guard catches length 1. For `s = "())("`, at index 2 (`')'`), `expectedClosers` is empty (`Count == 0`), so the closing check returns `false` immediately without underflowing.
+3. **Unclosed openers (`s = "(("`):** Length 2 passes the parity check. Step 1 pushes `')'`, Step 2 pushes `')'`. The loop ends with `[')', ')']` still on the stack (`Count == 2 != 0`), so `expectedClosers.Count == 0` returns `false`.
 
 ---
 
@@ -153,12 +177,8 @@ Trace input: `s = "([{}])"`
 ### 5. Production C# Implementations
 
 ```csharp
-// ============================================================================
-// HEADER ANCHOR BLOCK: Problem #36 - Valid Parentheses
-// Core Pattern: LIFO Stack with Direct Expected-Closer Inversion
-// Optimization: Pushing matching closers reduces comparison to direct O(1) equality
-// Early Exit Defense: Odd string lengths are rejected in O(1) time
-// ============================================================================
+// Problem #36: Valid Parentheses
+// Pattern: LIFO Stack — push the expected closer for each opener for O(1) equality checks.
 ```
 
 #### Implementation 1: Expected Closers Push (Optimal `O(N)` Time, `O(N)` Space)
@@ -249,6 +269,33 @@ public class SolutionDictionary
 
 ---
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+class Solution:
+    def isValid(self, s: str) -> bool:
+        # Boundary Defense: odd-length strings can never form balanced pairs
+        if not s or len(s) % 2 != 0:
+            return False
+
+        expected_closers: list[str] = []
+        opener_to_closer = {"(": ")", "{": "}", "[": "]"}
+
+        for ch in s:
+            if ch in opener_to_closer:
+                # Push the exact closing bracket we expect to see later
+                expected_closers.append(opener_to_closer[ch])
+            else:
+                # Closer arrived: stack must be non-empty and top must match
+                if not expected_closers or expected_closers.pop() != ch:
+                    return False
+
+        # All opened scopes must be closed by the end of the string
+        return len(expected_closers) == 0
+```
+
+---
+
 ## 37. Min Stack (LeetCode #155)
 
 | Attribute | Specification |
@@ -283,44 +330,58 @@ public class SolutionDictionary
   - `minStack.Top();    // return 0`
   - `minStack.GetMin(); // return -2`
 
-### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
+### 3. Intuition & Step-by-Step Mental Model
 
-#### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine climbing a mountain trail and carrying a diary. At every step you take, you write down your current elevation and the lowest point you have encountered on the trail up to that moment. If you take a step backward (pop), you simply cross out your last journal entry. The elevation of the lowest valley you saw prior to that step is right there, preserved on the previous line. Because a stack enforces strict LIFO ordering, the minimum of the stack at depth k is an **immutable property of that prefix**!
+#### 3.1 The Intuition & Physical Analogy
+Imagine hiking along a mountain trail and keeping a pocket diary. At every step you take, you write down two numbers on a new line: your current elevation, and the lowest elevation you have seen anywhere on the trail *so far*. If you take a step backward (`Pop`), you simply tear off the last line of your diary. You don't need to re-read the whole trail to figure out the new lowest point—it is sitting right there on the previous line!
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-A standard stack stores values alone. Calling `GetMin()` requires a linear search through all N elements in the stack:
-T(GetMin) = O(N)
-Across Q operations, total runtime balloons to O(Q * N) ~ 3 x 10^4 x 3 * 10^4 ~ 9 x 10^8 operations, causing TLE. Trying to maintain a sorted data structure (like a `PriorityQueue` or Red-Black Tree) degrades `push` and `pop` to O(log N) time and does not support efficient arbitrary-element removal in O(1).
+#### 3.2 The Brute-Force Baseline & Where It Slows Down
+A regular stack only stores the pushed values. To support `GetMin()`, you would have to scan through all `N` items in the stack every time `GetMin()` is called, taking `O(N)` time per call. Across `3 * 10^4` operations, that could degrade to `O(Q * N)` (~`9 * 10^8` operations), timing out. Using a min-heap or sorted set instead would slow `Push` and `Pop` down to `O(log N)`, violating the strict `O(1)` requirement for all four methods.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**Prefix Minimum Monotonicity:**
-Let the stack contents from bottom to top be [v_0, v_1, ..., v_k].
-Define the prefix minimum m_k at depth k:
-m_k = v_0 if k = 0
-min(v_k, m_k-1) if k > 0
-Because elements are removed in exact reverse order of insertion, when v_k is popped, the minimum of the remaining stack is guaranteed to be m_k-1.
-By storing each entry as a tuple `(Value: val, Min: currentMin)`, `GetMin()` is a simple O(1) stack peek.
+#### 3.3 The Key Insight: Remembering the Lowest Point at Every Step
+Because a stack only ever removes items in the exact reverse order they were added, the minimum of everything *below* a given element never changes while that element is on the stack.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+So instead of storing just `val`, each stack frame stores a pair: `(Value: val, Min: runningMin)`.
+- When the stack is empty, `runningMin` is simply `val`.
+- Otherwise, `runningMin` is `min(val, previousTop.Min)`.
 
-```text
-TUPLE STACK ARCHITECTURE:
+When you `Pop()` the top frame, the frame directly underneath already holds the exact minimum of the remaining stack, so `GetMin()` stays `O(1)` forever.
 
-Depth 2: [ Value: -3 | Min: -3 ]  <-- Top of Stack (Current Min: -3)
-Depth 1: [ Value:  0 | Min: -2 ]
-Depth 0: [ Value: -2 | Min: -2 ]  <-- Bottom of Stack
-----------------------------------
-POP OPERATION:
-Removes Depth 2. New Top is Depth 1.
-New GetMin() immediately reads Depth 1's Min (-2) in O(1)!
+> [!TIP]
+> **What to Say Out Loud (Interview Talk Track):**
+> "A standard stack gives me `O(1)` `Push`, `Pop`, and `Top`, but `GetMin` would take `O(N)` to scan. A heap would make `Push` and `Pop` `O(log N)`. The key observation is that a stack only changes at the top—the minimum of the prefix below any item never changes until we pop back down to it. So if each stack entry stores a `(value, currentMin)` tuple, pushing computes `min(val, stack.Peek().Min)` in `O(1)`, popping naturally restores the previous minimum in `O(1)`, and `GetMin` just peeks at the tuple's `Min` field in `O(1)`."
+
+> [!NOTE]
+> **How to Spot This Pattern in Unseen Problems:**
+> Whenever a problem asks for **`O(1)` aggregate queries** (min, max, sum) on a LIFO structure (`Stack` or even a `Queue` simulated with two stacks, like Sliding Window Max/Min), **augment each stack frame** with the running aggregate up to that depth.
+
+#### 3.4 How the Stack Moves (Step-by-Step Mechanics)
+Let's trace `Push(-2)`, `Push(0)`, `Push(-3)`, `Pop()` using our `(Value, Min)` pairs:
+1. `Push(-2)`: Stack is empty, so push `(-2, -2)`. Current min is `-2`.
+2. `Push(0)`: Compare `0` with top min `-2`. `min(0, -2) = -2`, so push `(0, -2)`. Stack bottom-to-top is `[(-2, -2), (0, -2)]`.
+3. `Push(-3)`: Compare `-3` with top min `-2`. `min(-3, -2) = -3`, so push `(-3, -3)`. Stack bottom-to-top is `[(-2, -2), (0, -2), (-3, -3)]`.
+4. `Pop()`: Remove `(-3, -3)`. The new top is `(0, -2)`, so `GetMin()` immediately reads `-2` in `O(1)` without scanning anything.
+
+#### 3.5 Decision Flow & Transition Rules
+
+```mermaid
+flowchart TD
+    OP["🔍 Operation called"] -->|"Push(val)"| EMP{"❓ Is stack empty?"}
+    EMP -->|"✅ Yes"| P1["📥 Push (val, val)"]
+    EMP -->|"❌ No"| P2["📥 Push (val, min(val, top.Min))"]
+    OP -->|"Pop()"| POP["📤 Remove top frame"]
+    OP -->|"Top()"| TOP["🎯 Return top.Value"]
+    OP -->|"GetMin()"| MIN["📉 Return top.Min"]
+
+    style OP fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style EMP fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style P1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style P2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style POP fill:#fce4ec,stroke:#c2185b,color:#880e4f
+    style TOP fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style MIN fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
 
-- Each stack node stores:
-  - `Value`: The actual integer element pushed.
-  - `Min`: The running minimum of all elements from stack bottom up to this node.
-
-#### 3.5 State Transition Triggers & Decision Gates
 - **`Push(val)`:**
   - If `Count == 0`: `Push((val, val))`
   - Else: `int currentMin = Math.Min(val, Peek().Min); Push((val, currentMin))`
@@ -328,9 +389,10 @@ New GetMin() immediately reads Depth 1's Min (-2) in O(1)!
 - **`Top()`:** `return stack.Peek().Value`
 - **`GetMin()`:** `return stack.Peek().Min`
 
-#### 3.6 Concrete Step-by-Step State Trace
+#### 3.6 Dry Run & Edge-Case Traces
+**Happy Path:** `Push(-2)`, `Push(0)`, `Push(-3)`, `GetMin()`, `Pop()`, `Top()`, `GetMin()`
 
-| Operation | Input `val` | Stack State `(Value, Min)` [Bottom to Top] | Returned Value | Invariant Check |
+| Operation | Input `val` | Stack State `(Value, Min)` [Bottom to Top] | Returned Value | Running Min Check |
 | :--- | :--- | :--- | :--- | :--- |
 | `Push(-2)` | `-2` | `[(-2, -2)]` | — | `Min = -2` |
 | `Push(0)` | `0` | `[(-2, -2), (0, -2)]` | — | `Min = min(0, -2) = -2` |
@@ -339,6 +401,18 @@ New GetMin() immediately reads Depth 1's Min (-2) in O(1)!
 | `Pop()` | — | `[(-2, -2), (0, -2)]` | — | Restores `Min = -2` |
 | `Top()` | — | `[(-2, -2), (0, -2)]` | `0` | `Peek().Value == 0` |
 | `GetMin()` | — | `[(-2, -2), (0, -2)]` | `-2` | `Peek().Min == -2` |
+
+**Edge-Case Dry Runs:**
+1. **Duplicate minimums (`Push(2)`, `Push(2)`, `Pop()`, `GetMin()`):**
+   - `Push(2)` -> `[(2, 2)]`; `Push(2)` -> `[(2, 2), (2, 2)]`.
+   - `Pop()` removes the top `(2, 2)`, leaving `[(2, 2)]`. `GetMin()` still returns `2` (no off-by-one bug where popping one copy erases the minimum).
+2. **Negative values / `int.MinValue` (`Push(int.MinValue)`, `Push(5)`, `GetMin()`):**
+   - `Push(int.MinValue)` -> `[(-2147483648, -2147483648)]`.
+   - `Push(5)` -> `[(-2147483648, -2147483648), (5, -2147483648)]`.
+   - `GetMin()` returns `-2147483648` cleanly with zero arithmetic overflow (unlike difference-encoding tricks).
+3. **Popping the only minimum (`Push(5)`, `Push(1)`, `Pop()`, `GetMin()`):**
+   - `Push(5)` -> `[(5, 5)]`; `Push(1)` -> `[(5, 5), (1, 1)]`.
+   - `Pop()` removes `(1, 1)`, exposing `(5, 5)`. `GetMin()` immediately returns `5`.
 
 ---
 
@@ -373,12 +447,8 @@ New GetMin() immediately reads Depth 1's Min (-2) in O(1)!
 ### 5. Production C# Implementations
 
 ```csharp
-// ============================================================================
-// HEADER ANCHOR BLOCK: Problem #37 - Min Stack
-// Core Pattern: Historical Prefix-Minimum Monotonicity via ValueTuple
-// Invariant: Each stack frame encapsulates the absolute minimum of its prefix
-// Time Complexity: Strictly O(1) for Push, Pop, Top, and GetMin
-// ============================================================================
+// Problem #37: Min Stack
+// Pattern: Augmented Stack — each frame stores (Value, RunningMin) for O(1) GetMin().
 ```
 
 #### Implementation 1: ValueTuple Stack (Optimal Contiguous Memory)
@@ -461,6 +531,34 @@ public class MinStackTwoStacks
 
 ---
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+class MinStack:
+    def __init__(self) -> None:
+        # Each frame stores (value, running_min_up_to_this_depth)
+        self._stack: list[tuple[int, int]] = []
+
+    def push(self, val: int) -> None:
+        if not self._stack:
+            self._stack.append((val, val))
+        else:
+            current_min = min(val, self._stack[-1][1])
+            self._stack.append((val, current_min))
+
+    def pop(self) -> None:
+        # Removing the top frame automatically restores the previous prefix minimum
+        self._stack.pop()
+
+    def top(self) -> int:
+        return self._stack[-1][0]
+
+    def getMin(self) -> int:
+        return self._stack[-1][1]
+```
+
+---
+
 ## 38. Evaluate Reverse Polish Notation (LeetCode #150)
 
 | Attribute | Specification |
@@ -493,71 +591,85 @@ public class MinStackTwoStacks
   - **Input:** `tokens = ["10","6","9","3","+","-11","*","/","*","17","+","5","+"]`
   - **Output:** `22`
 
-### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
+### 3. Intuition & Step-by-Step Mental Model
 
-#### 3.1 The Intuitive Spark & Conceptual Metaphor
-Picture a compiler's bytecode execution engine (such as the .NET CLR or JVM) or a classic Hewlett-Packard RPN scientific calculator. Numbers are pushed onto an execution evaluation stack as they appear. An operator acts as an instruction to pop the required arguments, run the ALU operation, and push the result back onto the stack. Postfix notation completely removes ambiguity: there are no parentheses, and precedence is explicitly enforced by the ordering of tokens.
+#### 3.1 The Intuition & Physical Analogy
+Picture a classic Hewlett-Packard RPN calculator or the execution engine inside .NET's CLR or the JVM. Numbers sit on a tray (the stack) as they arrive. Whenever an operator (`+`, `-`, `*`, `/`) shows up, it grabs the top two numbers off the tray, combines them, and puts the result right back on top. Postfix notation is actually *easier* for a computer than normal math because there are no parentheses and no operator-precedence rules to juggle—the token order already tells you what happens first.
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-Attempting to convert RPN back into standard infix notation (with parentheses) to evaluate it via an expression tree or string parsing engine introduces massive overhead:
-- Tree building: O(N) node allocations
-- Parsing: Recursive evaluation or backtracking
-RPN was designed specifically to be evaluated in a **single forward linear pass** in O(N) time with zero backtracking.
+#### 3.2 The Brute-Force Baseline & Where It Slows Down
+If you tried to convert Reverse Polish Notation back into standard infix math (like `"((2 + 1) * 3)"`), build an expression tree, and then recursively evaluate it, you would allocate `O(N)` tree nodes and add recursion overhead. Even worse, scanning the array repeatedly to collapse `["num1", "num2", "op"]` triples in place would require shifting elements on every collapse, taking `O(N^2)` time. RPN is specifically designed to be evaluated in a single left-to-right `O(N)` pass with a stack.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**The Non-Commutative Operand Order Invariant:**
-Addition and multiplication are commutative (a + b = b + a, a x b = b x a).
-However, subtraction and division are strictly non-commutative:
-a - b != b - a, a / b != b / a
-In postfix expression `[ "a", "b", "-" ]`, operand `a` was pushed first, followed by operand `b`.
-When popping from the LIFO stack:
-1. `right = stack.Pop()` => First popped element is the **right-hand operand** (b).
-2. `left = stack.Pop()` => Second popped element is the **left-hand operand** (a).
-3. Result = left - right (or left / right).
-Reversing this order is the single most common bug in evaluation stack implementations.
+#### 3.3 The Key Insight: Order Matters for Subtraction and Division
+Addition and multiplication don't care about order (`a + b == b + a`), so popping two numbers in either order works fine. **Subtraction and division DO care:** `13 - 5` is `8`, while `5 - 13` is `-8`.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+In `["13", "5", "-"]`, `13` was pushed first, and `5` was pushed second (so `5` sits on top). When you pop from the stack:
+1. The **first** number popped is the **right-hand** operand (`right = 5`).
+2. The **second** number popped is the **left-hand** operand (`left = 13`).
+3. You compute `left - right` (or `left / right`), then push the result back.
 
-```text
-EVALUATION PIPELINE:
-Token: "-"
-Stack before operation:
-Top -> [ 5 ]   <-- right = stack.Pop()
-       [ 13 ]  <-- left  = stack.Pop()
---------------------------------------
-EXECUTION:
-result = left - right = 13 - 5 = 8
-stack.Push(8)
+Mixing up `left` and `right` is the #1 bug in this problem. Also, in Python, remember that `//` floors toward negative infinity (`13 // -5 == -3`), whereas the problem requires **truncation toward zero** (`int(13 / -5) == -2`).
 
-Stack after operation:
-Top -> [ 8 ]
+> [!TIP]
+> **What to Say Out Loud (Interview Talk Track):**
+> "Because RPN puts operators right after their operands, I don't need parentheses or precedence rules—I can evaluate it in one `O(N)` pass using a stack. Numbers get pushed onto the stack; operators pop the top two values, apply the operation, and push the result back. The two gotchas I'll guard against are operand order—the first pop is the *right* operand and the second pop is the *left* operand for `-` and `/`—and truncating division toward zero."
+
+> [!NOTE]
+> **How to Spot This Pattern in Unseen Problems:**
+> Reach for an evaluation stack whenever a problem involves **postfix/prefix expressions, nested calculator expressions, or string decoding** (like `3[a2[c]]`) where inner sub-results are combined by an operator or multiplier.
+
+#### 3.4 How the Stack Moves (Step-by-Step Mechanics)
+Trace what happens when `"-"` arrives on a stack holding `[13, 5]` (with `5` on top):
+1. **Pop `right`:** `right = stack.Pop()` -> `5`.
+2. **Pop `left`:** `left = stack.Pop()` -> `13`.
+3. **Compute & Push:** `result = left - right = 13 - 5 = 8`. Push `8` back onto the stack, leaving `[8]`.
+
+#### 3.5 Decision Flow & Transition Rules
+
+```mermaid
+flowchart TD
+    T["🔍 Read next token"] --> OP{"❓ Is token an operator<br/>(+ - * /)?"}
+    OP -->|"❌ No (Number)"| PUSH["📥 Parse int & push onto stack"]
+    OP -->|"✅ Yes"| POP["📤 Pop right, then pop left"]
+    POP --> CALC["⚙️ Compute left op right<br/>(truncate / toward 0)"]
+    CALC --> RES["📥 Push result back onto stack"]
+
+    style T fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style OP fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style PUSH fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style POP fill:#fce4ec,stroke:#c2185b,color:#880e4f
+    style CALC fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style RES fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
-- `stack`: Accumulates intermediate operands and sub-expression evaluations.
-- `token`: Read-only forward stream cursor.
-
-#### 3.5 State Transition Triggers & Decision Gates
 For each `token` in `tokens`:
-1. **Operator Gate (`+`, `-`, `*`, `/`):**
-   - Pop `right` operand.
-   - Pop `left` operand.
+1. **Operator Check (`+`, `-`, `*`, `/`):**
+   - Pop `right` operand, then pop `left` operand.
    - Compute `left <op> right` and push result back onto `stack`.
-2. **Operand Gate (Number):**
+2. **Number Check:**
    - Parse integer via `int.Parse(token)` and push onto `stack`.
 3. **Termination:**
-   - Expression validity guarantees that exactly one integer remains on the stack. Return `stack.Pop()`.
+   - Valid RPN guarantees one final integer remains on the stack. Return `stack.Pop()`.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Trace input: `tokens = ["4", "13", "5", "/", "+"]`
+#### 3.6 Dry Run & Edge-Case Traces
+**Happy Path:** `tokens = ["4", "13", "5", "/", "+"]`
 
 | Step | Token | Type | Operands Popped | Calculation | Stack Contents (Bottom to Top) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **1** | `"4"` | Number | — | — | `[ 4 ]` |
 | **2** | `"13"` | Number | — | — | `[ 4, 13 ]` |
 | **3** | `"5"` | Number | — | — | `[ 4, 13, 5 ]` |
-| **4** | `"/"` | Operator | `right=5, left=13` | 13 / 5 = 2 | `[ 4, 2 ]` |
-| **5** | `"+"` | Operator | `right=2, left=4` | 4 + 2 = 6 | `[ 6 ]` |
-| **End**| — | — | Pop final result | — | Return `6` |
+| **4** | `"/"` | Operator | `right = 5, left = 13` | `13 / 5 = 2` | `[ 4, 2 ]` |
+| **5** | `"+"` | Operator | `right = 2, left = 4` | `4 + 2 = 6` | `[ 6 ]` |
+| **End**| — | — | Pop final result | — | **Return `6`** |
+
+**Edge-Case Dry Runs:**
+1. **Negative division truncation toward zero (`tokens = ["13", "-5", "/"]`):**
+   - Step 1 pushes `13`; Step 2 pushes `-5`; Step 3 pops `right = -5`, `left = 13`.
+   - `13 / -5` in C# (and `int(13 / -5)` in Python) gives `-2`, truncating toward zero instead of flooring to `-3`. Stack ends with `[-2]`, returns `-2`.
+2. **Non-commutative subtraction (`tokens = ["4", "13", "-"]`):**
+   - Pops `right = 13`, `left = 4`. Computes `4 - 13 = -9` (not `13 - 4 = 9`). Returns `-9`.
+3. **Single-number expression (`tokens = ["42"]`):**
+   - Pushes `42`, loop ends, `stack.Pop()` returns `42`.
 
 ---
 
@@ -591,12 +703,8 @@ Trace input: `tokens = ["4", "13", "5", "/", "+"]`
 ### 5. Production C# Implementations
 
 ```csharp
-// ============================================================================
-// HEADER ANCHOR BLOCK: Problem #38 - Evaluate Reverse Polish Notation
-// Core Pattern: Bytecode Evaluation Stack with Non-Commutative Operand Invariant
-// Critical Order Invariant: first popped = right operand; second popped = left operand
-// Truncation: Integer division in C# naturally truncates towards zero as mandated
-// ============================================================================
+// Problem #38: Evaluate Reverse Polish Notation
+// Pattern: Evaluation Stack — first popped is right operand, second popped is left operand.
 ```
 
 #### Implementation 1: BCL Stack with Switch Expression (Optimal `O(N)`)
@@ -618,7 +726,7 @@ public class Solution
             // Gate 1: Check if the token is a binary operator
             if (token is "+" or "-" or "*" or "/")
             {
-                // CRITICAL INVARIANT: First popped is right operand; second is left operand.
+                // First popped is the right operand; second popped is the left operand.
                 int right = stack.Pop();
                 int left = stack.Pop();
 
@@ -687,6 +795,40 @@ public class SolutionArrayStack
 
 ---
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+class Solution:
+    def evalRPN(self, tokens: list[str]) -> int:
+        if not tokens:
+            return 0
+
+        stack: list[int] = []
+        operators = {"+", "-", "*", "/"}
+
+        for token in tokens:
+            if token in operators:
+                # First popped is the right operand; second popped is the left operand.
+                right = stack.pop()
+                left = stack.pop()
+
+                if token == "+":
+                    stack.append(left + right)
+                elif token == "-":
+                    stack.append(left - right)
+                elif token == "*":
+                    stack.append(left * right)
+                else:
+                    # Python's // floors toward -infinity; int(a / b) truncates toward zero
+                    stack.append(int(left / right))
+            else:
+                stack.append(int(token))
+
+        return stack.pop()
+```
+
+---
+
 ## 39. Daily Temperatures (LeetCode #739)
 
 | Attribute | Specification |
@@ -714,58 +856,51 @@ public class SolutionArrayStack
   - **Input:** `temperatures = [30, 60, 90]`
   - **Output:** `[1, 1, 0]`
 
-### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
+### 3. Intuition & Step-by-Step Mental Model
 
-#### 3.1 The Intuitive Spark & Conceptual Metaphor
-Picture standing on a ridge looking across a sequence of mountain peaks. Every day you look forward waiting for a higher peak that catches the morning sunlight. When a taller peak appears, it immediately resolves the view for every shorter peak you were previously standing on that was waiting for a warmer day. A **Monotonic Decreasing Stack** acts as a "waiting room" for all prior days that have not yet seen a warmer day. The moment a day arrives that is warmer than the top of the waiting room, that top day has found its answer and leaves the room.
+#### 3.1 The Intuition & Physical Analogy
+Imagine days sitting in a "waiting room" because they haven't seen a warmer day yet. Whenever a new day arrives, you look at the person sitting at the front of the waiting room (the top of the stack). If today is warmer than them, they finally got their answer—you record how many days they waited (`i - prevIndex`) and send them home! You keep checking the next person in the waiting room until someone is at least as warm as today, and then today takes a seat at the front of the waiting room to wait for an even warmer future day.
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-A brute-force solution uses nested loops: for each day i, scan days j = i + 1 ... N - 1 until finding T[j] > T[i].
-In the worst-case scenario of strictly descending temperatures (e.g. `[100, 99, 98, ..., 31, 30]`), no future day is warmer. For each day i, the inner loop scans all the way to the end of the array:
-T(N) = Sum(i=0..N-1) (N - 1 - i) = (N(N-1)) / (2) => O(N^2)
-For N = 10^5, N^2 = 10^10 operations, exceeding standard time limits by two orders of magnitude (> 10 seconds).
+#### 3.2 The Brute-Force Baseline & Where It Slows Down
+The brute-force solution uses two nested loops: for each day `i`, scan forward `j = i + 1, i + 2, ...` until you find `temperatures[j] > temperatures[i]`. If temperatures are strictly decreasing (like `[100, 99, 98, ..., 30]`), every single day scans all the way to the end of the array: `(N - 1) + (N - 2) + ... + 1`, which is `N * (N - 1) / 2`, or `O(N^2)`. For `N = 10^5`, that's ~`5 * 10^9` comparisons, which will time out.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**The Monotonic Decreasing Stack Invariant:**
-Store the **indices** of days whose next warmer day has not yet been discovered.
-The temperatures at the indices currently in the stack are strictly monotonically non-increasing (decreasing) from bottom to top:
-temperatures[stack[0]] >= temperatures[stack[1]] >= ... >= temperatures[stack[top]]
+#### 3.3 The Key Insight: Keeping a Decreasing "Waiting Room" Stack
+Store the **indices** of days that are still waiting for a warmer temperature. Because we pop any colder day as soon as a warmer day arrives, the temperatures of the indices sitting in the stack are always **decreasing (or equal) from bottom to top**.
 
-When day i with temperature T[i] arrives:
-- If T[i] > temperatures[stack.Peek()]:
-  - Day i is the **earliest and nearest warmer day** for the index at the stack top!
-  - Pop `prevIndex = stack.Pop()`.
-  - Calculate its waiting span:
-    answer[prevIndex] = i - prevIndex
-  - Continue popping and resolving earlier days as long as T[i] > temperatures[stack.Peek()].
-- Once all colder days are evicted and resolved, push index i onto the stack.
+Why is this `O(N)` even though there's a `while` loop inside the `for` loop?
+- Each day's index is pushed onto the stack **exactly once**.
+- Each day's index is popped from the stack **at most once**.
+- Therefore, the inner `while` loop can run at most `N` times *total* across the entire algorithm (`<= 2N` stack operations = `O(N)`).
 
-**Amortized Complexity Proof:**
-Every index i in [0, N-1] is pushed onto the stack exactly once. Every index is popped from the stack at most once. Therefore, the inner `while` loop executes at most N times across the *entire* lifecycle of the algorithm.
-Total operations <= 2N => O(N) linear time.
+> [!TIP]
+> **What to Say Out Loud (Interview Talk Track):**
+> "The brute-force approach checks every future day for each index, which is `O(N^2)` when temperatures only go down. Instead of scanning forward for each day, I'll flip the perspective: keep a monotonic decreasing stack of *indices* that are still waiting for a warmer day. When a warmer day `i` arrives, it immediately resolves every colder day at the top of the stack in `i - prevIndex` days. Since every index is pushed once and popped at most once, the total runtime is `O(N)`."
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!NOTE]
+> **How to Spot This Pattern in Unseen Problems:**
+> Whenever a problem asks for the **"Next Greater Element"** (or next warmer, taller, larger item to the right/left), think **Monotonic Decreasing Stack** storing **indices** (not values, so you can compute distances!).
 
-```text
-MONOTONIC DECREASING STACK ARCHITECTURE:
+#### 3.4 How the Stack Moves (Step-by-Step Mechanics)
+Suppose the stack currently holds `[2(75), 3(71), 4(69)]` (bottom to top, shown as `index(temp)`), and **Day 5** arrives with temperature `72`:
+1. Compare `72` with top `4(69)`: `72 > 69`, so pop `4` and record `answer[4] = 5 - 4 = 1`.
+2. Compare `72` with new top `3(71)`: `72 > 71`, so pop `3` and record `answer[3] = 5 - 3 = 2`.
+3. Compare `72` with new top `2(75)`: `72 <= 75`, so stop popping!
+4. Push `5(72)` onto the stack, leaving `[2(75), 5(72)]`. Notice the temperatures `75, 72` are still decreasing from bottom to top.
 
-Active Day i: Index 6, Temp = 76
+#### 3.5 Decision Flow & Transition Rules
+```mermaid
+flowchart TD
+    D["🔍 Day i arrives with T["i"]"] --> W{"❓ Stack non-empty AND<br/>T["i"] &gt; T["stack.Peek()"]?"}
+    W -->|"✅ Yes (Warmer!)"| POP["📤 Pop prev; answer["prev"] = i - prev"]
+    POP --> W
+    W -->|"❌ No"| PUSH["📥 Push i into waiting room"]
 
-WAITING ROOM (Monotonic Stack of Unresolved Indices):
-Top -> [ idx: 5, Temp: 72 ]  <-- 76 > 72 ==> POP! answer[5] = 6 - 5 = 1
-       [ idx: 4, Temp: 69 ]  <-- 76 > 69 ==> POP! answer[4] = 6 - 4 = 2
-       [ idx: 3, Temp: 71 ]  <-- 76 > 71 ==> POP! answer[3] = 6 - 3 = 3
-       [ idx: 2, Temp: 75 ]  <-- 76 > 75 ==> POP! answer[2] = 6 - 2 = 4
-Base ---------------------------------------
-
-After resolving all colder days: Push idx 6 (Temp: 76).
+    style D fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style W fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style POP fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style PUSH fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
 
-- `i`: Current day scanner advancing from 0 to N - 1.
-- `stack`: Contains indices of days waiting for a warmer day.
-- `answer[k]`: Final recorded distance for day k. Initialized to 0 by default.
-
-#### 3.5 State Transition Triggers & Decision Gates
 At each day i:
 1. **Eviction / Resolution Gate:**
    - While `stack.Count > 0 && temperatures[i] > temperatures[stack.Peek()]`:
@@ -776,21 +911,30 @@ At each day i:
 3. **Termination:**
    - Any indices remaining in the stack have no future warmer day; their `answer` values remain 0.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Trace input: `temperatures = [73, 74, 75, 71, 69, 72, 76, 73]`
+#### 3.6 Dry Run & Edge-Case Traces
+**Happy Path:** `temperatures = [73, 74, 75, 71, 69, 72, 76, 73]`
 
-| Day i | Temp T[i] | Stack Before | Action / Popped Indices | Resolved `answer` Entry | Stack After |
+| Day `i` | Temp `T[i]` | Stack Before | Action / Popped Indices | Resolved `answer` Entry | Stack After |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **0** | 73 | `[]` | Push 0 | — | `[0(73)]` |
-| **1** | 74 | `[0(73)]` | 74 > 73 => Pop 0 | `answer[0] = 1 - 0 = 1` | `[1(74)]` |
-| **2** | 75 | `[1(74)]` | 75 > 74 => Pop 1 | `answer[1] = 2 - 1 = 1` | `[2(75)]` |
-| **3** | 71 | `[2(75)]` | 71 <= 75 => Push 3 | — | `[2(75), 3(71)]` |
-| **4** | 69 | `[2, 3]` | 69 <= 71 => Push 4 | — | `[2(75), 3(71), 4(69)]` |
-| **5** | 72 | `[2, 3, 4]` | 72 > 69 => Pop 4; 72 > 71 => Pop 3 | `answer[4]=1, answer[3]=2` | `[2(75), 5(72)]` |
-| **6** | 76 | `[2, 5]` | 76 > 72 => Pop 5; 76 > 75 => Pop 2 | `answer[5]=1, answer[2]=4` | `[6(76)]` |
-| **7** | 73 | `[6(76)]` | 73 <= 76 => Push 7 | — | `[6(76), 7(73)]` |
+| **1** | 74 | `[0(73)]` | `74 > 73` -> Pop 0 | `answer[0] = 1 - 0 = 1` | `[1(74)]` |
+| **2** | 75 | `[1(74)]` | `75 > 74` -> Pop 1 | `answer[1] = 2 - 1 = 1` | `[2(75)]` |
+| **3** | 71 | `[2(75)]` | `71 <= 75` -> Push 3 | — | `[2(75), 3(71)]` |
+| **4** | 69 | `[2, 3]` | `69 <= 71` -> Push 4 | — | `[2(75), 3(71), 4(69)]` |
+| **5** | 72 | `[2, 3, 4]` | `72 > 69` -> Pop 4; `72 > 71` -> Pop 3 | `answer[4] = 1, answer[3] = 2` | `[2(75), 5(72)]` |
+| **6** | 76 | `[2, 5]` | `76 > 72` -> Pop 5; `76 > 75` -> Pop 2 | `answer[5] = 1, answer[2] = 4` | `[6(76)]` |
+| **7** | 73 | `[6(76)]` | `73 <= 76` -> Push 7 | — | `[6(76), 7(73)]` |
 
 Final `answer`: `[1, 1, 4, 2, 1, 1, 0, 0]`
+
+**Edge-Case Dry Runs:**
+1. **Strictly decreasing (`[90, 60, 30]`):**
+   - Day 0 pushes `0(90)`. Day 1 (`60 <= 90`) pushes `1(60)`. Day 2 (`30 <= 60`) pushes `2(30)`.
+   - Nothing is ever popped; all `answer` slots remain at their default `0`, returning `[0, 0, 0]`.
+2. **All equal temperatures (`[70, 70, 70]`):**
+   - Because we need a *strictly warmer* day (`>`), `70 > 70` is `false`. Each index is pushed without popping the previous one, and `answer` returns `[0, 0, 0]`.
+3. **Single day (`[75]`):**
+   - Pushes `0`, loop ends, returns `[0]`.
 
 ---
 
@@ -829,12 +973,8 @@ Final `answer`: `[1, 1, 4, 2, 1, 1, 0, 0]`
 ### 5. Production C# Implementations
 
 ```csharp
-// ============================================================================
-// HEADER ANCHOR BLOCK: Problem #39 - Daily Temperatures
-// Core Pattern: Monotonic Decreasing Stack (Index Tracking)
-// Amortized Invariant: Every index is pushed once and popped at most once => O(N)
-// Resolution Trigger: T[i] > T[stack.Peek()] immediately resolves stack top
-// ============================================================================
+// Problem #39: Daily Temperatures
+// Pattern: Monotonic Decreasing Stack — each index is pushed once and popped at most once -> O(N).
 ```
 
 #### Implementation 1: Monotonic Stack (Left-to-Right Online Processing)
@@ -910,6 +1050,32 @@ public class SolutionRightToLeft
 
 ---
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+class Solution:
+    def dailyTemperatures(self, temperatures: list[int]) -> list[int]:
+        if not temperatures:
+            return []
+
+        n = len(temperatures)
+        answer = [0] * n
+        # Monotonic decreasing stack storing indices of days waiting for a warmer day
+        monotonic_stack: list[int] = []
+
+        for i, current_temp in enumerate(temperatures):
+            # Resolve all prior colder days that just found their first warmer day
+            while monotonic_stack and current_temp > temperatures[monotonic_stack[-1]]:
+                prev_day = monotonic_stack.pop()
+                answer[prev_day] = i - prev_day
+
+            monotonic_stack.append(i)
+
+        return answer
+```
+
+---
+
 ## 40. Largest Rectangle in Histogram (LeetCode #84)
 
 | Attribute | Specification |
@@ -934,64 +1100,60 @@ public class SolutionRightToLeft
   - **Input:** `heights = [2, 4]`
   - **Output:** `4`
 
-### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
+### 3. Intuition & Step-by-Step Mental Model
 
-#### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine a row of buildings of different heights. If you are standing on top of building i of height H, you want to stretch a horizontal steel beam as far left and as far right as possible. Your beam extends unimpeded until it collides with a building strictly shorter than H.
-- The **Left Limiting Wall** is the nearest strictly shorter bar to the left.
-- The **Right Limiting Wall** is the nearest strictly shorter bar to the right.
-Finding the largest rectangle in the histogram is equivalent to finding the left and right limiting walls for **every single bar**, multiplying height by width, and taking the global maximum.
+#### 3.1 The Intuition & Physical Analogy
+Imagine a row of buildings of different heights. If you stand on top of building `i` (with height `H`), you want to stretch a horizontal steel beam as far left and as far right as you can at that height. Your beam stretches freely until it hits a building **strictly shorter** than `H`:
+- The **Left Wall** is the nearest shorter bar to your left.
+- The **Right Wall** is the nearest shorter bar to your right.
 
-#### 3.2 The Naive Bottleneck & Redundant Computation
-1. **All Subarrays:** Inspecting all pairs (i, j) and finding the minimum height in range takes O(N^3) or O(N^2) time.
-2. **Independent Boundary Scans:** For each bar i, run two `while` loops extending left and right. In the worst case of monotonically ascending bars (e.g. `[1, 2, 3, 4, ..., N]`), the left scan walks back to index 0 on every step:
-   T(N) = Sum(i=1..N) i = (N(N+1)) / (2) => O(N^2)
-   For N = 10^5, N^2 = 10^10 operations, resulting in immediate TLE.
+The largest rectangle in the histogram is simply the maximum `height * width` across every bar when each bar stretches as far left and right as its walls allow.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**Dual-Boundary Resolution via Monotonic Increasing Stack:**
-Maintain a stack of bar indices whose heights are strictly monotonically increasing:
-heights[stack[0]] < heights[stack[1]] < ... < heights[stack[top]]
+#### 3.2 The Brute-Force Baseline & Where It Slows Down
+For each bar `i`, you could run two loops—one walking left and one walking right—until you hit a shorter bar, then compute `heights[i] * width`. When the bars are strictly increasing (`[1, 2, 3, ..., N]`), every bar `i` walks all the way back to index `0`: `1 + 2 + ... + N`, which is `N * (N + 1) / 2` (`O(N^2)`). For `N = 10^5`, that's ~`5 * 10^9` steps, causing a timeout.
 
-When bar i arrives with heights[i] < heights[stack.Peek()]:
-1. The bar at the top of the stack, `poppedIdx = stack.Pop()`, has met its **Right Limiting Wall**: it is index i!
-2. The new stack top, `stack.Peek()`, is the nearest strictly smaller bar on the left, which is its **Left Limiting Wall**!
-3. The span width is calculated in O(1) directly:
-   width = (stack.Count == 0) \ ? \ i \ : \ (i - stack.Peek() - 1)
-4. The area bounded by `heights[poppedIdx]` is:
-   area = heights[poppedIdx] * width
+#### 3.3 The Key Insight: Finding Both Walls at Once with an Increasing Stack
+Keep a stack of bar indices whose heights are **increasing** from bottom to top (`heights[stack[0]] <= heights[stack[1]] <= ...`).
 
-**The Virtual Sentinel Zero Invariant:**
-If we append a virtual bar of height `0` at index N, it will be strictly smaller than any valid histogram bar (heights[j] >= 0). This forces the stack to flush and resolve every remaining bar, completely eliminating any post-loop cleanup code.
+Whenever a shorter bar `i` arrives (`heights[i] < heights[stack.Peek()]`):
+1. The bar at the top of the stack (`poppedIdx`) just hit its **Right Wall**: index `i`!
+2. What is its **Left Wall**? Since the stack is kept in increasing order, the item sitting *just below* `poppedIdx` on the stack is the nearest shorter bar to its left!
+3. So we can compute `poppedIdx`'s exact maximum rectangle width in `O(1)` right then and there:
+   `width = (stack.Count == 0) ? i : (i - stack.Peek() - 1)`
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+**The Virtual Zero-Height Bar Trick:**
+At the end of the array, some bars might still be sitting on the stack waiting for a Right Wall. By pretending there is one extra bar of height `0` at index `N` (`i == n`), every remaining bar on the stack is guaranteed to be taller than `0` (or equal to `0`, which contributes `0` area anyway), so the loop automatically flushes and scores the entire stack with zero extra cleanup code!
 
-```text
-DUAL-BOUNDARY GEOMETRY:
-Index:          0   1   2   3   4   5   6 (sentinel)
-Heights:      [ 2,  1,  5,  6,  2,  3,  0 ]
-                        ▲   ▲   ▲
-                      left mid  i (Right Limiting Wall)
+> [!TIP]
+> **What to Say Out Loud (Interview Talk Track):**
+> "Every rectangle's height is limited by some bar `H`, and its widest possible span extends left and right until it hits a strictly shorter bar. Scanning left and right for each bar takes `O(N^2)` on ascending inputs. Instead, I can find both walls in one `O(N)` pass using a monotonic *increasing* stack of indices. Whenever a shorter bar `i` arrives, it acts as the right wall for everything taller on the stack: I pop each taller bar, look at the new stack top as its left wall, and compute `height * width`. Appending a virtual `0`-height sentinel at index `N` flushes any remaining bars cleanly."
 
-STACK STATE when i = 4 (Height 2):
-Top -> idx 3 (Height 6)
-       idx 2 (Height 5)
-       idx 1 (Height 1)
+> [!NOTE]
+> **How to Spot This Pattern in Unseen Problems:**
+> Whenever a problem asks for the **largest area, submatrix, or range bounded by a minimum** (e.g., Maximal Rectangle in a 2D binary matrix, Sum of Subarray Minimums), think **Monotonic Increasing Stack** to find the nearest smaller elements on both sides in `O(N)`.
 
-ACTION 1: Pop idx 3 (H = 6).
-Right Wall: i = 4. Left Wall: stack top = 2.
-Width = i - stack.Peek() - 1 = 4 - 2 - 1 = 1. Area = 6 * 1 = 6.
+#### 3.4 How the Stack Moves (Step-by-Step Mechanics)
+Trace `heights = [2, 1, 5, 6, 2, 3]` right when `i = 4` (`height = 2`) arrives. At that moment, the increasing stack holds `[1(H=1), 2(H=5), 3(H=6)]` (bottom to top):
+1. **Pop `3(H=6)`:** `2 < 6`, so index `4` is its Right Wall, and the new stack top `2` is its Left Wall. Width = `4 - 2 - 1 = 1`, Area = `6 * 1 = 6`.
+2. **Pop `2(H=5)`:** `2 < 5`, so index `4` is its Right Wall, and the new stack top `1` is its Left Wall. Width = `4 - 1 - 1 = 2`, Area = `5 * 2 = 10` (new `maxArea = 10`).
+3. **Stop & Push:** `2 < 1` is false, so stop popping and push `4(H=2)`. Stack is now `[1(H=1), 4(H=2)]`.
 
-ACTION 2: Pop idx 2 (H = 5).
-Right Wall: i = 4. Left Wall: stack top = 1.
-Width = i - stack.Peek() - 1 = 4 - 1 - 1 = 2. Area = 5 * 2 = 10. (Max Area!)
+#### 3.5 Decision Flow & Transition Rules
+```mermaid
+flowchart TD
+    I["🔍 Index i (height = 0 if i == n)"] --> W{"❓ Stack non-empty AND<br/>currH &lt; heights["top"]?"}
+    W -->|"✅ Yes (Right Wall!)"| POP["📤 Pop bar; Left Wall = new top<br/>w = empty ? i : i - top - 1"]
+    POP --> MAX["🎯 maxArea = max(maxArea, h * w)"]
+    MAX --> W
+    W -->|"❌ No"| PUSH["📥 Push i onto increasing stack"]
+
+    style I fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style W fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style POP fill:#fce4ec,stroke:#c2185b,color:#880e4f
+    style MAX fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style PUSH fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
 
-- `i`: Active cursor scanning from 0 to N (where index N has virtual height 0).
-- `stack`: Monotonic increasing stack of bar indices.
-- `poppedIdx`: Bar whose maximum expansion rectangle is currently being evaluated.
-
-#### 3.5 State Transition Triggers & Decision Gates
 For i = 0 to N:
 1. `currentHeight = (i == n) ? 0 : heights[i]`
 2. **Eviction / Calculation Gate:**
@@ -1003,24 +1165,30 @@ For i = 0 to N:
    - `stack.Push(i)`
 4. **Return:** `maxArea`
 
-#### 3.6 Concrete Step-by-Step State Trace
-Trace input: `heights = [2, 1, 5, 6, 2, 3]` (N=6, with virtual sentinel at i=6)
+#### 3.6 Dry Run & Edge-Case Traces
+**Happy Path:** `heights = [2, 1, 5, 6, 2, 3]` (`N = 6`, with virtual sentinel `0` at `i = 6`)
 
-| i | H[i] | Stack Action | Popped Bar (H) | Left Wall | Width (w) | Area (H x w) | `maxArea` |
+| `i` | `H[i]` | Stack Action | Popped Bar (`H`) | Left Wall | Width (`w`) | Area (`H * w`) | `maxArea` |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **0** | 2 | Push 0 | — | — | — | — | 0 |
-| **1** | 1 | 1 < 2 => Pop 0 | 0 (H=2) | None (empty) | 1 | 2 x 1 = 2 | 2 |
+| **1** | 1 | `1 < 2` -> Pop 0 | 0 (`H = 2`) | None (empty) | 1 | `2 * 1 = 2` | 2 |
 | | | Push 1 | — | — | — | — | 2 |
 | **2** | 5 | Push 2 | — | — | — | — | 2 |
 | **3** | 6 | Push 3 | — | — | — | — | 2 |
-| **4** | 2 | 2 < 6 => Pop 3 | 3 (H=6) | idx 2 | 4 - 2 - 1 = 1 | 6 x 1 = 6 | 6 |
-| | | 2 < 5 => Pop 2 | 2 (H=5) | idx 1 | 4 - 1 - 1 = 2 | 5 x 2 = 10 | **10** |
+| **4** | 2 | `2 < 6` -> Pop 3 | 3 (`H = 6`) | idx 2 | `4 - 2 - 1 = 1` | `6 * 1 = 6` | 6 |
+| | | `2 < 5` -> Pop 2 | 2 (`H = 5`) | idx 1 | `4 - 1 - 1 = 2` | `5 * 2 = 10` | **10** |
 | | | Push 4 | — | — | — | — | 10 |
 | **5** | 3 | Push 5 | — | — | — | — | 10 |
-| **6** | 0 | 0 < 3 => Pop 5 | 5 (H=3) | idx 4 | 6 - 4 - 1 = 1 | 3 x 1 = 3 | 10 |
-| | | 0 < 2 => Pop 4 | 4 (H=2) | idx 1 | 6 - 1 - 1 = 4 | 2 x 4 = 8 | 10 |
-| | | 0 < 1 => Pop 1 | 1 (H=1) | None (empty) | 6 | 1 x 6 = 6 | 10 |
+| **6** | 0 | `0 < 3` -> Pop 5 | 5 (`H = 3`) | idx 4 | `6 - 4 - 1 = 1` | `3 * 1 = 3` | 10 |
+| | | `0 < 2` -> Pop 4 | 4 (`H = 2`) | idx 1 | `6 - 1 - 1 = 4` | `2 * 4 = 8` | 10 |
+| | | `0 < 1` -> Pop 1 | 1 (`H = 1`) | None (empty) | 6 | `1 * 6 = 6` | 10 |
 | | | Push 6 | — | — | — | — | 10 |
+
+**Edge-Case Dry Runs:**
+1. **Single bar (`[5]`):** `i = 0` pushes `0`. `i = 1` (sentinel `0`) pops `0` (`stack` is empty, so `width = 1`, `area = 5 * 1 = 5`). Returns `5`.
+2. **All-equal heights (`[4, 4, 4]`):** `i = 0, 1, 2` push `0, 1, 2` (since `4 < 4` is `false`). At `i = 3` (sentinel `0`): pops `2` (`w = 3 - 1 - 1 = 1, area = 4`), pops `1` (`w = 3 - 0 - 1 = 2, area = 8`), pops `0` (`stack` empty, `w = 3, area = 12`). Returns `12`.
+3. **Strictly ascending (`[1, 2, 3]`):** Pushes `0, 1, 2`. At `i = 3` (sentinel `0`): pops `2` (`3 * 1 = 3`), pops `1` (`2 * 2 = 4`), pops `0` (`1 * 3 = 3`). Returns `4`.
+4. **Zero-height bar (`[2, 0, 2]`):** `i = 0` pushes `0`. `i = 1` (`H = 0`) pops `0` (`2 * 1 = 2`) and pushes `1`. `i = 2` pushes `2`. `i = 3` (sentinel `0`) pops `2` (`2 * 1 = 2`), stops at `1` (`0 < 0` is `false`). Returns `2`.
 
 ---
 
@@ -1056,12 +1224,8 @@ Trace input: `heights = [2, 1, 5, 6, 2, 3]` (N=6, with virtual sentinel at i=6)
 ### 5. Production C# Implementations
 
 ```csharp
-// ============================================================================
-// HEADER ANCHOR BLOCK: Problem #40 - Largest Rectangle in Histogram
-// Core Pattern: Monotonic Increasing Stack with Dual-Boundary Expansion
-// Key Sentinel Invariant: Virtual height 0 at index N flushes all residual bars
-// Width Invariant: width = stack.Count == 0 ? i : (i - stack.Peek() - 1)
-// ============================================================================
+// Problem #40: Largest Rectangle in Histogram
+// Pattern: Monotonic Increasing Stack + Virtual 0-Height Sentinel at index N -> single-pass O(N).
 ```
 
 #### Implementation 1: Monotonic Stack with Virtual Sentinel (Optimal Single-Pass `O(N)`)
@@ -1160,4 +1324,34 @@ public class SolutionExplicitArrays
         return maxArea;
     }
 }
+```
+
+
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+class Solution:
+    def largestRectangleArea(self, heights: list[int]) -> int:
+        if not heights:
+            return 0
+
+        n = len(heights)
+        # Monotonic increasing stack of bar indices
+        stack: list[int] = []
+        max_area = 0
+
+        # Iterate up to n inclusive; index n acts as a virtual sentinel bar of height 0
+        # so every remaining bar in the stack is flushed and resolved.
+        for i in range(n + 1):
+            current_height = 0 if i == n else heights[i]
+
+            while stack and current_height < heights[stack[-1]]:
+                height = heights[stack.pop()]
+                # Right limiting wall is i; Left limiting wall is the new stack top
+                width = i if not stack else i - stack[-1] - 1
+                max_area = max(max_area, height * width)
+
+            stack.append(i)
+
+        return max_area
 ```

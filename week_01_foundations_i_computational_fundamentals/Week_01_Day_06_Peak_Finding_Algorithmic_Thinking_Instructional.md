@@ -204,12 +204,12 @@ Val:      1       2   1   3   5   6   4
 ```mermaid
 flowchart TD
     Start["🚀 Start: Search Window (left .. right)"] --> Check{"🔍 Is left &lt; right?"}
-    Check -->|Yes| CalcMid["⚡ Compute mid = left + (right - left) / 2"]
-    Check -->|No: Converged!| PeakFound["🎯 Converged! Peak Index = left"]
+    Check -->|"Yes"| CalcMid["⚡ Compute mid = left + (right - left) / 2"]
+    Check -->|"No: Converged!"| PeakFound["🎯 Converged! Peak Index = left"]
     
     CalcMid --> SlopeCheck{"📈 nums(mid) &lt; nums(mid + 1)?"}
-    SlopeCheck -->|Yes: Slope Rises Right| GoRight["👉 left = mid + 1<br/>(Peak guaranteed to the right)"]
-    SlopeCheck -->|No: Slope Drops or Flat| GoLeft["👈 right = mid<br/>(mid could be peak, or peak to left)"]
+    SlopeCheck -->|"Yes: Slope Rises Right"| GoRight["👉 left = mid + 1<br/>(Peak guaranteed to the right)"]
+    SlopeCheck -->|"No: Slope Drops or Flat"| GoLeft["👈 right = mid<br/>(mid could be peak, or peak to left)"]
     
     GoRight --> Check
     GoLeft --> Check

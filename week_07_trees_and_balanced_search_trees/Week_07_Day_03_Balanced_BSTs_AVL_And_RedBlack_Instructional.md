@@ -29,18 +29,19 @@ The operator's body is lurching wildly, boots slamming into rocks, arms tilting 
 
 Now look at a standard, unassisted Binary Search Tree (BST) without a stabilizer.
 
-```
-Inserting Chronological Stream: [1, 2, 3, 4, 5]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    N1["📦 1"] --> N2["📦 2"]
+    N2 --> N3["📦 3"]
+    N3 --> N4["📦 4"]
+    N4 --> N5["❌ 5 (5-level deep linked list)"]
 
-[ 1 ]
-   \
-   [ 2 ]
-      \
-      [ 3 ]
-         \
-         [ 4 ]
-            \
-            [ 5 ]   <-- Disaster: 5-level deep linked list!
+    style N1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style N2 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style N3 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style N4 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style N5 fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
 If your production telemetry service feeds in database auto-increment IDs or chronological timestamps (`timestamp1 < timestamp2 < timestamp3`), an ordinary BST doesn't fan out. It leans entirely to the right. 
@@ -70,16 +71,19 @@ In an AVL Tree (named after inventors Adelson-Velsky and Landis, 1962), every no
 
 The localized tilt at any node is captured by its **Balance Factor (BF)**:
 
-```
-Balance Factor (BF) = Height(node.left) - Height(node.right)
-```
+`Balance Factor (BF) = Height(node.left) - Height(node.right)`
 
-```
-           [ 10 ] (Height: 3, BF: +1)
-          /      \
-(H: 2) [ 5 ]    [ 15 ] (H: 1, BF: 0)
-       /
-(H: 1)[ 2 ]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    R["🎯 10<br/>Height: 3 | BF: +1"] --> L["📦 5<br/>Height: 2 | BF: +1"]
+    R --> RI["📦 15<br/>Height: 1 | BF: 0"]
+    L --> LL["📦 2<br/>Height: 1 | BF: 0"]
+
+    style R fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style L fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style RI fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style LL fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
 ```
 
 > [!IMPORTANT]
@@ -101,13 +105,29 @@ Whenever an insertion pushes a node's balance factor to `+2` or `-2`, exactly on
 - **Measurement:** Node `3` has `Height(left) = 2` and `Height(right) = 0` -> `BF(3) = +2` (Left-Heavy). Left child `2` has `BF(2) = +1` (Left-Heavy).
 - **Physical Action:** Grab node `2` (the pivot) and pull it upward. Node `3` swings down like a pendulum to become `2`'s right child. Node `1` remains `2`'s left child.
 
-```
-       Before Rotation                      After Single Right-Rotate(3)
-         [ 3 ] (BF: +2)                                [ 2 ] (BF: 0)
-        /                                             /     \
-     [ 2 ] (BF: +1)          ── Right-Rotate(3) ──> [ 1 ]   [ 3 ] (BF: 0)
-     /
-  [ 1 ] (BF: 0)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph Before["Before: Left-Left Imbalance"]
+        direction TB
+        B3["❌ 3 (BF: +2)"] --> B2["👉 2 (BF: +1)"]
+        B2 --> B1["📦 1 (BF: 0)"]
+    end
+
+    subgraph After["After: Right-Rotate(3)"]
+        direction TB
+        A2["✅ 2 (BF: 0)"] --> A1["📦 1 (BF: 0)"]
+        A2 --> A3["📦 3 (BF: 0)"]
+    end
+
+    Before -->|"Right-Rotate(3)"| After
+
+    style B3 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style B2 fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style B1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style A2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style A1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style A3 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
 ```
 - **In-Order Check:** Before: `1 < 2 < 3`. After: `1 < 2 < 3`. The BST invariant is preserved!
 
@@ -119,13 +139,29 @@ Whenever an insertion pushes a node's balance factor to `+2` or `-2`, exactly on
 - **Measurement:** Node `1` has `Height(left) = 0` and `Height(right) = 2` -> `BF(1) = -2` (Right-Heavy). Right child `2` has `BF(2) = -1` (Right-Heavy).
 - **Physical Action:** Grab node `2` (the pivot) and pull it upward. Node `1` swings down to become `2`'s left child. Node `3` remains `2`'s right child.
 
-```
-       Before Rotation                      After Single Left-Rotate(1)
-         [ 1 ] (BF: -2)                                [ 2 ] (BF: 0)
-          \                                           /     \
-          [ 2 ] (BF: -1)     ── Left-Rotate(1) ──>  [ 1 ]   [ 3 ] (BF: 0)
-             \
-             [ 3 ] (BF: 0)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph Before["Before: Right-Right Imbalance"]
+        direction TB
+        B1["❌ 1 (BF: -2)"] --> B2["👉 2 (BF: -1)"]
+        B2 --> B3["📦 3 (BF: 0)"]
+    end
+
+    subgraph After["After: Left-Rotate(1)"]
+        direction TB
+        A2["✅ 2 (BF: 0)"] --> A1["📦 1 (BF: 0)"]
+        A2 --> A3["📦 3 (BF: 0)"]
+    end
+
+    Before -->|"Left-Rotate(1)"| After
+
+    style B1 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style B2 fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style B3 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style A2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style A1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style A3 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
 ```
 - **In-Order Check:** Before: `1 < 2 < 3`. After: `1 < 2 < 3`. Symmetrical and balanced!
 
@@ -140,14 +176,39 @@ Whenever an insertion pushes a node's balance factor to `+2` or `-2`, exactly on
   - **Step A (Straighten the Knee):** Perform a **Left Rotation on child `1`**. This transforms the zig-zag into a straight LL line `[3 -> 2 -> 1]`.
   - **Step B (Balance the Line):** Perform a **Right Rotation on root `3`**. Node `2` becomes the root.
 
-```
-Step 1: Left-Rotate on Child (1)             Step 2: Right-Rotate on Root (3)
-       [ 3 ] (BF: +2)                              [ 3 ] (BF: +2)                     [ 2 ] (BF: 0)
-      /                                           /                                  /     \
-   [ 1 ] (BF: -1)    ── Left-Rotate(1) ──>     [ 2 ]             ── Right-Rotate(3) ──> [ 1 ]   [ 3 ]
-      \                                       /
-      [ 2 ]                                [ 1 ]
-  (Bent Knee)                           (Straight LL Line)                         (Balanced)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph S0["1. Bent Knee (LR)"]
+        direction TB
+        K3["❌ 3 (BF: +2)"] --> K1["1 (BF: -1)"]
+        K1 --> K2["2"]
+    end
+
+    subgraph S1["2. Straight LL Line"]
+        direction TB
+        L3["3 (BF: +2)"] --> L2["2"]
+        L2 --> L1["1"]
+    end
+
+    subgraph S2["3. Balanced"]
+        direction TB
+        A2["✅ 2 (BF: 0)"] --> A1["1"]
+        A2 --> A3["3"]
+    end
+
+    S0 -->|"Left-Rotate(1)"| S1
+    S1 -->|"Right-Rotate(3)"| S2
+
+    style K3 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style K1 fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style K2 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style L3 fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style L2 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style L1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style A2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style A1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style A3 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
 ```
 
 ---
@@ -160,14 +221,39 @@ Step 1: Left-Rotate on Child (1)             Step 2: Right-Rotate on Root (3)
   - **Step A (Straighten the Knee):** Perform a **Right Rotation on child `3`**. This transforms `[1 -> 3 -> 2]` into a straight RR line `[1 -> 2 -> 3]`.
   - **Step B (Balance the Line):** Perform a **Left Rotation on root `1`**. Node `2` becomes the root.
 
-```
-Step 1: Right-Rotate on Child (3)            Step 2: Left-Rotate on Root (1)
-   [ 1 ] (BF: -2)                              [ 1 ] (BF: -2)                         [ 2 ] (BF: 0)
-      \                                           \                                  /     \
-      [ 3 ] (BF: +1) ── Right-Rotate(3) ──>       [ 2 ]          ── Left-Rotate(1) ──>  [ 1 ]   [ 3 ]
-      /                                              \
-   [ 2 ]                                             [ 3 ]
-  (Bent Knee)                           (Straight RR Line)                         (Balanced)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph S0["1. Bent Knee (RL)"]
+        direction TB
+        K1["❌ 1 (BF: -2)"] --> K3["3 (BF: +1)"]
+        K3 --> K2["2"]
+    end
+
+    subgraph S1["2. Straight RR Line"]
+        direction TB
+        L1["1 (BF: -2)"] --> L2["2"]
+        L2 --> L3["3"]
+    end
+
+    subgraph S2["3. Balanced"]
+        direction TB
+        A2["✅ 2 (BF: 0)"] --> A1["1"]
+        A2 --> A3["3"]
+    end
+
+    S0 -->|"Right-Rotate(3)"| S1
+    S1 -->|"Left-Rotate(1)"| S2
+
+    style K1 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style K3 fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style K2 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style L1 fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style L2 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style L3 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style A2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style A1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style A3 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
 ```
 
 ---
@@ -190,22 +276,15 @@ Step 1: Right-Rotate on Child (3)            Step 2: Left-Rotate on Root (1)
 
 Why do we have two famous balanced search trees? Why didn't one completely eliminate the other?
 
-```
-+-------------------------------------------------------------------------------------------+
-|                                    AVL TREE vs RED-BLACK TREE                             |
-+-----------------------------+-----------------------------+-------------------------------+
-| Dimension                   | AVL Tree                    | Red-Black Tree                |
-+-----------------------------+-----------------------------+-------------------------------+
-| Balance Criterion           | Strict: |H(L) - H(R)| <= 1  | Loose: Longest <= 2 * Shortest|
-| Maximum Tree Height         | ~1.44 * log2(N)             | ~2.00 * log2(N)               |
-| Lookup Speed                | Faster (~1.01 * log2 N)     | Slightly slower (~1.3-1.5 log)|
-| Rotations on Insert         | <= 2 rotations              | <= 2 rotations                |
-| Rotations on Delete         | Up to O(log N) cascading    | Strictly <= 3 rotations!      |
-| Memory Overhead             | 4 bytes per node (height)   | 1 bit (color, often stolen)   |
-| Primary Industry Standard   | Read-heavy lookup caches    | C# SortedDictionary, Java     |
-|                             |                             | TreeMap, C++ std::map, Linux  |
-+-----------------------------+-----------------------------+-------------------------------+
-```
+| Dimension | AVL Tree | Red-Black Tree |
+| :--- | :--- | :--- |
+| **Balance Criterion** | Strict: `|H(L) - H(R)| <= 1` | Loose: `Longest <= 2 * Shortest` |
+| **Maximum Tree Height** | `~1.44 * log2(N)` | `~2.00 * log2(N)` |
+| **Lookup Speed** | Faster (`~1.01 * log2 N`) | Slightly slower (`~1.3-1.5 * log2 N`) |
+| **Rotations on Insert** | `<= 2` rotations | `<= 2` rotations |
+| **Rotations on Delete** | Up to `O(log N)` cascading | Strictly `<= 3` rotations |
+| **Memory Overhead** | 4 bytes per node (height) | 1 bit (color, often packed) |
+| **Primary Industry Standard** | Read-heavy lookup caches | C# `SortedDictionary`, Java `TreeMap`, C++ `std::map`, Linux `rbtree` |
 
 #### Why Production Standard Libraries Choose Red-Black Trees:
 Notice the **Delete** row in the table above:
@@ -228,19 +307,37 @@ The biggest hurdle for engineers learning rotations is understanding what happen
 - **Subtree `T2`** is the **orphan subtree**! Notice: `T2` is greater than `x`, but smaller than `y`.
 - **Subtree `T3`** is greater than `y`. It stays attached as `y.right`.
 
-```
-                    BEFORE ROTATION                                     AFTER ROTATION
-                    
-                     [ y ] (BF: +2)                                     [ x ] (BF: 0)
-                    /     \                                            /     \
-      (Pivot) --> [ x ]   [ T3 ]          ── Right-Rotate(y) ──>     [ T1 ]  [ y ] (BF: 0)
-                 /     \                                                     /     \
-               [ T1 ]  [ T2 ] <── Orphan Subtree                           [ T2 ]  [ T3 ]
-                                  (x < T2 < y)                             (Grafted to y.left!)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph Before["Before: Right-Rotate(y)"]
+        direction TB
+        BY["❌ y (BF: +2)"] --> BX["👉 x (Pivot)"]
+        BY --> BT3["T3"]
+        BX --> BT1["T1"]
+        BX --> BT2["⚠️ T2 (Orphan: x &lt; T2 &lt; y)"]
+    end
 
-In-Order Sequence Before: T1 < x < T2 < y < T3
-In-Order Sequence After:  T1 < x < T2 < y < T3  (100% IDENTICAL!)
+    subgraph After["After: In-Order Preserved"]
+        direction TB
+        AX["✅ x (BF: 0)"] --> AT1["T1"]
+        AX --> AY["y (BF: 0)"]
+        AY --> AT2["⚠️ T2 (Grafted to y.left)"]
+        AY --> AT3["T3"]
+    end
+
+    Before -->|"Right-Rotate(y)"| After
+
+    style BY fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style BX fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style BT2 fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style AX fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style AY fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style AT2 fill:#fff8e1,stroke:#f57f17,color:#e65100
 ```
+
+- **In-Order Sequence Before:** `T1 < x < T2 < y < T3`
+- **In-Order Sequence After:** `T1 < x < T2 < y < T3` (100% identical)
 
 #### The 3-Step Pointer Swap:
 1. `AVLNode x = y.left;` (Identify pivot)
@@ -254,19 +351,37 @@ In-Order Sequence After:  T1 < x < T2 < y < T3  (100% IDENTICAL!)
 - **Node `y`** is `x`'s right child (`BF <= 0`). It will become the new root.
 - **Subtree `T2`** is the **orphan subtree**! Notice: `T2` is greater than `x`, but smaller than `y`.
 
-```
-                    BEFORE ROTATION                                     AFTER ROTATION
-                    
-                     [ x ] (BF: -2)                                     [ y ] (BF: 0)
-                    /     \                                            /     \
-                  [ T1 ]  [ y ] <-- (Pivot)   ── Left-Rotate(x) ──>  [ x ]   [ T3 ]
-                         /     \                                     /     \
-         Orphan -->    [ T2 ]  [ T3 ]                              [ T1 ]  [ T2 ] (Grafted to x.right!)
-         Subtree       (x < T2 < y)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph Before["Before: Left-Rotate(x)"]
+        direction TB
+        BX["❌ x (BF: -2)"] --> BT1["T1"]
+        BX --> BY["👉 y (Pivot)"]
+        BY --> BT2["⚠️ T2 (Orphan: x &lt; T2 &lt; y)"]
+        BY --> BT3["T3"]
+    end
 
-In-Order Sequence Before: T1 < x < T2 < y < T3
-In-Order Sequence After:  T1 < x < T2 < y < T3  (100% IDENTICAL!)
+    subgraph After["After: In-Order Preserved"]
+        direction TB
+        AY["✅ y (BF: 0)"] --> AX["x (BF: 0)"]
+        AY --> AT3["T3"]
+        AX --> AT1["T1"]
+        AX --> AT2["⚠️ T2 (Grafted to x.right)"]
+    end
+
+    Before -->|"Left-Rotate(x)"| After
+
+    style BX fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style BY fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style BT2 fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style AY fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style AX fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style AT2 fill:#fff8e1,stroke:#f57f17,color:#e65100
 ```
+
+- **In-Order Sequence Before:** `T1 < x < T2 < y < T3`
+- **In-Order Sequence After:** `T1 < x < T2 < y < T3` (100% identical)
 
 ---
 
@@ -277,16 +392,16 @@ When unwinding from a recursive insertion, use this exact decision matrix to det
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Root["Imbalance Detected<br/><b>|BF(node)| &gt; 1</b>"] --> CheckBF{"What is the sign<br/>of BF(node)?"}
+    Root["Imbalance Detected<br/>&lt;b&gt;|BF(node)| &gt; 1&lt;/b&gt;"] --> CheckBF{"What is the sign<br/>of BF(node)?"}
     
     CheckBF -->|"BF &gt; +1<br/>(Left-Heavy)"| LeftHeavy{"Inspect Left Child:<br/>BF(node.left)"}
     CheckBF -->|"BF &lt; -1<br/>(Right-Heavy)"| RightHeavy{"Inspect Right Child:<br/>BF(node.right)"}
     
-    LeftHeavy -->|"&ge; 0<br/>(Left-Left)"| LL["<b>Case 1: LL Shape</b><br/>Action: <code>RotateRight(node)</code>"]
-    LeftHeavy -->|"&lt; 0<br/>(Left-Right)"| LR["<b>Case 3: LR Shape (Knee)</b><br/>Action 1: <code>node.left = RotateLeft(node.left)</code><br/>Action 2: <code>RotateRight(node)</code>"]
+    LeftHeavy -->|"&ge; 0<br/>(Left-Left)"| LL["&lt;b&gt;Case 1: LL Shape&lt;/b&gt;<br/>Action: &lt;code&gt;RotateRight(node)&lt;/code&gt;"]
+    LeftHeavy -->|"&lt; 0<br/>(Left-Right)"| LR["&lt;b&gt;Case 3: LR Shape (Knee)&lt;/b&gt;<br/>Action 1: &lt;code&gt;node.left = RotateLeft(node.left)&lt;/code&gt;<br/>Action 2: &lt;code&gt;RotateRight(node)&lt;/code&gt;"]
     
-    RightHeavy -->|"&le; 0<br/>(Right-Right)"| RR["<b>Case 2: RR Shape</b><br/>Action: <code>RotateLeft(node)</code>"]
-    RightHeavy -->|"&gt; 0<br/>(Right-Left)"| RL["<b>Case 4: RL Shape (Knee)</b><br/>Action 1: <code>node.right = RotateRight(node.right)</code><br/>Action 2: <code>RotateLeft(node)</code>"]
+    RightHeavy -->|"&le; 0<br/>(Right-Right)"| RR["&lt;b&gt;Case 2: RR Shape&lt;/b&gt;<br/>Action: &lt;code&gt;RotateLeft(node)&lt;/code&gt;"]
+    RightHeavy -->|"&gt; 0<br/>(Right-Left)"| RL["&lt;b&gt;Case 4: RL Shape (Knee)&lt;/b&gt;<br/>Action 1: &lt;code&gt;node.right = RotateRight(node.right)&lt;/code&gt;<br/>Action 2: &lt;code&gt;RotateLeft(node)&lt;/code&gt;"]
 
     style Root fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
     style CheckBF fill:#e8eaf6,stroke:#283593,stroke-width:2px,color:#1a237e

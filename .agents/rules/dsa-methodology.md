@@ -32,25 +32,22 @@ Rote memorization fails in FAANG interviews, but dense academic treatises and ab
 - **Strictly GitHub Markdown (Zero LaTeX):** All curriculum guides and responses must render cleanly in GitHub Markdown. Never use LaTeX delimiters (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`) or LaTeX commands (`\frac`, `\to`, `\le`, `\times`, etc.). Express all time/space complexities, mathematical constraints, and notations in standard Markdown backticks or plain text (e.g., `O(N)`, `O(N log N)`, `N <= 10^5`, `10^5`, `->`, `!=`, `<=`).
 - **No Academic Jargon Bloat:** Avoid dry academic math terminology. Explain concepts so an ambitious beginner can intuitively grasp the mental model in minutes.
 
-## 📊 Visual Standards: Pragmatic Visual Selection (Mermaid, ASCII, Steps & Tables)
+## 📊 Visual Standards: Mermaid, Numbered Flows & Trace Tables (Zero Box-Drawing ASCII)
 - **When to Use Mermaid:**
   - True decision branching flowcharts (`flowchart TD` / `flowchart LR` with condition diamonds `{...}` and branch labels).
   - True tree and graph topologies (Binary Trees, BST, AVL/Red-Black trees, Tries, Graph traversals).
   - High-level multi-step sequences (`sequenceDiagram`) or state machines (`stateDiagram-v2`).
-- **Strictly FORBIDDEN Mermaid Anti-Patterns:**
+- **Strictly FORBIDDEN Visual Anti-Patterns:**
+  - **Zero Box-Drawing ASCII Art:** NEVER use box-drawing characters (`┌┐└┘├┤┬┴┼│─╔╗╚╝║═`) or multi-line ASCII flowcharts/boxes. Replace them with Mermaid diagrams, numbered step flows, or structured Markdown trace tables.
   - **No Star/Tree Sprawl on Sequential Traces:** NEVER convert linear step-by-step algorithms, sequential dry-runs, or execution traces into artificial star/tree graphs (e.g. `R --> N1`, `R --> N2`, `R --> N3...`).
   - **No Mind Maps / Tree Outlines in Mermaid:** Do NOT turn outlines, category lists, or bullet points into tree-shaped Mermaid boxes. Use clean Markdown headers and bullet lists instead.
   - **No Tree Graphs for Failure Modes / Tips:** Do NOT create `R["WRONG"] --> Tip1, Tip2, Tip3`. Use clear warning alerts (`> [!WARNING]`), bullet points, and before-and-after code blocks (`❌ WRONG` vs `✅ CORRECT`).
-- **When to Use ASCII Diagrams:**
-  - In-place array layouts, pointer alignments, and window boundaries:
-    ```text
-    [  2  |  7  | 11  | 15  ]
-       ^               ^
-      Left           Right
-    ```
-  - Memory buffers, linked list node chains (`[Val|Next] -> [Val|Next]`), and stack frames (`| Top |` over `| Base |`). Text/ASCII blocks are vastly more compact, instant to read, and immune to layout distortion.
 - **When to Use Simple Sequential Steps & Trace Tables:**
   - Algorithm dry-runs and execution traces: Use clean numbered steps (`Step 1: ...`, `Step 2: ...`) or structured markdown trace tables (`| Step | Element | Stack / Window | Action |`).
+- **Complete Commented Dual-Language Code (C# & Python):**
+  - Every DSA guide must provide **complete, runnable, well-commented** solutions in **both C# (.NET 8/9) and Python (3.11+)** with inline comments explaining *why* key decisions and boundary guards exist.
+- **Long-Term Thinking Capability Development:**
+  - Teach *how to recognize the pattern trigger* in unseen problems and *why* the core insight works from first principles—never rote memorization.
 - **Mermaid Styling Quality (When Used):**
   - Keep diagrams focused (under 8–10 nodes per visual) and cognitive load light.
   - Apply modern styling (`style` or `classDef`) with colored, visually appealing backgrounds and guaranteed high-contrast text.

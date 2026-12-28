@@ -100,29 +100,21 @@ We initialize our two state variables to the very first element:
 
 **Result:** Maximum contiguous subarray sum is **`6`**, produced by the window `[4, -1, 2, 1]`.
 
-### ASCII Cumulative Sum Trajectory: Watching the Resets
+### Cumulative Sum Trajectory: Watching the Resets
 
-Notice how the running sum climbs, drops below zero, resets to a clean slate, and peaks at `6`:
+Notice how the running sum climbs, drops below zero, resets to a clean slate at indices `1` and `3`, and peaks at `6` (subarray `[4, -1, 2, 1]`):
 
+```mermaid
+xychart-beta
+    title "Cumulative Sum Trajectory: currentSum for [-2, 1, -3, 4, -1, 2, 1, -5, 4]"
+    x-axis "Index (Val)" ["0 (-2)", "1 (1)", "2 (-3)", "3 (4)", "4 (-1)", "5 (2)", "6 (1)", "7 (-5)", "8 (4)"]
+    y-axis "currentSum" -3 --> 7
+    line [-2, 1, -2, 4, 3, 5, 6, 1, 5]
 ```
-  Cumulative Sum Trajectory (nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4])
 
-  Sum
-   6 |                          * (Global Peak = 6, Subarray [4, -1, 2, 1])
-   5 |                       *  |
-   4 |              *        |  |        *
-   3 |              |  *     |  |        |
-   2 |              |  |     |  |        |
-   1 |        *     |  |     |  |  *     |
-   0 ┼────────┼─────┼──┼─────┼──┼──┼─────┼─────── Zero Line (Toxic Luggage Boundary)
-  -1 |        |     |  *     |  |  |     |
-  -2 |  *     *     |        |  |  |     |
-  -3 |  |           |        |  |  |     |
-     └──┴─────┴─────┴──┴─────┴──┴──┴─────┴─── Index i
-        0     1     2  3     4  5  6     7   8
-  Val: -2     1    -3  4    -1  2  1    -5   4
-  Act: Init  Drop  Ext Drop  <-- Extend --> Ext
-```
+**Key Resets:**
+- **Index `1` (`x = 1`):** Previous `currentSum` was `-2` (below the `0` toxic luggage boundary), so we drop it and reset to `1`.
+- **Index `3` (`x = 4`):** Previous `currentSum` was `-2` (below `0`), so we drop it and reset to `4`, which launches the climb to the global peak of `6` at index `6`.
 
 ---
 
@@ -246,16 +238,23 @@ nums:  [  5,  -3,   5 ]  (Array wraps around index 2 -> index 0)
 
 The maximum contiguous subarray can take two forms:
 
-```
-Case 1: Standard Middle Subarray (Does NOT wrap around)
-[ ... [ Positive Contiguous Peak ] ... ]
-      ^──────────────────────────^
-           Standard Linear Kadane
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}}}%%
+flowchart LR
+    subgraph C1["Case 1: Standard Middle Subarray (No Wrap)"]
+        direction LR
+        L1["Left Tail"] --- P1["🏆 Positive Contiguous Peak<br/>(Standard Linear Kadane)"] --- R1["Right Tail"]
+    end
 
-Case 2: Wrap-Around Subarray (Wraps around both ends)
-[ Peak Part 1 ] ... [ Minimum Subarray ] ... [ Peak Part 2 ]
-^─────────────^     ^──────────────────^     ^─────────────^
-   Take this!           EXCLUDE THIS!           Take this!
+    subgraph C2["Case 2: Wrap-Around Subarray (Wraps Ends)"]
+        direction LR
+        W1["✅ Peak Part 1<br/>(Take This)"] --- M1["🗑️ Minimum Subarray<br/>(Exclude Middle)"] --- W2["✅ Peak Part 2<br/>(Take This)"]
+    end
+
+    style P1 fill:#064e3b,stroke:#10b981,stroke-width:2px,color:#a7f3d0
+    style W1 fill:#064e3b,stroke:#10b981,stroke-width:2px,color:#a7f3d0
+    style W2 fill:#064e3b,stroke:#10b981,stroke-width:2px,color:#a7f3d0
+    style M1 fill:#7f1d1d,stroke:#ef4444,stroke-width:2px,color:#fca5a5
 ```
 
 #### The Duality Breakthrough

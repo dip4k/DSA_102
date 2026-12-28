@@ -137,7 +137,7 @@ flowchart LR
     Rel{"⚖️ Is<br/>dist(u) + w<br/>&lt;<br/>dist(v)?<br/>5 + 3 = 8 &lt; 12"}
     U --> Rel
     V --> Rel
-    Rel -->|Yes: Relax Edge| NewV["✅ Update<br/>dist(v) = 8<br/>parent(v) = u"]:::action
+    Rel -->|"Yes: Relax Edge"| NewV["✅ Update<br/>dist(v) = 8<br/>parent(v) = u"]:::action
 ```
 
 
@@ -226,7 +226,7 @@ flowchart TD
 
     R["📐<br/>Bellman–Ford as<br/>Dynamic<br/>Programming"]:::dp
     R --> S["State: dp(k)(v) =<br/>Shortest distance<br/>to v<br/>using at most k<br/>edges"]:::step
-    S --> Rec["🔄<br/>Transition:<br/>dp(k)(v) =<br/>min( dp(k-1)(v),<br/>min_{(u,v)}<br/>(dp(k-1)(u) +<br/>w(u,v)) )"]:::step
+    S --> Rec["🔄<br/>Transition:<br/>dp(k)(v) =<br/>min( dp(k-1)(v),<br/>min_{"(u,v)"}<br/>(dp(k-1)(u) +<br/>w(u,v)) )"]:::step
     Rec --> Opt["💾 Space<br/>Optimization:<br/>Flatten 2D table<br/>dp(V)(V)<br/>into 1D array<br/>dist(V)<br/>Updated in-place<br/>across<br/>V-1 passes"]:::opt
 ```
 
@@ -245,8 +245,8 @@ flowchart TD
     P1 --> P2["2️⃣ Pass 2:<br/>Guaranteed<br/>optimal for paths<br/>with<br/>&le; 2 edges"]:::pass
     P2 --> PV["... Pass V-1:<br/>Guaranteed<br/>optimal for all<br/>simple<br/>paths (&le; V-1<br/>edges)"]:::pass
     PV --> CHK["🔍 Pass V:<br/>Negative Cycle<br/>Detection Check<br/>Iterate all edges<br/>one<br/>more time"]:::check
-    CHK -->|Any dist improves?| Alert["🚨 Negative<br/>Weight Cycle<br/>Reachable from<br/>Source!"]:::alert
-    CHK -->|No improvements| Done["✅ Shortest<br/>Paths Fully<br/>Converged and<br/>Valid"]:::pass
+    CHK -->|"Any dist improves?"| Alert["🚨 Negative<br/>Weight Cycle<br/>Reachable from<br/>Source!"]:::alert
+    CHK -->|"No improvements"| Done["✅ Shortest<br/>Paths Fully<br/>Converged and<br/>Valid"]:::pass
 ```
 
 
@@ -380,16 +380,27 @@ flowchart TD
 ## MST Problem Visual
 
 
-| 1 -[4]- 2 |  | 1 -[1]- 2 |
-| :--- | :--- | :--- |
-|  | \ |  |
-| [2] | [5]\[3] |  |
-|  | \ |  |
-| 3 -[1]- 4 |  | 3 -[1]- 4 |
-| \       / |  |  |
-| [8] \ [2] / |  | (Tree: 3 edges |
-| \  / |  | for 4 nodes) |
-| 5 |  | Total: 4 units |
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    classDef node fill:#e1f5fe,stroke:#0288d1,color:#01579b,stroke-width:2px
+
+    N1["🔵 Node 1"]:::node
+    N2["🔵 Node 2"]:::node
+    N3["🔵 Node 3"]:::node
+    N4["🔵 Node 4"]:::node
+    N5["🔵 Node 5"]:::node
+
+    N1 ---|"✅ 2 (MST)"| N3
+    N3 ---|"✅ 1 (MST)"| N4
+    N2 ---|"✅ 3 (MST)"| N4
+    N4 ---|"✅ 2 (MST)"| N5
+    N1 -.-|"❌ 4 (Skipped)"| N2
+    N1 -.-|"❌ 5 (Skipped)"| N4
+    N3 -.-|"❌ 8 (Skipped)"| N5
+```
+
+> **Result:** 4 edges connect all 5 vertices with a minimum total weight of `2 + 1 + 3 + 2 = 8` (solid edges are in the MST; dashed edges are skipped to avoid cycles or higher cost).
 
 
 ## Kruskal's Algorithm: Edge-Centric Approach
@@ -424,7 +435,7 @@ flowchart TD
     S1 --> S2["2️⃣ Push all<br/>boundary<br/>edges of current<br/>tree<br/>into Min-Heap"]:::step
     S2 --> S3["3️⃣ Pop minimum<br/>edge<br/>(u, v):<br/>If v already in<br/>MST,<br/>discard stale edge"]:::step
     S3 --> Grow["✅ If v not<br/>in MST: Add v<br/>to MST, add edge<br/>weight,<br/>and push v's<br/>incident<br/>edges into heap"]:::grow
-    Grow -->|Until V vertices in MST| S3
+    Grow -->|"Until V vertices in MST"| S3
 ```
 
 
@@ -470,16 +481,16 @@ flowchart TD
     classDef child fill:#e1f5fe,stroke:#0288d1,color:#01579b,stroke-width:1.5px
 
     subgraph Tree1["🌲 Set 1 (Root = 0)"]
-        R0["Node 0 (parent(0)<br/&ge; 0)"]:::root
-        N1["Node 1 (parent(1)<br/&ge; 0)"]:::child
-        N2["Node 2 (parent(2)<br/&ge; 0)"]:::child
+        R0["Node 0 (parent(0)&lt;br/&ge; 0)"]:::root
+        N1["Node 1 (parent(1)&lt;br/&ge; 0)"]:::child
+        N2["Node 2 (parent(2)&lt;br/&ge; 0)"]:::child
         N1 --> R0
         N2 --> R0
     end
 
     subgraph Tree2["🌲 Set 2 (Root = 3)"]
-        R3["Node 3 (parent(3)<br/&ge; 3)"]:::root
-        N4["Node 4 (parent(4)<br/&ge; 3)"]:::child
+        R3["Node 3 (parent(3)&lt;br/&ge; 3)"]:::root
+        N4["Node 4 (parent(4)&lt;br/&ge; 3)"]:::child
         N4 --> R3
     end
 ```

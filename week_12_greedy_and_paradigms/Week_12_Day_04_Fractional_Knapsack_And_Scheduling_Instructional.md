@@ -223,12 +223,12 @@ flowchart TD
     Sort --> Init["📦 Initialize TotalValue = 0, RemainingCapacity = W"]
     Init --> CheckCap{"🔍 RemainingCapacity &gt; 0 and More Items?"}
     
-    CheckCap -->|No| Done(["🏁 Return TotalValue"])
-    CheckCap -->|Yes| InspectItem["👉 Inspect Next Item (Value, Weight)"]
+    CheckCap -->|"No"| Done(["🏁 Return TotalValue"])
+    CheckCap -->|"Yes"| InspectItem["👉 Inspect Next Item (Value, Weight)"]
     
     InspectItem --> FitCheck{"⚖️ Weight &le; RemainingCapacity?"}
-    FitCheck -->|Yes: Take 100%| TakeAll["✅ Take Entire Item<br/>TotalValue += Value<br/>RemainingCapacity -= Weight"]
-    FitCheck -->|No: Take Fraction| TakeFrac["✂️ Take Slice: RemainingCapacity / Weight<br/>TotalValue += Value * Fraction<br/>RemainingCapacity = 0"]
+    FitCheck -->|"Yes: Take 100%"| TakeAll["✅ Take Entire Item<br/>TotalValue += Value<br/>RemainingCapacity -= Weight"]
+    FitCheck -->|"No: Take Fraction"| TakeFrac["✂️ Take Slice: RemainingCapacity / Weight<br/>TotalValue += Value * Fraction<br/>RemainingCapacity = 0"]
     
     TakeAll --> CheckCap
     TakeFrac --> Done

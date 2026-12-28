@@ -97,4 +97,6 @@ flowchart LR
 2. **Missing Concurrency:** Assuming single-threaded execution in a multi-tenant backend service.
 3. **Over-Engineering Patterns:** Introducing Abstract Factory + Composite + Visitor when a simple interface + strategy suffices.
 4. **LaTeX in Markdown:** Never write math formulas with `$...$`. Use pure markdown backticks (e.g. `O(1)`, `O(N)`).
-5. **No Automated Tests:** Every LLD design must have runnable unit tests verifying happy path, edge cases, and concurrent race conditions.
+5. **Box-Drawing ASCII Art:** Never use `┌┐└┘├┤┬┴┼│─╔╗╚╝║═` ASCII boxes. Use Mermaid `classDiagram`, `stateDiagram-v2`, `flowchart`, or Markdown tables/steps instead.
+6. **Missing Dual-Language Commented Code:** Every LLD guide must include complete, commented implementations in **both C# and Python**.
+7. **No Automated Tests:** Every LLD design must have runnable unit tests verifying happy path, edge cases, and concurrent race conditions.

@@ -227,17 +227,17 @@ Step 4: Mid = 4 -> Feasible (T)   => Discard (4..5]   => [ L = 4, H = 4 ] -> Con
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start["🎯 Step 1: Establish Answer Range<br/><code>(low = min_bound, high = max_bound)</code>"] --> CalcMid["⚙️ Step 2: Compute Midpoint<br/><code>mid = low + (high - low) / 2</code>"]
-    CalcMid --> Oracle{"🧪 Step 3: Feasibility Check<br/><code>IsFeasible(mid)</code> in O(N)"}
+    Start["🎯 Step 1: Establish Answer Range<br/>&lt;code&gt;(low = min_bound, high = max_bound)&lt;/code&gt;"] --> CalcMid["⚙️ Step 2: Compute Midpoint<br/>&lt;code&gt;mid = low + (high - low) / 2&lt;/code&gt;"]
+    CalcMid --> Oracle{"🧪 Step 3: Feasibility Check<br/>&lt;code&gt;IsFeasible(mid)&lt;/code&gt; in O(N)"}
     
-    Oracle -->|✅ Feasible / True| LeftBranch["📉 Minimization: Answer could be mid or smaller<br/><code>high = mid</code>"]
-    Oracle -->|❌ Infeasible / False| RightBranch["📈 Minimization: Mid is too small<br/><code>low = mid + 1</code>"]
+    Oracle -->|"✅ Feasible / True"| LeftBranch["📉 Minimization: Answer could be mid or smaller<br/>&lt;code&gt;high = mid&lt;/code&gt;"]
+    Oracle -->|"❌ Infeasible / False"| RightBranch["📈 Minimization: Mid is too small<br/>&lt;code&gt;low = mid + 1&lt;/code&gt;"]
     
-    LeftBranch --> Converge{"🏁 Boundary Converged?<br/><code>low == high</code>"}
+    LeftBranch --> Converge{"🏁 Boundary Converged?<br/>&lt;code&gt;low == high&lt;/code&gt;"}
     RightBranch --> Converge
     
-    Converge -->|No| CalcMid
-    Converge -->|Yes| Optimal["🏆 Return Optimal Boundary<br/><code>return low</code>"]
+    Converge -->|"No"| CalcMid
+    Converge -->|"Yes"| Optimal["🏆 Return Optimal Boundary<br/>&lt;code&gt;return low&lt;/code&gt;"]
 
     classDef default fill:#f8f9fa,stroke:#374151,stroke-width:1px,color:#111827
     classDef startNode fill:#e0f2fe,stroke:#0284c7,stroke-width:2px,color:#0369a1

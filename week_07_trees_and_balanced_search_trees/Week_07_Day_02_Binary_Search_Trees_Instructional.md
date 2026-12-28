@@ -31,16 +31,19 @@ You do not drive past every single exit sign from 1 to 419 one by one — that w
 
 Because `420 < 500`, you steer into the **Left Fork**. In that single physical steering decision, you permanently discard 500 potential exits from your universe. At the next fork (Mile 250), `420 > 250`, so you steer **Right**, cutting the remaining search space in half again.
 
-```
-                         [ Exit 500 ]  <-- Root
-                        /            \
-          [ Exits 1 - 499 ]        [ Exits 501 - 1000 ]
-             (Steer Left!)             (Discarded!)
-                  |
-             [ Exit 250 ]
-            /            \
-    [ Exits 1 - 249 ]   [ Exits 251 - 499 ]
-      (Discarded!)        (Steer Right!)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    R["🛣️ Exit 500 (Root)"] -->|"420 &lt; 500: Steer Left"| L["👈 Exits 1 - 499<br/>Exit 250"]
+    R -->|"420 &gt; 500"| X1["❌ Exits 501 - 1000<br/>(Discarded)"]
+    L -->|"420 &lt; 250"| X2["❌ Exits 1 - 249<br/>(Discarded)"]
+    L -->|"420 &gt; 250: Steer Right"| R2["✅ Exits 251 - 499<br/>(Target Zone)"]
+
+    style R fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style L fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style R2 fill:#e8f8f5,stroke:#1abc9c,color:#117a65
+    style X1 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style X2 fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
 This is the power of a **Binary Search Tree (BST)**: it is the structural embodiment of binary search, but unlike a static sorted array, it consists of dynamically allocated pointer nodes that can grow, shrink, and re-wire without shifting gigabytes of memory.
@@ -53,12 +56,17 @@ Here is where 70% of candidates wash out in their first 15 minutes of a FAANG in
 
 Suppose your interviewer draws this small tree on the whiteboard and asks: *"Is this a valid Binary Search Tree?"*
 
-```
-          [ 5 ]
-         /     \
-       [ 1 ]   [ 7 ]
-              /
-            [ 4 ]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    N5["5 (Root)"] --> N1["1"]
+    N5 --> N7["7"]
+    N7 --> N4["❌ 4 (Invalid: 4 &lt; 5)"]
+
+    style N5 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N1 fill:#e8f8f5,stroke:#1abc9c,color:#117a65
+    style N7 fill:#e8f8f5,stroke:#1abc9c,color:#117a65
+    style N4 fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
 A rookie looks at each node individually:
@@ -78,11 +86,8 @@ If an engineer attempts to search for key `4` in this tree starting at the root:
 2. The search algorithm explores Node `1`, finds nothing, hits `null`, and reports: *"Key 4 does not exist."*
 3. Meanwhile, Node `4` is hiding in plain sight over in the right wing, completely unreachable!
 
-```
-Interviewer: "Where does key 4 belong?"
-You:         "Because 4 < 5, any search algorithm must go Left.
-             Placing 4 in 5's right subtree breaks the search contract entirely."
-```
+> **Interviewer:** *"Where does key 4 belong?"*
+> **You:** *"Because `4 < 5`, any search algorithm must go Left. Placing `4` in `5`'s right subtree breaks the search contract entirely."*
 
 > [!CAUTION]
 > **The Core Invariant Rule:** A Binary Search Tree does **not** assert `left < node < right` for immediate children. It asserts that **every descendant in the left subtree is strictly less than `node.val`**, and **every descendant in the right subtree is strictly greater than `node.val`**. The constraint is **global and inherited**, not local!
@@ -105,14 +110,17 @@ How do we enforce global constraints recursively? We pass down an **allowable in
 
 #### Hand-Tracing the Violation:
 
-```
-                  [ 5 ]  Range: (-inf, +inf)
-                 /     \
-   Range:       /       \      Range:
-   (-inf, 5)  [ 1 ]     [ 7 ]  (5, +inf)
-                       /
-        Range:       /
-        (5, 7)     [ 4 ] <--- FATAL VIOLATION! (4 is NOT in (5, 7))
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    R["✅ 5<br/>Range: (-inf, +inf)"] --> L["✅ 1<br/>Range: (-inf, 5)"]
+    R --> R1["✅ 7<br/>Range: (5, +inf)"]
+    R1 --> V["❌ 4<br/>Range: (5, 7) — Violation!"]
+
+    style R fill:#e8f8f5,stroke:#1abc9c,color:#117a65
+    style L fill:#e8f8f5,stroke:#1abc9c,color:#117a65
+    style R1 fill:#e8f8f5,stroke:#1abc9c,color:#117a65
+    style V fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
 1. **Root `5`:** Permissible range is `(-inf, +inf)`. Node value `5` is valid.
@@ -144,14 +152,13 @@ The child is in the right subtree of `7`, which itself is in the right subtree o
 
 Searching in a BST is identical to binary search on an array, but driven by pointers:
 
-```
-Target: 7
-Tree: [10, 5, 15, 2, 7, 12, 20]
+**Target:** `7` | **Tree (Level-Order):** `[10, 5, 15, 2, 7, 12, 20]`
 
-Step 1: curr = 10. Is 7 == 10? No. 7 < 10 -> branch LEFT.
-Step 2: curr = 5.  Is 7 == 5?  No. 7 > 5  -> branch RIGHT.
-Step 3: curr = 7.  Is 7 == 7?  YES! Match found. Return node reference.
-```
+| Step | Current Node | Comparison | Action |
+| :---: | :---: | :--- | :--- |
+| 1 | `10` | `7 < 10` | Branch **Left** to `5` |
+| 2 | `5` | `7 > 5` | Branch **Right** to `7` |
+| 3 | `7` | `7 == 7` | **Match found!** Return node reference |
 
 If we hit a `null` reference, the key does not exist. Notice the algorithmic elegance: at no point did we visit `15`, `12`, `20`, or `2`. Half the tree was ignored at each branch.
 
@@ -163,17 +170,23 @@ Inserting into a BST is straightforward: **a new node is always inserted as a ne
 
 #### Trace: Inserting `6` into Tree `[8, 3, 10, 1]`
 
-```
-Insert 6:
-Step 1: Compare 6 with Root (8)  --> 6 < 8  --> Branch Left to [ 3 ]
-Step 2: Compare 6 with Node (3)  --> 6 > 3  --> Branch Right to [ 3 ].right
-Step 3: [ 3 ].right is null!      --> Allocate new TreeNode(6) and link it.
+1. **Step 1:** Compare `6` with Root (`8`) -> `6 < 8` -> Branch Left to `[3]`.
+2. **Step 2:** Compare `6` with Node (`3`) -> `6 > 3` -> Branch Right to `[3].right`.
+3. **Step 3:** `[3].right` is `null`! Allocate `new TreeNode(6)` and attach it as the new leaf.
 
-         [ 8 ]                         [ 8 ]
-        /     \                       /     \
-     [ 3 ]   [ 10 ]     ── Insert 6 ──> [ 3 ]   [ 10 ]
-     /                                  /   \
-   [ 1 ]                              [ 1 ] [ 6 ]  <-- Attached as new leaf!
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    N8["8"] --> N3["3"]
+    N8 --> N10["10"]
+    N3 --> N1["1"]
+    N3 --> N6["✅ 6 (New Leaf)"]
+
+    style N8 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N3 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N10 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N6 fill:#e8f8f5,stroke:#1abc9c,color:#117a65
 ```
 
 ---
@@ -196,19 +209,17 @@ The tree degenerates into a **singly linked list**! The height `H` degrades from
 
 Deletion is the most intricate BST operation because removing a node threatens to break the connectivity of its subtrees. There are **three mutually exclusive cases**:
 
-```
-                       [ Node to Delete: Z ]
-                                |
-        +-----------------------+-----------------------+
-        |                       |                       |
-     Case 1                  Case 2                  Case 3
-  Zero Children            One Child              Two Children
-  (Leaf Node)         (Single Subtree)         (Both Subtrees)
-        |                       |                       |
-  Return null to         Return child to        1. Find in-order successor S
-  sever link             bypass Z                  (min of right subtree)
-                                                2. Copy S.val into Z.val
-                                                3. Delete S from right subtree
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Z{"🎯 Node to Delete: Z"} --> C1["Case 1: Zero Children<br/>(Leaf Node)<br/>Return null to sever link"]
+    Z --> C2["Case 2: One Child<br/>(Single Subtree)<br/>Return child to bypass Z"]
+    Z --> C3["Case 3: Two Children<br/>(Both Subtrees)<br/>1. Find successor S = min(Z.right)<br/>2. Copy S.val into Z.val<br/>3. Delete S from Z.right"]
+
+    style Z fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style C1 fill:#e8f8f5,stroke:#1abc9c,color:#117a65
+    style C2 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style C3 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
 
 #### Case 1: Node Z has ZERO Children (Leaf Node)
@@ -245,57 +256,33 @@ Yes, absolutely! The in-order predecessor is the largest element in `Z`'s left s
 
 ## 🎨 PILLAR 3: PRAGMATIC VISUAL MODELS
 
-### 1. ASCII Diagram: The Three Deletion Scenarios
+### 1. Visual Walkthrough: The Three Deletion Scenarios
 
-```
-=============================================================================
-CASE 1: DELETE LEAF NODE (Node 2)
-=============================================================================
-Before:                                After:
-       [ 5 ]                                  [ 5 ]
-      /     \                                /     \
-    [ 2 ]   [ 8 ]      ── Delete 2 ──>     null    [ 8 ]
-    /   \
-  null  null
-Action: Parent's left pointer (5.left) is set to null.
+| Scenario | Before State | Action Taken | After State |
+| :--- | :--- | :--- | :--- |
+| **Case 1: Delete Leaf (`2`)** | `5` has left child `2` (no children) and right child `8` | `5.left` is set to `null` | `5` has `null` on left and `8` on right |
+| **Case 2: Delete One-Child Node (`2`)** | `5` has left child `2`, which has right child `3` | `5.left` bypasses `2` and links directly to `3` | `5` has `3` on left and `8` on right |
+| **Case 3: Delete Two-Child Node (`5`)** | `5` has left child `3` and right child `8` (with children `6` and `9`) | Copy successor `6` (`FindMin(8)`) into `5`, then delete `6` from `8`'s left | Root becomes `6`, with left `3` and right `8` (whose right is `9`) |
 
-=============================================================================
-CASE 2: DELETE NODE WITH ONE CHILD (Node 2 has right child 3)
-=============================================================================
-Before:                                After:
-       [ 5 ]                                  [ 5 ]
-      /     \                                /     \
-    [ 2 ]   [ 8 ]      ── Delete 2 ──>     [ 3 ]   [ 8 ]
-        \
-        [ 3 ]
-Action: Parent's left pointer (5.left) bypasses Node 2 and links directly to 3.
+Let's trace **Case 3 (Delete Node `5` with Two Children)** step by step:
 
-=============================================================================
-CASE 3: DELETE NODE WITH TWO CHILDREN (Delete Node 5)
-=============================================================================
-Step A: Find in-order successor S (minimum of right subtree = 6)
-            [ 5 ] <--- Target to delete
-           /     \
-        [ 3 ]   [ 8 ]
-               /     \
-             [ 6 ]   [ 9 ]
-             ^-- Successor S = FindMin(8)
+1. **Step A (Locate Successor):** Find the in-order successor `S = FindMin(8)`, which is `6`.
+2. **Step B (Overwrite Value):** Copy `6` into the target node (`5` becomes `6`). Temporarily, `6` appears in both the root and the right subtree.
+3. **Step C (Prune Duplicate):** Recursively delete `6` from the right subtree (`8.left` becomes `null`). Because `S` has no left child, this pruning step strictly reduces to Case 1 or Case 2, preserving `3 < 6 < 8 < 9`.
 
-Step B: Overwrite target's payload with successor's value (5 becomes 6)
-            [ 6 ] <--- Overwritten!
-           /     \
-        [ 3 ]   [ 8 ]
-               /     \
-             [ 6 ]   [ 9 ] <--- Temporary duplicate to be pruned
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    R["🎯 6 (Replaced 5)"] --> L["3"]
+    R --> RR["8"]
+    RR --> RL["❌ null (Pruned 6)"]
+    RR --> RRR["9"]
 
-Step C: Recursively delete successor (6) from right subtree (Reduces to Case 1/2)
-            [ 6 ]
-           /     \
-        [ 3 ]   [ 8 ]
-               /     \
-             null    [ 9 ]
-Invariant Confirmed: 3 < 6 < 8 < 9. Valid BST preserved!
-=============================================================================
+    style R fill:#e8f8f5,stroke:#1abc9c,color:#117a65
+    style L fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style RR fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style RL fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style RRR fill:#e1f5fe,stroke:#0288d1,color:#01579b
 ```
 
 ---
@@ -307,12 +294,12 @@ Invariant Confirmed: 3 < 6 < 8 < 9. Valid BST preserved!
 flowchart TD
     Start(["🎯 Enter Node (curr, val)"]) --> IsNull{"curr is null?"}
     
-    IsNull -->|Yes| HitNull["Create new TreeNode(val)<br/>or Return Not Found"]
-    IsNull -->|No| Compare{"Compare val vs curr.val"}
+    IsNull -->|"Yes"| HitNull["Create new TreeNode(val)<br/>or Return Not Found"]
+    IsNull -->|"No"| Compare{"Compare val vs curr.val"}
     
-    Compare -->|val == curr.val| Match["✅ Match Found!<br/>Return curr or ignore duplicate"]
-    Compare -->|val &lt; curr.val| GoLeft["👈 Branch LEFT<br/>curr.left = Recurse(curr.left, val)"]
-    Compare -->|val &gt; curr.val| GoRight["👉 Branch RIGHT<br/>curr.right = Recurse(curr.right, val)"]
+    Compare -->|"val == curr.val"| Match["✅ Match Found!<br/>Return curr or ignore duplicate"]
+    Compare -->|"val &lt; curr.val"| GoLeft["👈 Branch LEFT<br/>curr.left = Recurse(curr.left, val)"]
+    Compare -->|"val &gt; curr.val"| GoRight["👉 Branch RIGHT<br/>curr.right = Recurse(curr.right, val)"]
     
     GoLeft --> Ret["Return curr (Preserve parent links)"]
     GoRight --> Ret
@@ -331,18 +318,10 @@ flowchart TD
 
 ### 3. Contiguous Memory vs Scattered Pointers
 
-```
-Contiguous Array (High Cache Locality - Spatial Pre-fetching):
-Address:   [ 0x1000 ] [ 0x1004 ] [ 0x1008 ] [ 0x100C ] [ 0x1010 ]
-Elements:  |  arr[0] |  arr[1] |  arr[2] |  arr[3] |  arr[4] |
-Cache:     <--------------- 64-Byte CPU Cache Line ----------------> (1 fetch brings ~16 ints)
-
-Scattered Binary Tree (Low Cache Locality - Pointer Chasing):
-Address:   0x1040                 0x4080                     0x9200
-Node:      [ Node A (Root) ] ----> [ Node B (Left) ] -------> [ Node D (Leaf) ]
-           (Heap Block 1)         (Heap Block 2)             (Heap Block 3)
-Cache:     Each pointer dereference may trigger a separate L1/L2/L3 cache miss!
-```
+| Memory Model | Layout & Addressing | CPU Cache Behavior |
+| :--- | :--- | :--- |
+| **Contiguous Array** | Elements sit side-by-side in memory (`0x1000`, `0x1004`, `0x1008`, `0x100C`, `0x1010`). | **High Cache Locality:** A single 64-byte L1 cache line fetch brings ~16 consecutive `int` values at once via spatial pre-fetching. |
+| **Scattered Binary Tree** | Each node is a separate heap allocation (`0x1040` -> `0x4080` -> `0x9200`). | **Low Cache Locality:** Following each `left` or `right` pointer can trigger a separate L1/L2/L3 cache miss (pointer chasing). |
 
 ---
 
@@ -1102,17 +1081,12 @@ def inorder_predecessor(root: Optional[TreeNode], p: TreeNode) -> Optional[TreeN
 
 ### FAANG Pattern Recognition Decision Matrix
 
-```
-When to use a BST:
-- Need dynamic insertions and deletions with sorted ordering preserved?
-    └── Yes -> BST / Balanced BST (Day 2 & Day 3)
-- Need only O(1) key-value lookups with zero range queries?
-    └── Yes -> Hash Table (Dictionary / HashMap)
-- Need to find kth smallest or dynamic rank in O(log N)?
-    └── Yes -> Order Statistic Tree (Augmented BST)
-- Need concurrent multi-thread range scans?
-    └── Yes -> Skip List or B+ Tree
-```
+| Interview Requirement / Signal | Recommended Data Structure |
+| :--- | :--- |
+| Need dynamic insertions and deletions with sorted ordering preserved? | **BST / Balanced BST** (Day 2 & Day 3) |
+| Need only `O(1)` key-value lookups with zero range queries? | **Hash Table** (`Dictionary` / `HashMap`) |
+| Need to find `k`-th smallest or dynamic rank in `O(log N)`? | **Order Statistic Tree** (Augmented BST) |
+| Need concurrent multi-thread range scans? | **Skip List or B+ Tree** |
 
 ---
 

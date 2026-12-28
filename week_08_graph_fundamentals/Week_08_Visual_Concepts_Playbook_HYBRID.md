@@ -794,7 +794,7 @@ flowchart TD
         N8["Node 8"]:::scc2
     end
 
-    N3 -->|Cross edge| N4
+    N3 -->|"Cross edge"| N4
 ```
 
 

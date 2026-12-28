@@ -321,18 +321,18 @@ The branching logic for grouping, count formatting, and in-place writing:
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 15}}}%%
 flowchart TD
     Start["▶️ Start: read = 0, write = 0"] --> CheckEnd{"read &lt; Length?"}
-    CheckEnd -->|No| Done["🏁 Return write (New Length)"]
-    CheckEnd -->|Yes| RecordChar["📌 current = chars(read)<br/>anchor = read"]
+    CheckEnd -->|"No"| Done["🏁 Return write (New Length)"]
+    CheckEnd -->|"Yes"| RecordChar["📌 current = chars(read)<br/>anchor = read"]
     
     RecordChar --> ScanRun{"read &lt; Length &&<br/>chars(read) == current?"}
-    ScanRun -->|Yes| IncRead["read++"] --> ScanRun
-    ScanRun -->|No| ComputeCount["count = read - anchor"]
+    ScanRun -->|"Yes"| IncRead["read++"] --> ScanRun
+    ScanRun -->|"No"| ComputeCount["count = read - anchor"]
     
     ComputeCount --> WriteChar["✍️ chars(write++) = current"]
     WriteChar --> CheckCount{"count &gt; 1?"}
     
-    CheckCount -->|No| CheckEnd
-    CheckCount -->|Yes| FormatDigits["🔢 Convert count to digits<br/>e.g. 12 -&gt; '1', '2'"]
+    CheckCount -->|"No"| CheckEnd
+    CheckCount -->|"Yes"| FormatDigits["🔢 Convert count to digits<br/>e.g. 12 -&gt; '1', '2'"]
     
     FormatDigits --> WriteDigits["✍️ For each digit: chars(write++) = digit"]
     WriteDigits --> CheckEnd
@@ -347,18 +347,18 @@ Deterministic parsing with strict state isolation:
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 15}}}%%
 flowchart LR
-    S0["State 0: ⚪<br/>Skip Whitespace"] -->|Found ' '| S0
-    S0 -->|Found '+' or '-'| S1["State 1: 🔀<br/>Record Sign (+/-)"]
-    S0 -->|Found Digit 0-9| S2["State 2: 🔢<br/>Accumulate Digits"]
-    S0 -->|Other Char| Terminal["State 3: 🛑<br/>Return 0"]
+    S0["State 0: ⚪<br/>Skip Whitespace"] -->|"Found ' '"| S0
+    S0 -->|"Found '+' or '-'"| S1["State 1: 🔀<br/>Record Sign (+/-)"]
+    S0 -->|"Found Digit 0-9"| S2["State 2: 🔢<br/>Accumulate Digits"]
+    S0 -->|"Other Char"| Terminal["State 3: 🛑<br/>Return 0"]
     
-    S1 -->|Found Digit 0-9| S2
-    S1 -->|Non-Digit| Terminal
+    S1 -->|"Found Digit 0-9"| S2
+    S1 -->|"Non-Digit"| Terminal
     
-    S2 -->|More Digits| Guard{"result &gt; MAX/10 or<br/&ge;= MAX/10 && d > 7?"}
-    Guard -->|Yes: Overflow| Clamp["🛑 Return Clamped<br/>INT_MAX or INT_MIN"]
-    Guard -->|No: Safe| S2
-    S2 -->|Non-Digit or EOS| ReturnVal["🏁 Return<br/>sign * result"]
+    S2 -->|"More Digits"| Guard{"result &gt; MAX/10 or&lt;br/&ge;= MAX/10 && d &gt; 7?"}
+    Guard -->|"Yes: Overflow"| Clamp["🛑 Return Clamped<br/>INT_MAX or INT_MIN"]
+    Guard -->|"No: Safe"| S2
+    S2 -->|"Non-Digit or EOS"| ReturnVal["🏁 Return<br/>sign * result"]
 ```
 
 ---

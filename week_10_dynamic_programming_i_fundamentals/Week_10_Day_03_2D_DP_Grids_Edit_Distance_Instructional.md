@@ -339,8 +339,8 @@ Here is how the memory footprint evolves from a naive 2D matrix down to an archi
 ```mermaid
 flowchart TD
     A["📦 Phase 1: Full 2D Matrix<br/>O(M * N) Auxiliary Space<br/>Stores all past rows 0..M-1"] 
-    -->|Spot redundant history| B["⚡ Phase 2: Ping-Pong Buffer<br/>O(2N) Auxiliary Space<br/>Keeps only prevRow and currRow"]
-    B -->|Notice in-place overwrite| C["🚀 Phase 3: In-Place 1D Array<br/>O(N) Auxiliary Space<br/>dp(c) += dp(c-1)"]
+    -->|"Spot redundant history"| B["⚡ Phase 2: Ping-Pong Buffer<br/>O(2N) Auxiliary Space<br/>Keeps only prevRow and currRow"]
+    B -->|"Notice in-place overwrite"| C["🚀 Phase 3: In-Place 1D Array<br/>O(N) Auxiliary Space<br/>dp(c) += dp(c-1)"]
     
     style A fill:#ffebee,stroke:#c62828,color:#b71c1c
     style B fill:#fff9c4,stroke:#fbc02d,color:#f57f17

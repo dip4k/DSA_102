@@ -131,10 +131,10 @@ Total time: **`O(P)` to precompute factorials up to `P`, then `O(log_P(N))` per 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Prob{"🎯 Counting Problem"} -->|Partition items into bins| SB["Stars & Bars<br/>C(n + k - 1, k - 1)"]
-    Prob -->|Count with overlapping bad properties| PIE["Inclusion-Exclusion (PIE)<br/>Bitmask sign alternating (-1)^|S|"]
-    Prob -->|C(N, K) mod P with N &le; 10^6| ModFact["Modular Factorials<br/>Fact(N) * InvFact(K) * InvFact(N-K)"]
-    Prob -->|C(N, K) mod P with N &le; 10^18| Lucas["Lucas' Theorem<br/>Decompose into base-P digits"]
+    Prob{"🎯 Counting Problem"} -->|"Partition items into bins"| SB["Stars & Bars<br/>C(n + k - 1, k - 1)"]
+    Prob -->|"Count with overlapping bad properties"| PIE["Inclusion-Exclusion (PIE)<br/>Bitmask sign alternating (-1)^|S|"]
+    Prob -->|"C(N, K) mod P with N &le; 10^6"| ModFact["Modular Factorials<br/>Fact(N) * InvFact(K) * InvFact(N-K)"]
+    Prob -->|"C(N, K) mod P with N &le; 10^18"| Lucas["Lucas' Theorem<br/>Decompose into base-P digits"]
 
     style Prob fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style SB fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20

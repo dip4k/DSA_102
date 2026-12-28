@@ -174,8 +174,8 @@ Every robust, production-grade recursive function consists of four sequential se
 flowchart TD
     Start(["🚀 Function Entry"]) --> Guard{"1. Base Case Guard<br/>Is sub-problem trivial?"}
     
-    Guard -->|Yes| BaseReturn["🛑 Return Concrete Value<br/>(Zero recursive calls)"]
-    Guard -->|No| Shrink["✂️ 2. Progress Step<br/>Shrink input toward base case<br/>(e.g., n - 1, mid - 1, idx + 1)"]
+    Guard -->|"Yes"| BaseReturn["🛑 Return Concrete Value<br/>(Zero recursive calls)"]
+    Guard -->|"No"| Shrink["✂️ 2. Progress Step<br/>Shrink input toward base case<br/>(e.g., n - 1, mid - 1, idx + 1)"]
     
     Shrink --> Recurse["🤝 3. Recursive Call<br/>Trust the contract for sub-problem"]
     Recurse --> Combine["⚡ 4. Bubble Up & Combine<br/>Merge sub-result with current state"]

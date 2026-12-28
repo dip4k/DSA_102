@@ -218,15 +218,15 @@ flowchart TD
     Start(["🚀 Start: L = 0, R = 0"]) --> Expand["👉 Ingest s(R) into Window State"]
     Expand --> ConditionCheck{"🔍 Is Window Valid?"}
 
-    ConditionCheck -->|❌ No: Need more chars| AdvanceR["Advance R++"]
-    ConditionCheck -->|✅ Yes: Target satisfied| RecordMin["📝 Update Best Min Length & Start"]
+    ConditionCheck -->|"❌ No: Need more chars"| AdvanceR["Advance R++"]
+    ConditionCheck -->|"✅ Yes: Target satisfied"| RecordMin["📝 Update Best Min Length & Start"]
     
     RecordMin --> EjectLeft["👈 Eject s(L) from Window State<br/>Advance L++"]
     EjectLeft --> ConditionCheck
 
     AdvanceR --> DoneCheck{"🏁 Is R &ge; N?"}
-    DoneCheck -->|No| Expand
-    DoneCheck -->|Yes| Finish(["🏆 Return Optimal Substring"])
+    DoneCheck -->|"No"| Expand
+    DoneCheck -->|"Yes"| Finish(["🏆 Return Optimal Substring"])
 
     style Start fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
     style Expand fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
@@ -676,13 +676,13 @@ When faced with an unfamiliar string substring problem in an interview, use this
 flowchart TD
     Problem["❓ Substring / Subsegment Problem"] --> SizeCheck{"Is Target Window Size Fixed or Variable?"}
     
-    SizeCheck -->|Fixed Size K| FixedAction["📦 Fixed Frame of Length K<br/>• Ingest s(i), Eject s(i - K)<br/>• Maintain delta counter (matches == 26)<br/>Examples: Permutation in String (#567), All Anagrams (#438)"]
+    SizeCheck -->|"Fixed Size K"| FixedAction["📦 Fixed Frame of Length K<br/>• Ingest s(i), Eject s(i - K)<br/>• Maintain delta counter (matches == 26)<br/>Examples: Permutation in String (#567), All Anagrams (#438)"]
     
-    SizeCheck -->|Variable Size| ObjectiveCheck{"What is the Optimization Goal?"}
+    SizeCheck -->|"Variable Size"| ObjectiveCheck{"What is the Optimization Goal?"}
     
-    ObjectiveCheck -->|Maximize Length| MaxAction["📈 Longest Window (Expand until Invalid)<br/>• Expand R to absorb characters<br/>• Contract L when invalid (or jump L past duplicates)<br/>• Invariant: Condition holds inside window<br/>Examples: No Repeating Chars (#3), At Most K Distinct (#340)"]
+    ObjectiveCheck -->|"Maximize Length"| MaxAction["📈 Longest Window (Expand until Invalid)<br/>• Expand R to absorb characters<br/>• Contract L when invalid (or jump L past duplicates)<br/>• Invariant: Condition holds inside window<br/>Examples: No Repeating Chars (#3), At Most K Distinct (#340)"]
     
-    ObjectiveCheck -->|Minimize Length| MinAction["📉 Shortest Window (Expand until Valid)<br/>• Expand R until all targets satisfied<br/>• Contract L aggressively while valid to minimize<br/>• Invariant: Minimize span while formed == required<br/>Examples: Minimum Window Substring (#76)"]
+    ObjectiveCheck -->|"Minimize Length"| MinAction["📉 Shortest Window (Expand until Valid)<br/>• Expand R until all targets satisfied<br/>• Contract L aggressively while valid to minimize<br/>• Invariant: Minimize span while formed == required<br/>Examples: Minimum Window Substring (#76)"]
 
     style Problem fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style SizeCheck fill:#fff9c4,stroke:#fbc02d,color:#f57f17

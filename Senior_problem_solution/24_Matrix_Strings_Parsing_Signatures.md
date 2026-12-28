@@ -3,7 +3,7 @@
 > **Focus:** Boundary-Constrained Traversal, Matrix In-Place Symmetries & Zero Flagging, In-Place Word Reversal, Version/Revision Parsing, Morris-Style Tree Flattening, Valley-Peak Extremum Invariants, Non-Destructive List Arithmetic, Canonical Unix Path Stacks, Greedy Text Line Justification, and Operator Precedence Stackless Arithmetic.  
 > **Source Curriculum:** [`Senior_dsa_question_list.md`](../Senior_dsa_question_list.md) — Phase 24 (Problems #142–#152)  
 > **Target Level:** Senior / Staff / Lead Software Engineer (Microsoft, Apple, Stripe Signature Patterns)  
-> **Language & Runtime:** C# 12 / .NET 8 & 9 (Idiomatic, Span-optimized, Zero-allocation where applicable)
+> **Language & Runtime:** C# 12 (.NET 8 & 9 — Idiomatic, Span-optimized, Zero-allocation where applicable) & Python 3.11+
 
 ---
 
@@ -54,9 +54,8 @@ A naive approach uses an auxiliary M x N `visited[m, n]` boolean matrix and adva
 
 #### 3.3 The Breakthrough Insight & Mathematical Invariant
 - **Shrinking Box Invariant:**
-  At any point in time, the unvisited elements reside strictly within the closed bounding box:
-  Omega = { (r, c) | top <= r <= bottom AND left <= c <= right }
-  Each of the 4 directional sweeps consumes exactly one full segment of the bounding box and strictly contracts one boundary:
+  At any point in time, all unvisited elements live strictly inside the shrinking rectangle bounded by rows `top` through `bottom` and columns `left` through `right`.
+  Each of the 4 directional sweeps consumes exactly one full edge of this bounding box and immediately contracts that boundary inward:
   - Sweep 1 (East): visits (top, c) for c in [left, right]; contracts top <- top + 1.
   - Sweep 2 (South): visits (r, right) for r in [top, bottom]; contracts right <- right - 1.
   - Sweep 3 (West): guarded by top <= bottom; visits (bottom, c) for c in [right, left] step -1; contracts bottom <- bottom - 1.
@@ -67,20 +66,23 @@ A naive approach uses an auxiliary M x N `visited[m, n]` boolean matrix and adva
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Clockwise Boundary Contraction Architecture:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Start["📦 Bounding Box<br/>top &lt;= bottom & left &lt;= right"] --> East["➡️ East Sweep<br/>top++"]
+    East --> South["⬇️ South Sweep<br/>right--"]
+    South --> GateW{"🔍 top &lt;= bottom?"}
+    GateW -->|"✅ Yes"| West["⬅️ West Sweep<br/>bottom--"]
+    GateW -->|"❌ No"| Done["🛑 Stop"]
+    West --> GateN{"🔍 left &lt;= right?"}
+    GateN -->|"✅ Yes"| North["⬆️ North Sweep<br/>left++"]
+    GateN -->|"❌ No"| Done
+    North --> Start
 
-        left                             right
-          |                                |
-  top ---> [ 1 ]   [ 2 ]   [ 3 ]   [ 4 ]  (Sweep East: row = top, c: left -> right; top++)
-           [ 5 ]   [ 6 ]   [ 7 ]   [ 8 ]  |
-           [ 9 ]   [10 ]   [11 ]   [12 ]  v (Sweep South: col = right, r: top -> bottom; right--)
-bottom -> [13 ]   [14 ]   [15 ]   [16 ]
-             ^                       |
-             |                       v
-          (Sweep North: col = left,  (Sweep West: row = bottom, c: right -> left; bottom--)
-           r: bottom -> top; left++)  [Guarded by top <= bottom]
-          [Guarded by left <= right]
+    style Start fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style GateW fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style GateN fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Done fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -133,7 +135,7 @@ Input: `matrix = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]` (M = 3, N = 4).
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -222,6 +224,55 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import List
+
+
+class SolutionSpiralMatrix:
+    def spiralOrder(self, matrix: List[List[int]]) -> List[int]:
+        """
+        Returns all elements of an M x N matrix in clockwise spiral order.
+        Uses four-boundary inward contraction in O(M * N) time and O(1) auxiliary space.
+        """
+        # Guard clause: handle empty matrix or empty rows
+        if not matrix or not matrix[0]:
+            return []
+
+        rows, cols = len(matrix), len(matrix[0])
+        result: List[int] = []
+
+        # Active bounding box boundaries
+        top, bottom = 0, rows - 1
+        left, right = 0, cols - 1
+
+        while top <= bottom and left <= right:
+            # 1. Sweep East across the top row, then contract top downward
+            for col in range(left, right + 1):
+                result.append(matrix[top][col])
+            top += 1
+
+            # 2. Sweep South down the right column, then contract right leftward
+            for row in range(top, bottom + 1):
+                result.append(matrix[row][right])
+            right -= 1
+
+            # 3. Sweep West across the bottom row (guard against single-row overlap)
+            if top <= bottom:
+                for col in range(right, left - 1, -1):
+                    result.append(matrix[bottom][col])
+                bottom -= 1
+
+            # 4. Sweep North up the left column (guard against single-column overlap)
+            if left <= right:
+                for row in range(bottom, top - 1, -1):
+                    result.append(matrix[row][left])
+                left += 1
+
+        return result
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -283,26 +334,19 @@ Allocating an auxiliary N x N matrix allows a straightforward mapping: rotated[c
      (r, c) -> (c, r)
   2. **Horizontal Row Reflection Step:**
      (c, r) -> (c, n - 1 - r)
-  Observe that any cell originally at (r, c) ends up at (c, n - 1 - r), which is the exact definition of a 90° clockwise rotation!
-  [ r_new ] [ c_new ] = [ 0, 1 ] [ -1, 0 ] [ r ] [ c ] + [ 0 ] [ n-1 ] = [ c ] [ n - 1 - r ]
+  Putting both steps together gives `(r, c) -> (c, r) -> (c, n - 1 - r)`, which is the exact coordinate mapping of a 90-degree clockwise rotation.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Decomposition: Transpose -> Reflect
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Init["📦 Initial Grid<br/>(r, c)"] -->|"1. Diagonal Transpose<br/>swap(m["i"][j], m["j"][i])"| Trans["🔀 Transposed<br/>(c, r)"]
+    Trans -->|"2. Horizontal Reflect<br/>reverse each row"| Final["🎯 Rotated 90° CW<br/>(c, n - 1 - r)"]
 
-Initial Grid:
-[ 1,  2,  3 ]          Diagonal Transpose (j > i)         [ 1,  4,  7 ]
-[ 4,  5,  6 ]   ======================================>   [ 2,  5,  8 ]
-[ 7,  8,  9 ]         matrix[i][j] <-> matrix[j][i]       [ 3,  6,  9 ]
-
-                                                                   |
-                                                                   v  Horizontal Row Reversal
-                                                                      matrix[i][c] <-> matrix[i][n-1-c]
-Final Rotated Grid:
-[ 7,  4,  1 ]
-[ 8,  5,  2 ]   <======================================
-[ 9,  6,  3 ]
+    style Init fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Trans fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Final fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -348,7 +392,7 @@ Input: `matrix = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]` (N = 3).
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -460,6 +504,34 @@ public class SolutionConcentricShell
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import List
+
+
+class SolutionRotateImage:
+    def rotate(self, matrix: List[List[int]]) -> None:
+        """
+        Rotates an N x N matrix clockwise by 90 degrees in-place.
+        Decomposes rotation into main-diagonal transpose followed by row reversal.
+        """
+        # Guard clause: null or 1x1 matrix needs no work
+        if not matrix or len(matrix) <= 1:
+            return
+
+        n = len(matrix)
+
+        # Phase 1: Transpose across the main diagonal (j starts at i + 1 to avoid double-swapping)
+        for i in range(n - 1):
+            for j in range(i + 1, n):
+                matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]
+
+        # Phase 2: Reverse each row horizontally for the final 90-degree clockwise orientation
+        for i in range(n):
+            matrix[i].reverse()
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -524,20 +596,17 @@ If you immediately overwrite rows and columns with 0 as soon as you find a 0, yo
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Header Sentinel Ledger Architecture:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Scan["🔍 1. Forward Scan<br/>Mark M["i"][0]=0, M["0"][j]=0<br/>Track col0HasZero"] --> Inner["📦 2. Zero Inner Body<br/>Rows 1..m-1, Cols 1..n-1<br/>using header flags"]
+    Inner --> Row0["➡️ 3. Zero Row 0<br/>if M["0"][0] == 0"]
+    Row0 --> Col0["⬇️ 4. Zero Col 0<br/>if col0HasZero == true"]
 
-        col 0      col 1       col 2       col 3
-       (col0)
-row 0: [ M[0,0] ]  [ M[0,1] ]  [ M[0,2] ]  [ M[0,3] ]  <-- Ledger for Columns 1..3
-         |                                                 (M[0,0] ledger for Row 0)
-row 1: [ M[1,0] ]  [ M[1,1] ]  [ M[1,2] ]  [ M[1,3] ]
-row 2: [ M[2,0] ]  [ M[2,1] ]  [ M[2,2] ]  [ M[2,3] ]
-         ^          ---------------------------------
-         |                    Inner Matrix
-   Ledger for Rows 1..2     (Processed first using headers)
-   
-   Separate Scalar: bool col0HasZero (tracks Column 0 independently)
+    style Scan fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Inner fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Row0 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Col0 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -594,7 +663,7 @@ Input: `matrix = [[0, 1, 2, 0], [3, 4, 5, 2], [1, 3, 1, 5]]` (M=3, N=4).
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -687,6 +756,51 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import List
+
+
+class SolutionSetMatrixZeroes:
+    def setZeroes(self, matrix: List[List[int]]) -> None:
+        """
+        Zeroes entire rows and columns in-place whenever a 0 is present.
+        Reuses row 0 and col 0 as sentinel ledgers for O(1) auxiliary space.
+        """
+        if not matrix or not matrix[0]:
+            return
+
+        m, n = len(matrix), len(matrix[0])
+        # Separate flag disambiguates matrix[0][0] (row 0 ledger vs col 0 ledger)
+        col0_has_zero = False
+
+        # Pass 1: Record zero markers in row 0 and col 0
+        for i in range(m):
+            if matrix[i][0] == 0:
+                col0_has_zero = True
+            for j in range(1, n):
+                if matrix[i][j] == 0:
+                    matrix[i][0] = 0
+                    matrix[0][j] = 0
+
+        # Pass 2: Update inner cells in reverse so header markers remain intact
+        for i in range(m - 1, 0, -1):
+            for j in range(n - 1, 0, -1):
+                if matrix[i][0] == 0 or matrix[0][j] == 0:
+                    matrix[i][j] = 0
+
+        # Pass 3: Zero row 0 if matrix[0][0] was marked
+        if matrix[0][0] == 0:
+            for j in range(n):
+                matrix[0][j] = 0
+
+        # Pass 4: Zero col 0 if col0_has_zero was flagged
+        if col0_has_zero:
+            for i in range(m):
+                matrix[i][0] = 0
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -746,34 +860,21 @@ Using `s.Split(' ', StringSplitOptions.RemoveEmptyEntries)` followed by `Array.R
 
 #### 3.3 The Breakthrough Insight & Mathematical Invariant
 - **Inversion Duality Invariant:**
-  Let word W_i be a string of characters c_i,1 c_i,2 ... c_i,k. The sentence is:
-  S = W_1 o W_2 o ... o W_m
-  Reversing the entire string S^R yields:
-  S^R = W_m^R o W_m-1^R o ... o W_1^R
-  Applying reversal to each word block individually (W_i^R)^R = W_i yields:
-  (S^R)_words restored = W_m o W_m-1 o ... o W_1
-  which is precisely the required reversed word order with zero extra auxiliary word storage!
+  Think of a sentence as a sequence of words `W1, W2, ..., Wm`. Reversing every character in the whole buffer flips the word order to `Wm, ..., W2, W1`, while also flipping the letters inside each individual word backward. Reversing each word's characters a second time restores its original spelling while keeping the reversed word order intact—using zero extra word storage.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Three-Pass In-Place Architecture:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    In["📦 Raw Input<br/>'  the   sky  is  '"] --> P1["✂️ 1. Compact Spaces<br/>'the sky is'"]
+    P1 --> P2["🔄 2. Global Reverse<br/>'si yks eht'"]
+    P2 --> P3["🎯 3. Reverse Each Word<br/>'is sky the'"]
 
-Input: "  the   sky  is   blue  "
-
-Pass 1: Space Compaction (Read/Write Cursors)
-        [t, h, e, ' ', s, k, y, ' ', i, s, ' ', b, l, u, e]  (Length = K = 15)
-
-Pass 2: Global Reversal (0 to K - 1)
-        [e, u, l, b, ' ', s, i, ' ', y, k, s, ' ', e, h, t]
-
-Pass 3: Local Word Reversal (Pointers at word boundaries)
-        Word 1: [e, u, l, b] ---> [b, l, u, e]
-        Word 2: [s, i]       ---> [i, s]
-        Word 3: [y, k, s]    ---> [s, k, y]
-        Word 4: [e, h, t]    ---> [t, h, e]
-        
-Final Result: "blue is sky the"
+    style In fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style P1 fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style P2 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style P3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -831,7 +932,7 @@ Input: `s = "  Bob    Loves  Alice  "`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -972,6 +1073,60 @@ public class SolutionStringBuilder
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import List
+
+
+class SolutionReverseWords:
+    def reverseWords(self, s: str) -> str:
+        """
+        Reverses word order with single-space delimiters using three-pass
+        in-place character list manipulation: compact -> reverse all -> reverse each word.
+        """
+        if not s or not s.strip():
+            return ""
+
+        chars: List[str] = list(s)
+        n = len(chars)
+
+        # Step 1: Compact spaces in-place using read/write cursors
+        write = 0
+        read = 0
+        while read < n:
+            while read < n and chars[read] == " ":
+                read += 1
+            if read >= n:
+                break
+            # Insert single delimiter only after at least one word has been written
+            if write > 0:
+                chars[write] = " "
+                write += 1
+            while read < n and chars[read] != " ":
+                chars[write] = chars[read]
+                write += 1
+                read += 1
+
+        def reverse_slice(left: int, right: int) -> None:
+            while left < right:
+                chars[left], chars[right] = chars[right], chars[left]
+                left += 1
+                right -= 1
+
+        # Step 2: Reverse the entire compacted buffer
+        reverse_slice(0, write - 1)
+
+        # Step 3: Reverse each individual word back to its original spelling
+        word_start = 0
+        for i in range(write + 1):
+            if i == write or chars[i] == " ":
+                reverse_slice(word_start, i - 1)
+                word_start = i + 1
+
+        return "".join(chars[:write])
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1036,32 +1191,27 @@ Imagine comparing two odometer readouts or software semantic versions. You line 
 The naive approach calls `string.Split('.')` on both inputs and parses every string chunk with `int.Parse()`. This allocates two string arrays and numerous heap-allocated substring objects. If `version1` has 100 revisions and differs on the very first revision, the split-based approach wasted time and memory tokenizing 99 irrelevant chunks. The streaming two-pointer approach parses characters sequentially, allocating 0 auxiliary heap memory and terminating on the very first mismatch.
 
 #### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Streaming Revision Accumulation Invariant:**
-  At revision chunk k:
-  v_1^(k) = Sum(p = start..end) (version1[p] - '0') * 10^(end - p)
-  If cursor i >= len_1, then v_1^(k) = 0.
-- **Early-Termination Invariant:**
-  Because version levels possess strict lexicographical priority:
-  v_1^(k) != v_2^(k) => Sign(v_1^(k) - v_2^(k)) is final for the entire version
-  No downstream revision can ever alter the outcome.
+- **Streaming Revision Accumulation:**
+  For each dot-separated revision chunk, accumulate its integer value digit by digit (`num = num * 10 + (ch - '0')`). If one version string has already ended, its missing chunk defaults to `0`.
+- **Early-Termination Guarantee:**
+  Because earlier revision tiers take strict priority over later ones, the very first chunk where `num1 != num2` determines the final answer (`-1` or `1`) immediately—no remaining chunks need to be read.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Streaming Two-Pointer Zero-Allocation Architecture:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Parse["🔍 Parse Chunk<br/>v1["i"] -&gt; num1<br/>v2["j"] -&gt; num2"] --> Cmp{"⚖️ num1 == num2?"}
+    Cmp -->|"❌ No"| Exit["🛑 Return -1 or 1"]
+    Cmp -->|"✅ Yes"| More{"🔄 More Chunks?"}
+    More -->|"✅ Yes"| Parse
+    More -->|"❌ No"| Zero["✅ Return 0"]
 
-version1: " 1 . 0 2 . 3 "
-            ^
-            i (parses chunk = 1, then skips '.')
-
-version2: " 1 . 2 . 3 . 4 "
-            ^
-            j (parses chunk = 1, then skips '.')
-
-Chunk 0: num1 = 1, num2 = 1  ===> Equal, advance past '.'
-Chunk 1: num1 = 2, num2 = 2  ===> Equal, advance past '.'
-Chunk 2: num1 = 3, num2 = 3  ===> Equal, advance past '.'
-Chunk 3: i at end -> num1 = 0; j parses 4 -> num2 = 4 ===> 0 < 4 ===> Return -1
+    style Parse fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Cmp fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style More fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Exit fill:#fce4ec,stroke:#c2185b,color:#880e4f
+    style Zero fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -1114,7 +1264,7 @@ Input: `version1 = "1.0", version2 = "1.0.0.0"`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -1195,6 +1345,46 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+class SolutionCompareVersion:
+    def compareVersion(self, version1: str, version2: str) -> int:
+        """
+        Compares two dot-separated version strings revision by revision
+        using streaming two-pointer parsing in O(1) auxiliary space.
+        """
+        n1, n2 = len(version1), len(version2)
+        i = j = 0
+
+        while i < n1 or j < n2:
+            # Parse next integer revision from version1 (defaults to 0 if exhausted)
+            num1 = 0
+            while i < n1 and version1[i] != ".":
+                num1 = num1 * 10 + (ord(version1[i]) - ord("0"))
+                i += 1
+
+            # Parse next integer revision from version2 (defaults to 0 if exhausted)
+            num2 = 0
+            while j < n2 and version2[j] != ".":
+                num2 = num2 * 10 + (ord(version2[j]) - ord("0"))
+                j += 1
+
+            # Early exit as soon as two corresponding revisions differ
+            if num1 < num2:
+                return -1
+            if num1 > num2:
+                return 1
+
+            # Skip '.' separator if present
+            if i < n1 and version1[i] == ".":
+                i += 1
+            if j < n2 and version2[j] == ".":
+                j += 1
+
+        return 0
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1262,20 +1452,20 @@ A naive approach performs a standard pre-order DFS, collects all nodes into a `L
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Morris Pre-Order Splicing Architecture:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    N1["🎯 1 (curr)"] -->|"left"| N2["🌿 2"]
+    N1 -->|"original right"| N5["📦 5"]
+    N2 --> N3["3"]
+    N2 --> N4["⚡ 4 (predecessor)"]
+    N5 --> N6["6"]
+    N4 -.->|"1. predecessor.right = curr.right"| N5
+    N1 -.->|"2. curr.right = curr.left; curr.left = null"| N2
 
-        1 (curr)                         1 (curr)
-       / \                                \
-      2   5                                2
-     / \   \        ===========>          / \
-    3   4   6                            3   4
-                                              \
-                                               5 (original curr.right attached to tail of left)
-                                                \
-                                                 6
-Then move curr.left to curr.right:
-1 -> 2 -> 3 -> 4 -> 5 -> 6
+    style N1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N4 fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style N5 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -1331,7 +1521,7 @@ Input: `root = [1, 2, 5, 3, 4, null, 6]`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -1426,6 +1616,46 @@ public class SolutionRecursiveDFS
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import Optional
+
+
+class TreeNode:
+    def __init__(
+        self,
+        val: int = 0,
+        left: Optional["TreeNode"] = None,
+        right: Optional["TreeNode"] = None,
+    ) -> None:
+        self.val = val
+        self.left = left
+        self.right = right
+
+
+class SolutionFlattenTree:
+    def flatten(self, root: Optional[TreeNode]) -> None:
+        """
+        Flattens a binary tree into a right-skewed pre-order linked list in-place
+        using Morris-style splicing in O(N) time and O(1) auxiliary space.
+        """
+        curr = root
+        while curr is not None:
+            if curr.left is not None:
+                # Locate rightmost node of left subtree (pre-order predecessor of curr.right)
+                predecessor = curr.left
+                while predecessor.right is not None:
+                    predecessor = predecessor.right
+
+                # Splice original right subtree onto predecessor, then shift left subtree right
+                predecessor.right = curr.right
+                curr.right = curr.left
+                curr.left = None  # Contract requires all left pointers to be None
+
+            curr = curr.right
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1492,21 +1722,19 @@ A brute-force solution checks all pairs (i, j) with 0 <= i < j < N and computes 
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Prefix Minimum & Optimal Selling Horizon:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Day["📅 Day i<br/>price = prices["i"]"] --> Low{"🔍 price &lt; minPrice?"}
+    Low -->|"✅ Yes"| UpdMin["⬇️ Update minPrice = price"]
+    Low -->|"❌ No"| Profit["📈 profit = price - minPrice<br/>Update maxProfit"]
+    UpdMin --> Next["➡️ Next Day"]
+    Profit --> Next
 
-Days:      [0]    [1]    [2]    [3]    [4]    [5]
-Prices:     7      1      5      3      6      4
-            ^      ^
-            |      +-- New lowest valley (minPrice = 1)
-            +-- Initial minPrice = 7
-
-At Day 2 (Price 5): Profit = 5 - 1 = 4 (New maxProfit = 4)
-At Day 3 (Price 3): Profit = 3 - 1 = 2 (maxProfit remains 4)
-At Day 4 (Price 6): Profit = 6 - 1 = 5 (New maxProfit = 5)
-At Day 5 (Price 4): Profit = 4 - 1 = 3 (maxProfit remains 5)
-
-Final Output: 5
+    style Day fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Low fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style UpdMin fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Profit fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -1554,7 +1782,7 @@ Input: `prices = [7, 1, 5, 3, 6, 4]`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -1639,6 +1867,37 @@ public class SolutionKadaneDuality
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import List
+
+
+class SolutionMaxProfit:
+    def maxProfit(self, prices: List[int]) -> int:
+        """
+        Computes maximum single-transaction profit in one linear pass
+        by tracking the running minimum buy price seen so far.
+        """
+        if not prices or len(prices) <= 1:
+            return 0
+
+        min_price = prices[0]
+        max_profit = 0
+
+        for price in prices[1:]:
+            if price < min_price:
+                # Deeper valley found; update candidate buy price for future days
+                min_price = price
+            else:
+                # Evaluate selling today against the best prior buy price
+                profit = price - min_price
+                if profit > max_profit:
+                    max_profit = profit
+
+        return max_profit
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1706,33 +1965,29 @@ Converting the linked lists into integers (`long` or `BigInteger`) and adding th
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Dual Stack Non-Destructive Addition Architecture:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Push["📥 1. Push L1 & L2<br/>onto LIFO Stacks s1, s2"] --> Pop["📤 2. Pop LSDs<br/>sum = d1 + d2 + carry"]
+    Pop --> Pre["🔗 3. Prepend Node<br/>newNode(sum % 10) -&gt; head"]
+    Pre --> Loop{"🔄 Stacks non-empty<br/>or carry != 0?"}
+    Loop -->|"✅ Yes"| Pop
+    Loop -->|"❌ No"| Done["🎯 Return head"]
 
-Input L1: [ 7 ] -> [ 2 ] -> [ 4 ] -> [ 3 ]
-Input L2: [ 5 ] -> [ 6 ] -> [ 4 ]
-
-Push to Stacks:
-Stack 1 (LIFO): [ 3, 4, 2, 7 ] (Top is 3)
-Stack 2 (LIFO): [ 4, 6, 5 ]    (Top is 4)
-
-Pops & Carry Addition:
-1. Pop 3 + 4 + carry 0 = 7  ---> carry = 0, Node(7) -> null
-2. Pop 4 + 6 + carry 0 = 10 ---> carry = 1, Node(0) -> Node(7)
-3. Pop 2 + 5 + carry 1 = 8  ---> carry = 0, Node(8) -> Node(0) -> Node(7)
-4. Pop 7 + 0 + carry 0 = 7  ---> carry = 0, Node(7) -> Node(8) -> Node(0) -> Node(7)
-
-Result Head: [ 7 ] -> [ 8 ] -> [ 0 ] -> [ 7 ]
+    style Push fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Pop fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Loop fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Done fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Ingestion:** Push all nodes of l_1 onto `s1`; push all nodes of l_2 onto `s2`.
+1. **Ingestion:** Push all nodes of `l1` onto `s1`; push all nodes of `l2` onto `s2`.
 2. **Summation Gate:** Loop while `s1.Count > 0 || s2.Count > 0 || carry != 0`.
 3. **Digit Extraction:**
-   - d_1 = s_1.Count > 0 \ ? \ s_1.Pop() : 0
-   - d_2 = s_2.Count > 0 \ ? \ s_2.Pop() : 0
+   - `d1 = s1.Count > 0 ? s1.Pop() : 0`
+   - `d2 = s2.Count > 0 ? s2.Pop() : 0`
 4. **Prepend Node:**
-   - Create node with value (d_1 + d_2 + carry) \% 10.
+   - Create node with value `(d1 + d2 + carry) % 10`.
    - Point `newNode.next = head`.
    - Set `head = newNode`.
    - Update `carry = (d1 + d2 + carry) / 10`.
@@ -1740,7 +1995,7 @@ Result Head: [ 7 ] -> [ 8 ] -> [ 0 ] -> [ 7 ]
 #### 3.6 Concrete Step-by-Step State Trace
 Input: `l1 = [9, 9]`, `l2 = [1]`
 
-| Step | Stack 1 Top | Stack 2 Top | Carry In | Total Sum | New Digit (sum \% 10) | Carry Out | Result Head Chain |
+| Step | Stack 1 Top | Stack 2 Top | Carry In | Total Sum | New Digit (sum % 10) | Carry Out | Result Head Chain |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **0** | `[9, 9]` | `[1]` | `0` | — | — | — | `null` |
 | **1** | Pop `9` | Pop `1` | `0` | 9 + 1 + 0 = 10 | `0` | `1` | `[0] -> null` |
@@ -1778,7 +2033,7 @@ Input: `l1 = [9, 9]`, `l2 = [1]`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -1870,6 +2125,62 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import List, Optional
+
+
+class ListNode:
+    def __init__(self, val: int = 0, next: Optional["ListNode"] = None) -> None:
+        self.val = val
+        self.next = next
+
+
+class SolutionAddTwoNumbersII:
+    def addTwoNumbers(
+        self, l1: Optional[ListNode], l2: Optional[ListNode]
+    ) -> Optional[ListNode]:
+        """
+        Adds two forward-ordered linked lists without mutating inputs
+        by pushing digits onto two LIFO stacks and prepending sum nodes.
+        """
+        if l1 is None:
+            return l2
+        if l2 is None:
+            return l1
+
+        stack1: List[int] = []
+        stack2: List[int] = []
+
+        curr = l1
+        while curr is not None:
+            stack1.append(curr.val)
+            curr = curr.next
+
+        curr = l2
+        while curr is not None:
+            stack2.append(curr.val)
+            curr = curr.next
+
+        head: Optional[ListNode] = None
+        carry = 0
+
+        # Continue while either stack has digits OR a residual carry remains
+        while stack1 or stack2 or carry != 0:
+            total = carry
+            if stack1:
+                total += stack1.pop()
+            if stack2:
+                total += stack2.pop()
+
+            carry, digit = divmod(total, 10)
+            # Prepend new node so result stays most-significant-digit first
+            head = ListNode(digit, head)
+
+        return head
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1953,24 +2264,20 @@ Attempting string search-and-replace (`path.Replace("//", "/")` or regex replace
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Unix Path Token Stack Lifecycle:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Tok["🔍 Next Token<br/>(split on '/')"] --> Gate{"⚖️ Token Type?"}
+    Gate -->|"' ' or '.'"| Skip["⏭️ Ignore"]
+    Gate -->|"'..'"| Pop["⬅️ Pop if non-empty"]
+    Gate -->|"dir name"| Push["➡️ Push onto Stack"]
+    Skip --> Join["🎯 Join with '/'<br/>(or '/' if empty)"]
+    Pop --> Join
+    Push --> Join
 
-Input: "/a/./b/../../c/"
-Tokens: ["", "a", ".", "b", "..", "..", "c", ""]
-
-Token Action:
-- ""   : Ignore
-- "a"  : Push "a"          ---> Stack: ["a"]
-- "."  : Ignore            ---> Stack: ["a"]
-- "b"  : Push "b"          ---> Stack: ["a", "b"]
-- ".." : Pop "b"           ---> Stack: ["a"]
-- ".." : Pop "a"           ---> Stack: []
-- "c"  : Push "c"          ---> Stack: ["c"]
-- ""   : Ignore            ---> Stack: ["c"]
-
-Reconstruction:
-"/" + string.Join("/", Stack) ===> "/c"
+    style Tok fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Gate fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Join fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -2029,7 +2336,7 @@ Input: `path = "/.../a/../b/c/../d/./"`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -2112,6 +2419,36 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import List
+
+
+class SolutionSimplifyPath:
+    def simplifyPath(self, path: str) -> str:
+        """
+        Canonicalizes a Unix-style path using a list-backed stack.
+        Handles '//', '.', '..', and literal directory names such as '...'.
+        """
+        if not path:
+            return "/"
+
+        stack: List[str] = []
+        for token in path.split("/"):
+            # Skip empty segments (consecutive slashes) and current-directory markers
+            if not token or token == ".":
+                continue
+            if token == "..":
+                # Pop parent directory if possible; cannot go above root
+                if stack:
+                    stack.pop()
+            else:
+                stack.append(token)
+
+        return "/" + "/".join(stack)
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -2157,7 +2494,7 @@ public class Solution
   Sum(k = left..right - 1) len(words[k]) + (right - 1 - left) <= maxWidth
   Once the slice is determined:
   - If `right == words.Length` (last line) OR `right - left == 1` (single word): Left-justify with single spaces and pad remainder to the right.
-  - Otherwise: Distribute (maxWidth - Sum len) spaces across the G = right - left - 1 gaps using quotient base = spaces / G and remainder extra = spaces \% G. The first extra gaps receive base + 1 spaces, while the rest receive base spaces.
+  - Otherwise: Distribute (maxWidth - Sum len) spaces across the G = right - left - 1 gaps using quotient base = spaces / G and remainder extra = spaces % G. The first extra gaps receive base + 1 spaces, while the rest receive base spaces.
 - **Sample 1:**
   - **Input:** `words = ["This", "is", "an", "example", "of", "text", "justification."], maxWidth = 16`
   - **Output:**
@@ -2194,29 +2531,23 @@ Naive code often handles word collection, space counting, gap distribution, and 
 - **Space Balancing Arithmetic:**
   Let W = totalWordLen(left, right) and G = right - left - 1 (number of gaps).
   Total spaces to distribute: S = maxWidth - W.
-  Each gap g in [0, G - 1] receives:
-  spaces(g) = <=ftfloor((S) / (G) ) + 1 if g < (S mod G)
-0 otherwise
-  This distributes extra spaces strictly to the leftmost gaps and satisfies Sum spaces(g) = S.
+  Each gap `g` in `[0, G - 1]` receives:
+  `spaces(g) = (S // G) + (1 if g < S % G else 0)`
+  This distributes extra spaces strictly to the leftmost gaps and guarantees all `S` spaces are used.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Two-Pointer Window & Gap Distribution Architecture:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Pack["📦 1. Greedy Pack<br/>words["left .. right-1"]"] --> Mode{"⚖️ Last line or<br/>1 word?"}
+    Mode -->|"✅ Yes"| Left["⬅️ Left-Justify<br/>1 space + pad right"]
+    Mode -->|"❌ No"| Full["⚖️ Full-Justify<br/>base + extra left bias"]
 
-words = ["This", "is", "an", "example", "of", "text", "justification."]
-maxWidth = 16
-
-Line 1 Window: left = 0 ("This"), right = 3 ("example" exceeds: 4+2+2+7 + 3 = 18 > 16)
-Words: ["This", "is", "an"]
-Word Len: 4 + 2 + 2 = 8
-Total Spaces: 16 - 8 = 8
-Gaps: 3 words - 1 = 2 gaps
-baseSpace = 8 / 2 = 4
-extraSpace = 8 % 2 = 0
-Gap 0: 4 spaces
-Gap 1: 4 spaces
-Line 1: "This" + "    " + "is" + "    " + "an" ===> Length 16!
+    style Pack fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Mode fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Left fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Full fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -2266,7 +2597,7 @@ Input: `words = ["What","must","be","acknowledgment","shall","be"], maxWidth = 1
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -2373,12 +2704,68 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+from typing import List
+
+
+class SolutionTextJustification:
+    def fullJustify(self, words: List[str], maxWidth: int) -> List[str]:
+        """
+        Packs words greedily per line and distributes spaces evenly left-to-right,
+        left-justifying single-word lines and the final line.
+        """
+        if not words:
+            return []
+
+        result: List[str] = []
+        n = len(words)
+        left = 0
+
+        while left < n:
+            # Greedily pack as many words as fit with at least 1 space per gap
+            right = left + 1
+            line_word_chars = len(words[left])
+
+            while (
+                right < n
+                and line_word_chars + 1 + len(words[right]) + (right - 1 - left) <= maxWidth
+            ):
+                line_word_chars += len(words[right])
+                right += 1
+
+            num_words = right - left
+            num_gaps = num_words - 1
+
+            # Left-justify the last line or any line containing a single word
+            if right == n or num_words == 1:
+                line = " ".join(words[left:right])
+                line += " " * (maxWidth - len(line))
+                result.append(line)
+            else:
+                total_spaces = maxWidth - line_word_chars
+                base_spaces, extra_spaces = divmod(total_spaces, num_gaps)
+                parts: List[str] = []
+                for i in range(left, right):
+                    parts.append(words[i])
+                    if i < right - 1:
+                        gap_index = i - left
+                        spaces = base_spaces + (1 if gap_index < extra_spaces else 0)
+                        parts.append(" " * spaces)
+                result.append("".join(parts))
+
+            left = right
+
+        return result
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
 - **Division by Zero on Single-Word Lines:** If a line contains only 1 word, the number of gaps is numWords - 1 = 0. Executing `totalSpaces / numGaps` triggers a catastrophic `DivideByZeroException`! Single-word lines must be explicitly routed to the left-justification branch.
 - **The Last Line Trap:** In the last line, even if multiple words and gaps exist, the words must *never* be stretched across the line! They must be separated by single spaces, and all remaining padding must be dumped at the end.
-- **Leftmost Bias for Extra Spaces:** When extra spaces cannot be distributed evenly (extraSpaces = totalSpaces \% numGaps > 0), they must be awarded to the leftmost gaps first (e.g. `gapIndex < extraSpaces ? base + 1 : base`), not distributed randomly or right-aligned.
+- **Leftmost Bias for Extra Spaces:** When extra spaces cannot be distributed evenly (`extraSpaces = totalSpaces % numGaps > 0`), they must be awarded to the leftmost gaps first (e.g. `gapIndex < extraSpaces ? base + 1 : base`), not distributed randomly or right-aligned.
 
 ---
 
@@ -2426,45 +2813,35 @@ public class Solution
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Think of an accounting ledger. Every time someone says "add \$5" or "subtract \$3", you write down the signed item on a draft line. But if someone says "multiply that by 4", you cannot write a new line—you must immediately multiply the number currently sitting on your draft line. When the entire calculation ends, you simply sum up all the finalized draft lines. To do this without a stack of paper, you keep only one finalized total in your ledger (`totalSum`) and the one draft number you are currently multiplying or dividing (`lastNumber`).
+Think of an accounting ledger. Every time someone says "add 5 dollars" or "subtract 3 dollars", you write down the signed item on a draft line. But if someone says "multiply that by 4", you cannot write a new line—you must immediately multiply the number currently sitting on your draft line. When the entire calculation ends, you simply sum up all the finalized draft lines. To do this without a stack of paper, you keep only one finalized total in your ledger (`totalSum`) and the one draft number you are currently multiplying or dividing (`lastNumber`).
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
 A classic compiler parser uses Dijkstra's Shunting-Yard algorithm to convert infix expressions to Reverse Polish Notation (RPN) using two stacks (operators and operands) and then evaluates the RPN queue. While necessary for arbitrary expressions with parentheses, for simple expressions with only {+, -, *, /}, this allocates two stacks of size O(N), causing high memory footprint when N = 3 x 10^5. Even a single operand stack allocates O(N) memory. A stackless streaming state machine solves it in O(1) auxiliary memory.
 
 #### 3.3 The Breakthrough Insight & Mathematical Invariant
 - **Algebraic Additive Normalization:**
-  Any valid expression can be expressed as a linear summation of multiplicative terms:
-  E = Sum(k=1..m) T_k, where each T_k = +/- Product c_j^+/- 1
-  - When operator is `+` or `-`: T_k-1 is sealed and added to totalSum; a new term T_k = +/- currentNumber begins.
-  - When operator is `*`: T_k <- T_k x currentNumber.
-  - When operator is `/`: T_k <- floor(T_k / currentNumber).
+  Any valid expression without parentheses is simply a sum of signed multiplicative terms (for example, `3 + 2 * 2 - 6 / 2` is `(+3) + (+2 * 2) + (-6 / 2)`):
+  - When operator is `+` or `-`: the previous `lastNumber` is sealed and added to `totalSum`, and a new term `+currentNumber` or `-currentNumber` begins.
+  - When operator is `*`: `lastNumber` is multiplied immediately by `currentNumber`.
+  - When operator is `/`: `lastNumber` is integer-divided toward zero by `currentNumber`.
 - **Terminal Sentinel Guarantee:**
   By treating the virtual end of the string (i == n - 1) as a synthetic operator trigger, the trailing number is guaranteed to be folded and committed into the running state.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Stackless State Machine Architecture:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Op["🔍 Operator or<br/>End of String"] --> Gate{"⚖️ Check lastOp"}
+    Gate -->|"'+' or '-'"| Low["➕ Commit lastNumber<br/>to totalSum; start new term"]
+    Gate -->|"'*' or '/'"| High["⚡ Fold currentNum<br/>into lastNumber"]
+    Low --> Reset["🔄 currentNum = 0<br/>lastOp = c"]
+    High --> Reset
 
-Expression: " 3  +  2  *  2 "
-             ---   ---   ---
-              |     |     |
-              v     v     v
-State Registers:
-- totalSum    : Sum of all permanently finalized multiplicative terms
-- lastNumber  : Current active term being multiplied/divided
-- currentNum  : Accumulator for digits of the incoming number
-- lastOp      : The operator preceding currentNum (initialized to '+')
-
-Trace:
-- Encounter '3': currentNum = 3
-- Encounter '+': lastOp was '+' -> lastNumber = +3; lastOp = '+'; currentNum = 0
-- Encounter '2': currentNum = 2
-- Encounter '*': lastOp was '+' -> totalSum += lastNumber (0 + 3 = 3), lastNumber = 2; lastOp = '*'; currentNum = 0
-- Encounter '2': currentNum = 2
-- End of String: lastOp was '*' -> lastNumber = lastNumber * 2 (2 * 2 = 4)
-
-Final Return: totalSum + lastNumber = 3 + 4 = 7!
+    style Op fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Gate fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Low fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style High fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
 
 #### 3.5 State Transition Triggers & Decision Gates
@@ -2519,7 +2896,7 @@ Input: `s = "14 - 3 / 2"` (n = 10).
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -2668,6 +3045,48 @@ public class SolutionStackApproach
 }
 ```
 
+#### Python (3.11+)
+
+```python
+class SolutionBasicCalculatorII:
+    def calculate(self, s: str) -> int:
+        """
+        Evaluates an arithmetic expression with +, -, *, / using a stackless
+        running-term state machine in O(N) time and O(1) auxiliary space.
+        """
+        if not s or not s.strip():
+            return 0
+
+        total_sum = 0
+        last_number = 0
+        current_number = 0
+        last_operator = "+"
+        n = len(s)
+
+        for i, ch in enumerate(s):
+            if ch.isdigit():
+                current_number = current_number * 10 + (ord(ch) - ord("0"))
+
+            # Flush when encountering an operator or at the final character
+            if (not ch.isdigit() and ch != " ") or i == n - 1:
+                if last_operator == "+":
+                    total_sum += last_number
+                    last_number = current_number
+                elif last_operator == "-":
+                    total_sum += last_number
+                    last_number = -current_number
+                elif last_operator == "*":
+                    last_number = last_number * current_number
+                elif last_operator == "/":
+                    # Use int(a / b) to truncate toward zero (Python's // floors toward -inf)
+                    last_number = int(last_number / current_number)
+
+                last_operator = ch
+                current_number = 0
+
+        return total_sum + last_number
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -2735,16 +3154,17 @@ A brute-force solution picks all pairs of nodes (u, v) in the tree (O(N^2) pairs
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-               (Parent)
-                  │
-                  ▼
-              [ Node u ]  <─── Apex Turnaround: u.val + leftGain + rightGain
-             /          \      (Candidate for Global Maximum)
-            /            \
-           ▼              ▼
-     [ Left Gain ]   [ Right Gain ]
-     (Clamped to 0)  (Clamped to 0)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Parent["🔼 Parent<br/>Receives single-branch gain"] --> NodeU["🎯 Node u<br/>Apex = u.val + leftGain + rightGain"]
+    NodeU -->|"Clamped max(0, left)"| Left["🌿 Left Gain"]
+    NodeU -->|"Clamped max(0, right)"| Right["🌿 Right Gain"]
+
+    style Parent fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style NodeU fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Left fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Right fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 - Every node u is processed strictly after its left and right subtrees have settled (Post-Order DFS).
@@ -2803,7 +3223,7 @@ Tree: `[-10, 9, 20, null, null, 15, 7]`
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 /*
@@ -2873,6 +3293,55 @@ public class SolutionMaxPathSum
         return node.val + Math.Max(leftGain, rightGain);
     }
 }
+```
+
+#### Python (3.11+)
+
+```python
+from typing import Optional
+
+
+class TreeNode:
+    def __init__(
+        self,
+        val: int = 0,
+        left: Optional["TreeNode"] = None,
+        right: Optional["TreeNode"] = None,
+    ) -> None:
+        self.val = val
+        self.left = left
+        self.right = right
+
+
+class SolutionMaxPathSum:
+    def maxPathSum(self, root: Optional[TreeNode]) -> int:
+        """
+        Computes the maximum path sum of any non-empty path in the binary tree
+        via post-order DFS separating apex turnaround sums from exportable branch gains.
+        """
+        if root is None:
+            return 0
+
+        # Initialize to -inf so all-negative trees return the least negative node, not 0
+        max_path_sum = float("-inf")
+
+        def compute_gain(node: Optional[TreeNode]) -> int:
+            nonlocal max_path_sum
+            if node is None:
+                return 0
+
+            # Clamp negative subtree gains to 0 to prune loss-making branches
+            left_gain = max(0, compute_gain(node.left))
+            right_gain = max(0, compute_gain(node.right))
+
+            # Apex turnaround path uses both children and is a candidate for global max
+            max_path_sum = max(max_path_sum, node.val + left_gain + right_gain)
+
+            # Parent can only extend at most one branch downward
+            return node.val + max(left_gain, right_gain)
+
+        compute_gain(root)
+        return int(max_path_sum)
 ```
 
 ---

@@ -396,25 +396,25 @@ Head
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start["🚀 Initialize Dijkstra<br/><code>dist(source) = 0</code>, all others <code>inf</code><br/><code>pq.Enqueue(source, 0)</code>"] --> PQCheck{"Is Priority Queue<br/>Empty?"}
+    Start["🚀 Initialize Dijkstra<br/>&lt;code&gt;dist(source) = 0&lt;/code&gt;, all others &lt;code&gt;inf&lt;/code&gt;<br/>&lt;code&gt;pq.Enqueue(source, 0)&lt;/code&gt;"] --> PQCheck{"Is Priority Queue<br/>Empty?"}
     
-    PQCheck -- "Yes (Drained)" --> Complete["🏁 Return <code>dist()</code> & <code>pred()</code>"]
-    PQCheck -- "No (Entries Pending)" --> PopNode["📦 Dequeue <code>(d, u)</code> with min distance"]
+    PQCheck -- "Yes (Drained)" --> Complete["🏁 Return &lt;code&gt;dist()&lt;/code&gt; & &lt;code&gt;pred()&lt;/code&gt;"]
+    PQCheck -- "No (Entries Pending)" --> PopNode["📦 Dequeue &lt;code&gt;(d, u)&lt;/code&gt; with min distance"]
     
-    PopNode --> StaleCheck{"Is <code>d &gt; dist(u)</code>?<br/><i>(Stale entry check)</i>"}
+    PopNode --> StaleCheck{"Is &lt;code&gt;d &gt; dist(u)&lt;/code&gt;?<br/>&lt;i&gt;(Stale entry check)&lt;/i&gt;"}
     
-    StaleCheck -- "❌ Yes (Stale)" --> PruneEntry["⏭️ Skip <code>u</code><br/><i>(Lazy deletion prune)</i>"]
+    StaleCheck -- "❌ Yes (Stale)" --> PruneEntry["⏭️ Skip &lt;code&gt;u&lt;/code&gt;<br/>&lt;i&gt;(Lazy deletion prune)&lt;/i&gt;"]
     PruneEntry --> PQCheck
     
-    StaleCheck -- "✅ No (Optimal)" --> ForEachEdge["🔄 Inspect Each Neighbor <code>(v, w)</code> of <code>u</code>"]
+    StaleCheck -- "✅ No (Optimal)" --> ForEachEdge["🔄 Inspect Each Neighbor &lt;code&gt;(v, w)&lt;/code&gt; of &lt;code&gt;u&lt;/code&gt;"]
     
-    ForEachEdge --> RelaxCheck{"Is <code>dist(u) + w &lt; dist(v)</code>?<br/><i>(Relaxation candidate?)</i>"}
+    ForEachEdge --> RelaxCheck{"Is &lt;code&gt;dist(u) + w &lt; dist(v)&lt;/code&gt;?<br/>&lt;i&gt;(Relaxation candidate?)&lt;/i&gt;"}
     
     RelaxCheck -- "❌ No (No Improvement)" --> NextNeighbor["⏭️ Skip Edge"]
-    RelaxCheck -- "✅ Yes (Cheaper Path)" --> UpdateDist["⚡ Relax Edge:<br/><code>dist(v) = dist(u) + w</code><br/><code>pred(v) = u</code><br/><code>pq.Enqueue(v, dist(v))</code>"]
+    RelaxCheck -- "✅ Yes (Cheaper Path)" --> UpdateDist["⚡ Relax Edge:<br/>&lt;code&gt;dist(v) = dist(u) + w&lt;/code&gt;<br/>&lt;code&gt;pred(v) = u&lt;/code&gt;<br/>&lt;code&gt;pq.Enqueue(v, dist(v))&lt;/code&gt;"]
     
     UpdateDist --> NextNeighbor
-    NextNeighbor --> CheckRemaining{"More neighbors<br/>for <code>u</code>?"}
+    NextNeighbor --> CheckRemaining{"More neighbors<br/>for &lt;code&gt;u&lt;/code&gt;?"}
     CheckRemaining -- "Yes" --> ForEachEdge
     CheckRemaining -- "No" --> PQCheck
 

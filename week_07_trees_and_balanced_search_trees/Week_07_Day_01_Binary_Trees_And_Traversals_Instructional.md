@@ -375,18 +375,18 @@ The following diagram directly contrasts how memory processes our 4-node tree un
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     subgraph DFS["🌲 RECURSIVE DFS (LIFO CALL STACK)"]
-        D1["1️⃣ Push Frame <code>Node 1</code><br/>Recurse Left"] --> D2["2️⃣ Push Frame <code>Node 2</code><br/>Recurse Left"]
-        D2 --> D3["3️⃣ Push Frame <code>Node 4</code><br/>Base Case Hit (null)"]
-        D3 -->|"Unwind &amp; Pop 4"| D4["4️⃣ Resume <code>Node 2</code><br/>Right is null -&gt; Pop 2"]
-        D4 -->|"Unwind &amp; Pop 2"| D5["5️⃣ Resume <code>Node 1</code><br/>Recurse Right"]
-        D5 --> D6["6️⃣ Push Frame <code>Node 3</code><br/>Pop 3 -&gt; Complete"]
+        D1["1️⃣ Push Frame &lt;code&gt;Node 1&lt;/code&gt;<br/>Recurse Left"] --> D2["2️⃣ Push Frame &lt;code&gt;Node 2&lt;/code&gt;<br/>Recurse Left"]
+        D2 --> D3["3️⃣ Push Frame &lt;code&gt;Node 4&lt;/code&gt;<br/>Base Case Hit (null)"]
+        D3 -->|"Unwind &amp; Pop 4"| D4["4️⃣ Resume &lt;code&gt;Node 2&lt;/code&gt;<br/>Right is null -&gt; Pop 2"]
+        D4 -->|"Unwind &amp; Pop 2"| D5["5️⃣ Resume &lt;code&gt;Node 1&lt;/code&gt;<br/>Recurse Right"]
+        D5 --> D6["6️⃣ Push Frame &lt;code&gt;Node 3&lt;/code&gt;<br/>Pop 3 -&gt; Complete"]
     end
 
     subgraph BFS["🌊 ITERATIVE BFS (FIFO HEAP QUEUE WAVES)"]
-        B1["🌊 Wave 0 (Level 0)<br/>Queue: <code>( 1 )</code><br/>Dequeue 1 -&gt; Output <code>(1)</code>"]
-        B1 -->|"Enqueue Children 2, 3"| B2["🌊 Wave 1 (Level 1)<br/>Queue: <code>( 2, 3 )</code><br/>Dequeue 2, 3 -&gt; Output <code>(2, 3)</code>"]
-        B2 -->|"Enqueue Child 4"| B3["🌊 Wave 2 (Level 2)<br/>Queue: <code>( 4 )</code><br/>Dequeue 4 -&gt; Output <code>(4)</code>"]
-        B3 -->|"Queue Empty"| B4["🏁 Complete 2D Output:<br/><code>((1), (2, 3), (4))</code>"]
+        B1["🌊 Wave 0 (Level 0)<br/>Queue: &lt;code&gt;( 1 )&lt;/code&gt;<br/>Dequeue 1 -&gt; Output &lt;code&gt;(1)&lt;/code&gt;"]
+        B1 -->|"Enqueue Children 2, 3"| B2["🌊 Wave 1 (Level 1)<br/>Queue: &lt;code&gt;( 2, 3 )&lt;/code&gt;<br/>Dequeue 2, 3 -&gt; Output &lt;code&gt;(2, 3)&lt;/code&gt;"]
+        B2 -->|"Enqueue Child 4"| B3["🌊 Wave 2 (Level 2)<br/>Queue: &lt;code&gt;( 4 )&lt;/code&gt;<br/>Dequeue 4 -&gt; Output &lt;code&gt;(4)&lt;/code&gt;"]
+        B3 -->|"Queue Empty"| B4["🏁 Complete 2D Output:<br/>&lt;code&gt;((1), (2, 3), (4))&lt;/code&gt;"]
     end
 
     style D1 fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc

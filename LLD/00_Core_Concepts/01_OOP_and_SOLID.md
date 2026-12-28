@@ -47,9 +47,17 @@ flowchart TD
 
 Understanding the four relationship types is essential for sketching UML diagrams and defending your architectural boundaries.
 
-```
-Weakest Coupling ──────────────────────────────────────────────> Strongest Coupling
-Dependency (uses)  -->  Association (knows)  -->  Aggregation (has)  -->  Composition (owns)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    D["🪶 Dependency<br/>(uses transiently)"] -->|"Stronger Coupling"| A["🤝 Association<br/>(knows-a peer)"]
+    A -->|"Stronger Coupling"| G["📦 Aggregation<br/>(has-a, independent)"]
+    G -->|"Strongest Coupling"| C["🔒 Composition<br/>(owns-a, co-dependent)"]
+
+    style D fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style A fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style G fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style C fill:#fce4ec,stroke:#c62828,color:#b71c1c
 ```
 
 ### 1. Dependency ("uses transiently")
@@ -296,107 +304,182 @@ account.Balance -= 100000; // Overdrawn without authorization!
 account.Status = "Closed";  // Closed with positive balance remaining!
 ```
 
-### ✅ The Production Pattern: Rich Domain Model (Self-Guarding)
+### ✅ The Production Pattern: Rich Domain Model (Self-Guarding & Thread-Safe)
 The entity protects its own invariants. State changes occur strictly through explicit business methods.
+
+> [!IMPORTANT]
+> **Concurrency & Encapsulation:** In multi-threaded services (such as an API handling concurrent withdrawals), checking `if (amount > Balance)` and then subtracting `Balance -= amount` without synchronization creates a **check-then-act race condition** that can overdraw the account. By keeping the synchronization primitive (`ReaderWriterLockSlim` in C#, `threading.Lock` in Python) **private inside the entity**, callers cannot bypass the lock—preserving both encapsulation and SOLID boundaries (the entity owns its internal state invariants, while cross-entity coordination belongs in a higher-level orchestrator).
 
 #### C# (.NET 8/9)
 ```csharp
-public class BankAccount
+public enum AccountStatus { Active, Frozen, Closed }
+
+public sealed class BankAccount : IDisposable
 {
+    // Private lock ensures no external caller can mutate or read half-updated state
+    // ReaderWriterLockSlim allows concurrent reads while serializing writes
+    private readonly ReaderWriterLockSlim _lock = new();
+    private decimal _balance;
+    private AccountStatus _status;
+
     public Guid Id { get; }
-    public decimal Balance { get; private set; }
-    public AccountStatus Status { get; private set; }
+
+    public decimal Balance
+    {
+        get
+        {
+            _lock.EnterReadLock();
+            try { return _balance; }
+            finally { _lock.ExitReadLock(); } // Always release even if an exception occurs
+        }
+    }
+
+    public AccountStatus Status
+    {
+        get
+        {
+            _lock.EnterReadLock();
+            try { return _status; }
+            finally { _lock.ExitReadLock(); }
+        }
+    }
 
     public BankAccount(Guid id, decimal initialDeposit)
     {
+        // Guard invariant at construction so an invalid account can never exist
         if (initialDeposit < 0)
             throw new ArgumentOutOfRangeException(nameof(initialDeposit), "Initial deposit cannot be negative.");
 
         Id = id;
-        Balance = initialDeposit;
-        Status = AccountStatus.Active;
+        _balance = initialDeposit;
+        _status = AccountStatus.Active;
     }
 
     public void Withdraw(decimal amount)
     {
-        if (Status != AccountStatus.Active)
-            throw new InvalidOperationException("Cannot withdraw from an inactive or closed account.");
+        // Validate stateless input before acquiring the write lock to reduce lock contention
         if (amount <= 0)
             throw new ArgumentOutOfRangeException(nameof(amount), "Withdrawal amount must be positive.");
-        if (amount > Balance)
-            throw new InvalidOperationException("Insufficient funds.");
 
-        Balance -= amount;
+        _lock.EnterWriteLock();
+        try
+        {
+            // Check status and balance inside the write lock so check-then-act is atomic
+            if (_status != AccountStatus.Active)
+                throw new InvalidOperationException("Cannot withdraw from an inactive or closed account.");
+            if (amount > _balance)
+                throw new InvalidOperationException("Insufficient funds.");
+
+            _balance -= amount;
+        }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
     }
 
     public void Deposit(decimal amount)
     {
-        if (Status != AccountStatus.Active)
-            throw new InvalidOperationException("Cannot deposit into an inactive account.");
         if (amount <= 0)
             throw new ArgumentOutOfRangeException(nameof(amount), "Deposit amount must be positive.");
 
-        Balance += amount;
+        _lock.EnterWriteLock();
+        try
+        {
+            if (_status != AccountStatus.Active)
+                throw new InvalidOperationException("Cannot deposit into an inactive account.");
+
+            _balance += amount;
+        }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
     }
 
     public void Close()
     {
-        if (Balance > 0)
-            throw new InvalidOperationException("Cannot close account with remaining balance. Withdraw funds first.");
+        _lock.EnterWriteLock();
+        try
+        {
+            // Domain invariant: an account with remaining funds cannot be closed
+            if (_balance > 0)
+                throw new InvalidOperationException("Cannot close account with remaining balance. Withdraw funds first.");
 
-        Status = AccountStatus.Closed;
+            _status = AccountStatus.Closed;
+        }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
     }
-}
 
-public enum AccountStatus { Active, Frozen, Closed }
+    public void Dispose() => _lock.Dispose();
+}
 ```
 
 #### Python (3.11+)
 ```python
 from enum import Enum
+import threading
 import uuid
+
 
 class AccountStatus(Enum):
     ACTIVE = "ACTIVE"
     FROZEN = "FROZEN"
     CLOSED = "CLOSED"
 
+
 class BankAccount:
     def __init__(self, initial_deposit: float):
+        # Enforce non-negative balance invariant at construction time
         if initial_deposit < 0:
             raise ValueError("Initial deposit cannot be negative.")
         self.id: str = str(uuid.uuid4())
         self._balance: float = initial_deposit
         self._status: AccountStatus = AccountStatus.ACTIVE
+        # Private lock protects check-then-act invariants under concurrent threads
+        self._lock = threading.Lock()
 
     @property
     def balance(self) -> float:
-        return self._balance
+        with self._lock:
+            return self._balance
 
     @property
     def status(self) -> AccountStatus:
-        return self._status
+        with self._lock:
+            return self._status
 
     def withdraw(self, amount: float) -> None:
-        if self._status != AccountStatus.ACTIVE:
-            raise RuntimeError("Cannot withdraw from inactive or closed account.")
+        # Reject invalid input early before acquiring the lock
         if amount <= 0:
             raise ValueError("Withdrawal amount must be positive.")
-        if amount > self._balance:
-            raise RuntimeError("Insufficient funds.")
-        self._balance -= amount
+
+        with self._lock:
+            # Guard state + balance atomically inside the lock to prevent overdraws
+            if self._status != AccountStatus.ACTIVE:
+                raise RuntimeError("Cannot withdraw from inactive or closed account.")
+            if amount > self._balance:
+                raise RuntimeError("Insufficient funds.")
+            self._balance -= amount
 
     def deposit(self, amount: float) -> None:
-        if self._status != AccountStatus.ACTIVE:
-            raise RuntimeError("Cannot deposit into inactive account.")
         if amount <= 0:
             raise ValueError("Deposit amount must be positive.")
-        self._balance += amount
+
+        with self._lock:
+            if self._status != AccountStatus.ACTIVE:
+                raise RuntimeError("Cannot deposit into inactive account.")
+            self._balance += amount
 
     def close(self) -> None:
-        if self._balance > 0:
-            raise RuntimeError("Cannot close account with remaining funds.")
-        self._status = AccountStatus.CLOSED
+        with self._lock:
+            # Invariant: zero out balance before closing to prevent orphaned funds
+            if self._balance > 0:
+                raise RuntimeError("Cannot close account with remaining funds.")
+            self._status = AccountStatus.CLOSED
 ```
 
 ---
@@ -469,6 +552,9 @@ classDiagram
 
 ##### C# Implementation
 ```csharp
+// Immutable domain entity so credentials cannot be mutated after construction
+public sealed record User(Guid Id, string Email, string PasswordHash);
+
 public interface IUserRepository { Task SaveAsync(User user, CancellationToken ct); }
 public interface IPasswordHasher { string HashPassword(string plainText); }
 public interface IEmailSender { Task SendWelcomeEmailAsync(string email, CancellationToken ct); }
@@ -479,24 +565,28 @@ public class UserRegistrationCoordinator
     private readonly IPasswordHasher _passwordHasher;
     private readonly IEmailSender _emailSender;
 
+    // Constructor injection isolates orchestration from persistence, hashing, and email details
     public UserRegistrationCoordinator(
-        IUserRepository userRepository, 
-        IPasswordHasher passwordHasher, 
+        IUserRepository userRepository,
+        IPasswordHasher passwordHasher,
         IEmailSender emailSender)
     {
-        _userRepository = userRepository;
-        _passwordHasher = passwordHasher;
-        _emailSender = emailSender;
+        _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
+        _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
+        _emailSender = emailSender ?? throw new ArgumentNullException(nameof(emailSender));
     }
 
     public async Task RegisterUserAsync(string email, string plainPassword, CancellationToken ct = default)
     {
+        // Fail fast on invalid inputs before invoking downstream I/O or hashing work
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
         ArgumentException.ThrowIfNullOrWhiteSpace(plainPassword);
 
+        // Hash before constructing User so plaintext passwords never enter the domain entity
         string hashedPassword = _passwordHasher.HashPassword(plainPassword);
         var user = new User(Guid.NewGuid(), email, hashedPassword);
 
+        // Persist first so we never send a welcome email for an unsaved account
         await _userRepository.SaveAsync(user, ct);
         await _emailSender.SendWelcomeEmailAsync(email, ct);
     }
@@ -505,32 +595,50 @@ public class UserRegistrationCoordinator
 
 ##### Python Implementation
 ```python
+from dataclasses import dataclass, field
 from typing import Protocol
+import uuid
+
+
+# Frozen dataclass guarantees User state cannot be tampered with after creation
+@dataclass(frozen=True)
+class User:
+    email: str
+    password_hash: str
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+
 
 class UserRepository(Protocol):
-    async def save(self, user: "User") -> None: ...
+    async def save(self, user: User) -> None: ...
+
 
 class PasswordHasher(Protocol):
     def hash_password(self, plain_text: str) -> str: ...
 
+
 class EmailSender(Protocol):
     async def send_welcome_email(self, email: str) -> None: ...
 
+
 class UserRegistrationCoordinator:
     def __init__(self, repo: UserRepository, hasher: PasswordHasher, emailer: EmailSender):
+        # Depend on protocols so each responsibility can evolve and be tested independently
         self._repo = repo
         self._hasher = hasher
         self._emailer = emailer
 
     async def register_user(self, email: str, plain_password: str) -> None:
+        # Validate boundary invariants before performing hashing or I/O
         if not email or "@" not in email:
             raise ValueError("Invalid email address.")
         if not plain_password:
             raise ValueError("Password cannot be empty.")
 
+        # Never store or pass plaintext passwords into the domain entity
         hashed_pw = self._hasher.hash_password(plain_password)
         user = User(email=email, password_hash=hashed_pw)
 
+        # Save before sending notifications to keep external side effects consistent with DB state
         await self._repo.save(user)
         await self._emailer.send_welcome_email(email)
 ```
@@ -579,7 +687,7 @@ public class VipDiscountStrategy : IDiscountStrategy
     public decimal CalculateDiscount(decimal totalAmount) => totalAmount * 0.25m;
 }
 
-// Open for extension: new rules added as self-contained classes
+// Open for extension: new discount rules are added as self-contained classes without editing existing ones
 public class BlackFridayDiscountStrategy : IDiscountStrategy
 {
     public CustomerTier Tier => CustomerTier.BlackFriday;
@@ -592,11 +700,18 @@ public class DiscountCalculator
 
     public DiscountCalculator(IEnumerable<IDiscountStrategy> strategies)
     {
+        ArgumentNullException.ThrowIfNull(strategies);
+        // Index by Tier at startup for O(1) dispatch; ToDictionary also fails fast on duplicate tiers
         _strategies = strategies.ToDictionary(s => s.Tier);
     }
 
     public decimal GetDiscount(decimal totalAmount, CustomerTier tier)
     {
+        // Guard against negative order totals so discounts never turn into surcharges
+        if (totalAmount < 0)
+            throw new ArgumentOutOfRangeException(nameof(totalAmount), "Total amount cannot be negative.");
+
+        // Closed for modification: lookup dispatches dynamically without switch/if-else chains
         if (!_strategies.TryGetValue(tier, out var strategy))
             throw new NotSupportedException($"Tier {tier} has no registered discount strategy.");
 
@@ -611,11 +726,13 @@ from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Dict, Iterable
 
+
 class CustomerTier(Enum):
     REGULAR = "REGULAR"
     PREMIUM = "PREMIUM"
     VIP = "VIP"
     BLACK_FRIDAY = "BLACK_FRIDAY"
+
 
 class DiscountStrategy(ABC):
     @property
@@ -627,6 +744,7 @@ class DiscountStrategy(ABC):
     def calculate_discount(self, total_amount: float) -> float:
         pass
 
+
 class RegularDiscountStrategy(DiscountStrategy):
     @property
     def tier(self) -> CustomerTier:
@@ -634,6 +752,7 @@ class RegularDiscountStrategy(DiscountStrategy):
 
     def calculate_discount(self, total_amount: float) -> float:
         return total_amount * 0.05
+
 
 class VipDiscountStrategy(DiscountStrategy):
     @property
@@ -643,11 +762,27 @@ class VipDiscountStrategy(DiscountStrategy):
     def calculate_discount(self, total_amount: float) -> float:
         return total_amount * 0.25
 
+
+# Extending with a new tier requires zero edits to DiscountCalculator
+class BlackFridayDiscountStrategy(DiscountStrategy):
+    @property
+    def tier(self) -> CustomerTier:
+        return CustomerTier.BLACK_FRIDAY
+
+    def calculate_discount(self, total_amount: float) -> float:
+        return total_amount * 0.40
+
+
 class DiscountCalculator:
     def __init__(self, strategies: Iterable[DiscountStrategy]):
+        # Build O(1) lookup table from injected strategies
         self._strategies: Dict[CustomerTier, DiscountStrategy] = {s.tier: s for s in strategies}
 
     def get_discount(self, total_amount: float, tier: CustomerTier) -> float:
+        # Invariant: discountable totals must be non-negative
+        if total_amount < 0:
+            raise ValueError("Total amount cannot be negative.")
+
         strategy = self._strategies.get(tier)
         if not strategy:
             raise ValueError(f"No discount strategy registered for tier: {tier}")
@@ -703,22 +838,84 @@ public class ReadOnlyAuditLogRepository : IRepository<AuditLog>
 ```
 
 #### ✅ The Refactoring
-Segregate the contracts so that non-writable repositories never inherit write operations:
+Segregate the contracts so that non-writable repositories never inherit write operations—ensuring every subtype honors 100% of its declared contract:
 
+##### C# Implementation
 ```csharp
+public sealed record AuditLog(Guid Id, string Action, DateTimeOffset Timestamp);
+
+// Read-only contract: safe to implement for immutable or append-only audit stores
 public interface IReadOnlyRepository<T>
 {
     Task<T?> GetByIdAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<T>> ListAllAsync(CancellationToken ct);
 }
 
+// Write contract separated so read-only implementations are never forced to throw NotSupportedException
 public interface IWriteRepository<T>
 {
     Task SaveAsync(T entity, CancellationToken ct);
     Task DeleteAsync(Guid id, CancellationToken ct);
 }
 
+// Full repository composes both contracts only for mutable stores
 public interface IRepository<T> : IReadOnlyRepository<T>, IWriteRepository<T> { }
+
+public sealed class ReadOnlyAuditLogRepository : IReadOnlyRepository<AuditLog>
+{
+    private readonly Dictionary<Guid, AuditLog> _store = new();
+
+    public Task<AuditLog?> GetByIdAsync(Guid id, CancellationToken ct) =>
+        Task.FromResult(_store.GetValueOrDefault(id));
+
+    public Task<IReadOnlyList<AuditLog>> ListAllAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<AuditLog>>(_store.Values.ToList());
+}
+```
+
+##### Python Implementation
+```python
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Dict, Generic, List, Optional, Protocol, TypeVar
+
+T = TypeVar("T")
+
+
+@dataclass(frozen=True)
+class AuditLog:
+    id: str
+    action: str
+    timestamp: datetime
+
+
+# Separate read contract so read-only stores never violate caller expectations
+class ReadOnlyRepository(Protocol[T]):
+    async def get_by_id(self, entity_id: str) -> Optional[T]: ...
+    async def list_all(self) -> List[T]: ...
+
+
+class WriteRepository(Protocol[T]):
+    async def save(self, entity: T) -> None: ...
+    async def delete(self, entity_id: str) -> None: ...
+
+
+# Mutable repositories opt into both read and write capabilities
+class Repository(ReadOnlyRepository[T], WriteRepository[T], Protocol[T]):
+    pass
+
+
+class ReadOnlyAuditLogRepository:
+    """Satisfies ReadOnlyRepository[AuditLog] completely without stubbing write methods."""
+
+    def __init__(self, initial_logs: Optional[Dict[str, AuditLog]] = None):
+        self._store: Dict[str, AuditLog] = dict(initial_logs or {})
+
+    async def get_by_id(self, entity_id: str) -> Optional[AuditLog]:
+        return self._store.get(entity_id)
+
+    async def list_all(self) -> List[AuditLog]:
+        return list(self._store.values())
 ```
 
 ---
@@ -742,13 +939,15 @@ public interface IVehicle
 #### ✅ The Refactoring: Role Interfaces
 Deconstruct fat interfaces into fine-grained, cohesive contracts that can be composed:
 
+##### C# Implementation
 ```csharp
+// Fine-grained role interfaces: each represents a single capability
 public interface IDrivable { void Drive(); }
 public interface IFlyable { void Fly(); }
 public interface ISailable { void Sail(); }
 public interface IElectricRechargeable { void ChargeBattery(); }
 
-// Concrete implementations compose only what they actually support:
+// Concrete implementations compose only what they actually support—zero dummy methods
 public class ElectricCar : IDrivable, IElectricRechargeable
 {
     public void Drive() => Console.WriteLine("Driving silently on battery.");
@@ -761,6 +960,51 @@ public class Seaplane : IDrivable, IFlyable, ISailable
     public void Fly() => Console.WriteLine("Cruising at 8,000 feet.");
     public void Sail() => Console.WriteLine("Floating on water.");
 }
+```
+
+##### Python Implementation
+```python
+from typing import Protocol
+
+
+# Small, focused protocols let callers depend only on the capability they need
+class Drivable(Protocol):
+    def drive(self) -> None: ...
+
+
+class Flyable(Protocol):
+    def fly(self) -> None: ...
+
+
+class Sailable(Protocol):
+    def sail(self) -> None: ...
+
+
+class ElectricRechargeable(Protocol):
+    def charge_battery(self) -> None: ...
+
+
+class ElectricCar:
+    """Implements only Drivable and ElectricRechargeable—never forced to implement fly()."""
+
+    def drive(self) -> None:
+        print("Driving silently on battery.")
+
+    def charge_battery(self) -> None:
+        print("Charging via CCS2 connector.")
+
+
+class Seaplane:
+    """Composes exactly the three movement modes a seaplane supports."""
+
+    def drive(self) -> None:
+        print("Taxiing on runway.")
+
+    def fly(self) -> None:
+        print("Cruising at 8,000 feet.")
+
+    def sail(self) -> None:
+        print("Floating on water.")
 ```
 
 ---
@@ -809,6 +1053,9 @@ classDiagram
 
 ##### C# Implementation
 ```csharp
+// Shared domain status enum defined at the policy layer, not in the database driver
+public enum OrderStatus { Pending, Completed, Cancelled }
+
 public interface IOrderRepository
 {
     Task UpdateStatusAsync(Guid orderId, OrderStatus status, CancellationToken ct);
@@ -818,7 +1065,7 @@ public class OrderService
 {
     private readonly IOrderRepository _repository;
 
-    // Injected through constructor: OrderService knows nothing about SQL, Mongo, or in-memory
+    // Injected through constructor: OrderService knows nothing about SQL, Mongo, or in-memory storage
     public OrderService(IOrderRepository repository)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
@@ -826,6 +1073,10 @@ public class OrderService
 
     public async Task CompleteOrderAsync(Guid orderId, CancellationToken ct = default)
     {
+        // Guard against empty GUIDs so invalid identifiers never reach persistence
+        if (orderId == Guid.Empty)
+            throw new ArgumentException("Order ID cannot be empty.", nameof(orderId));
+
         await _repository.UpdateStatusAsync(orderId, OrderStatus.Completed, ct);
     }
 }
@@ -833,18 +1084,34 @@ public class OrderService
 
 ##### Python Implementation
 ```python
+from enum import Enum
 from typing import Protocol
-import uuid
+
+
+# Domain enum owned by the high-level module; persistence adapters map it as needed
+class OrderStatus(Enum):
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+    CANCELLED = "CANCELLED"
+
 
 class OrderRepository(Protocol):
-    async def update_status(self, order_id: str, status: str) -> None: ...
+    async def update_status(self, order_id: str, status: OrderStatus) -> None: ...
+
 
 class OrderService:
     def __init__(self, repository: OrderRepository):
+        # Fail fast if no repository implementation was wired
+        if repository is None:
+            raise ValueError("OrderRepository cannot be None.")
         self._repo = repository
 
     async def complete_order(self, order_id: str) -> None:
-        await self._repo.update_status(order_id, "Completed")
+        # Enforce non-empty ID invariant before delegating to the abstraction
+        if not order_id or not order_id.strip():
+            raise ValueError("Order ID cannot be empty.")
+
+        await self._repo.update_status(order_id, OrderStatus.COMPLETED)
 ```
 
 ---

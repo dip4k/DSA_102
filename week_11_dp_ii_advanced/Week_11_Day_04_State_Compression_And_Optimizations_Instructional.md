@@ -19,7 +19,7 @@
    - [The Combinatorial Proof: Why Total Time is Exactly `O(3^N)` (Not `O(4^N)`)](#the-combinatorial-proof-why-total-time-is-exactly-o3n-not-o4n)
    - [🧠 Pause & Predict Micro-Drills](#-pause--predict-micro-drills)
 3. [🎨 Pillar 3: Pragmatic Visual Models](#-pillar-3-pragmatic-visual-models)
-   - [ASCII CPU Cache Hierarchy & Cache-Line Alignment](#ascii-cpu-cache-hierarchy--cache-line-alignment)
+   - [CPU Cache Hierarchy & Cache-Line Alignment](#cpu-cache-hierarchy--cache-line-alignment)
    - [Mermaid Submask Iteration State Flowchart](#mermaid-submask-iteration-state-flowchart)
 4. [🛑 Pillar 4: The Rookie Trap Zone](#-pillar-4-the-rookie-trap-zone)
    - [Trap 1: The Submask Infinite Loop Bug (`sub >= 0`)](#trap-1-the-submask-infinite-loop-bug)
@@ -57,16 +57,13 @@ Imagine you are given a 100-page accounting notebook to balance today's company 
 - **The Rookie Approach:** On page 1, you write down hour 1's total. On page 2, you copy hour 1's total and add hour 2. By hour 100, you have filled 100 giant ledger pages with intermediate totals that you will **never read again**. To store all these discarded pages, your office runs out of desk space, so you are forced to rent an expensive off-site storage warehouse down the street just to hold your paper!
 - **The Origami Master (State Compression):** You realize you only need two numbers at any given second: **yesterday's balance** and **today's transaction**. You take a single index card, write the new balance over the old one, and keep it right in front of your keyboard.
 
-```
-Textbook 3D DP Grid (4 MB to 400 MB)          State-Compressed 1D Buffer (16 KB)
-       [100 x 100 x 100 Matrix]                          [Flat Vector]
-┌───────────────────────────────────────┐            ┌───────────────────┐
-│ Page 0 (Historical - Never Read)      │            │ Active L1 Buffer  │
-│ Page 1 (Historical - Never Read)      │  ──Fold──> │ [0 | 1 | 2 | ... ]│
-│ ...                                   │            └───────────────────┘
-│ Page 99 (Current Row Being Solved)    │            Resides 100% inside
-└───────────────────────────────────────┘            CPU L1 Data Cache!
-Spills into DRAM (Latency: ~60-100 ns)               Latency: ~0.5-1.0 ns (50x Faster!)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Grid["📦 Textbook 3D DP Grid<br/>100 x 100 x 100 Matrix (4 MB - 400 MB)<br/>❌ Spills into DRAM (~60-100 ns)"] -->|"🪄 Fold & Compress"| Buffer["⚡ State-Compressed 1D Buffer<br/>Flat Vector (16 KB)<br/>✅ 100% CPU L1 Cache (~0.5-1.0 ns, 50x Faster!)"]
+
+    style Grid fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
+    style Buffer fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
 ```
 
 In modern computing, that "off-site storage warehouse" is your computer's main system RAM (DRAM). That "index card in front of your keyboard" is your CPU core's **Level 1 (L1) Data Cache**.
@@ -102,20 +99,15 @@ By compressing the DP state from `O(M * N)` down to `O(N)` or `O(2^N)`:
 
 Let us build our mastery step-by-step from fundamental buffer reuse up to advanced combinatorial submask iteration.
 
-```
-       [ Level 3: Submask Enumeration ]
-         for (int sub = mask; sub > 0; sub = (sub - 1) & mask)
-         Total universe time: Exactly O(3^N)
-                     ▲
-                     │
-       [ Level 2: Dimension Flattening ]
-         Flat 1D Vector: index = i * M + j
-         Eliminates pointer indirection in managed runtimes
-                     ▲
-                     │
-       [ Level 1: Ping-Pong Rolling Buffer ]
-         dp[2][M] using bitwise (i & 1)
-         Cuts space from O(N * M) down to O(M)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart BT
+    L1["🪜 Level 1: Ping-Pong Rolling Buffer<br/>dp["2"][M] using bitwise (i & 1)<br/>Cuts space from O(N * M) down to O(M)"] --> L2["🧱 Level 2: Dimension Flattening<br/>Flat 1D Vector: index = i * M + j<br/>Eliminates pointer indirection in managed runtimes"]
+    L2 --> L3["🎯 Level 3: Submask Enumeration<br/>for (int sub = mask; sub &gt; 0; sub = (sub - 1) & mask)<br/>Total universe time: Exactly O(3^N)"]
+
+    style L1 fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
+    style L2 fill:#ede7f6,stroke:#4527a0,stroke-width:2px,color:#311b92
+    style L3 fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
 ```
 
 ---
@@ -173,18 +165,14 @@ Total memory used: **8 integers** instead of 12 integers. For a `10,000 x 10,000
 #### The Managed Runtime Problem
 In C# (`int[][]`) and Java (`int[][]`), a 2D array is **not** a single block of contiguous memory. It is an array of object pointers, where each pointer refers to a separate, dynamically allocated array object scattered unpredictably across the garbage-collected heap.
 
-```
-Jagged Array Memory Layout (Pointer Indirection):
-Heap Pointer Matrix:
-  [ Pointer to Row 0 ] ───> [ 0xA100: int[4] in heap block A ]
-  [ Pointer to Row 1 ] ───> [ 0xB740: int[4] in heap block B ] (Cache miss!)
-  [ Pointer to Row 2 ] ───> [ 0x8220: int[4] in heap block C ] (Cache miss!)
+**Jagged Array Memory Layout (Pointer Indirection):**
+- `Pointer to Row 0` -> `[ 0xA100: int[4] in heap block A ]`
+- `Pointer to Row 1` -> `[ 0xB740: int[4] in heap block B ]` *(Cache miss!)*
+- `Pointer to Row 2` -> `[ 0x8220: int[4] in heap block C ]` *(Cache miss!)*
 
-Flat Contiguous 1D Array (Zero Indirection):
-Memory: [ R0C0 | R0C1 | R0C2 | R0C3 | R1C0 | R1C1 | R1C2 | R1C3 | R2C0 ... ]
-        ▲
-        └─ One single contiguous block! L1 Cache Line prefetcher streams smoothly!
-```
+**Flat Contiguous 1D Array (Zero Indirection):**
+- `Memory: [ R0C0 | R0C1 | R0C2 | R0C3 | R1C0 | R1C1 | R1C2 | R1C3 | R2C0 ... ]`
+- **Result:** One single contiguous block! The L1 Cache Line prefetcher streams elements smoothly.
 
 #### The Flat Index Formula
 For an `N x M` table, we map 2D coordinates `(i, j)` to a 1D linear buffer of length `N * M`:
@@ -340,47 +328,33 @@ Test your intuition before moving forward.
 
 ## 🎨 PILLAR 3: PRAGMATIC VISUAL MODELS
 
-### ASCII CPU Cache Hierarchy & Cache-Line Alignment
+### CPU Cache Hierarchy & Cache-Line Alignment
 
 Understanding why state compression accelerates code requires understanding hardware memory tiers:
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        CPU CORE REGISTERS                              │
-│                      Latency: < 0.25 ns                                │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                    L1 DATA CACHE (32 KB - 48 KB)                       │
-│    Latency: ~0.5 - 1.0 ns (1 - 4 cycles) | Bandwidth: ~5 TB/sec        │
-│    🎯 TARGET ZONE: Compressed DP buffers (16 KB) live here!            │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ Cache Miss (14 cycles)
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                       L2 CACHE (1 MB - 2 MB)                           │
-│    Latency: ~3 - 4 ns (12 - 14 cycles)   | Bandwidth: ~2 TB/sec        │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ Cache Miss (40-60 cycles)
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                       L3 CACHE (16 MB - 32 MB)                         │
-│    Latency: ~12 - 15 ns (40 - 60 cycles) | Bandwidth: ~500 GB/sec      │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ Cache Miss (200 cycles stall!)
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                       MAIN SYSTEM RAM (DRAM)                           │
-│    Latency: ~60 - 100 ns (200+ cycles)   | Bandwidth: ~50 GB/sec       │
-│    ❌ DANGER ZONE: Uncompressed 400 MB DP tables stall here!           │
-└────────────────────────────────────────────────────────────────────────┘
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Reg["⚡ CPU Core Registers<br/>Latency: &lt; 0.25 ns"] --> L1["🎯 L1 Data Cache (32 KB - 48 KB)<br/>Latency: ~0.5 - 1.0 ns (1 - 4 cycles) | ~5 TB/sec<br/>TARGET ZONE: Compressed DP buffers (16 KB) live here!"]
+    L1 -->|"Cache Miss (14 cycles)"| L2["📦 L2 Cache (1 MB - 2 MB)<br/>Latency: ~3 - 4 ns (12 - 14 cycles) | ~2 TB/sec"]
+    L2 -->|"Cache Miss (40-60 cycles)"| L3["🗄️ L3 Cache (16 MB - 32 MB)<br/>Latency: ~12 - 15 ns (40 - 60 cycles) | ~500 GB/sec"]
+    L3 -->|"Cache Miss (200 cycles stall!)"| RAM["❌ Main System RAM (DRAM)<br/>Latency: ~60 - 100 ns (200+ cycles) | ~50 GB/sec<br/>DANGER ZONE: Uncompressed 400 MB DP tables stall here!"]
 
-CPU Cache Line Anatomy (Contiguous 64-Byte Chunks):
-┌──────────┬──────────┬──────────┬──────────┬──────────┬──────────┬──────────┬──────────┐
-│ Int 0    │ Int 1    │ Int 2    │ Int 3    │ Int 4    │ Int 5    │ Int 6    │ Int 7    │
-│ 4 bytes  │ 4 bytes  │ 4 bytes  │ 4 bytes  │ 4 bytes  │ 4 bytes  │ 4 bytes  │ 4 bytes  │
-└──────────┴──────────┴──────────┴──────────┴──────────┴──────────┴──────────┴──────────┘
-◄────────────────────────────────── 64 Bytes ──────────────────────────────────────────►
-- Sequential 1D Access: Loading Int 0 automatically loads Ints 1-7 for FREE!
-- Strided Column Access: Reading matrix[0][0], matrix[1][0] evicts cache line every step!
+    style Reg fill:#e0f7fa,stroke:#00838f,stroke-width:2px,color:#006064
+    style L1 fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    style L2 fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
+    style L3 fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
+    style RAM fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 ```
+
+**CPU Cache Line Anatomy (Contiguous 64-Byte Chunks = 16 `int`s):**
+
+| Cache Line Slot | `Int 0` | `Int 1` | `Int 2` | `Int 3` | `Int 4` | `Int 5` | `Int 6` | `Int 7` | `Int 8..15` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Size** | 4 bytes | 4 bytes | 4 bytes | 4 bytes | 4 bytes | 4 bytes | 4 bytes | 4 bytes | 32 bytes |
+
+- **Sequential 1D Access:** Loading `Int 0` automatically loads `Int 1` through `Int 15` into L1 cache for **free**!
+- **Strided Column Access:** Reading `matrix[0][0]`, `matrix[1][0]` jumps across memory and evicts the cache line on every step!
 
 ---
 

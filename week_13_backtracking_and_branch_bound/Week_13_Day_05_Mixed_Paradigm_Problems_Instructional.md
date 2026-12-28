@@ -26,103 +26,74 @@
 
 In 1863, the United States wanted to build a 2,000-mile railroad linking California to Iowa across the Sierra Nevada mountains and deserts.
 
-What if they had assigned one crew to start in California and build all 2,000 miles sequentially all the way to Iowa?
-```
-Single Crew (Pure Brute Force):
-Total Distance = 2,000 miles
-Construction Time: 25 YEARS! (Economic failure)
-```
+What if they had assigned one crew to start in California and build all 2,000 miles sequentially all the way to Iowa? A single crew working from one end across 2,000 miles would have taken 25 years—a complete economic failure.
 
 Instead, what happened?
 - **Crew 1 (Central Pacific)** started in Sacramento, California, building eastward.
 - **Crew 2 (Union Pacific)** started in Omaha, Nebraska, building westward.
 - They drove toward each other and met in the middle at **Promontory Summit, Utah**!
 
-```
-+---------------------------------------------------------------------------------------+
-|                            MEET-IN-THE-MIDDLE INVARIANT                               |
-+---------------------------------------------------------------------------------------+
-|  "If searching depth N requires O(2^N) steps, do not search to depth N!               |
-|   Search to depth N/2 from the start (O(2^(N/2))), search to depth N/2 from the end   |
-|   (O(2^(N/2))), and merge the two halves via Sorting and Binary Search.              |
-|   The total operations collapse from O(2^N) down to O(2^(N/2) * N)!"                  |
-+---------------------------------------------------------------------------------------+
-```
+> [!IMPORTANT]
+> **Meet-in-the-Middle Invariant:**
+> If searching to depth `N` requires `O(2^N)` steps, do not search all the way to depth `N` from one side. Search to depth `N/2` from the start (`O(2^(N/2))`), search to depth `N/2` from the end (`O(2^(N/2))`), and merge the two halves using Sorting and Binary Search. Total operations collapse from `O(2^N)` down to `O(2^(N/2) * N)`.
 
-Look at the astronomical numbers for $N = 40$:
-- Pure Backtracking: $2^{40} \approx 1,099,511,627,776$ operations $\implies$ **38 HOURS of CPU time! (TLE!)**
-- Meet-in-the-Middle: $2 \times 2^{20} + 2^{20} \log_2(2^{20}) \approx 2 \times 10^6 + 2 \times 10^7 \approx 2.2 \times 10^7$ operations $\implies$ **15 MILLISECONDS!**
+Look at the astronomical numbers for `N = 40`:
+- **Pure Backtracking:** `2^40 ≈ 1,099,511,627,776` operations -> **38 hours of CPU time (TLE!)**
+- **Meet-in-the-Middle:** `2 * 2^20 + 2^20 * log2(2^20) ≈ 2 * 10^6 + 2 * 10^7 ≈ 2.2 * 10^7` operations -> **15 milliseconds!**
 
 ---
 
 ### Analogy 2: The Multi-Paradigm Failure Modes
 
-Every classical algorithmic paradigm has an Achilles' heel where it fails catastrophically:
+Every classical algorithmic paradigm has a breaking point where it fails on its own:
 
-```
-PARADIGM FAILURE MODES & HYBRID SOLUTIONS:
-========================================================================================
-1. Pure Backtracking:
-   - Failure Mode: Chokes on overlapping subproblems (recomputes identical subtrees).
-   - Hybrid Fix: Add a Memoization Table (Top-Down DP with path tracking).
-
-2. Pure Dynamic Programming:
-   - Failure Mode: Memory exhaustion (OOM) when capacity W >= 10^9.
-   - Hybrid Fix: Branch and Bound with continuous relaxation bounds.
-
-3. Exponential Combinatorial Search:
-   - Failure Mode: N = 40 is too large for O(2^N) but values are too large for DP.
-   - Hybrid Fix: Meet-in-the-Middle (Bisect array + Binary Search).
-========================================================================================
-```
+| Paradigm | Failure Mode | Hybrid Solution |
+| :--- | :--- | :--- |
+| **Pure Backtracking** | Chokes on overlapping subproblems by recomputing identical subtrees. | Add a Memoization Table (Top-Down DP with path tracking). |
+| **Pure Dynamic Programming** | Runs out of memory (OOM) when capacity or target `W >= 10^9`. | Branch and Bound with continuous relaxation bounds. |
+| **Exponential Search** | `N = 40` is too large for `O(2^N)`, yet values are too large for DP. | Meet-in-the-Middle (bisect array + sort & binary search). |
 
 ---
 
 ## 🪜 PILLAR 2: THE SCAFFOLDING LADDER & TOY NAPKIN TRACES
 
-### Scaffold Level 1: Meet-in-the-Middle (Subset Sum for $N = 40$)
+### Scaffold Level 1: Meet-in-the-Middle (Subset Sum for `N = 40`)
 
-**Problem:** Given an array of $N$ integers and a target sum $T$, determine if any subset sums to exactly $T$. Constraints: $N \le 40$, elements can be up to $10^9$.
+**Problem:** Given an array of `N` integers and a target sum `T`, determine if any subset sums to exactly `T`. Constraints: `N <= 40`, elements can be up to `10^9`.
 
 #### The Blueprint:
 1. Divide `nums` into two halves: Left (`0 .. N/2`) and Right (`N/2 .. N`).
-2. Generate all $2^{N/2}$ subset sums for the Left half.
-3. Generate all $2^{N/2}$ subset sums for the Right half.
+2. Generate all `2^(N/2)` subset sums for the Left half.
+3. Generate all `2^(N/2)` subset sums for the Right half.
 4. Sort `rightSums` in ascending order.
-5. For each sum $s$ in `leftSums`:
+5. For each sum `s` in `leftSums`:
    - Compute complement: `target - s`.
    - Binary search for `target - s` in `rightSums`.
    - If found, return `true` immediately!
 
 #### Toy Napkin Trace: `nums = [1, 3, 9, 2]`, `target = 5`
 
-```
-Split N = 4 into two halves of size 2:
-Left Half: [ 1, 3 ]     |  Right Half: [ 9, 2 ]
+1. **Step 1 (Bisect the Array):** Split `N = 4` into two halves of size `2`: Left Half `[1, 3]` and Right Half `[9, 2]`.
+2. **Step 2 (Generate Left Subset Sums, `2^2 = 4` sums):**
+   - Exclude all -> `0`
+   - Pick `1` -> `1`
+   - Pick `3` -> `3`
+   - Pick `1, 3` -> `4`
+   - Result: `leftSums = [0, 1, 3, 4]`
+3. **Step 3 (Generate Right Subset Sums, `2^2 = 4` sums):**
+   - Exclude all -> `0`
+   - Pick `9` -> `9`
+   - Pick `2` -> `2`
+   - Pick `9, 2` -> `11`
+   - Result: `rightSums = [0, 9, 2, 11]`
+4. **Step 4 (Sort Right Half):** Sort `rightSums` in ascending order -> `[0, 2, 9, 11]`.
+5. **Step 5 (Binary Search Matching):**
 
-Step 1: Generate Left Subset Sums (2^2 = 4 sums):
-- Exclude all: 0
-- Pick 1: 1
-- Pick 3: 3
-- Pick 1, 3: 4
-leftSums = [ 0, 1, 3, 4 ]
-
-Step 2: Generate Right Subset Sums (2^2 = 4 sums):
-- Exclude all: 0
-- Pick 9: 9
-- Pick 2: 2
-- Pick 9, 2: 11
-rightSums = [ 0, 9, 2, 11 ]
-
-Step 3: Sort Right Subset Sums:
-rightSums = [ 0, 2, 9, 11 ]
-
-Step 4: Binary Search Matching:
-- Check left sum s = 0: need complement 5 - 0 = 5. BinarySearch([0, 2, 9, 11], 5) -> Not found.
-- Check left sum s = 1: need complement 5 - 1 = 4. BinarySearch([0, 2, 9, 11], 4) -> Not found.
-- Check left sum s = 3: need complement 5 - 3 = 2. BinarySearch([0, 2, 9, 11], 2) -> 🎯 FOUND at index 1!
-- Total subset: Left {3} + Right {2} = 5! Return TRUE!
-```
+| Step | Left Sum `s` | Complement (`target - s`) | Binary Search in `[0, 2, 9, 11]` | Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `0` | `5 - 0 = 5` | Not found | Continue |
+| 2 | `1` | `5 - 1 = 4` | Not found | Continue |
+| 3 | `3` | `5 - 3 = 2` | Found at index `1` | Return `true` (`{3} + {2} = 5`) |
 
 ---
 
@@ -132,41 +103,46 @@ Step 4: Binary Search Matching:
 
 #### Why Pure Backtracking Dies:
 Consider `s = "aaaaaaaaaa"`, `dict = ["a", "aa", "aaa"]`.
-A pure DFS re-evaluates the suffix `"aaaa"` dozens of times from different combinations of `"a" + "aaa"` versus `"aa" + "aa"`. Runtime explodes to $O(2^N)$.
+A pure DFS re-evaluates the suffix `"aaaa"` dozens of times from different combinations of `"a" + "aaa"` versus `"aa" + "aa"`. Runtime explodes to `O(2^N)`.
 
 #### The Hybrid Invariant:
 Cache the subproblem: `memo[startIndex] = list of valid sentences formable from s[startIndex .. end]`.
-If `startIndex` has already been computed, return the cached list in $O(1)$!
+If `startIndex` has already been computed, return the cached list in `O(1)`!
 
+#### Napkin Trace: `s = "catsanddog"`, `dict = ["cat", "cats", "and", "sand", "dog"]`
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    D0["🔍 Dfs(0): catsanddog"] -->|"Prefix 'cat'"| D3["Dfs(3): sanddog"]
+    D0 -->|"Prefix 'cats'"| D4["Dfs(4): anddog"]
+    D3 -->|"Prefix 'sand'"| D7["Dfs(7): dog"]
+    D7 -->|"Prefix 'dog'"| D10["✅ Dfs(10): '' -&gt; ['']"]
+    D4 -->|"Prefix 'and'"| Hit["⚡ Cache Hit: Dfs(7) -&gt; ['dog']"]
+
+    style D0 fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style D3 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style D4 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style D7 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style D10 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Hit fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
-Napkin Trace: s = "catsanddog", dict = ["cat", "cats", "and", "sand", "dog"]
 
-Dfs(0): "catsanddog"
-├── Prefix "cat" (valid) -> Recurse Dfs(3): "sanddog"
-│   └── Prefix "sand" (valid) -> Recurse Dfs(7): "dog"
-│       └── Prefix "dog" (valid) -> Dfs(10) returns [""]
-│       Returns ["dog"]
-│   Returns ["sand dog"]
-│   Forms: "cat sand dog"
-│
-└── Prefix "cats" (valid) -> Recurse Dfs(4): "anddog"
-    └── Prefix "and" (valid) -> Recurse Dfs(7): "dog"
-        ⚡ CACHE HIT! Dfs(7) already computed -> returns ["dog"] in O(1)!
-    Returns ["and dog"]
-    Forms: "cats and dog"
-
-Solutions: [ "cat sand dog", "cats and dog" ]
-```
+1. **Step 1:** `Dfs(0)` matches `"cat"` and recurses into `Dfs(3)` (`"sanddog"`), which matches `"sand"` and calls `Dfs(7)` (`"dog"`).
+2. **Step 2:** `Dfs(7)` matches `"dog"` and hits the base case `Dfs(10)` (`[""]`), caching `memo[7] = ["dog"]` and returning `["sand dog"]` -> `"cat sand dog"`.
+3. **Step 3:** Back at `Dfs(0)`, the `"cats"` branch calls `Dfs(4)` (`"anddog"`), which matches `"and"` and calls `Dfs(7)`.
+4. **Step 4:** `Dfs(7)` is an `O(1)` cache hit returning `["dog"]`, so `Dfs(4)` returns `["and dog"]` -> `"cats and dog"`.
+5. **Final Solutions:** `["cat sand dog", "cats and dog"]`.
 
 ---
 
 ### 🧠 Pause & Predict Micro-Drill
-**Question:** In a coding interview, you are given a problem where $N = 38$ and array values are up to $10^{12}$. Which paradigm should you pitch within 15 seconds?
+**Question:** In a coding interview, you are given a problem where `N = 38` and array values are up to `10^12`. Which paradigm should you pitch within 15 seconds?
 *Take 5 seconds to think.*
 -
 -
 -
-**Answer:** **Meet-in-the-Middle**! $N = 38$ is far too large for $O(2^N)$ backtracking ($2^{38} \approx 2.7 \times 10^{11}$ ops), and values up to $10^{12}$ cause Dynamic Programming to run out of memory. $N \approx 35 - 45$ is the universal FAANG interview signature for Meet-in-the-Middle ($2^{19} \approx 5.2 \times 10^5$ states per half).
+**Answer:** **Meet-in-the-Middle**! `N = 38` is far too large for `O(2^N)` backtracking (`2^38 ≈ 2.7 * 10^11` ops), and values up to `10^12` cause Dynamic Programming to run out of memory. `N ≈ 35 - 45` is the universal FAANG interview signature for Meet-in-the-Middle (`2^19 ≈ 5.2 * 10^5` states per half).
 
 ---
 
@@ -179,88 +155,67 @@ Solutions: [ "cat sand dog", "cats and dog" ]
 flowchart TD
     Start{"🎯 Problem<br/>Goal?"}
 
-    Start -->|"Generate ALL solutions / paths"| PathAll["🔍 Backtracking<br/>(Subsets,<br/>Permutations,<br/>N-Queens)"]
-    Start -->|"Optimization: Min / Max / Count"| PathOpt{"Constraint N Size?"}
-    Start -->|"Query on dynamic range"| PathRange["⚡ Segment<br/>Tree / Fenwick<br/>/ DSU"]
-    Start -->|"Contiguous subarray / sequence"| PathSeq{"Sorted or<br/>Monotonic?"}
+    Start -->|"All paths / combos"| PathAll["🔍 Backtracking<br/>(Subsets, N-Queens)"]
+    Start -->|"Min / Max / Count"| PathOpt{"📊 Constraint<br/>N Size?"}
+    Start -->|"Subarray / Range"| PathSeq{"🔍 Monotonic or<br/>Dynamic?"}
 
-    PathOpt -->|"N &le; 20"| OptBitmask["🎭 Bitmask<br/>DP / Branch &<br/>Bound"]
-    PathOpt -->|"N &le; 2,000"| OptDP2D["📊 2D<br/>Dynamic<br/>Programming<br/>(LCS, Edit<br/>Distance,<br/>Grids)"]
-    PathOpt -->|"N &ge; 10^5 & Greedy Choice Holds"| OptGreedy["⚡ Greedy /<br/>PriorityQueue<br/>(Activity<br/>Selection,<br/>Intervals)"]
-    PathOpt -->|"N &ge; 10^5 & Monotonic Predicate"| OptBS["🎯 Binary<br/>Search on<br/>Answer Space<br/>(Ship Capacity,<br/>Split<br/>Array)"]
+    PathOpt -->|"N &le; 20"| OptBitmask["🎭 Bitmask DP /<br/>Branch & Bound"]
+    PathOpt -->|"N &le; 40"| OptMid["⚡ Meet-in-the-Middle<br/>(Bisect + Binary Search)"]
+    PathOpt -->|"N &le; 2,000"| OptDP2D["📊 2D Dynamic<br/>Programming"]
+    PathOpt -->|"N &ge; 10^5"| OptLarge["🎯 Greedy / Binary<br/>Search on Answer"]
 
-    PathSeq -->|"Yes: Monotonic Window"| SeqWindow["🔍 Two<br/>Pointers /<br/>Sliding<br/>Window"]
-    PathSeq -->|"No: Next Greater / Boundary"| SeqStack["📦 Monotonic<br/>Stack /<br/>Kadane"]
+    PathSeq -->|"Monotonic Window"| SeqWindow["🔍 Two Pointers /<br/>Sliding Window"]
+    PathSeq -->|"Next Greater / Range"| SeqOther["📦 Monotonic Stack /<br/>Fenwick / DSU"]
 
     classDef default fill:#f8f9fa,stroke:#37474f,stroke-width:2px,color:#263238
     classDef checkNode fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c
     classDef actionNode fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
 
     class Start,PathOpt,PathSeq checkNode
-    class PathAll,PathRange,OptBitmask,OptDP2D,OptGreedy,OptBS,SeqWindow,SeqStack actionNode
+    class PathAll,OptBitmask,OptMid,OptDP2D,OptLarge,SeqWindow,SeqOther actionNode
 ```
 
 ---
 
 ### The Constraint-to-Complexity Rosetta Stone
 
-```text
-+-------------------+----------------------------+-------------------------------------------------------------+
-| CONSTRAINT BOUND  | TARGET TIME COMPLEXITY     | INTENDED ALGORITHMIC PARADIGM                               |
-+-------------------+----------------------------+-------------------------------------------------------------+
-| N <= 10 - 12      | O(N!)                      | Permutations, Traveling Salesperson Brute Force             |
-| N <= 20           | O(2^N) or O(N * 2^N)       | Subsets, Backtracking with Pruning, Bitmask DP               |
-| N <= 35 - 45      | O(2^(N/2) * N)             | Meet-in-the-Middle (Bisect arrays, sort & binary search)   |
-| N <= 100 - 400    | O(N^3)                     | Floyd-Warshall, 3D Dynamic Programming, Matrix Chain Mult   |
-| N <= 2,000 - 3,000| O(N^2)                     | 2D Grid DP, Edit Distance, Nested Two Pointers, Bellman-Ford|
-| N <= 10^5 - 10^6  | O(N log N) or O(N)         | Sorting, Binary Search, Heaps, Sliding Window, Monotonic Stk|
-| N <= 10^9 - 10^18 | O(log N) or O(1)           | Binary Search on Answer, Matrix Exponentiation, Math (GCD)  |
-+-------------------+----------------------------+-------------------------------------------------------------+
-```
+| Constraint Bound | Target Time Complexity | Intended Algorithmic Paradigm |
+| :--- | :--- | :--- |
+| `N <= 10 - 12` | `O(N!)` | Permutations, Traveling Salesperson Brute Force |
+| `N <= 20` | `O(2^N)` or `O(N * 2^N)` | Subsets, Backtracking with Pruning, Bitmask DP |
+| `N <= 35 - 45` | `O(2^(N/2) * N)` | Meet-in-the-Middle (bisect arrays, sort & binary search) |
+| `N <= 100 - 400` | `O(N^3)` | Floyd-Warshall, 3D Dynamic Programming, Matrix Chain Multiplication |
+| `N <= 2,000 - 3,000` | `O(N^2)` | 2D Grid DP, Edit Distance, Nested Two Pointers, Bellman-Ford |
+| `N <= 10^5 - 10^6` | `O(N log N)` or `O(N)` | Sorting, Binary Search, Heaps, Sliding Window, Monotonic Stack |
+| `N <= 10^9 - 10^18` | `O(log N)` or `O(1)` | Binary Search on Answer, Matrix Exponentiation, Math (GCD) |
 
 ---
 
 ## 🛑 PILLAR 4: THE ROOKIE TRAP ZONE
 
-```
-=============================================================================================
-                                   THE ROOKIE TRAP ZONE
-=============================================================================================
+> [!WARNING]
+> **Rookie Trap 1: Attempting Pure Backtracking on `N = 40`**
+> - **Problem:** Writing standard DFS recursion when `N = 40`.
+> - **Why it Fails:** `2^40` operations is over 1 trillion iterations. Your code will run for minutes and get aborted with Time Limit Exceeded (TLE).
+> - **Senior Architect Fix:** Recognize the `N = 40` boundary as the signature for Meet-in-the-Middle. Split the array into two halves of size 20, keeping runtime under 20 milliseconds.
 
-❌ ROOKIE TRAP 1: Attempting Pure Backtracking on N = 40
----------------------------------------------------------------------------------------------
-Problem: Writing standard DFS recursion when N = 40.
-Why it Fails: 2^40 operations is over 1 Trillion iterations. Your code will run for 30 minutes
-and get aborted with Time Limit Exceeded (TLE).
-Senior Architect Fix: Recognize the N = 40 boundary as the signature for Meet-in-the-Middle.
-Split the array into two halves of size 20, keeping runtime under 20 milliseconds.
+> [!WARNING]
+> **Rookie Trap 2: Linear Scanning Instead of Binary Search in Meet-in-the-Middle**
+> - **Problem:** Generating left sums and right sums, then using a nested loop (`for l in leftSums: for r in rightSums: if l + r == target`) to check all pairs.
+> - **Why it Fails:** A nested loop evaluates `2^(N/2) * 2^(N/2) = 2^N` operations, completely negating the benefit of bisecting the array!
+> - **Senior Architect Fix:** Sort `rightSums` and use Binary Search for `target - l` in `O(log(2^(N/2)))`, or use a Two-Pointer sweep if searching for the closest sum.
 
-❌ ROOKIE TRAP 2: Linear Scanning Instead of Binary Search in Meet-in-the-Middle
----------------------------------------------------------------------------------------------
-Problem: Generating left sums and right sums, then using a nested loop to check all pairs:
-`for (int l : leftSums) for (int r : rightSums) if (l + r == target) ...`
-Why it Fails: A nested loop evaluates 2^(N/2) * 2^(N/2) = 2^N operations!
-You have completely negated the benefit of bisecting the array!
-Senior Architect Fix: Sort `rightSums` and use Binary Search for `target - l` in O(log(2^(N/2)))
-or use a Two-Pointer sweep if searching for closest sum.
+> [!WARNING]
+> **Rookie Trap 3: Attempting DP Tables with Large Values (`target = 10^9`)**
+> - **Problem:** Allocating `bool dp[target + 1]` when `target = 10^9`.
+> - **Why it Fails:** A 1-billion element boolean array requires 1 GB to 4 GB of RAM, throwing an `OutOfMemoryException` instantly.
+> - **Senior Architect Fix:** When values are large, value-indexed DP is invalid. Use Meet-in-the-Middle or Branch and Bound instead.
 
-❌ ROOKIE TRAP 3: Attempting DP Tables with Large Values (Target = 10^9)
----------------------------------------------------------------------------------------------
-Problem: Allocating `bool dp[target + 1]` when `target = 10^9`.
-Why it Fails: A 1-billion element boolean array requires 1GB to 4GB of RAM, throwing an
-`OutOfMemoryException` instantly.
-Senior Architect Fix: When values are large, value-indexed DP is invalid. Use Meet-in-the-Middle
-or Branch and Bound instead.
-
-❌ ROOKIE TRAP 4: Missing the Base Case in Word Break II Memoization
----------------------------------------------------------------------------------------------
-Problem: Returning `null` or empty list when reaching `start == s.Length`.
-Why it Fails: If `start == s.Length`, returning an empty list causes the caller's foreach loop
-to never execute, dropping valid complete sentences!
-Senior Architect Fix: When `start == s.Length`, return a list containing an empty string `[""]`.
-This allows the parent caller to append the final word cleanly without trailing spaces.
-=============================================================================================
-```
+> [!WARNING]
+> **Rookie Trap 4: Missing the Base Case in Word Break II Memoization**
+> - **Problem:** Returning `null` or an empty list `[]` when reaching `start == s.Length`.
+> - **Why it Fails:** If `start == s.Length` returns an empty list, the caller's `foreach` loop never executes, silently dropping valid complete sentences!
+> - **Senior Architect Fix:** When `start == s.Length`, return a list containing an empty string `[""]`. This allows the parent caller to append the final word cleanly without trailing spaces.
 
 ---
 
@@ -299,7 +254,7 @@ When presenting a hybrid paradigm problem in a FAANG technical interview:
 [40:00 - 45:00] Complexity Deconstruction
 "Time Complexity: O(2^(N/2) * N) due to sorting 2^(N/2) elements and 2^(N/2) binary searches.
  Auxiliary Space: O(2^(N/2)) to store the subset sums in memory.
- For N = 40, 2^20 is only ~1 million integers (~4MB RAM), which fits comfortably in L3 cache."
+ For N = 40, 2^20 is only ~1 million 64-bit longs (~8MB RAM), which fits comfortably in L3 cache."
 ```
 
 ---
@@ -320,50 +275,57 @@ public static class MixedParadigmSolvers
     // 1. MEET-IN-THE-MIDDLE (Subset Sum for N = 40)
     // Time: O(2^(N/2) * N) | Space: O(2^(N/2)) Heap Space
     // =========================================================================
-    public static bool HasSubsetSum(int[] nums, int target)
+    public static bool HasSubsetSum(int[] nums, long target)
     {
         ArgumentNullException.ThrowIfNull(nums);
         int n = nums.Length;
+
+        // Guard: an empty array only has the empty subset, whose sum is 0
         if (n == 0) return target == 0;
 
         int mid = n / 2;
-        var leftSums = GenerateSubsetSums(nums, 0, mid);
-        var rightSums = GenerateSubsetSums(nums, mid, n - mid);
 
-        // Sort right sums to enable O(log(2^(N/2))) binary searching
+        // Use 64-bit long sums because up to 20 elements of 10^9 can sum to 2 * 10^10,
+        // which silently overflows a 32-bit int.
+        long[] leftSums = GenerateSubsetSums(nums, 0, mid);
+        long[] rightSums = GenerateSubsetSums(nums, mid, n - mid);
+
+        // Sort rightSums ascending so each complement lookup runs in O(log(2^(N/2))) = O(N) time
         Array.Sort(rightSums);
 
-        foreach (int leftSum in leftSums)
+        foreach (long leftSum in leftSums)
         {
-            int complement = target - leftSum;
+            long complement = target - leftSum;
             if (Array.BinarySearch(rightSums, complement) >= 0)
             {
-                return true; // Match found!
+                return true; // Valid split found: leftSum + rightSum == target
             }
         }
 
         return false;
     }
 
-    private static int[] GenerateSubsetSums(int[] nums, int start, int count)
+    private static long[] GenerateSubsetSums(int[] nums, int start, int count)
     {
-        var sums = new List<int>(1 << count);
+        // Pre-size list to 2^count to avoid dynamic array resizing during DFS
+        var sums = new List<long>(1 << count);
 
-        void Dfs(int index, int currentSum)
+        void Dfs(int index, long currentSum)
         {
+            // Base case: processed all elements in this half; record accumulated subset sum
             if (index == start + count)
             {
                 sums.Add(currentSum);
                 return;
             }
 
-            // Include current element
+            // Branch 1: Include nums[index] (cast/add into long to prevent 32-bit overflow)
             Dfs(index + 1, currentSum + nums[index]);
-            // Exclude current element
+            // Branch 2: Exclude nums[index]
             Dfs(index + 1, currentSum);
         }
 
-        Dfs(start, 0);
+        Dfs(start, 0L);
         return [.. sums];
     }
 
@@ -376,11 +338,13 @@ public static class MixedParadigmSolvers
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(wordDict);
 
+        // O(1) dictionary lookups instead of scanning wordDict on every substring
         var wordSet = new HashSet<string>(wordDict);
         var memo = new Dictionary<int, List<string>>();
 
         List<string> Dfs(int start)
         {
+            // Return cached suffix sentences (including empty [] for dead-end suffixes)
             if (memo.TryGetValue(start, out var cached))
             {
                 return cached; // ⚡ Cache Hit: O(1) instant return
@@ -388,7 +352,9 @@ public static class MixedParadigmSolvers
 
             var results = new List<string>();
 
-            // Base case: Reached end of string, return empty sentence anchor
+            // Invariant: start == s.Length means we consumed the entire string validly.
+            // Return [""] (NOT []) so the caller's foreach loop executes and emits `prefix`
+            // without appending a trailing space.
             if (start == s.Length)
             {
                 results.Add(string.Empty);
@@ -403,11 +369,13 @@ public static class MixedParadigmSolvers
                     var suffixes = Dfs(end);
                     foreach (var suffix in suffixes)
                     {
+                        // Omit space when suffix is "" (meaning prefix reached the end of s)
                         results.Add(string.IsNullOrEmpty(suffix) ? prefix : $"{prefix} {suffix}");
                     }
                 }
             }
 
+            // Cache both successful sentences and [] dead ends to prevent re-traversal
             memo[start] = results;
             return results;
         }
@@ -434,6 +402,7 @@ class MixedParadigmSolvers:
     # =========================================================================
     @staticmethod
     def has_subset_sum(nums: List[int], target: int) -> bool:
+        # Guard: an empty array only has the empty subset, whose sum is 0
         if not nums:
             return target == 0
 
@@ -444,20 +413,24 @@ class MixedParadigmSolvers:
         right_sums: List[int] = []
 
         def generate_sums(start: int, count: int, current_sum: int, out: List[int]) -> None:
+            # Base case: processed all `count` elements in this half
             if count == 0:
                 out.append(current_sum)
                 return
-            generate_sums(start + 1, count - 1, current_sum + nums[start], out)  # Include
-            generate_sums(start + 1, count - 1, current_sum, out)                # Exclude
+            # Branch 1: Include nums[start] in the current subset
+            generate_sums(start + 1, count - 1, current_sum + nums[start], out)
+            # Branch 2: Exclude nums[start] from the current subset
+            generate_sums(start + 1, count - 1, current_sum, out)
 
         generate_sums(0, mid, 0, left_sums)
         generate_sums(mid, n - mid, 0, right_sums)
 
-        # Sort right sums for binary search
+        # Sort right_sums ascending so each complement lookup runs in O(log(2^(N/2))) time
         right_sums.sort()
 
         for left_sum in left_sums:
             complement = target - left_sum
+            # bisect_left finds the first index >= complement; verify exact equality
             idx = bisect.bisect_left(right_sums, complement)
             if idx < len(right_sums) and right_sums[idx] == complement:
                 return True
@@ -470,13 +443,18 @@ class MixedParadigmSolvers:
     # =========================================================================
     @staticmethod
     def word_break(s: str, word_dict: List[str]) -> List[str]:
+        # Hash set gives O(1) average lookup for candidate prefixes
         word_set = set(word_dict)
         memo: Dict[int, List[str]] = {}
 
         def dfs(start: int) -> List[str]:
+            # Return cached suffix sentences (including [] for dead-end suffixes)
             if start in memo:
                 return memo[start]  # ⚡ Cache Hit
 
+            # Invariant: reaching len(s) is a valid complete segmentation.
+            # Return [""] instead of [] so the parent's loop executes once and emits
+            # `prefix` cleanly with no trailing space.
             if start == len(s):
                 return [""]
 
@@ -486,13 +464,42 @@ class MixedParadigmSolvers:
                 if prefix in word_set:
                     suffixes = dfs(end)
                     for suffix in suffixes:
+                        # Skip space separator when suffix is "" (end of string)
                         results.append(prefix if not suffix else f"{prefix} {suffix}")
 
+            # Memoize both valid sentences and [] dead ends to avoid exponential re-work
             memo[start] = results
             return results
 
         return dfs(0)
 ```
+
+---
+
+## 🧪 EDGE-CASE DRY RUNS (STEP 8)
+
+Before declaring an implementation interview-ready, always trace boundary and failure inputs:
+
+### 1. Empty Array (`nums = []`, `target = 0` vs `target = 5`)
+- **Step 1:** `n = nums.Length = 0` hits the early guard `if (n == 0) return target == 0;`.
+- **Step 2:** When `target = 0`, the empty subset `{}` sums to `0`, so the function returns `true`.
+- **Step 3:** When `target = 5`, no subset can sum to `5`, so the function returns `false`.
+
+### 2. Odd `N` with Negative Numbers (`nums = [-5, 10, 3]`, `target = -2`)
+- **Step 1 (Asymmetric Split):** `n = 3`, `mid = 3 / 2 = 1`. Left half is `[-5]` (size `1`) and right half is `[10, 3]` (size `2`).
+- **Step 2 (Generate Sums):** `leftSums = [0, -5]` and `rightSums = [0, 10, 3, 13]`.
+- **Step 3 (Sort Right Half):** `rightSums` becomes `[0, 3, 10, 13]`.
+- **Step 4 (Binary Search):**
+  - For `leftSum = 0`, complement `-2 - 0 = -2` -> not found.
+  - For `leftSum = -5`, complement `-2 - (-5) = 3` -> found at index `1`! Returns `true` (`{-5} + {3} = -2`).
+- **Overflow Note:** Because sums are stored in 64-bit `long`, even if `nums` had 20 elements equal to `10^9`, `currentSum` reaches `2 * 10^10` without wrapping around.
+
+### 3. Word Break II Dead-End String (`s = "catsandog"`, `dict = ["cat", "cats", "and", "sand", "dog"]`)
+- **Step 1:** `Dfs(0)` matches `"cat"` and calls `Dfs(3)` (`"sandog"`), which matches `"sand"` and calls `Dfs(7)` (`"og"`).
+- **Step 2:** At `Dfs(7)`, neither `"o"` nor `"og"` is in `wordSet`. `Dfs(7)` caches `memo[7] = []` and returns `[]`.
+- **Step 3:** `Dfs(3)` receives `[]`, so its `foreach` loop runs zero times. It caches `memo[3] = []` and returns `[]`.
+- **Step 4:** Back at `Dfs(0)`, the `"cats"` branch calls `Dfs(4)` (`"andog"`), which matches `"and"` and calls `Dfs(7)`.
+- **Step 5 (Dead-End Cache Hit):** `Dfs(7)` hits `memo[7] = []` in `O(1)` and returns immediately without re-scanning `"og"`. Finally, `Dfs(0)` returns `[]`.
 
 ---
 

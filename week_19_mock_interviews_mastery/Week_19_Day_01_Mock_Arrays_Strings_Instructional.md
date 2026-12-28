@@ -120,10 +120,10 @@ Auxiliary Space Used: ZERO heap allocations (O(1))!
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Start["Initialize L = 0, R = N - 1<br/>leftMax = 0, rightMax = 0, water = 0"] --> Check{"Is L &lt; R?"}
-    Check -->|No: Converged at Peak| Done["Return totalWater<br/>O(1) Space Finished!"]
-    Check -->|Yes| Compare{"Is height(L) &lt; height(R)?"}
-    Compare -->|Yes: Left Wall is Shorter| Left["leftMax = max(leftMax, height(L))<br/>water += leftMax - height(L)<br/>L++"]
-    Compare -->|No: Right Wall is Shorter| Right["rightMax = max(rightMax, height(R))<br/>water += rightMax - height(R)<br/>R--"]
+    Check -->|"No: Converged at Peak"| Done["Return totalWater<br/>O(1) Space Finished!"]
+    Check -->|"Yes"| Compare{"Is height(L) &lt; height(R)?"}
+    Compare -->|"Yes: Left Wall is Shorter"| Left["leftMax = max(leftMax, height(L))<br/>water += leftMax - height(L)<br/>L++"]
+    Compare -->|"No: Right Wall is Shorter"| Right["rightMax = max(rightMax, height(R))<br/>water += rightMax - height(R)<br/>R--"]
     Left --> Check
     Right --> Check
 

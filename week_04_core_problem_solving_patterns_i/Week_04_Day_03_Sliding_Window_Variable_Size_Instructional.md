@@ -282,20 +282,20 @@ flowchart TD
     
     Ingest --> TypeCheck{"🤔 Problem Goal?"}
     
-    TypeCheck -->|Archetype A: Maximize Window| CheckInvalid{"❌ Window Invalid?<br/>(e.g., duplicates, distinct &gt; K)"}
-    CheckInvalid -->|Yes| EvictA["📤 Evict arr(L) from State<br/>👉 L++"]
+    TypeCheck -->|"Archetype A: Maximize Window"| CheckInvalid{"❌ Window Invalid?<br/>(e.g., duplicates, distinct &gt; K)"}
+    CheckInvalid -->|"Yes"| EvictA["📤 Evict arr(L) from State<br/>👉 L++"]
     EvictA --> CheckInvalid
-    CheckInvalid -->|No: Valid Again!| RecordMax["🏆 Record Max Length:<br/>maxLen = Max(maxLen, R - L + 1)"]
+    CheckInvalid -->|"No: Valid Again!"| RecordMax["🏆 Record Max Length:<br/>maxLen = Max(maxLen, R - L + 1)"]
     RecordMax --> NextR["➡️ Increment R"]
     
-    TypeCheck -->|Archetype B: Minimize Window| CheckValid{"✅ Window Valid?<br/>(e.g., sum &ge; target, formed == req)"}
-    CheckValid -->|Yes: Squeeze Left!| RecordMin["🏆 Record Min Length:<br/>minLen = Min(minLen, R - L + 1)"]
+    TypeCheck -->|"Archetype B: Minimize Window"| CheckValid{"✅ Window Valid?<br/>(e.g., sum &ge; target, formed == req)"}
+    CheckValid -->|"Yes: Squeeze Left!"| RecordMin["🏆 Record Min Length:<br/>minLen = Min(minLen, R - L + 1)"]
     RecordMin --> EvictB["📤 Evict arr(L) from State<br/>👉 L++"]
     EvictB --> CheckValid
-    CheckValid -->|No: Needs More Data| NextR
+    CheckValid -->|"No: Needs More Data"| NextR
     
     NextR --> LoopInit
-    LoopInit -->|R == N| Done(["🏁 Return Optimal Result"])
+    LoopInit -->|"R == N"| Done(["🏁 Return Optimal Result"])
 
     classDef default fill:#f9f9f9,stroke:#333,stroke-width:1px
     classDef highlight fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b

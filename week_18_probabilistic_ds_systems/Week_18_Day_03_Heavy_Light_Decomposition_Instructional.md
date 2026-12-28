@@ -121,12 +121,12 @@ Total chain jumps: at most `O(log N)`. Each segment tree query takes `O(log N)`.
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Start["QueryPath(u, v)"] --> Check{"Is head(u) == head(v)?<br/>Are u and v on the same chain?"}
-    Check -->|No| Compare{"depth(head(u)) &gt; depth(head(v))?<br/>Which chain head is deeper?"}
-    Compare -->|u is deeper| JumpU["ans += SegTree.Query(pos(head(u)), pos(u))<br/>u = parent(head(u))"]
-    Compare -->|v is deeper| JumpV["ans += SegTree.Query(pos(head(v)), pos(v))<br/>v = parent(head(v))"]
+    Check -->|"No"| Compare{"depth(head(u)) &gt; depth(head(v))?<br/>Which chain head is deeper?"}
+    Compare -->|"u is deeper"| JumpU["ans += SegTree.Query(pos(head(u)), pos(u))<br/>u = parent(head(u))"]
+    Compare -->|"v is deeper"| JumpV["ans += SegTree.Query(pos(head(v)), pos(v))<br/>v = parent(head(v))"]
     JumpU --> Check
     JumpV --> Check
-    Check -->|Yes: Final Chain| Final["ans += SegTree.Query(min(pos(u), pos(v)), max(pos(u), pos(v)))<br/>Return ans"]
+    Check -->|"Yes: Final Chain"| Final["ans += SegTree.Query(min(pos(u), pos(v)), max(pos(u), pos(v)))<br/>Return ans"]
 
     style Start fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style Check fill:#fff3e0,stroke:#ef6c00,color:#e65100

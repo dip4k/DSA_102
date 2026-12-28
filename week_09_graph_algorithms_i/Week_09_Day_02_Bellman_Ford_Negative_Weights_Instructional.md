@@ -351,7 +351,7 @@ flowchart TD
     
     OuterLoop -->|"Pass V-1 completed"| PassV{"🚨 Pass V: Test all edges<br/>Can any edge still relax?"}
     
-    PassV -->|"✅ Yes: dist[u] + w &lt; dist[v]"| NegCycle(["💥 NEGATIVE CYCLE DETECTED!<br/>Distances diverge to -inf"])
+    PassV -->|"✅ Yes: dist["u"] + w &lt; dist["v"]"| NegCycle(["💥 NEGATIVE CYCLE DETECTED!<br/>Distances diverge to -inf"])
     PassV -->|"❌ No: No edge improves"| Success
 
     style Start fill:#e1f5fe,stroke:#0288d1,color:#01579b

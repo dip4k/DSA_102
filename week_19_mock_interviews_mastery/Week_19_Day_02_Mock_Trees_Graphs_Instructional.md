@@ -133,14 +133,14 @@ To implement Bidirectional BFS cleanly:
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Start["frontSet = {beginWord}, backSet = {endWord}<br/>wordList = HashSet, level = 1"] --> Check{"Is frontSet or<br/>backSet empty?"}
-    Check -->|Yes: No Path| NoPath["Return 0 (Path does not exist)"]
-    Check -->|No| Balance{"Is frontSet.Count &gt;<br/>backSet.Count?"}
-    Balance -->|Yes: Balance Search| Swap["SWAP(frontSet, backSet)<br/>Always expand smaller frontier!"]
-    Balance -->|No| Expand
+    Check -->|"Yes: No Path"| NoPath["Return 0 (Path does not exist)"]
+    Check -->|"No"| Balance{"Is frontSet.Count &gt;<br/>backSet.Count?"}
+    Balance -->|"Yes: Balance Search"| Swap["SWAP(frontSet, backSet)<br/>Always expand smaller frontier!"]
+    Balance -->|"No"| Expand
     Swap --> Expand["Generate all 1-letter mutations for words in frontSet"]
     Expand --> Match{"Does mutation exist<br/>in backSet?"}
-    Match -->|Yes: Frontiers Connected!| Done["Return level + 1<br/>Shortest path found!"]
-    Match -->|No: Valid word in wordList| NextFront["Add mutation to nextFrontier<br/>Remove from wordList (Visited)"]
+    Match -->|"Yes: Frontiers Connected!"| Done["Return level + 1<br/>Shortest path found!"]
+    Match -->|"No: Valid word in wordList"| NextFront["Add mutation to nextFrontier<br/>Remove from wordList (Visited)"]
     NextFront --> Advance["frontSet = nextFrontier<br/>level++"]
     Advance --> Check
 

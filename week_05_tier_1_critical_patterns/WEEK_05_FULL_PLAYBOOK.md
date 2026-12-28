@@ -28,18 +28,18 @@ After this week, you will:
 ## 📖 WEEK 05 OVERVIEW
 
 **Why This Week Matters:**  
-Weeks 1-4 taught foundations and basic patterns. Week 5 introduces **5 critical problem-solving patterns** that form the backbone of coding interviews and real systems. These patterns appear in 80%+ of medium-difficulty problems. Mastering them means recognizing problem structure instantly and applying proven solutions.
+In Weeks 1 through 4, you built your foundation with arrays, hash tables, stacks, two-pointers, and sliding windows. Now, in Week 5, we bring those pieces together into **five high-leverage problem-solving patterns** that show up in over 80% of medium-difficulty FAANG coding interviews. When you master these patterns, you stop guessing at solutions from scratch—instead, you recognize the underlying structure of a problem in seconds and reach for a proven invariant.
 
 **Real-World Impact:**  
-- **Hash maps:** Frequency analysis, caching, duplicate detection
-- **Monotonic stacks:** Stock trading signals, temperature records, histogram optimization
-- **Interval patterns:** Meeting scheduling, event management, resource allocation
-- **Partition schemes:** Database query optimization, quicksort, selection algorithms
-- **Kadane/Two-Pointer:** Financial analysis, cycle detection, stream processing
+- **Hash maps** power real-time frequency analysis, caching layers, and instant duplicate detection.
+- **Monotonic stacks** drive stock-trend signals, temperature span queries, and histogram area optimizations.
+- **Interval patterns** sit behind calendar scheduling, resource allocation, and timeline merging.
+- **Partition schemes** enable in-place database sorting, quicksort, and fast selection without extra memory.
+- **Kadane's algorithm and fast-slow pointers** handle streaming profit maximization and constant-space cycle detection.
 
-**Prerequisites:** Week 2 (Arrays, Hash Tables), Week 3 (Stacks), Week 4 (Two-Pointers, Sliding Window)
+**Prerequisites:** Week 2 (Arrays, Hash Tables), Week 3 (Stacks), Week 4 (Two-Pointers, Sliding Window).
 
-**What Comes Next:** Week 6 applies patterns to strings; Weeks 7-11 use these patterns on trees, graphs, DP
+**What Comes Next:** Week 6 applies these patterns to strings, and Weeks 7 through 11 extend them to trees, graphs, and dynamic programming.
 
 ---
 
@@ -47,73 +47,55 @@ Weeks 1-4 taught foundations and basic patterns. Week 5 introduces **5 critical 
 
 ## 🎓 Context: Efficient Frequency Analysis
 
-### Engineering Problem: Finding Duplicate in Real-Time Stream
+### Engineering Problem: Finding Duplicates in a Real-Time Stream
 
-**Real Scenario:**  
-Network monitoring system processes 1B network packets/day. Must detect:
-- Which source IPs appear most frequently (DDoS attack detection)
-- First repeating packet (anomaly trigger)
-- Unique vs duplicate ratio (traffic analysis)
+Imagine you are building a network security monitor that processes 1 billion packets a day. Your system needs to answer three questions in real time: which source IP addresses are flooding the network (DDoS detection), which packet signature just repeated, and what the ratio of unique to duplicate traffic looks like.
 
-**Problem:** Analyze frequencies without storing all packets
+If you tried to scan all previously seen packets for every new arrival, each lookup would take `O(N)` time, and your system would grind to a halt. By storing counts in a hash map, each incoming packet updates and queries its frequency in `O(1)` average time, allowing your monitor to scale effortlessly to billions of events.
 
-**Why This Matters:**
-- Linear search: O(N) per query on all packets → infeasible
-- Hash map: O(1) lookup per query → scales to billions
-- DDoS detection depends on instant frequency analysis
+### From Naive Baseline to Optimal Pattern
 
-### Hash Map Pattern Framework
+1. **Clarify Bounds & Constraints:** Before coding, ask your interviewer about input size (`N` up to `10^5` or `10^6`), value ranges (negative numbers, duplicates, empty arrays), and whether order matters (for example, returning the *first* unique element vs. *any* unique element).
+2. **Naive Baseline:** Without a hash map, problems like Two-Sum or finding the most frequent element force you to compare every pair of elements using nested loops, taking `O(N^2)` time and `O(1)` auxiliary space.
+3. **Spot the Bottleneck:** That inner loop repeatedly scans the array just to answer a simple question: *"Have I seen this value—or its complement—before?"*
+4. **Intuitive Hook & Pattern Pivot:** Think of a hash map as a **library index card catalog**. Instead of walking down every aisle (`O(N)`) to check if a book exists or how many copies are on the shelf, you jump straight to the card for `"Python"` (`O(1)`) and read the tally marks.
+5. **Visual Proof & Why It Works (Two-Sum Invariant):** In Two-Sum, you check if `target - nums[i]` is already in the `seen` map **before** inserting `nums[i]`. Why? Because checking first guarantees you never pair an element with itself, while still finding valid duplicate pairs like `[2, 2]` with `target = 4` on the second `2`.
 
-**Core Patterns:**
-1. **Frequency counting:** Count occurrences of elements
-2. **Grouping:** Group elements by property
-3. **Two-sum optimization:** Find pair with target sum
-4. **First unique/duplicate:** Track first occurrence
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Start["📦 Next element: num"] --> Check{"🔍 Is (target - num)<br/>already in seen?"}
+    Check -->|"Yes"| Found["✅ Return [seen["complement"], i]"]
+    Check -->|"No"| Insert["📝 Store seen["num"] = i<br/>(if not already present)"]
+    Insert --> Next["➡️ Advance to i + 1"]
 
+    style Start fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Check fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style Found fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Insert fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style Next fill:#e0f7fa,stroke:#00838f,color:#004d40
 ```
-Hash Map Patterns:
 
-Pattern 1: Frequency Counter
-Input: [1,1,2,2,2,3]
-Hash: {1: 2, 2: 3, 3: 1}
-Use: Find most frequent, remove duplicates
+### Core Hash Map Patterns at a Glance
 
-Pattern 2: Grouping
-Input: ["cat", "dog", "cat", "god"]
-Hash: {
-  "acdgostw": ["cat", "dog"],
-  "acdgostw": ["cat", "god"]
-}
-Use: Anagram grouping, pattern matching
-
-Pattern 3: Two-Sum Optimization
-Input: [2,7,11,15], target=9
-Hash: {2: true, 7: true}
-For each num: check if (target-num) exists
-Result: [2, 7] in O(N)
-```
+- **Pattern 1 — Frequency Counter:** Given `[1, 1, 2, 2, 2, 3]`, you build `{1: 2, 2: 3, 3: 1}` in a single pass so you can immediately find the most frequent item or the first unique item.
+- **Pattern 2 — Canonical Grouping:** Given `["cat", "tac", "dog", "god"]`, you sort each word's characters into a canonical key: `"act": ["cat", "tac"]` and `"dgo": ["dog", "god"]`. Every anagram maps to the exact same bucket.
+- **Pattern 3 — Complement Lookup (Two-Sum):** Given `[2, 7, 11, 15]` and `target = 9`, as you visit `7`, you look up `9 - 7 = 2` in `seen` and immediately return `[0, 1]` in `O(N)` time.
 
 ---
 
-## 💡 Mental Model: Hash Map as Index Card System
+## 💡 Mental Model: Hash Map as an Index Card System
 
-**Concept:**
-- **Index cards:** Key-value pairs
-- **Card catalog:** Hash table
-- **Lookup:** O(1) direct access to card
-- **Frequency:** Tally marks on card
+Picture a busy library with millions of books. Each book title has a single index card in the front catalog:
+- **Card Key:** The value or canonical signature (e.g., `"Python"` or `"act"`).
+- **Card Value:** A tally count, an index, or a list of matching items (e.g., `Count: 3`).
+- **Lookup Cost:** `O(1)` average time—you go straight to the drawer instead of searching every shelf.
 
-```
-Library Card System:
+---
 
-Book "Python":
-Card: [Python] → Count: 3
-              → Locations: [shelf1, shelf2, shelf3]
+## 💬 What to Say Out Loud (Interview Talk Track)
 
-Query "How many Python?": Instant answer (3)
-Query "Where is Python?": Instant lookup
-Query "Find another book?": Add card, O(1)
-```
+> *"A brute-force nested loop checks all pairs in `O(N^2)` time because we repeatedly scan for matching elements. If we trade `O(N)` auxiliary space for a hash map, we can index elements as we go and answer membership or complement queries in `O(1)` average time, bringing total runtime down to `O(N)`."*
 
 ---
 
@@ -124,13 +106,16 @@ Query "Find another book?": Add card, O(1)
 ```csharp
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 public class HashMapPatterns
 {
-    // Pattern 1: Frequency Counter O(N) time, O(N) space
+    // Pattern 1: Frequency Counter - O(N) time, O(N) auxiliary space
     public Dictionary<int, int> CountFrequencies(int[] arr)
     {
         Dictionary<int, int> frequencies = new Dictionary<int, int>();
+        if (arr == null || arr.Length == 0)
+            return frequencies;
         
         foreach (int num in arr)
         {
@@ -143,9 +128,12 @@ public class HashMapPatterns
         return frequencies;
     }
     
-    // Pattern 2: Most frequent element O(N) time
+    // Pattern 2: Most frequent element - O(N) time, O(N) auxiliary space
     public int MostFrequent(int[] arr)
     {
+        if (arr == null || arr.Length == 0)
+            throw new ArgumentException("Input array cannot be null or empty.", nameof(arr));
+
         var frequencies = CountFrequencies(arr);
         
         int maxFreq = 0;
@@ -198,7 +186,7 @@ public class HashMapPatterns
         return new int[] { -1, -1 };
     }
     
-    // Pattern 5: Group anagrams O(N·K) where K = average word length
+    // Pattern 5: Group anagrams - O(N * K log K) time, O(N * K) auxiliary/output space, where K = max word length
     public List<List<string>> GroupAnagrams(string[] words)
     {
         Dictionary<string, List<string>> groups = new Dictionary<string, List<string>>();
@@ -285,14 +273,108 @@ public class HashMapPatterns
 }
 ```
 
-### Trace Table: Two-Sum Algorithm for [2,7,11,15], target=9
+### Python Hash Map Patterns
 
+```python
+from collections import Counter, defaultdict
+from typing import List
+
+
+class HashMapPatterns:
+    """Core hash map patterns for O(1) average lookup and frequency tracking."""
+
+    # Pattern 1: Frequency Counter - O(N) time, O(N) space
+    def count_frequencies(self, arr: List[int]) -> dict[int, int]:
+        frequencies: dict[int, int] = {}
+        for num in arr:
+            # get() avoids KeyError when initializing unseen keys
+            frequencies[num] = frequencies.get(num, 0) + 1
+        return frequencies
+
+    # Pattern 2: Most frequent element - O(N) time, O(N) space
+    def most_frequent(self, arr: List[int]) -> int:
+        if not arr:
+            raise ValueError("Input array cannot be empty.")
+        frequencies = Counter(arr)
+        # max() over items compares by count (second element)
+        return max(frequencies.items(), key=lambda item: item[1])[0]
+
+    # Pattern 3: First unique element - O(N) time, O(N) space
+    def first_unique(self, arr: List[int]) -> int:
+        frequencies = self.count_frequencies(arr)
+        # Scan in original order to preserve first-seen guarantee
+        for num in arr:
+            if frequencies[num] == 1:
+                return num
+        return -1
+
+    # Pattern 4: Two-Sum - O(N) time, O(N) space
+    def two_sum(self, nums: List[int], target: int) -> List[int]:
+        seen: dict[int, int] = {}
+        for i, num in enumerate(nums):
+            complement = target - num
+            # Check complement BEFORE inserting current num to avoid using same index twice
+            if complement in seen:
+                return [seen[complement], i]
+            if num not in seen:
+                seen[num] = i
+        return [-1, -1]
+
+    # Pattern 5: Group anagrams - O(N * K log K) time, O(N * K) space
+    def group_anagrams(self, words: List[str]) -> List[List[str]]:
+        groups: dict[str, List[str]] = defaultdict(list)
+        for word in words:
+            # Canonical key: sorted characters uniquely identify each anagram family
+            canonical = "".join(sorted(word))
+            groups[canonical].append(word)
+        return list(groups.values())
+
+    # Pattern 6: Contains duplicate - O(N) time, O(N) space
+    def contains_duplicate(self, nums: List[int]) -> bool:
+        seen: set[int] = set()
+        for num in nums:
+            if num in seen:
+                return True
+            seen.add(num)
+        return False
+
+    # Pattern 7: Majority element (> N // 2) - O(N) time, O(N) space
+    def majority_element(self, nums: List[int]) -> int:
+        frequencies = self.count_frequencies(nums)
+        threshold = len(nums) // 2
+        for num, count in frequencies.items():
+            if count > threshold:
+                return num
+        return -1
+
+    # Pattern 8: Intersection of two arrays - O(N + M) time, O(N) space
+    def intersection(self, arr1: List[int], arr2: List[int]) -> List[int]:
+        set1 = set(arr1)
+        # Set comprehension deduplicates matches automatically
+        return list({num for num in arr2 if num in set1})
+
+
+if __name__ == "__main__":
+    patterns = HashMapPatterns()
+    assert patterns.most_frequent([1, 1, 2, 2, 2, 3]) == 2
+    assert patterns.two_sum([2, 7, 11, 15], 9) == [0, 1]
+    assert patterns.first_unique([4, 5, 1, 2, 0, 4]) == 5
+    assert sorted(patterns.intersection([1, 2, 2, 1], [2, 2])) == [2]
 ```
-Index | Num | Complement | Check | Seen Table
-------|-----|------------|-------|--------------------
-0     | 2   | 7          | 7 in? | No  → Add 2:0
-1     | 7   | 2          | 2 in? | YES! Return [0, 1] ✅
-```
+
+### Trace Table: Two-Sum Algorithm for `[2, 7, 11, 15]`, `target = 9`
+
+| Index | `nums[i]` | Complement (`target - nums[i]`) | In `seen`? | Action / `seen` Table |
+| :--- | :--- | :--- | :--- | :--- |
+| 0 | 2 | 7 | No | Add `2: 0` -> `{2: 0}` |
+| 1 | 7 | 2 | Yes (`0`) | Return `[0, 1]` |
+
+### Concrete Edge-Case Dry Runs
+
+- **Empty input (`[]`):** `CountFrequencies` returns `{}` safely without throwing; `MostFrequent` throws a clear `ArgumentException` rather than crashing with `IndexOutOfRangeException`.
+- **Single element (`[42]`):** `FirstUnique` returns `42` (count is 1); `TwoSum([42], 84)` returns `[-1, -1]` because checking `seen` before inserting prevents pairing index `0` with itself.
+- **Duplicates (`[2, 2]`, `target = 4`):** At index `0`, `2` is not in `seen`, so `seen` becomes `{2: 0}`. At index `1`, complement `4 - 2 = 2` *is* in `seen`, so it returns `[0, 1]`.
+- **Negative values (`[-3, 4, 3, 90]`, `target = 0`):** Hash maps handle negative keys naturally. At index `2` (`3`), complement `0 - 3 = -3` is found at index `0`, returning `[0, 2]`.
 
 ---
 
@@ -366,40 +448,31 @@ groups[canonical].Add(word);  // Append, don't overwrite
 
 ## 📊 Hash Map Patterns Performance
 
-| Pattern | Time | Space | Use Case |
-|---------|------|-------|----------|
-| Frequency count | O(N) | O(N) | Count occurrences |
-| Two-sum | O(N) | O(N) | Find pair with target |
-| Group by property | O(N·K) | O(N·K) | Anagrams, grouping |
-| Contains duplicate | O(N) | O(N) | Duplicate detection |
-| Intersection | O(N+M) | O(N) | Common elements |
+| Pattern | Time | Auxiliary Space | Output Space | Use Case |
+| :--- | :--- | :--- | :--- | :--- |
+| Frequency count | `O(N)` | `O(N)` | `O(N)` | Count occurrences of each distinct key |
+| Two-sum | `O(N)` | `O(N)` | `O(1)` | Return a pair of indices summing to target |
+| Group anagrams | `O(N * K log K)` | `O(N * K)` | `O(N * K)` | Bucket words by sorted canonical key |
+| Contains duplicate | `O(N)` | `O(N)` | `O(1)` | Fast membership / duplicate detection |
+| Intersection | `O(N + M)` | `O(N)` | `O(min(N, M))` | Return unique elements common to both arrays |
 
 ---
 
 ## 💾 Real Systems: DDoS Attack Detection
 
-**System:** Network security monitoring
+In production network security monitoring, routers and edge proxies inspect millions of packets per second to detect Distributed Denial-of-Service (DDoS) spikes. If a single source IP suddenly sends thousands of requests per second, the system must flag it immediately.
 
-**Problem:** Detect DDoS attack (many packets from same IP)
-
-**How hash maps help:**
-1. **Track IPs:** Hash map with IP → count
-2. **Threshold:** If count > threshold, flag IP
-3. **Speed:** O(1) per packet, processes billions/day
-
-**Real Impact:**
-- Without hash: O(N) scan per packet → infeasible
-- With hash: O(1) update per packet → instant detection ✅
+By maintaining a sliding hash map of `IP -> request_count`, each incoming packet updates its counter in `O(1)` average time and compares against the rate-limit threshold in the same step. Without a hash map, scanning a list of active IPs on every packet would cost `O(N)` per packet and collapse under real-world traffic.
 
 ---
 
 ## 🎯 Key Takeaways: Day 1
 
-1. ✅ **Frequency counter:** O(N) to count all elements
-2. ✅ **Two-sum:** O(N) with hash, O(N²) without
-3. ✅ **Grouping:** Canonical form for anagrams
-4. ✅ **HashSet:** For membership testing O(1)
-5. ✅ **Dictionary:** For key-value lookups O(1)
+1. **Trade space for speed:** A frequency counter or `HashSet` turns `O(N^2)` nested scans into `O(N)` single-pass solutions by paying `O(N)` auxiliary space.
+2. **Check before you insert in Two-Sum:** Checking for `target - nums[i]` before storing `nums[i]` prevents self-pairing while still catching duplicate pairs like `[2, 2]`.
+3. **Design a canonical key for grouping:** Whenever you need to group equivalent items (such as anagrams), map each item to a deterministic canonical signature like its sorted character string.
+4. **Pick the right container:** Use a `HashSet` (`set`) when you only need membership, and a `Dictionary` (`dict`) when you need to track counts, indices, or grouped lists.
+5. **Guard your boundaries:** Always handle empty inputs and missing keys with `GetValueOrDefault` / `.get()` so your code never crashes on unseen data.
 
 ---
 
@@ -430,86 +503,59 @@ D) Linked list tracking
 
 ### Engineering Problem: Stock Price Analysis
 
-**Real Scenario:**  
-Stock trader has 1M daily prices. Needs:
-- For each day, what's next day with higher price?
-- For each day, how many consecutive days until higher?
-- Maximum profit from sale after each day?
+Suppose you are analyzing 1 million daily stock prices for a trading desk. For every single day, you need to answer questions like: *"What is the next day with a strictly higher price?"* or *"How many days will I have to wait for a warmer temperature or a price breakout?"*
 
-**Problem:** Answer queries efficiently without O(N²) scanning
+If you scan forward through future days for every element, you end up doing `O(N^2)` work—which stalls completely on a million-day dataset. A **monotonic stack** solves all of these queries in a single `O(N)` pass because each element is pushed once and popped at most once.
 
-**Why This Matters:**
-- O(N²): Check all future prices for each day → infeasible
-- Monotonic stack: O(N) single pass → instant analysis
-- Trading profits depend on instant next-higher lookups
+### From Naive Baseline to Optimal Pattern
 
-### What is a Monotonic Stack?
+1. **Clarify Bounds & Constraints:** Ask your interviewer whether "greater" means strictly greater (`>`) or greater-or-equal (`>=`), what to return when no greater element exists (usually `-1` or `0`), and whether the input can be empty or contain negative numbers and duplicates (`N <= 10^5`).
+2. **Naive Baseline:** For each index `i`, run an inner loop `j = i + 1 .. N - 1` until you find `nums[j] > nums[i]`. That takes `O(N^2)` time and `O(1)` auxiliary space.
+3. **Spot the Bottleneck:** You keep re-scanning the same future valleys over and over again for elements to the left, even though a tall peak completely hides shorter elements behind it.
+4. **Intuitive Hook & Pattern Pivot:** Imagine looking right across a **city skyline** of buildings of different heights. Standing on top of a building, you can only see the first taller building to your right. Any shorter building trapped behind a taller one is permanently blocked from view.
+5. **Visual Proof & Why Popped Elements Are Safe to Discard:** When traversing from right to left and processing `nums[i]`, any value on top of the stack that is `<= nums[i]` can never be the "next greater element" for anything to the left of `i`. Why? Because `nums[i]` is both **closer** (further left) and **at least as tall** (`>=`). Therefore, discarding those popped elements loses zero future answers, and every element enters and leaves the stack at most once (`O(N)` total time).
 
-**Definition:**
-- **Monotonic:** Elements in increasing or decreasing order
-- **Stack:** LIFO data structure
-- **Property:** Maintains order while popping irrelevant elements
-- **Use:** Next greater, previous smaller, largest rectangle
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Start["📦 Visit nums["i"] (right to left)"] --> Check{"🔍 Stack not empty AND<br/>stack.Peek() &lt;= nums["i"]?"}
+    Check -->|"Yes"| Pop["🗑️ Pop shadowed value"]
+    Pop --> Check
+    Check -->|"No"| Assign["📝 result["i"] = stack empty ? -1 : stack.Peek()"]
+    Assign --> Push["📥 Push nums["i"] onto stack"]
 
+    style Start fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Check fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style Pop fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style Assign fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Push fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
-Monotonic Increasing Stack Example:
-Goal: Find next greater element for each
 
-Array: [2, 1, 5, 6, 2, 3]
+### Right-to-Left Walkthrough on `[2, 1, 5, 6, 2, 3]`
 
-Step 1: Push 2
-        Stack: [2]
-
-Step 2: 1 < 2, pop 2 (no next greater for 2)
-        Push 1
-        Stack: [1]
-
-Step 3: 5 > 1, pop 1 (next greater for 1 is 5)
-        5 is peak, push 5
-        Stack: [5]
-
-Step 4: 6 > 5, pop 5 (next greater for 5 is 6)
-        Push 6
-        Stack: [6]
-
-Step 5: 2 < 6, push 2
-        Stack: [6, 2]
-
-Step 6: 3 > 2, pop 2 (next greater for 2 is 3)
-        3 < 6, push 3
-        Stack: [6, 3]
-
-Result: {2:5, 1:5, 5:6, 6:-1, 2:3, 3:-1}
-```
+- **Step 1 (`i = 5, val = 3`):** Stack is empty, so there is no element to the right. `result[5] = -1`. Push `3` -> Stack: `[3]`.
+- **Step 2 (`i = 4, val = 2`):** Top is `3 > 2`, so we stop popping. `result[4] = 3`. Push `2` -> Stack: `[3, 2]`.
+- **Step 3 (`i = 3, val = 6`):** `6 >= 2` (pop `2`) and `6 >= 3` (pop `3`). Stack is now empty, so `result[3] = -1`. Push `6` -> Stack: `[6]`.
+- **Step 4 (`i = 2, val = 5`):** Top is `6 > 5`, so `result[2] = 6`. Push `5` -> Stack: `[6, 5]`.
+- **Step 5 (`i = 1, val = 1`):** Top is `5 > 1`, so `result[1] = 5`. Push `1` -> Stack: `[6, 5, 1]`.
+- **Step 6 (`i = 0, val = 2`):** `2 >= 1` (pop `1`—`2` shadows `1` for anything further left). Top is now `5 > 2`, so `result[0] = 5`. Push `2` -> Stack: `[6, 5, 2]`.
 
 ---
 
-## 💡 Mental Model: Monotonic Stack as Building Heights
+## 💡 Mental Model: Monotonic Stack as a Skyline
 
-**Concept:**
-- **Buildings:** Array of values
-- **View:** Can see next taller building?
-- **Stack:** Track visible buildings
-- **Pop:** Current blocks view of shorter building
+Picture the array `[2, 1, 5, 6, 2, 3]` as a row of buildings from left to right:
+- From building `2` (index `0`), building `1` is shorter and dips below your line of sight, so the first taller building you see to the right is `5`.
+- From building `1` (index `1`), the very next building `5` is taller.
+- From building `5` (index `2`), the next taller building is `6`.
+- From building `6` (index `3`), nothing to the right is taller, so the answer is `-1`.
+- From building `2` (index `4`), the next taller building is `3`, and from `3` (index `5`) there is nothing taller (`-1`).
 
-```
-Buildings in skyline:
-[2, 1, 5, 6, 2, 3]
+---
 
-Visualize:
-      6 ◊
-      5 ◊ ◊
-    2 ◊ ◊ ◊
-    1 ◊ ◊ ◊
-  
-Next taller:
-2 → 5 (can see 5 over buildings)
-1 → 5 (can see 5)
-5 → 6 (next is taller)
-6 → none (no future building taller)
-2 → 3 (next is taller)
-3 → none (end of array)
-```
+## 💬 What to Say Out Loud (Interview Talk Track)
+
+> *"Checking every future element for each position would take `O(N^2)` time. Instead, I can traverse from right to left and maintain a monotonically decreasing stack of candidate values. Whenever the current element is greater than or equal to the stack top, that top element is permanently shadowed, so we can safely pop it. Because each element is pushed and popped at most once, the runtime is `O(N)`."*
 
 ---
 
@@ -662,22 +708,119 @@ public class MonotonicStackPatterns
 }
 ```
 
-### Trace Table: Next Greater Element for [2,1,5,6,2,3]
+### Python Monotonic Stack Patterns
 
+```python
+from typing import List
+
+
+class MonotonicStackPatterns:
+    """Monotonic stack patterns for O(N) next/previous greater/smaller queries."""
+
+    # Pattern 1: Next Greater Element - O(N) time, O(N) space
+    def next_greater_element(self, nums: List[int]) -> List[int]:
+        result = [-1] * len(nums)
+        stack: List[int] = []  # Stores candidate values in decreasing order from bottom to top
+
+        # Traverse right-to-left so future candidates are already on the stack
+        for i in range(len(nums) - 1, -1, -1):
+            # Pop values <= nums[i] because nums[i] shadows them for everything to the left
+            while stack and stack[-1] <= nums[i]:
+                stack.pop()
+            result[i] = stack[-1] if stack else -1
+            stack.append(nums[i])
+
+        return result
+
+    # Pattern 2: Daily Temperatures - O(N) time, O(N) space
+    def daily_temperatures(self, temps: List[int]) -> List[int]:
+        result = [0] * len(temps)
+        stack: List[int] = []  # Stores indices of days still waiting for a warmer day
+
+        for i, temp in enumerate(temps):
+            while stack and temps[stack[-1]] < temp:
+                prev_idx = stack.pop()
+                result[prev_idx] = i - prev_idx
+            stack.append(i)
+
+        return result
+
+    # Pattern 3: Largest Rectangle in Histogram - O(N) time, O(N) space
+    def largest_rectangle_in_histogram(self, heights: List[int]) -> int:
+        stack: List[int] = []  # Stores indices in increasing height order
+        max_area = 0
+
+        # Append a sentinel 0 height to flush all remaining bars at the end
+        for i, h in enumerate(heights + [0]):
+            while stack and heights[stack[-1]] > h:
+                height = heights[stack.pop()]
+                # Width extends from the new stack top + 1 up to i - 1
+                width = i - stack[-1] - 1 if stack else i
+                max_area = max(max_area, height * width)
+            stack.append(i)
+
+        return max_area
+
+    # Pattern 4: Trapping Rain Water - O(N) time, O(N) space
+    def trap_rain_water(self, heights: List[int]) -> int:
+        stack: List[int] = []
+        water_trapped = 0
+
+        for i, h in enumerate(heights):
+            while stack and heights[stack[-1]] < h:
+                bottom_idx = stack.pop()
+                if not stack:
+                    # No left wall to contain water
+                    break
+                bounded_height = min(heights[stack[-1]], h) - heights[bottom_idx]
+                width = i - stack[-1] - 1
+                water_trapped += bounded_height * width
+            stack.append(i)
+
+        return water_trapped
+
+    # Pattern 5: Previous Smaller Element - O(N) time, O(N) space
+    def previous_smaller_element(self, nums: List[int]) -> List[int]:
+        result = [-1] * len(nums)
+        stack: List[int] = []
+
+        for i, num in enumerate(nums):
+            while stack and stack[-1] >= num:
+                stack.pop()
+            result[i] = stack[-1] if stack else -1
+            stack.append(num)
+
+        return result
+
+
+if __name__ == "__main__":
+    ms = MonotonicStackPatterns()
+    assert ms.next_greater_element([2, 1, 5, 6, 2, 3]) == [5, 5, 6, -1, 3, -1]
+    assert ms.daily_temperatures([73, 74, 75, 71, 69, 72, 76, 73]) == [1, 1, 4, 2, 1, 1, 0, 0]
+    assert ms.largest_rectangle_in_histogram([2, 1, 5, 6, 2, 3]) == 10
+    assert ms.trap_rain_water([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]) == 6
 ```
-Pass from right to left:
 
-Index | Num | Stack Before | Pop? | Stack After | Result
-------|-----|--------------|------|-------------|--------
-5     | 3   | []           | -    | [3]         | -1
-4     | 2   | [3]          | No   | [3,2]       | 3
-3     | 6   | [3,2]        | Yes  | [6]         | -1
-2     | 5   | [6]          | No   | [6,5]       | 6
-1     | 1   | [6,5]        | No   | [6,5,1]     | 5
-0     | 2   | [6,5,1]      | Yes  | [6,5,2]     | 5
+### Trace Table: Next Greater Element for `[2, 1, 5, 6, 2, 3]` (Right-to-Left)
 
-Result: [5, 5, 6, -1, 3, -1] ✅
-```
+| Index | `nums[i]` | Stack Before (Top on Right) | Popped | Stack After | `result[i]` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 5 | 3 | `[]` | None | `[3]` | `-1` |
+| 4 | 2 | `[3]` | None | `[3, 2]` | `3` |
+| 3 | 6 | `[3, 2]` | `2`, `3` | `[6]` | `-1` |
+| 2 | 5 | `[6]` | None | `[6, 5]` | `6` |
+| 1 | 1 | `[6, 5]` | None | `[6, 5, 1]` | `5` |
+| 0 | 2 | `[6, 5, 1]` | `1` | `[6, 5, 2]` | `5` |
+
+Final result: `[5, 5, 6, -1, 3, -1]`
+
+### Concrete Edge-Case Dry Runs
+
+- **Empty input (`[]`):** Loop runs 0 times and returns `[]` cleanly.
+- **Single element (`[9]`):** Stack starts empty, `result[0]` gets `-1`, `9` is pushed, and `[ -1 ]` is returned.
+- **Strictly decreasing (`[5, 4, 3, 2, 1]`):** Nothing is ever popped; each element sees the previous element on top? No—going right-to-left, each element is *larger* than everything to its right, so `1, 2, 3, 4, 5` pops the stack empty at every step and returns `[-1, -1, -1, -1, -1]`.
+- **Duplicates (`[4, 4, 4]`):** Because the pop condition uses `<=` (`stack.Peek() <= nums[i]`), equal values are popped rather than treated as "strictly greater," returning `[-1, -1, -1]`.
+- **Negative values (`[-5, -2, -3]`):** Comparisons work identically on negatives: `-3` -> `-1`, `-2` pops `-3` -> `-1`, `-5` sees `-2` -> `-2`. Result: `[-2, -1, -1]`.
 
 ---
 
@@ -760,41 +903,31 @@ while (stack.Count > 0 && heights[stack.Peek()] > heights[i]) {
 
 ## 📊 Monotonic Stack Patterns Performance
 
-| Pattern | Time | Space | Use Case |
-|---------|------|-------|----------|
-| Next greater | O(N) | O(N) | Find next larger element |
-| Daily temps | O(N) | O(N) | Days until warmer |
-| Histogram area | O(N) | O(N) | Maximum rectangle |
-| Trap water | O(N) | O(N) | Water containment |
-| Previous smaller | O(N) | O(N) | Prior smaller element |
+| Pattern | Time | Auxiliary Space | Output Space | Use Case |
+| :--- | :--- | :--- | :--- | :--- |
+| Next greater element | `O(N)` | `O(N)` | `O(N)` | Find next strictly larger element |
+| Daily temperatures | `O(N)` | `O(N)` | `O(N)` | Count days until a warmer day |
+| Largest rectangle in histogram | `O(N)` | `O(N)` | `O(1)` | Maximum rectangular area under bars |
+| Trapping rain water | `O(N)` | `O(N)` | `O(1)` | Total water trapped between elevation bars |
+| Previous smaller element | `O(N)` | `O(N)` | `O(N)` | Find nearest smaller element to the left |
 
 ---
 
 ## 💾 Real Systems: Stock Trading Analysis
 
-**System:** Financial analysis platform
+In quantitative trading platforms, analysts backtest decades of daily or minute-level price ticks to measure breakout momentum—for example, computing how many trading days it takes for a stock to recover above each historical price.
 
-**Problem:** For each day, find next day with higher price
-
-**How monotonic stack helps:**
-1. **Process daily:** Right to left (future to past)
-2. **Maintain stack:** Prices in increasing order
-3. **Find next:** Pop until current is peak
-4. **Result:** Next higher day for each day ✅
-
-**Real Impact:**
-- Without: O(N²) scanning → infeasible for 30 years of daily data
-- With: O(N) single pass → instant analysis on millions of stocks
+Using a monotonic stack of indices, the engine streams through 30 years of daily prices in a single `O(N)` pass. Instead of scanning forward through thousands of future sessions for every single day (`O(N^2)`), the stack resolves pending days the moment a higher price arrives.
 
 ---
 
 ## 🎯 Key Takeaways: Day 2
 
-1. ✅ **Monotonic stack:** O(N) for next greater/smaller
-2. ✅ **Direction matters:** Right-to-left for next, left-to-right for previous
-3. ✅ **Pop irrelevant:** Remove smaller elements efficiently
-4. ✅ **Index vs value:** Store indices to access original values
-5. ✅ **Handle trailing:** Pop remaining elements after loop
+1. **Amortized `O(N)` time:** Even though there is a `while` loop inside a `for` loop, every element is pushed once and popped at most once, so total work is strictly linear.
+2. **Choose traversal direction intentionally:** Traverse right-to-left when you want immediate answers from future candidates, or left-to-right storing *indices* when you want to resolve waiting elements as soon as a trigger arrives.
+3. **Store indices when distance or width matters:** In `DailyTemperatures`, `LargestRectangleInHistogram`, and `TrapRainWater`, storing indices lets you look up both the value (`heights[idx]`) and the span (`i - prevIdx`).
+4. **Flush remaining bars at the end:** In histogram problems, either append a sentinel `0` height or run a post-loop cleanup `while` loop so bars that extend to the right edge are still evaluated.
+5. **Mind `<=` vs `<`:** Use `<=` when you need *strictly* greater elements (so equal values are popped and not returned as greater).
 
 ---
 
@@ -825,70 +958,60 @@ D) All elements in order
 
 ### Engineering Problem: Meeting Room Scheduling
 
-**Real Scenario:**  
-Calendar system manages 1M meetings daily. Needs to:
-- Merge overlapping meetings
-- Find free time slots
-- Determine minimum rooms needed
-- Detect conflicts
+Imagine you are building a corporate calendar service that handles 1 million meetings a day. Users constantly ask it to merge back-to-back busy blocks, find open focus time, calculate the minimum conference rooms needed for an all-hands day, and detect scheduling conflicts.
 
-**Problem:** Efficiently process overlapping intervals
+Checking every meeting against every other meeting would take `O(N^2)` time, which is far too slow at scale. By **sorting intervals first**, you turn chaotic 2D overlaps into a clean `O(N log N)` linear sweep.
 
-**Why This Matters:**
-- O(N²) pair checking: Too slow for 1M meetings
-- Smart sorting: O(N log N) solves all problems
-- Meeting scheduling impacts productivity (real business value)
+### From Naive Baseline to Optimal Pattern
 
-### Interval Problem Types
+1. **Clarify Bounds & Constraints:** Always ask your interviewer: *Are the intervals already sorted? Do touching endpoints like `[1, 3]` and `[3, 5]` count as overlapping or non-overlapping? Can start/end values be negative, and what if the input is empty?*
+2. **Naive Baseline:** Without sorting, you have to compare every interval against every other interval in a nested loop (`O(N^2)` time), or repeatedly scan and merge in a `while` loop until nothing changes.
+3. **Spot the Bottleneck:** Unsorted intervals force you to look everywhere because an interval at the end of the list might overlap with one at the very beginning.
+4. **Intuitive Hook & Pattern Pivot:** Think of intervals as **appointments on a horizontal timeline**. Once you sort them by their start time, any intervals that overlap are guaranteed to sit right next to each other. You only ever need to compare the next appointment against the *end* of your current merged block.
+5. **Visual Proof & Why Sorting Works:**
+   - **For Merging:** Because `intervals[i].Start >= current.Start` is guaranteed after sorting by start time, the only way `intervals[i]` can overlap `current` is if `intervals[i].Start <= current.End`. If it does, they form one continuous block ending at `max(current.End, intervals[i].End)`. If it doesn't, `current` is permanently finished because every future interval starts even later.
+   - **For Greedy Non-Overlapping Selection:** When maximizing how many meetings you can attend, sort by **end time**. Always picking the meeting that finishes earliest leaves the largest possible remaining timeline for future meetings.
 
-**Core Problems:**
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Sort["📊 Sort intervals by Start"] --> Init["📌 current = intervals["0"]"]
+    Init --> Next["➡️ Next interval: next"]
+    Next --> Check{"🔍 next.Start &lt;= current.End?"}
+    Check -->|"Yes"| Merge["🔗 Merge: current.End =<br/>max(current.End, next.End)"]
+    Check -->|"No"| Emit["✅ Save current to merged<br/>current = next"]
+    Merge --> Next
+    Emit --> Next
 
+    style Sort fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Init fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style Next fill:#e0f7fa,stroke:#00838f,color:#004d40
+    style Check fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style Merge fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Emit fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
-1. Merge Intervals
-   Input: [[1,3], [2,6], [8,10], [15,18]]
-   Output: [[1,6], [8,10], [15,18]]
 
-2. Meeting Rooms Needed
-   Input: [[0,30], [5,10], [15,20]]
-   Output: 2 (meetings at [0-5] and [5-10] overlap)
+### Core Interval Problem Types
 
-3. Interval Intersection
-   Input: [[0,2], [5,10]], [[0,3], [7,10]]
-   Output: [[0,2], [7,3]] (no intersection) or matching intervals
-
-4. Insert Interval
-   Input: [[1,5]], insert [2,3]
-   Output: [[1,5]] (contained)
-   
-   Input: [[1,2], [3,5]], insert [1,5]
-   Output: [[1,5]] (merges all)
-
-5. Skyline Problem (Hard)
-   Input: Building intervals with heights
-   Output: Skyline outline
-```
+1. **Merge Intervals:** Given `[[1, 3], [2, 6], [8, 10], [15, 18]]`, combine overlapping ranges into `[[1, 6], [8, 10], [15, 18]]`.
+2. **Meeting Rooms Needed (Sweep-Line):** Given `[[0, 30], [5, 10], [15, 20]]`, return `2` because `[0, 30]` overlaps with `[5, 10]` (and later with `[15, 20]`), requiring a maximum of 2 concurrent rooms.
+3. **Interval Intersection:** Given two sorted lists `[[0, 2], [5, 10]]` and `[[0, 3], [7, 10]]`, return the overlapping segments `[[0, 2], [7, 10]]`.
+4. **Insert Interval:** Given non-overlapping sorted intervals `[[1, 2], [3, 5]]` and a new interval `[1, 5]`, merge all affected ranges into `[[1, 5]]` in `O(N)` time without re-sorting.
 
 ---
 
 ## 💡 Mental Model: Intervals as Timeline Events
 
-**Concept:**
-- **Timeline:** Horizontal axis from 0 to infinity
-- **Intervals:** Events with start and end times
-- **Overlaps:** Events sharing time
-- **Merge:** Combine overlapping into single block
+Picture a horizontal calendar day from `0` to `24`:
+- `[1, 3]` and `[2, 6]` share the window `[2, 3]`, so they fuse into a single busy block `[1, 6]`.
+- `[8, 10]` starts after `6`, so it stays a separate block with free time `[6, 8]` in between.
+- For meeting rooms, imagine standing at the door with a clicker: every meeting start clicks `+1` room in use, every meeting end clicks `-1` room freed, and your peak clicker count is the answer.
 
-```
-Timeline visualization:
+---
 
-Event 1: |----| (1-3)
-Event 2:   |-------| (2-6)
-Event 3:         |----| (8-10)
+## 💬 What to Say Out Loud (Interview Talk Track)
 
-Merge:
-|--------| (1-6)
-         |----| (8-10)
-```
+> *"Since the intervals aren't guaranteed to be sorted, comparing all pairs would take `O(N^2)`. If we sort by start time first in `O(N log N)`, any overlapping intervals become adjacent, letting us merge everything in a single `O(N)` pass. Let me double-check: should touching intervals like `[1, 3]` and `[3, 5]` be merged?"*
 
 ---
 
@@ -1037,18 +1160,22 @@ public class IntervalPatterns
         return result;
     }
     
-    // Pattern 5: Non-overlapping intervals count O(N log N) time
+    // Pattern 5: Non-overlapping intervals count - O(N log N) time, O(1) extra space (in-place sort)
     public int MaxNonOverlappingIntervals(List<Interval> intervals)
     {
-        // Sort by end time (greedy choice)
+        if (intervals == null || intervals.Count == 0)
+            return 0;
+
+        // Sort by end time (greedy choice: finish earliest to leave max room)
         intervals.Sort((a, b) => a.End.CompareTo(b.End));
         
         int count = 0;
-        int lastEnd = int.MinValue;
+        int? lastEnd = null;
         
         foreach (var interval in intervals)
         {
-            if (interval.Start > lastEnd)
+            // Touching intervals (interval.Start == lastEnd) are non-overlapping
+            if (lastEnd == null || interval.Start >= lastEnd.Value)
             {
                 count++;
                 lastEnd = interval.End;
@@ -1085,21 +1212,148 @@ public class IntervalPatterns
 }
 ```
 
-### Trace Table: Merge Intervals [[1,3], [2,6], [8,10], [15,18]]
+### Python Interval Patterns
 
+```python
+from dataclasses import dataclass
+from typing import List, Optional
+
+
+@dataclass
+class Interval:
+    start: int
+    end: int
+
+
+class IntervalPatterns:
+    """Sorting and sweep-line patterns for overlapping intervals."""
+
+    # Pattern 1: Merge Intervals - O(N log N) time, O(N) space
+    def merge_intervals(self, intervals: List[Interval]) -> List[Interval]:
+        if len(intervals) <= 1:
+            return intervals
+
+        # Sort by start time so overlapping candidates are always adjacent
+        sorted_intervals = sorted(intervals, key=lambda x: x.start)
+        merged: List[Interval] = [Interval(sorted_intervals[0].start, sorted_intervals[0].end)]
+
+        for current in sorted_intervals[1:]:
+            if current.start <= merged[-1].end:
+                merged[-1].end = max(merged[-1].end, current.end)
+            else:
+                merged.append(Interval(current.start, current.end))
+
+        return merged
+
+    # Pattern 2: Insert Interval - O(N) time, O(N) space
+    def insert_interval(self, intervals: List[Interval], new_interval: Interval) -> List[Interval]:
+        result: List[Interval] = []
+        i = 0
+        n = len(intervals)
+
+        # 1. Add all intervals ending strictly before new_interval starts
+        while i < n and intervals[i].end < new_interval.start:
+            result.append(intervals[i])
+            i += 1
+
+        # 2. Merge all overlapping intervals into new_interval
+        merged_new = Interval(new_interval.start, new_interval.end)
+        while i < n and intervals[i].start <= merged_new.end:
+            merged_new.start = min(merged_new.start, intervals[i].start)
+            merged_new.end = max(merged_new.end, intervals[i].end)
+            i += 1
+        result.append(merged_new)
+
+        # 3. Append remaining intervals
+        while i < n:
+            result.append(intervals[i])
+            i += 1
+
+        return result
+
+    # Pattern 3: Minimum Meeting Rooms - O(N log N) time, O(N) space
+    def min_meeting_rooms(self, meetings: List[Interval]) -> int:
+        events: List[tuple[int, int]] = []
+        for meeting in meetings:
+            events.append((meeting.start, 1))   # +1 room occupied
+            events.append((meeting.end, -1))    # -1 room freed
+
+        # Sort by timestamp; process endings (-1) before starts (+1) at the same time
+        events.sort(key=lambda e: (e[0], e[1]))
+
+        current_rooms = 0
+        max_rooms = 0
+        for _, delta in events:
+            current_rooms += delta
+            max_rooms = max(max_rooms, current_rooms)
+
+        return max_rooms
+
+    # Pattern 4: Interval Intersection - O(N + M) time, O(min(N, M)) space
+    def interval_intersection(
+        self, intervals1: List[Interval], intervals2: List[Interval]
+    ) -> List[Interval]:
+        result: List[Interval] = []
+        i, j = 0, 0
+
+        while i < len(intervals1) and j < len(intervals2):
+            start = max(intervals1[i].start, intervals2[j].start)
+            end = min(intervals1[i].end, intervals2[j].end)
+
+            if start <= end:
+                result.append(Interval(start, end))
+
+            # Advance the interval that finishes earlier
+            if intervals1[i].end < intervals2[j].end:
+                i += 1
+            else:
+                j += 1
+
+        return result
+
+    # Pattern 5: Max Non-Overlapping Intervals - O(N log N) time, O(N) auxiliary sort space
+    def max_non_overlapping_intervals(self, intervals: List[Interval]) -> int:
+        if not intervals:
+            return 0
+
+        # Greedy: always pick the interval that finishes earliest to leave room for others
+        sorted_by_end = sorted(intervals, key=lambda x: x.end)
+        count = 0
+        last_end: Optional[int] = None
+
+        for interval in sorted_by_end:
+            # Touching intervals (interval.start == last_end) are non-overlapping
+            if last_end is None or interval.start >= last_end:
+                count += 1
+                last_end = interval.end
+
+        return count
+
+
+if __name__ == "__main__":
+    ip = IntervalPatterns()
+    merged = ip.merge_intervals([Interval(1, 3), Interval(2, 6), Interval(8, 10), Interval(15, 18)])
+    assert [(x.start, x.end) for x in merged] == [(1, 6), (8, 10), (15, 18)]
+    assert ip.min_meeting_rooms([Interval(0, 30), Interval(5, 10), Interval(15, 20)]) == 2
 ```
-After sorting (already sorted):
 
-Iteration | Current | Process | Merge? | Result
------------|---------|---------|--------|--------
-Start      | [1,3]   | Init    | -      | Current: [1,3]
-1          | [2,6]   | 2≤3     | YES    | Merge to [1,6]
-2          | [8,10]  | 8≤6     | NO     | Add [1,6], New: [8,10]
-3          | [15,18] | 15≤10   | NO     | Add [8,10], New: [15,18]
-End        | -       | -       | -      | Add [15,18]
+### Trace Table: Merge Intervals `[[1, 3], [2, 6], [8, 10], [15, 18]]`
 
-Result: [[1,6], [8,10], [15,18]] ✅
-```
+| Step | Interval | Condition (`start <= current.End`) | Action | `merged` / `current` |
+| :--- | :--- | :--- | :--- | :--- |
+| Init | `[1, 3]` | — | Initialize `current` | `current = [1, 3]` |
+| 1 | `[2, 6]` | `2 <= 3` (True) | Merge: `End = max(3, 6) = 6` | `current = [1, 6]` |
+| 2 | `[8, 10]` | `8 <= 6` (False) | Push `[1, 6]`, reset `current` | `merged = [[1, 6]]`, `current = [8, 10]` |
+| 3 | `[15, 18]` | `15 <= 10` (False) | Push `[8, 10]`, reset `current` | `merged = [[1, 6], [8, 10]]`, `current = [15, 18]` |
+| End | — | Loop finished | Push final `current` | `[[1, 6], [8, 10], [15, 18]]` |
+
+### Concrete Edge-Case Dry Runs
+
+- **Empty list (`[]`):** `MergeIntervals` returns `[]` immediately via the `Count <= 1` guard; `MinMeetingRooms` returns `0`.
+- **Single interval (`[[4, 9]]`):** Returns `[[4, 9]]` without sorting overhead.
+- **Touching endpoints (`[[1, 3], [3, 5]]`):** Because `3 <= 3` is true, `MergeIntervals` combines them into `[[1, 5]]`. Meanwhile, in `MinMeetingRooms`, processing end events (`-1`) before start events (`+1`) at `t = 3` ensures they only need `1` room.
+- **Fully contained interval (`[[1, 10], [2, 5]]`):** `2 <= 10` merges them, and `Math.Max(10, 5)` keeps the outer end `10`, producing `[[1, 10]]`.
+- **Negative coordinates (`[[-10, -2], [-5, 0]]`):** Standard numeric comparison handles negative values identically, merging them to `[[-10, 0]]`.
 
 ---
 
@@ -1170,41 +1424,29 @@ return a.Item2.CompareTo(b.Item2);  // -1 (end) before +1 (start)
 
 ## 📊 Interval Pattern Complexities
 
-| Pattern | Time | Space | Notes |
-|---------|------|-------|-------|
-| Merge intervals | O(N log N) | O(N) | Sort required |
-| Insert interval | O(N) | O(N) | Already sorted |
-| Meeting rooms | O(N log N) | O(N) | Event sorting |
-| Intersection | O(N+M) | O(1) | Sorted input |
-| Max non-overlapping | O(N log N) | O(1) | Greedy |
+| Pattern | Time | Auxiliary Space | Output Space | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Merge intervals | `O(N log N)` | `O(log N)` to `O(N)` | `O(N)` | Sorting stack / Timsort buffer + merged output |
+| Insert interval | `O(N)` | `O(1)` | `O(N)` | Input is already sorted |
+| Meeting rooms (sweep) | `O(N log N)` | `O(N)` | `O(1)` | Stores `2N` start/end events |
+| Interval intersection | `O(N + M)` | `O(1)` | `O(min(N, M))` to `O(N + M)` | Two pointers on two sorted lists |
+| Max non-overlapping | `O(N log N)` | `O(log N)` to `O(N)` | `O(1)` | Greedy sort by end time |
 
 ---
 
 ## 💾 Real Systems: Calendar Management
 
-**System:** Google Calendar managing 1B user calendars
-
-**Problem:** Find free time, suggest meeting times, detect conflicts
-
-**How interval patterns help:**
-1. **Sort events:** O(N log N)
-2. **Merge overlaps:** O(N)
-3. **Find gaps:** Free time from merged intervals
-4. **Result:** Instant availability checks on billions of calendars ✅
-
-**Real Impact:**
-- Without: O(N²) checking all pairs → seconds per user
-- With: O(N log N) → milliseconds for 1M events
+Large-scale calendar backends like Google Calendar evaluate availability across millions of recurring and one-off events every second. When you open "Find a Time" for a group of teammates, the backend merges each person's busy intervals into disjoint blocks in `O(N log N)` time, then walks the gaps between those merged blocks to surface open meeting slots in milliseconds rather than scanning `O(N^2)` pairs.
 
 ---
 
 ## 🎯 Key Takeaways: Day 3
 
-1. ✅ **Sort first:** Essential for all interval problems
-2. ✅ **Merge condition:** Use ≤ for adjacent intervals
-3. ✅ **Event method:** Start/end pairs for room counting
-4. ✅ **Greedy choice:** Sort by end time for max selection
-5. ✅ **Two-pointer:** Efficient for sorted interval comparison
+1. **Sort first:** Almost every interval problem collapses into a linear scan once you sort by start time (for merging) or end time (for greedy selection).
+2. **Watch the `<=` boundary:** Decide upfront whether touching endpoints like `[1, 3]` and `[3, 5]` merge (`<=`) or stay separate (`<`).
+3. **Use `+1 / -1` events for concurrency:** Converting each interval into `(start, +1)` and `(end, -1)` events lets you count peak overlap cleanly—just remember to process `-1` before `+1` on timestamp ties.
+4. **Sort by end time for greedy scheduling:** Picking the interval that finishes earliest maximizes the remaining timeline for future intervals.
+5. **Two pointers for two sorted lists:** In interval intersection, always advance the pointer whose interval ends first because it can never intersect anything later in the other list.
 
 ---
 
@@ -1233,71 +1475,63 @@ D) Undefined
 
 ## 🎓 Context: Organizing Data Without Extra Space
 
-### Engineering Problem: Sorting Array In-Place with Constraints
+### Engineering Problem: Sorting Arrays In-Place Under Tight Memory
 
-**Real Scenario:**  
-Database system needs to partition records:
-- Even numbers left, odd right (like quicksort partition)
-- Dutch national flag (3 colors/states)
-- Move zeros to end
+Suppose a database engine needs to group 1 billion rows by a condition—such as moving even keys left and odd keys right, separating nulls from non-nulls, or bucketing records into three priority tiers (Low, Medium, High).
 
-**Problem:** Rearrange without O(N) extra space
+Allocating a second `O(N)` buffer to copy elements into buckets would double your memory footprint and trigger massive garbage-collection pauses. **In-place partition schemes** solve this in a single `O(N)` pass using only `O(1)` auxiliary space by swapping elements across shrinking boundaries.
 
-**Why This Matters:**
-- O(N) extra space: Expensive for 1B records
-- O(1) extra space in-place: Efficient and scalable
-- Interview classic: Tests coding skill and optimization thinking
+### From Naive Baseline to Optimal Pattern
 
-### Partition Pattern Framework
+1. **Clarify Bounds & Constraints:** Ask your interviewer: *Must the rearrangement happen in-place (`O(1)` extra space)? Does the relative order of elements within each group matter (stability, as in Move Zeroes) or not (as in Sort Colors)? Can the array be empty or contain negative numbers?*
+2. **Naive Baseline:** Either allocate a new array of size `N` (`O(N)` space) and copy each group in separate passes, or call a general-purpose sort (`O(N log N)` time).
+3. **Spot the Bottleneck:** General sorting wastes time establishing total order when you only have 2 or 3 categories, and allocating a copy array wastes `O(N)` memory.
+4. **Intuitive Hook & Pattern Pivot:** Imagine sorting three colors of billiard balls (`0` = red, `1` = white, `2` = blue) on a single narrow rail. You keep a `left` boundary for reds, a `right` boundary for blues, and a `mid` inspector walking from left to right.
+5. **Visual Proof & Why `mid` Stays Put When Swapping with `right`:**
+   - Everything strictly to the left of `left` is guaranteed to be `0`.
+   - Everything from `left` up to `mid - 1` is guaranteed to be `1`.
+   - Everything strictly to the right of `right` is guaranteed to be `2`.
+   - When `nums[mid] == 0`, we swap with `left` and advance **both** `left` and `mid`, because the value coming from `left` was already inspected and is guaranteed to be `1` (or `0` when `left == mid`).
+   - When `nums[mid] == 2`, we swap with `right` and decrement `right`, **but we do NOT advance `mid`**. Why? Because the element arriving from `right` has never been inspected yet—it could be a `0`, `1`, or `2`, so `mid` must inspect it on the next iteration.
 
-**Core Problems:**
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Loop["🔁 While mid &lt;= right"] --> Val{"🔍 Inspect nums["mid"]"}
+    Val -->|"0 (Red)"| S0["🔄 Swap(left, mid)<br/>left++, mid++"]
+    Val -->|"1 (White)"| S1["➡️ Keep in middle<br/>mid++"]
+    Val -->|"2 (Blue)"| S2["🔄 Swap(mid, right)<br/>right-- (mid stays!)"]
+    S0 --> Loop
+    S1 --> Loop
+    S2 --> Loop
 
+    style Loop fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Val fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style S0 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style S1 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style S2 fill:#e0f7fa,stroke:#00838f,color:#004d40
 ```
-1. Simple Partition (2 groups)
-   Input: [1,0,2,0,1], separate 0s and 1s
-   Output: [0,0,1,1,2] or similar valid
 
-2. Dutch National Flag (3 groups)
-   Input: [2,0,2,1,1,0], sort 3-value array
-   Output: [0,0,1,1,2,2]
+### Core Partition Patterns
 
-3. Move Zeros
-   Input: [0,1,0,3,12]
-   Output: [1,3,12,0,0]
-
-4. Sortcolors (Same as Dutch)
-```
+1. **Two-Way Partition:** Separate elements into two groups (e.g., `0`s on the left, non-`0`s on the right) in one pass.
+2. **Dutch National Flag (Sort Colors):** Bucket `[2, 0, 2, 1, 1, 0]` into `[0, 0, 1, 1, 2, 2]` in `O(N)` time and `O(1)` space.
+3. **Move Zeroes (Stable Two-Way):** Shift all non-zero values to the front while preserving their relative order, turning `[0, 1, 0, 3, 12]` into `[1, 3, 12, 0, 0]`.
 
 ---
 
 ## 💡 Mental Model: Two-Pointer Partition Dance
 
-**Concept:**
-- **Left pointer:** Tracks boundary of left region
-- **Right pointer:** Tracks boundary of right region
-- **Swap:** Exchange elements to fix partition
-- **Move:** Progress pointers until done
+Let's trace a simple two-way partition on `[1, 0, 2, 0, 1]` where we want all `0`s on the left and all non-`0`s on the right:
+- **Step 1:** Start with `L = 0` (`1`) and `R = 4` (`1`). `L` stops at `1` (not `0`). `R` moves left past `1` and stops at index `3` (`0`). Swap `L` and `R` -> `[0, 0, 2, 1, 1]`.
+- **Step 2:** `L` advances past `0` (`L = 1`) and `0` (`L = 2`, value `2`). Now `L = 2` and `R = 3` (`1`). `R` moves left to `2`, meeting `L`.
+- **Result:** `[0, 0, 2, 1, 1]`—every `0` is strictly to the left of every non-`0`!
 
-```
-Partitioning [1,0,2,0,1] by 0s and 1s:
+---
 
-Initial:  1 0 2 0 1
-          L           R
+## 💬 What to Say Out Loud (Interview Talk Track)
 
-Step 1:   1 is not 0, move L
-          1 0 2 0 1
-            L       R
-
-Step 2:   0 is 0, good, move L
-          1 0 2 0 1
-              L     R
-
-Step 3:   2 is not 0, but 1 is not 1, swap and move
-          1 0 2 0 1
-                L R  (after swap)
-
-Final:    1 0 0 2 1 (all 0s left of non-0s) ✓
-```
+> *"Instead of sorting in `O(N log N)` or allocating an `O(N)` copy, I can partition this in-place in `O(N)` time and `O(1)` auxiliary space using three pointers: `left`, `mid`, and `right`. Notice that when `nums[mid] == 2`, I swap with `right` and decrement `right`, but I keep `mid` where it is so we still inspect the unexamined value that just came from the right."*
 
 ---
 
@@ -1374,12 +1608,12 @@ public class PartitionPatterns
         arr[j] = temp;
     }
     
-    // Pattern 3: Move zeros to end O(N) time, O(1) space
+    // Pattern 3: Move zeros to end while preserving relative order - O(N) time, O(1) space
     public void MoveZeroes(int[] nums)
     {
         int nonZeroIdx = 0;
         
-        // Move all non-zeros to front
+        // Swap each non-zero into the next front slot; zeroes naturally drift to the back
         for (int i = 0; i < nums.Length; i++)
         {
             if (nums[i] != 0)
@@ -1388,10 +1622,6 @@ public class PartitionPatterns
                 nonZeroIdx++;
             }
         }
-        
-        // Fill rest with zeros (already there, but for clarity)
-        for (int i = nonZeroIdx; i < nums.Length; i++)
-            nums[i] = 0;
     }
     
     // Pattern 4: Quicksort partition O(N) time for one partition
@@ -1414,20 +1644,19 @@ public class PartitionPatterns
         return i + 1;
     }
     
-    // Pattern 5: Alternating partition O(N) time
-    // (positive/negative, even/odd, etc.)
+    // Pattern 5: Alternating partition - O(N) time, O(1) space
+    // (evens on left, odds on right; uses != 0 so negative odds work in C#)
     public void AlternatingPartition(int[] arr)
     {
         int left = 0;
         int right = arr.Length - 1;
         
-        // Assume even numbers should be on left, odd on right
         while (left < right)
         {
             while (left < right && arr[left] % 2 == 0)
                 left++;
             
-            while (left < right && arr[right] % 2 == 1)
+            while (left < right && arr[right] % 2 != 0)
                 right--;
             
             if (left < right)
@@ -1453,21 +1682,104 @@ public class PartitionPatterns
 }
 ```
 
-### Trace Table: Dutch National Flag [2,0,2,1,1,0]
+### Python Partition Patterns
 
+```python
+from typing import List
+
+
+class PartitionPatterns:
+    """In-place O(1)-space partitioning schemes using multiple pointers."""
+
+    # Pattern 1: Two-way partition - O(N) time, O(1) space
+    def partition(self, arr: List[int], pivot: int) -> None:
+        left, right = 0, len(arr) - 1
+        while left < right:
+            while left < right and arr[left] < pivot:
+                left += 1
+            while left < right and arr[right] >= pivot:
+                right -= 1
+            if left < right:
+                arr[left], arr[right] = arr[right], arr[left]
+
+    # Pattern 2: Three-way partition (Dutch National Flag) - O(N) time, O(1) space
+    def sort_colors(self, nums: List[int]) -> None:
+        left = 0                 # Next slot for 0
+        mid = 0                  # Current element under inspection
+        right = len(nums) - 1    # Next slot for 2
+
+        while mid <= right:
+            if nums[mid] == 0:
+                nums[left], nums[mid] = nums[mid], nums[left]
+                left += 1
+                mid += 1
+            elif nums[mid] == 1:
+                mid += 1
+            else:  # nums[mid] == 2
+                nums[mid], nums[right] = nums[right], nums[mid]
+                # Do NOT advance mid: the swapped element from right is uninspected
+                right -= 1
+
+    # Pattern 3: Move zeroes to end while preserving relative order - O(N) time, O(1) space
+    def move_zeroes(self, nums: List[int]) -> None:
+        non_zero_idx = 0
+        for i in range(len(nums)):
+            if nums[i] != 0:
+                nums[non_zero_idx], nums[i] = nums[i], nums[non_zero_idx]
+                non_zero_idx += 1
+
+    # Pattern 4: Lomuto Quicksort partition - O(N) time, O(1) space
+    def quicksort_partition(self, arr: List[int], low: int, high: int) -> int:
+        pivot = arr[high]
+        i = low - 1
+        for j in range(low, high):
+            if arr[j] < pivot:
+                i += 1
+                arr[i], arr[j] = arr[j], arr[i]
+        arr[i + 1], arr[high] = arr[high], arr[i + 1]
+        return i + 1
+
+    # Pattern 5: Parity partition (evens left, odds right) - O(N) time, O(1) space
+    def alternating_partition(self, arr: List[int]) -> None:
+        left, right = 0, len(arr) - 1
+        while left < right:
+            while left < right and arr[left] % 2 == 0:
+                left += 1
+            while left < right and arr[right] % 2 != 0:
+                right -= 1
+            if left < right:
+                arr[left], arr[right] = arr[right], arr[left]
+
+
+if __name__ == "__main__":
+    pp = PartitionPatterns()
+    colors = [2, 0, 2, 1, 1, 0]
+    pp.sort_colors(colors)
+    assert colors == [0, 0, 1, 1, 2, 2]
+
+    nums = [0, 1, 0, 3, 12]
+    pp.move_zeroes(nums)
+    assert nums == [1, 3, 12, 0, 0]
 ```
-State: left=0 (0s boundary), mid=0, right=5 (2s boundary)
 
-Step | Mid | nums[mid] | Action | Array State | left,mid,right
------|-----|----------|--------|-------------|---------------
-0    | 0   | 2        | Swap(0,5) | 0,0,2,1,1,2 | 0,0,5
-1    | 0   | 0        | Swap(0,0) | 0,0,2,1,1,2 | 1,1,5
-2    | 1   | 0        | Swap(1,0) | 0,0,2,1,1,2 | 2,2,5
-3    | 2   | 2        | Swap(2,5) | 0,0,1,1,2,2 | 2,2,4
-4    | 2≤4 | DONE
+### Trace Table: Dutch National Flag `[2, 0, 2, 1, 1, 0]`
 
-Result: [0,0,1,1,2,2] ✅
-```
+| Step | `left` | `mid` | `right` | `nums[mid]` | Action | Array State |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Init | `0` | `0` | `5` | `2` | Start | `[2, 0, 2, 1, 1, 0]` |
+| 1 | `0` | `0` | `5` | `2` | Swap `(0, 5)`, `right--` (`mid` stays!) | `[0, 0, 2, 1, 1, 2]` |
+| 2 | `0` | `0` | `4` | `0` | Swap `(0, 0)`, `left++`, `mid++` | `[0, 0, 2, 1, 1, 2]` |
+| 3 | `1` | `1` | `4` | `0` | Swap `(1, 1)`, `left++`, `mid++` | `[0, 0, 2, 1, 1, 2]` |
+| 4 | `2` | `2` | `4` | `2` | Swap `(2, 4)`, `right--` (`mid` stays!) | `[0, 0, 1, 1, 2, 2]` |
+| 5 | `2` | `2` | `3` | `1` | `mid++` | `[0, 0, 1, 1, 2, 2]` |
+| 6 | `2` | `3` | `3` | `1` | `mid++` (`mid = 4 > right`, Done) | `[0, 0, 1, 1, 2, 2]` |
+
+### Concrete Edge-Case Dry Runs
+
+- **Empty array (`[]`):** `right = -1`, so `mid <= right` (`0 <= -1`) is immediately false and returns cleanly.
+- **Single element (`[2]`):** `left = 0, mid = 0, right = 0`. Swaps `0` with `0`, `right` becomes `-1`, loop ends with `[2]`.
+- **All identical elements (`[2, 2, 2]`):** `mid` stays at `0` while `right` decrements from `2` down to `-1`, terminating cleanly in 3 steps without advancing `mid` past bounds.
+- **Negative odd integers (`[-3, -2, -1, 4]`):** In C#, `-3 % 2` equals `-1` (not `1`). Using `arr[right] % 2 != 0` ensures `-3` and `-1` are recognized as odd and placed on the right: `[-2, 4, -1, -3]`.
 
 ---
 
@@ -1563,41 +1875,29 @@ if (left < right) {
 
 ## 📊 Partition Pattern Complexities
 
-| Pattern | Time | Space | Swaps | Notes |
-|---------|------|-------|-------|-------|
-| Two-way | O(N) | O(1) | O(N) | Binary partitioning |
-| Dutch flag | O(N) | O(1) | O(N) | Three-way |
-| Move zeros | O(N) | O(1) | O(N) | Special case |
-| Quicksort partition | O(N) | O(1) | O(N) | Average |
+| Pattern | Time | Auxiliary Space | Output Space | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Two-way partition | `O(N)` | `O(1)` | `O(1)` | In-place binary split |
+| Dutch National Flag | `O(N)` | `O(1)` | `O(1)` | In-place three-way sort |
+| Move zeroes | `O(N)` | `O(1)` | `O(1)` | In-place, preserves non-zero order |
+| Quicksort partition | `O(N)` | `O(1)` | `O(1)` | Single Lomuto partition step |
+| Alternating partition | `O(N)` | `O(1)` | `O(1)` | In-place parity split |
 
 ---
 
 ## 💾 Real Systems: Quicksort in Database Engines
 
-**System:** PostgreSQL Query Engine
-
-**Problem:** Sort 1B records efficiently in-place
-
-**How partitioning helps:**
-1. **Choose pivot:** Median-of-three or random
-2. **Partition:** O(N) one pass
-3. **Recurse:** Left and right partitions
-4. **Average:** O(N log N) for sorting
-
-**Real Impact:**
-- In-place: No extra O(N) memory for 1B records
-- Cache-efficient: Sequential access patterns
-- Result: Sort 1B records in seconds ✅
+Database query engines like PostgreSQL routinely sort or partition millions of rows in memory. Because allocating a duplicate `O(N)` buffer for huge tables is prohibitively expensive, they rely on in-place partitioning (and 3-way partitioning when keys have many duplicates). Keeping the working set in-place preserves CPU cache locality and avoids exhausting memory under heavy concurrent queries.
 
 ---
 
 ## 🎯 Key Takeaways: Day 4
 
-1. ✅ **Two-pointer partition:** O(N) in-place rearrangement
-2. ✅ **Dutch national flag:** Three-way partition elegantly
-3. ✅ **Move zeros pattern:** Common interview question
-4. ✅ **Pointer management:** Left vs mid vs right boundaries
-5. ✅ **In-place advantage:** O(1) space vs O(N) for extra array
+1. **In-place means `O(1)` space:** Partitioning rearranges elements using pointer swaps instead of allocating a copy array.
+2. **Respect the uninspected zone:** In Dutch National Flag, `mid` does *not* advance after swapping with `right` because the swapped-in element has not been examined yet.
+3. **Choose stability intentionally:** `MoveZeroes` preserves the relative order of non-zero elements using a slow-fast write pointer, whereas `SortColors` swaps from both ends without preserving order.
+4. **Watch negative modulo in C#:** Always test oddness with `x % 2 != 0` rather than `x % 2 == 1`, since negative odd numbers yield `-1` in C#.
+5. **Loop condition `mid <= right`:** Using `<=` rather than `<` ensures the element at `right` is still inspected when `mid` catches up to it.
 
 ---
 
@@ -1624,26 +1924,31 @@ D) Binary search
 ---
 # ⚡ DAY 5: KADANE'S ALGORITHM AND FAST-SLOW POINTERS
 
-## 🎓 Context: Maximum Subarray and Optimization
+## 🎓 Context: Maximum Subarray and Cycle Detection
 
-### Engineering Problem: Finding Best Profit in Stock Prices
+### Engineering Problem: Best Profit Window & Memory-Free Cycle Detection
 
-**Real Scenario:**  
-Stock trader has 1M daily prices. Needs:
-- Maximum profit from single buy-sell transaction
-- Maximum sum of any contiguous subsequence
-- Identify optimal trading window
+Imagine you are building two critical backend modules: first, a financial analytics engine that scans 1 million daily profit-and-loss deltas to find the single most profitable contiguous trading window; second, a distributed dependency checker that verifies whether a linked-list or state-machine graph has a cycle without allocating an `O(N)` visited set.
 
-**Problem:** O(N²) checking all subarrays → infeasible
+Checking every `(start, end)` pair for the profit window takes `O(N^2)` time, and storing every visited node in a hash set takes `O(N)` memory. **Kadane's algorithm** solves the subarray problem in `O(N)` time and `O(1)` space, while **Floyd's fast-slow pointers** detect cycles—and even pinpoint the exact cycle entry—in `O(N)` time and `O(1)` space.
 
-**Solution:** Kadane's algorithm O(N)
+### From Naive Baseline to Optimal Pattern
 
-### Kadane's Algorithm: Maximum Subarray
+1. **Clarify Bounds & Constraints:** For Kadane's algorithm, always ask: *Can the array contain all negative numbers (if so, must we return the largest negative element rather than `0`)? Can it be empty? Could products overflow 32-bit integers?* For cycle detection, ask: *Can the list be empty or have a single node pointing to itself?*
+2. **Naive Baseline:** For maximum subarray, brute force tests all `N * (N + 1) / 2` subarrays in `O(N^2)` time. For cycle detection, brute force stores every visited node in a `HashSet`, costing `O(N)` auxiliary space.
+3. **Spot the Bottleneck:** In subarray sums, you recompute overlapping prefixes from scratch. In cycle detection, you pay `O(N)` memory just to remember where you've already been.
+4. **Intuitive Hook & Pattern Pivot:**
+   - **Kadane's Algorithm (Hill Climbing):** As you walk through the array, ask one simple question at each step: *"Does the sum I'm carrying from the left help me, or is it negative dead weight?"* If `maxEndingHere + nums[i] < nums[i]` (meaning the previous running sum is negative), drop the dead weight and start fresh at `nums[i]`.
+   - **Fast-Slow Pointers (Track Runners):** Put two runners on a circular track—one moving 1 step per tick (`slow`) and one moving 2 steps per tick (`fast`). If there is no loop, `fast` reaches the finish line (`null`). If there is a loop, `fast` gains 1 step on `slow` every tick and is guaranteed to lap and meet `slow` inside the cycle.
+5. **Visual Proof & Why Resetting `slow = head` Finds the Cycle Entry:** Suppose the straight path from `head` to the cycle entry has length `D`, the meeting point is `K` steps past the cycle entry, and the cycle itself has length `C`. When they meet, `fast` has traveled twice as far as `slow`, so the extra distance `D + K` must be an exact multiple of `C`. That means `D` is equal to `(some whole laps) - K`. So if you reset `slow` back to `head` and move **both** `slow` and `fast` 1 step at a time, after `D` steps `slow` reaches the cycle entry and `fast` finishes the remaining `C - K` steps—landing on the **exact same cycle entry node**!
 
-**Key Insight:**
-- **Tracking state:** Keep max sum ending at current position
-- **Decision:** Continue subarray or start fresh?
-- **Update:** Track global maximum
+---
+
+## 💬 What to Say Out Loud (Interview Talk Track)
+
+> *"Checking all subarrays takes `O(N^2)`. Instead, I'll use Kadane's algorithm: at each index, if my running sum becomes negative, carrying it forward only hurts future elements, so I restart at `nums[i]`. That gives `O(N)` time and `O(1)` auxiliary space. For cycle detection, instead of an `O(N)` hash set, I'll use fast and slow pointers in `O(1)` space; once they meet, resetting one pointer to `head` and advancing both by 1 finds the cycle entry."*
+
+### Kadane's Algorithm Trace on `[-2, 1, -3, 4, -1, 2, 1, -5, 4]`
 
 
 | Position | Element | Max ending here | Max so far | Subarray |
@@ -1666,6 +1971,17 @@ Stock trader has 1M daily prices. Needs:
 - **Convergence:** If cycle, they meet
 - **Detection:** Floyd's cycle detection
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    N1["1 (Start)"] --> N2["2 (Cycle Entry)"]
+    N2 --> N3["3"]
+    N3 --> N4["4 (Meet Point)"]
+    N4 --> N2
+    style N1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style N2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style N4 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+```
 
 | Step | Slow | Fast | Position |
 | :--- | :--- | :--- | :--- |
@@ -1679,17 +1995,8 @@ Stock trader has 1M daily prices. Needs:
 
 ## 💡 Mental Models
 
-**Kadane's Algorithm as Hill Climbing:**
-- **Trail:** Subarray sum
-- **Climb:** Keep going up (positive sum)
-- **Reset:** Go down too much? Start new climb
-- **Peak:** Track highest point reached
-
-**Fast-Slow Pointers as Chase Game:**
-- **Slow:** Walks at normal speed
-- **Fast:** Runs at double speed
-- **Circle:** If they meet, there's a cycle
-- **Distance:** Speed difference reveals cycle location
+- **Kadane's Algorithm as Hill Climbing:** Imagine hiking a mountain range where positive numbers climb up and negative numbers drop down. As long as your cumulative elevation gain stays above zero, keep extending your trail. The moment your trail dips below zero, drop it and start a fresh climb from the current spot, while remembering the highest peak you ever reached.
+- **Fast-Slow Pointers as Track Runners:** Picture a slow walker (1 step) and a fast runner (2 steps) on the same path. On a straight road, the runner simply reaches the end first. On a circular track, the runner closes the gap by 1 step every turn and must eventually collide with the walker.
 
 ---
 
@@ -1702,15 +2009,18 @@ using System;
 
 public class KadaneAndFastSlow
 {
-    // Pattern 1: Kadane's Algorithm O(N) time, O(1) space
+    // Pattern 1: Kadane's Algorithm - O(N) time, O(1) auxiliary space
     public int MaxSubArray(int[] nums)
     {
+        if (nums == null || nums.Length == 0)
+            throw new ArgumentException("Input array cannot be null or empty.", nameof(nums));
+
         int maxSoFar = nums[0];
         int maxEndingHere = nums[0];
         
         for (int i = 1; i < nums.Length; i++)
         {
-            // Decide: continue or restart?
+            // Decide: continue current subarray or start fresh at nums[i]?
             maxEndingHere = Math.Max(nums[i], maxEndingHere + nums[i]);
             
             // Update global max
@@ -1720,9 +2030,12 @@ public class KadaneAndFastSlow
         return maxSoFar;
     }
     
-    // Pattern 2: Maximum subarray with start/end indices
+    // Pattern 2: Maximum subarray with start/end indices - O(N) time, O(1) auxiliary space
     public (int, int, int) MaxSubArrayWithIndices(int[] nums)
     {
+        if (nums == null || nums.Length == 0)
+            throw new ArgumentException("Input array cannot be null or empty.", nameof(nums));
+
         int maxSoFar = nums[0];
         int maxEndingHere = nums[0];
         
@@ -1755,19 +2068,22 @@ public class KadaneAndFastSlow
         return (maxSoFar, start, end);
     }
     
-    // Pattern 3: Maximum product subarray O(N) time
+    // Pattern 3: Maximum product subarray - O(N) time, O(1) auxiliary space
     public int MaxProductSubArray(int[] nums)
     {
+        if (nums == null || nums.Length == 0)
+            throw new ArgumentException("Input array cannot be null or empty.", nameof(nums));
+
         int maxProduct = nums[0];
-        int minProduct = nums[0];  // Track min for negative × negative = positive
+        int minProduct = nums[0];  // Track min for negative * negative = positive
         int result = nums[0];
         
         for (int i = 1; i < nums.Length; i++)
         {
-            // Save previous for calculation
+            // Save previous max before overwriting it
             int prevMax = maxProduct;
             
-            // Update max: could be num, maxProduct×num, or minProduct×num
+            // Update max: could be num, prevMax * num, or minProduct * num
             maxProduct = Math.Max(nums[i], Math.Max(prevMax * nums[i], minProduct * nums[i]));
             minProduct = Math.Min(nums[i], Math.Min(prevMax * nums[i], minProduct * nums[i]));
             
@@ -1884,23 +2200,160 @@ public class KadaneAndFastSlow
 }
 ```
 
-### Trace Table: Kadane's Algorithm for [-2,1,-3,4,-1,2,1,-5,4]
+### Python Implementations
 
-```
-i | nums[i] | maxEndingHere | maxSoFar | Decision
---|---------|---------------|----------|----------
-0 | -2      | -2            | -2       | Init
-1 | 1       | max(1,-1)=1   | 1        | Restart (1 > -2+1)
-2 | -3      | max(-3,-2)=-2 | 1        | Continue
-3 | 4       | max(4,2)=4    | 4        | Restart (4 > -2+4)
-4 | -1      | max(-1,3)=3   | 4        | Continue
-5 | 2       | max(2,5)=5    | 5        | Continue
-6 | 1       | max(1,6)=6    | 6        | Continue
-7 | -5      | max(-5,1)=1   | 6        | Continue
-8 | 4       | max(4,5)=5    | 6        | Continue
+```python
+from typing import Optional, List, Tuple
 
-Result: maxSoFar = 6 ✅
+
+class ListNode:
+    def __init__(self, val: int = 0, next_node: Optional["ListNode"] = None) -> None:
+        self.val = val
+        self.next = next_node
+
+
+class KadaneAndFastSlow:
+    """Linear-time subarray optimization and O(1)-space cycle detection."""
+
+    # Pattern 1: Kadane's Algorithm - O(N) time, O(1) auxiliary space
+    def max_sub_array(self, nums: List[int]) -> int:
+        if not nums:
+            raise ValueError("Input array cannot be empty.")
+
+        max_so_far = nums[0]
+        max_ending_here = nums[0]
+
+        for num in nums[1:]:
+            # Extend previous subarray or start fresh at num
+            max_ending_here = max(num, max_ending_here + num)
+            max_so_far = max(max_so_far, max_ending_here)
+
+        return max_so_far
+
+    # Pattern 2: Maximum subarray with start/end indices - O(N) time, O(1) auxiliary space
+    def max_sub_array_with_indices(self, nums: List[int]) -> Tuple[int, int, int]:
+        if not nums:
+            raise ValueError("Input array cannot be empty.")
+
+        max_so_far = nums[0]
+        max_ending_here = nums[0]
+        temp_start = 0
+        start = 0
+        end = 0
+
+        for i in range(1, len(nums)):
+            if nums[i] > max_ending_here + nums[i]:
+                max_ending_here = nums[i]
+                temp_start = i
+            else:
+                max_ending_here += nums[i]
+
+            if max_ending_here > max_so_far:
+                max_so_far = max_ending_here
+                start = temp_start
+                end = i
+
+        return max_so_far, start, end
+
+    # Pattern 3: Maximum product subarray - O(N) time, O(1) auxiliary space
+    def max_product_sub_array(self, nums: List[int]) -> int:
+        if not nums:
+            raise ValueError("Input array cannot be empty.")
+
+        max_prod = nums[0]
+        min_prod = nums[0]  # Needed because a negative * negative can flip to max
+        result = nums[0]
+
+        for num in nums[1:]:
+            prev_max = max_prod
+            max_prod = max(num, prev_max * num, min_prod * num)
+            min_prod = min(num, prev_max * num, min_prod * num)
+            result = max(result, max_prod)
+
+        return result
+
+    # Pattern 4: Detect cycle in linked list - O(N) time, O(1) space
+    def has_cycle(self, head: Optional[ListNode]) -> bool:
+        slow = head
+        fast = head
+
+        while fast is not None and fast.next is not None:
+            assert slow is not None
+            slow = slow.next
+            fast = fast.next.next
+            if slow is fast:
+                return True
+
+        return False
+
+    # Pattern 5: Find cycle entry node - O(N) time, O(1) space
+    def find_cycle_start(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        slow = head
+        fast = head
+
+        while fast is not None and fast.next is not None:
+            assert slow is not None
+            slow = slow.next
+            fast = fast.next.next
+            if slow is fast:
+                break
+        else:
+            return None
+
+        # Reset one pointer to head; advancing both by 1 meets at cycle entry
+        slow = head
+        while slow is not fast:
+            assert slow is not None and fast is not None
+            slow = slow.next
+            fast = fast.next
+
+        return slow
+
+    # Pattern 6: Best time to buy and sell stock - O(N) time, O(1) space
+    def max_profit(self, prices: List[int]) -> int:
+        if len(prices) < 2:
+            return 0
+
+        min_price = prices[0]
+        max_profit = 0
+
+        for price in prices[1:]:
+            max_profit = max(max_profit, price - min_price)
+            min_price = min(min_price, price)
+
+        return max_profit
+
+
+if __name__ == "__main__":
+    kf = KadaneAndFastSlow()
+    assert kf.max_sub_array([-2, 1, -3, 4, -1, 2, 1, -5, 4]) == 6
+    assert kf.max_sub_array_with_indices([-2, 1, -3, 4, -1, 2, 1, -5, 4]) == (6, 3, 6)
+    assert kf.max_profit([7, 1, 5, 3, 6, 4]) == 5
 ```
+
+### Trace Table: Kadane's Algorithm for `[-2, 1, -3, 4, -1, 2, 1, -5, 4]`
+
+| Index | `nums[i]` | `maxEndingHere` | `maxSoFar` | Decision |
+| :--- | :--- | :--- | :--- | :--- |
+| 0 | `-2` | `-2` | `-2` | Initialize with first element |
+| 1 | `1` | `max(1, -2 + 1) = 1` | `1` | Restart at `1` (previous sum `-2` was negative) |
+| 2 | `-3` | `max(-3, 1 + -3) = -2` | `1` | Continue (`-2 > -3`) |
+| 3 | `4` | `max(4, -2 + 4) = 4` | `4` | Restart at `4` (previous sum `-2` was negative) |
+| 4 | `-1` | `max(-1, 4 + -1) = 3` | `4` | Continue (`3 > -1`) |
+| 5 | `2` | `max(2, 3 + 2) = 5` | `5` | Continue (`5 > 2`), new global max! |
+| 6 | `1` | `max(1, 5 + 1) = 6` | `6` | Continue (`6 > 1`), new global max! |
+| 7 | `-5` | `max(-5, 6 + -5) = 1` | `6` | Continue (`1 > -5`) |
+| 8 | `4` | `max(4, 1 + 4) = 5` | `6` | Continue (`5 > 4`) |
+
+Final result: `maxSoFar = 6` (subarray `[4, -1, 2, 1]`).
+
+### Concrete Edge-Case Dry Runs
+
+- **Empty array (`[]`):** Guard clause throws `ArgumentException` (C#) / `ValueError` (Python) cleanly instead of crashing with `IndexOutOfRangeException`.
+- **Single element (`[-7]`):** Loop runs 0 times; `maxSoFar` returns `-7` directly.
+- **All negative numbers (`[-5, -2, -8]`):** Initializing `maxSoFar = nums[0]` (instead of `0`) ensures we never falsely return `0`. At `-2`, `max(-2, -5 + -2) = -2`, so `maxSoFar` updates to `-2`.
+- **Linked list with 1 node self-loop (`1 -> 1`):** `head != null` and `head.Next != null`, so `slow` moves 1 step to `1`, `fast` moves 2 steps to `1`, `slow == fast` triggers immediately, and `FindCycleStart` returns `1`.
+- **Linked list with no cycle (`1 -> 2 -> null`):** `fast.Next` becomes `null` after 1 step, exiting the loop and returning `false` / `null`.
 
 ---
 
@@ -1970,40 +2423,29 @@ while (fast != null && fast.Next != null) {
 
 ## 📊 Week 05 Advanced Patterns Performance
 
-| Pattern | Time | Space | Use Case |
-|---------|------|-------|----------|
-| Kadane's | O(N) | O(1) | Max subarray |
-| Max product | O(N) | O(1) | Products |
-| Fast-slow | O(N) | O(1) | Cycle detection |
-| Cycle start | O(N) | O(1) | Find entry point |
-| Stock profit | O(N) | O(1) | Trading |
+| Pattern | Time | Auxiliary Space | Output Space | Use Case |
+| :--- | :--- | :--- | :--- | :--- |
+| Kadane's algorithm | `O(N)` | `O(1)` | `O(1)` | Maximum contiguous subarray sum |
+| Max product subarray | `O(N)` | `O(1)` | `O(1)` | Maximum contiguous product (tracks min & max) |
+| Fast-slow cycle detect | `O(N)` | `O(1)` | `O(1)` | Detect cycle in a linked list |
+| Cycle start node | `O(N)` | `O(1)` | `O(1)` | Locate the entry node of a cycle |
+| Best time to buy/sell | `O(N)` | `O(1)` | `O(1)` | Maximum profit from one buy-sell transaction |
 
 ---
 
 ## 💾 Real Systems: Algorithmic Trading
 
-**System:** Automated stock trading platform
-
-**Problem:** Find best buy-sell window for millions of stocks
-
-**How patterns help:**
-1. **Kadane variant:** Find max profit in single transaction
-2. **Fast-slow:** Detect price cycles/patterns
-3. **Optimization:** Process 1M stocks in milliseconds
-
-**Real Impact:**
-- Without: O(N²) → infeasible for real-time trading
-- With: O(N) → instant decision-making on price movements
+Quantitative trading systems scan millions of historical price ticks to identify peak single-trade profit windows and detect repeating state cycles in market-data streams. By using Kadane's single-pass state tracking instead of `O(N^2)` nested window checks, these platforms evaluate millions of price series in milliseconds with virtually zero memory overhead.
 
 ---
 
 ## 🎯 Key Takeaways: Day 5
 
-1. ✅ **Kadane's algorithm:** O(N) maximum subarray
-2. ✅ **Decision tree:** Continue or restart at each step
-3. ✅ **Fast-slow pointers:** Detect cycles in O(N) space
-4. ✅ **Different speeds:** Key to cycle detection
-5. ✅ **Real applications:** Trading, cycle detection, profit maximization
+1. **Kadane's algorithm runs in `O(N)` time and `O(1)` space:** At every element, decide whether to extend the running subarray or restart fresh at `nums[i]`.
+2. **Initialize with `nums[0]`, not `0`:** Initializing with the first element guarantees correct answers even when every number in the array is negative.
+3. **Fast-slow pointers detect cycles in `O(1)` space:** Moving `fast` two steps and `slow` one step guarantees they collide inside any cycle without needing a hash set.
+4. **Track both `max` and `min` for products:** A large negative product can flip into the new maximum as soon as another negative number appears.
+5. **Reset `slow` to `head` to find the cycle entry:** Advancing both pointers one step at a time from `head` and the meeting point converges at the exact cycle start.
 
 ---
 
@@ -2032,79 +2474,64 @@ D) Can't really detect cycles
 
 ## 📊 Week 5 Complexity Reference Table
 
-| Pattern | Time | Space | When to Use |
-|---------|------|-------|------------|
-| **Hash Maps** |  |  |  |
-| Frequency count | O(N) | O(N) | Count elements |
-| Two-sum | O(N) | O(N) | Find pair |
-| Group anagrams | O(N·K) | O(N·K) | Category grouping |
-| **Monotonic Stack** |  |  |  |
-| Next greater | O(N) | O(N) | Trend analysis |
-| Histogram area | O(N) | O(N) | Maximum rectangle |
-| Trap water | O(N) | O(N) | Containment |
-| **Intervals** |  |  |  |
-| Merge | O(N log N) | O(N) | Combine overlaps |
-| Meeting rooms | O(N log N) | O(N) | Resource planning |
-| Intersection | O(N+M) | O(1) | Common regions |
-| **Partition** |  |  |  |
-| Two-way | O(N) | O(1) | Binary split |
-| Dutch flag | O(N) | O(1) | Three-way |
-| Move zeros | O(N) | O(1) | Rearrange |
-| **Advanced** |  |  |  |
-| Kadane's | O(N) | O(1) | Max subarray |
-| Fast-slow | O(N) | O(1) | Cycle detection |
+| Pattern | Time | Auxiliary Space | Output Space | When to Use |
+| :--- | :--- | :--- | :--- | :--- |
+| **Hash Maps** | | | | |
+| Frequency count | `O(N)` | `O(N)` | `O(N)` | Count occurrences of each key |
+| Two-sum | `O(N)` | `O(N)` | `O(1)` | Find two indices summing to target |
+| Group anagrams | `O(N * K log K)` | `O(N * K)` | `O(N * K)` | Group strings by canonical key |
+| **Monotonic Stack** | | | | |
+| Next greater element | `O(N)` | `O(N)` | `O(N)` | Find next larger element for each index |
+| Histogram area | `O(N)` | `O(N)` | `O(1)` | Maximum rectangle in bar chart |
+| Trap rain water | `O(N)` | `O(N)` | `O(1)` | Water trapped between elevation bars |
+| **Intervals** | | | | |
+| Merge intervals | `O(N log N)` | `O(log N)` to `O(N)` | `O(N)` | Combine overlapping ranges |
+| Meeting rooms | `O(N log N)` | `O(N)` | `O(1)` | Count peak concurrent intervals |
+| Intersection | `O(N + M)` | `O(1)` | `O(min(N, M))` to `O(N + M)` | Common ranges across two sorted lists |
+| **Partition** | | | | |
+| Two-way partition | `O(N)` | `O(1)` | `O(1)` | In-place binary split |
+| Dutch National Flag | `O(N)` | `O(1)` | `O(1)` | In-place three-way sort |
+| Move zeroes | `O(N)` | `O(1)` | `O(1)` | In-place stable shift of zeroes |
+| **Advanced** | | | | |
+| Kadane's algorithm | `O(N)` | `O(1)` | `O(1)` | Maximum contiguous subarray sum |
+| Fast-slow pointers | `O(N)` | `O(1)` | `O(1)` | Constant-space cycle detection |
 
 ---
 
 ## 🔗 Cross-Week Connections
 
-### Week 4 → Week 5
+### Week 4 -> Week 5
 
-**What Week 4 enables:**
-- Two-pointers foundation → Partition schemes, fast-slow
-- Sliding window → Interval patterns (overlapping)
-- Hash tables introduced → Hash map patterns
+The two-pointer and sliding-window habits you built in Week 4 carry directly into Week 5's partition schemes, interval intersections, and fast-slow cycle detection. Likewise, the hash table fundamentals from Week 2 expand here into frequency counting, complement lookups, and canonical grouping.
 
-**Week 5 builds on:**
-- Two-pointer techniques
-- Hash table operations
-- State tracking with pointers
+### Week 5 -> Week 6+
 
----
-
-### Week 5 → Week 6+
-
-**What Week 5 enables:**
-- Hash maps → Fast string operations (Week 6)
-- Stacks → Parentheses matching (Week 6)
-- Intervals → Resource allocation problems
-- Partitioning → Quicksort backbone for sorting
-- Kadane → DP subproblem optimization
-
-**Forward applications:**
-- Trees use similar pointer patterns
-- Graphs use cycle detection (fast-slow)
-- DP uses Kadane logic (optimal substructure)
+Everything you learned this week becomes a building block for the rest of the curriculum: hash maps power fast string matching in Week 6, monotonic stacks generalize to tree and expression parsing, interval sorting underpins greedy scheduling, in-place partitioning is the engine inside Quicksort and Quickselect, and Kadane's local-vs-global state transition is your first step into 1D dynamic programming.
 
 ---
 
 ## 🎯 Pattern Selection Decision Tree
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Root["📦 Array / Sequence Problem"] --> Q1{"🔍 Need frequency, grouping,<br/>or complement lookup?"}
+    Q1 -->|"Yes"| A1["🗂️ Hash Map Patterns"]
+    Q1 -->|"No"| Q2{"📈 Need next/previous<br/>greater or smaller?"}
+    Q2 -->|"Yes"| A2["🧱 Monotonic Stack"]
+    Q2 -->|"No"| Q3{"📅 Working with<br/>start/end ranges?"}
+    Q3 -->|"Yes"| A3["📅 Interval Patterns"]
+    Q3 -->|"No"| Q4{"🔀 In-place rearrange<br/>or cycle detection?"}
+    Q4 -->|"Rearrange"| A4["🔀 Partition Schemes"]
+    Q4 -->|"Subarray / Cycle"| A5["⚡ Kadane / Fast-Slow"]
 
-### 📌 Array/data problem?
-
-- **Need frequency analysis?**
-  - Hash map patterns
-- **Need next greater/smaller?**
-  - Monotonic stack
-- **Have intervals to process?**
-  - Interval patterns
-- **Need in-place rearrangement?**
-  - Partition schemes
-- **Need optimal subarray?**
-  - Kadane's algorithm
-- **Need cycle detection?**
-  - Fast-slow pointers
+    style Root fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style A1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style A2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style A3 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style A4 fill:#e0f7fa,stroke:#00838f,color:#004d40
+    style A5 fill:#fce4ec,stroke:#c2185b,color:#880e4f
+```
 
 
 
@@ -2182,18 +2609,14 @@ D) Can't really detect cycles
 
 ## 💡 Final Thoughts: Week 5 Philosophy
 
-**Week 5 teaches the most useful coding patterns:**
+Week 5 equips you with five of the highest-ROI patterns in technical interviewing:
+- **Hash maps** turn `O(N^2)` lookups into instant `O(1)` queries.
+- **Monotonic stacks** resolve next/previous greater and area problems in a single `O(N)` pass.
+- **Interval sorting and sweep-lines** tame overlapping timelines in `O(N log N)`.
+- **In-place partitioning** reorganizes data in `O(1)` auxiliary space.
+- **Kadane's algorithm and fast-slow pointers** prove you can optimize both time and space simultaneously.
 
-- **Hash maps** unlock frequency-based problems instantly
-- **Monotonic stacks** elegantly solve range/trend problems
-- **Intervals** model real scheduling and allocation
-- **Partition** reveals in-place rearrangement power
-- **Kadane/Fast-slow** prove algorithm optimization
-
-**These 5 patterns appear in 70%+ of coding interviews and real systems.**
-
-Master Week 5 and you'll recognize problem structures instantly.
-Pattern recognition → faster solutions → better interviews.
+Together, these five patterns cover a huge share of FAANG medium-level questions. Focus on recognizing *which* structural cue triggers *which* pattern, and you'll walk into interviews calm, methodical, and ready to explain every invariant clearly.
 
 ---
 

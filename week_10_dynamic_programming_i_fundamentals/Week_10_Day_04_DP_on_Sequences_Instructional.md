@@ -2,14 +2,14 @@
 
 > 🧭 **Navigation:** [← Previous Day](Week_10_Day_03_2D_DP_Grids_Edit_Distance_Instructional.md) • [🏠 Week Overview](README.md) • [📘 Curriculum Syllabus](../COMPLETE_SYLLABUS.md) • [Next Day →](Week_10_Day_05_Story_Driven_DP_Advanced_Instructional.md)
 > 
-> 💡 **Instructor Note:** *Dynamic Programming on Sequences represents the mathematical heartbeat of modern developer tools, search engines, and computational biology. Today, we elevate sequence analysis from intuitive napkin sketches to FAANG-grade production engineering. We deconstruct Longest Common Subsequence (LCS), Levenshtein Edit Distance, and Longest Increasing Subsequence (LIS)—bridging classical `O(N^2)` transitions with the legendary `O(N log N)` Patience Sorting breakthrough.*
+> 💡 **Instructor Note:** *Dynamic Programming on Sequences is the core engine behind modern developer tools, search engines, and computational biology. Today, we elevate sequence analysis from intuitive napkin sketches to FAANG-grade production engineering. We deconstruct Longest Common Subsequence (LCS), Levenshtein Edit Distance, and Longest Increasing Subsequence (LIS)—bridging classical `O(N^2)` transitions with the legendary `O(N log N)` Patience Sorting breakthrough.*
 
 ---
 
 ## 🎯 Learning Objectives
 
 *By the end of this chapter, you will be able to:*
-- 🎯 **Deconstruct** pairwise sequence alignment problems using the **3-Step Sequence DP Recipe** (`Choice -> State Invariant -> Topological Transitions`).
+- 🎯 **Deconstruct** pairwise sequence alignment problems using the **3-Step Sequence DP Recipe** (`Choice -> State Invariant -> Step-by-Step Transitions`).
 - 🔤 **Master** Longest Common Subsequence (LC 1143) and trace prefix matrix dependencies with `O(min(M, N))` space compression.
 - ✍️ **Formulate** Levenshtein Edit Distance (LC 72) by modeling character insertions, deletions, and replacements as geometric grid moves.
 - 🃏 **Implement** Longest Increasing Subsequence (LC 300) in both classical `O(N^2)` DP and optimal `O(N log N)` Patience Sorting with binary search.
@@ -55,22 +55,13 @@ For N = 20:               3^20 = 3,486,784,401 operations (~3.5 Billion calls!)
 For N = 100:              3^100 exceeds the total number of atoms in our galaxy!
 ```
 
-Dynamic Programming rescues us from this combinatorial explosion. By observing that two prefixes `s1[0..i-1]` and `s2[0..j-1]` share **identical subproblems**, we cache the optimal answer in a 2D matrix. The computational complexity collapses from galactic exponential time `O(3^N)` to polynomial time `O(M * N)`.
+Dynamic Programming rescues us from this exponential blowup. By observing that two prefixes `s1[0..i-1]` and `s2[0..j-1]` share **identical subproblems**, we cache the optimal answer in a 2D table. The runtime drops from galactic exponential time `O(3^N)` to fast grid time `O(M * N)`.
 
-```text
-+-----------------------------------------------------------------------------------+
-|                           THE SEQUENCE DP MATRIX PARADIGM                         |
-+-----------------------------------------------------------------------------------+
-|  Problem            | Core Question                      | Optimal Invariant      |
-+-----------------------------------------------------------------------------------+
-|  LCS (LC 1143)      | What is the longest shared chain?  | Match: 1 + Diag        |
-|                     |                                    | Diff:  max(Top, Left)  |
-|  Edit Dist (LC 72)  | What is the minimum edit cost?     | Match: Diag            |
-|                     |                                    | Diff:  1 + min(3 ways) |
-|  LIS (LC 300)       | What is the longest upward run?    | Extend previous tails  |
-|                     |                                    | Patience Sort: O(NlogN)|
-+-----------------------------------------------------------------------------------+
-```
+| Problem | Core Question | Optimal Invariant |
+| :--- | :--- | :--- |
+| **LCS (LC 1143)** | What is the longest shared chain? | Match: `1 + Diag` \| Diff: `max(Top, Left)` |
+| **Edit Distance (LC 72)** | What is the minimum edit cost? | Match: `Diag` \| Diff: `1 + min(Top, Left, Diag)` |
+| **LIS (LC 300)** | What is the longest upward run? | Extend previous tails \| Patience Sort: `O(N log N)` |
 
 ---
 
@@ -104,28 +95,19 @@ Else:
 
 #### The Napkin Grid Walkthrough
 
-Dimensions: `(5 + 1) * (3 + 1)`:
+Dimensions: `(5 + 1) * (3 + 1)` (`*` marks a diagonal character match):
 
-```text
-          ""      a (1)    c (2)    e (3)
-        +-------+-------+-------+-------+
-  ""    |   0   |   0   |   0   |   0   |
-        +-------+-------+-------+-------+
-  a (1) |   0   |   1*  |   1   |   1   |  <- 'a' == 'a': 1 + dp[0][0] = 1
-        +-------+-------+-------+-------+
-  b (2) |   0   |   1   |   1   |   1   |  <- 'b' != 'c': max(top:1, left:0) = 1
-        +-------+-------+-------+-------+
-  c (3) |   0   |   1   |   2*  |   2   |  <- 'c' == 'c': 1 + dp[2][1] = 1 + 1 = 2
-        +-------+-------+-------+-------+
-  d (4) |   0   |   1   |   2   |   2   |  <- 'd' != 'e': max(top:2, left:1) = 2
-        +-------+-------+-------+-------+
-  e (5) |   0   |   1   |   2   |   3*  |  <- 'e' == 'e': 1 + dp[4][2] = 1 + 2 = 3
-        +-------+-------+-------+-------+
+| `s1 \ s2` | `""` (0) | `a` (1) | `c` (2) | `e` (3) | Why? |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **`""` (0)** | 0 | 0 | 0 | 0 | Empty `s1` has 0 overlap |
+| **`a` (1)** | 0 | **1\*** | 1 | 1 | `'a' == 'a'`: `1 + dp[0][0] = 1` |
+| **`b` (2)** | 0 | 1 | 1 | 1 | `'b' != 'c'`: `max(top:1, left:0) = 1` |
+| **`c` (3)** | 0 | 1 | **2\*** | 2 | `'c' == 'c'`: `1 + dp[2][1] = 2` |
+| **`d` (4)** | 0 | 1 | 2 | 2 | `'d' != 'e'`: `max(top:2, left:1) = 2` |
+| **`e` (5)** | 0 | 1 | 2 | **3\*** | `'e' == 'e'`: `1 + dp[4][2] = 3` |
 
-* Indicates a diagonal character match step!
-Final LCS Length = dp[5][3] = 3.
-Reconstructed Subsequence: 'a' -> 'c' -> 'e' = "ace".
-```
+- **Final LCS Length:** `dp[5][3] = 3`
+- **Reconstructed Subsequence:** `'a' -> 'c' -> 'e'` = `"ace"`
 
 #### Backtracking Reconstruction
 Starting from cell `(5, 3)`:
@@ -159,18 +141,17 @@ Let us trace transforming `word1 = "horse"` into `word2 = "ros"`.
 #### Physical Meaning of the Three Grid Neighbors
 Let `dp[i][j]` be the minimum operations to transform `word1[0..i-1]` into `word2[0..j-1]`.
 
-```text
-                  (i-1, j-1) [REPLACE or MATCH]
-                       \           |
-      Diagonal Step     \          |  Top Step (DELETE from word1)
-   (word1[i-1]->word2[j-1])\       v  (word1 shrinks, word2 unchanged)
-                    +--------------+
-                    | (i-1, j)     |
-                    +--------------+
-                           |
-      Left Step            v
-   (INSERT into word1) -> (i, j)   [TARGET CELL]
- (word1 adds word2[j-1])
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Diag["↖️ (i-1, j-1)<br/>Match (0) or Replace (+1)"] --> Target["🎯 dp(i, j)<br/>Target Cell"]
+    Top["⬆️ (i-1, j)<br/>Delete from word1 (+1)"] --> Target
+    Left["⬅️ (i, j-1)<br/>Insert into word1 (+1)"] --> Target
+
+    style Target fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style Diag fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Top fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Left fill:#fff3e0,stroke:#f57c00,color:#e65100
 ```
 
 1. **Delete `word1[i-1]`:** We already converted `word1[0..i-2]` to `word2[0..j-1]`. We simply discard `word1[i-1]`. Look at `dp[i - 1][j] + 1` (**Top neighbor**).
@@ -180,26 +161,18 @@ Let `dp[i][j]` be the minimum operations to transform `word1[0..i-1]` into `word
 
 #### The Napkin Grid Walkthrough
 
-Dimensions: `(5 + 1) * (3 + 1)`:
+Dimensions: `(5 + 1) * (3 + 1)` (`*` marks a free character match):
 
-```text
-          ""      r (1)    o (2)    s (3)
-        +-------+-------+-------+-------+
-  ""    |   0   |   1   |   2   |   3   |  <- Converting "" to prefix: all Inserts
-        +-------+-------+-------+-------+
-  h (1) |   1   |   1   |   2   |   3   |  <- 'h'!='r': 1 + min(diag:0, top:1, left:1) = 1 (Replace 'h'->'r')
-        +-------+-------+-------+-------+
-  o (2) |   2   |   2   |   1*  |   2   |  <- 'o'=='o': Match! dp[1][1] = 1
-        +-------+-------+-------+-------+
-  r (3) |   3   |   2*  |   2   |   2   |  <- 'r'!='s': min(diag:1, top:2, left:2) + 1 = 2
-        +-------+-------+-------+-------+
-  s (4) |   4   |   3   |   3   |   2*  |  <- 's'=='s': Match! dp[3][2] = 2
-        +-------+-------+-------+-------+
-  e (5) |   5   |   4   |   4   |   3   |  <- 'e'!='s': 1 + min(diag:2, top:2, left:4) = 3 (Delete 'e')
-        +-------+-------+-------+-------+
+| `word1 \ word2` | `""` (0) | `r` (1) | `o` (2) | `s` (3) | Why? |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **`""` (0)** | 0 | 1 | 2 | 3 | Converting `""` to prefix: pure inserts |
+| **`h` (1)** | 1 | 1 | 2 | 3 | `'h' != 'r'`: `1 + min(diag:0, top:1, left:1) = 1` (Replace `'h' -> 'r'`) |
+| **`o` (2)** | 2 | 2 | **1\*** | 2 | `'o' == 'o'`: Match! `dp[1][1] = 1` |
+| **`r` (3)** | 3 | **2\*** | 2 | 2 | `'r' != 's'`: `1 + min(diag:1, top:2, left:2) = 2` |
+| **`s` (4)** | 4 | 3 | 3 | **2\*** | `'s' == 's'`: Match! `dp[3][2] = 2` |
+| **`e` (5)** | 5 | 4 | 4 | 3 | `'e' != 's'`: `1 + min(diag:2, top:2, left:4) = 3` (Delete `'e'`) |
 
-Minimum Edit Distance = dp[5][3] = 3 operations.
-```
+- **Minimum Edit Distance:** `dp[5][3] = 3` operations.
 
 #### The Concrete 3-Step Transformation Sequence:
 ```text
@@ -293,11 +266,11 @@ Total Number of Piles = 4.
 Length of Longest Increasing Subsequence = 4!
 ```
 
-#### Why Does Patience Sorting Work? (The Mechanical Invariant)
+#### Why Does Patience Sorting Work? (The Core Idea)
 Let `tails[k]` store the **smallest tail value** among all increasing subsequences of length `k + 1` found so far.
 
-- **Invariant 1 (Strictly Sorted):** The `tails` array is guaranteed to be strictly monotonically increasing (`tails[0] < tails[1] < tails[2] < ...`). Proof: If an increasing subsequence of length `k + 1` ends with `tails[k]`, its second-to-last element forms an increasing subsequence of length `k` with a strictly smaller value.
-- **Invariant 2 (Maximum Headroom):** When we replace `tails[idx] = x`, we greedily lower the threshold required for future numbers to extend that subsequence. A smaller tail value leaves the maximum possible "headroom" for incoming numbers!
+- **Rule 1 (Always Sorted):** The `tails` array is guaranteed to stay strictly sorted from smallest to largest (`tails[0] < tails[1] < tails[2] < ...`). Why? Because if an increasing subsequence of length `k + 1` ends with `tails[k]`, its second-to-last element forms an increasing subsequence of length `k` with a strictly smaller value.
+- **Rule 2 (Maximum Headroom):** When we replace `tails[idx] = x`, we greedily lower the threshold required for future numbers to extend that subsequence. A smaller tail value leaves the maximum possible "headroom" for incoming numbers!
 - Because `tails` is sorted, locating the target pile for each number takes **`O(log N)` via binary search** (`bisect_left`).
 - For `N` elements, total runtime is strictly **`O(N log N)`**!
 
@@ -317,70 +290,44 @@ Let `tails[k]` store the **smallest tail value** among all increasing subsequenc
 
 ---
 
-### 1. ASCII 2D Grid: Sequence Alignment Cell Dependencies
+### 1. 2D Grid Neighbor Dependencies & Rolling 1D Space Compression
 
-This diagram illustrates the topological dependency structure governing every cell `dp[i][j]` in LCS and Edit Distance:
+Every cell `dp[i][j]` in LCS and Edit Distance depends on just three neighbors from the current and previous rows:
 
-```text
-===================================================================================
-               2D SEQUENCE ALIGNMENT TOPOLOGICAL DEPENDENCY
-===================================================================================
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Diag["↖️ (i-1, j-1) Diagonal<br/>LCS: Match (1 + Diag)<br/>Edit: Match or Replace (+1)"] --> Target["🎯 dp(i, j) Target"]
+    Top["⬆️ (i-1, j) Top<br/>LCS: Skip s1 char<br/>Edit: Delete from s1 (+1)"] --> Target
+    Left["⬅️ (i, j-1) Left<br/>LCS: Skip s2 char<br/>Edit: Insert into s1 (+1)"] --> Target
 
-                (i-1, j-1) [DIAGONAL]        (i-1, j) [TOP]
-                - LCS: Match (1 + Diag)      - LCS: Skip s1 char
-                - Edit: Match (Diag) or      - Edit: DELETE from s1 (+1)
-                        Replace (+1)
-                             \                     |
-                              \                    |
-                               v                   v
-                (i, j-1)  ------------------->  (i, j) [TARGET]
-                [LEFT]
-                - LCS: Skip s2 char
-                - Edit: INSERT into s1 (+1)
-
-===================================================================================
-SPACE COMPRESSION: ROLLING 1D BUFFER WITH SAVED PREV_DIAGONAL
-===================================================================================
-
-When computing row i, we only require values from row i and row i - 1.
-We compress the matrix into a single 1D array of size N + 1:
-
-Old dp[j] (acts as TOP neighbor) -------------\
-                                               v
-dp:  [ ... | dp[j-1] (LEFT) | dp[j] (CURRENT) | ... ]
-               ^
-               |
-prevDiag (saved previous dp[j-1] acts as DIAGONAL neighbor)
-
-Single-row space reduces Auxiliary Memory from O(M * N) down to O(min(M, N))!
+    style Target fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style Diag fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Top fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style Left fill:#fff3e0,stroke:#f57c00,color:#e65100
 ```
+
+**How Rolling 1D Space Compression Works (`O(M * N)` -> `O(min(M, N))`):**
+When computing row `i`, we only need values from row `i` and row `i - 1`. We can compress the entire 2D grid into a single 1D array `dp` of size `N + 1`:
+1. **Top neighbor (`dp[i - 1][j]`):** Before we overwrite `dp[j]`, its existing value holds the result from the row above.
+2. **Left neighbor (`dp[i][j - 1]`):** `dp[j - 1]` has already been updated during the current row's loop.
+3. **Diagonal neighbor (`dp[i - 1][j - 1]`):** We save the old `dp[j]` into `temp` before updating it, then assign `prevDiag = temp` at the end of each step so it is ready for column `j + 1`.
 
 ---
 
-### 2. ASCII Card Piles for Patience Sorting (LIS)
+### 2. Patience Sorting Card Piles (LIS - LC 300)
 
-Visualizing the green felt table with 4 card piles:
+After dealing `[10, 9, 2, 5, 3, 7, 101, 18]`, the four card piles and their top cards look like this:
 
-```text
-===================================================================================
-                     PATIENCE SORTING CARD PILES (LC 300)
-===================================================================================
+| Pile | Subsequence Length | Cards Stacked (Top to Bottom) | Current Top Card (`tails[k]`) |
+| :---: | :---: | :--- | :---: |
+| **Pile 0** | 1 | `10` -> `9` -> **`2`** | `2` |
+| **Pile 1** | 2 | `5` -> **`3`** | `3` |
+| **Pile 2** | 3 | **`7`** | `7` |
+| **Pile 3** | 4 | `101` -> **`18`** | `18` |
 
-    Pile 0               Pile 1               Pile 2               Pile 3
-  (Length 1)           (Length 2)           (Length 3)           (Length 4)
-
-   +-------+            +-------+            +-------+            +-------+
-   |  10   |            |   5   |            |  101  |            |       |
-   +-------+            +-------+            +-------+            |       |
-   |   9   |            |   3   |            |   18  |            |       |
-   +-------+            +-------+            +-------+            +-------+
-   |   2   |            |   3   |            |   7   |            |  18   |
-   +-------+            +-------+            +-------+            +-------+
-   Top: [2]             Top: [3]             Top: [7]             Top: [18]
-
-tails array:  [ 2, 3, 7, 18 ]
-Length of LIS = Number of Piles = 4
-```
+- **`tails` array:** `[2, 3, 7, 18]`
+- **Length of LIS:** Number of piles = `4`
 
 ---
 
@@ -393,9 +340,9 @@ The following flowchart captures the exact branching logic evaluated for every c
 flowchart TD
     Start["🔍 Inspect word1(i-1) and word2(j-1)"] --> Check{"Do characters match?<br/>word1(i-1) == word2(j-1)"}
     
-    Check -->|Yes: Match| MatchOp["✨ Free Diagonal Advance<br/>dp(i)(j) = dp(i-1)(j-1)<br/>(Zero operation cost)"]
+    Check -->|"Yes: Match"| MatchOp["✨ Free Diagonal Advance<br/>dp(i)(j) = dp(i-1)(j-1)<br/>(Zero operation cost)"]
     
-    Check -->|No: Mismatch| Branch["⚡ Evaluate 3 Possible Mutations (+1 Cost)"]
+    Check -->|"No: Mismatch"| Branch["⚡ Evaluate 3 Possible Mutations (+1 Cost)"]
     
     Branch --> ChoiceInsert["📥 INSERT into word1<br/>Cost: 1 + dp(i)(j-1)<br/>(Look Left)"]
     Branch --> ChoiceDelete["🗑️ DELETE from word1<br/>Cost: 1 + dp(i-1)(j)<br/>(Look Top)"]
@@ -551,58 +498,21 @@ tails contains [1, 3, 4] (Length is correct: 3, but the sequence is invalid!).
 
 When your FAANG interviewer presents a sequence alignment or subsequence problem, deliver this **3-Sentence Architectural Script**:
 
-```text
-🎙️ THE 3-SENTENCE FAANG INTERVIEW TALK TRACK:
-
-1. (Invariant & Subproblem Definition)
-   "I will model this problem by defining a 2D dynamic programming state dp[i][j] representing the optimal solution over prefixes of length i and j, establishing an explicit topological dependency on the top, left, and diagonal neighbors."
-
-2. (Transitions & Boundary Base Cases)
-   "When characters match, we advance diagonally at zero additional cost; on mismatch, we branch across the minimal transition—insert, delete, or replace for Edit Distance, or propagating prior best subsequences for LCS—with base cases initialized to handle pure insertions and deletions."
-
-3. (Asymptotic Space Optimization)
-   "While a full matrix requires O(M * N) space, because computing any row i only depends on row i and row i - 1, I can compress auxiliary memory to O(min(M, N)) using a 1D rolling buffer with a cached diagonal variable."
-```
+1. **State Definition:** *"I will model this problem by defining a 2D dynamic programming state `dp[i][j]` representing the optimal solution over prefixes of length `i` and `j`, where each cell depends directly on its top, left, and diagonal neighbors."*
+2. **Transitions & Base Cases:** *"When characters match, we advance diagonally at zero extra cost; on mismatch, we take the best transition—insert, delete, or replace for Edit Distance, or carrying forward the longest prior subsequence for LCS—with row 0 and column 0 initialized for empty-string cases."*
+3. **Space Optimization:** *"While a full table requires `O(M * N)` space, because computing row `i` only depends on row `i` and row `i - 1`, I can compress auxiliary memory to `O(min(M, N))` using a 1D rolling buffer with a saved diagonal variable."*
 
 ---
 
 ### The 5-Phase Live Interview Dialogue
 
-```text
-+-------------------------------------------------------------------------------------------------+
-| Phase 1: Clarification & Bounds (0 - 5 min)                                                     |
-| "Are characters case-sensitive? What is max length M and N? If N <= 10^3, O(M * N) runtime is    |
-|  optimal (~10^6 ops). If N is 10^5, 2D DP will TLE and we must look for greedy/binary search."   |
-+-------------------------------------------------------------------------------------------------+
-                                                |
-                                                v
-+-------------------------------------------------------------------------------------------------+
-| Phase 2: Invariant & Pattern Selection (5 - 12 min)                                             |
-| "Let dp[i][j] be the edit distance between word1[0..i-1] and word2[0..j-1].                     |
-|  Explain the physical meaning of Top (Delete), Left (Insert), and Diagonal (Replace/Match)."    |
-+-------------------------------------------------------------------------------------------------+
-                                                |
-                                                v
-+-------------------------------------------------------------------------------------------------+
-| Phase 3: Idiomatic Implementation (12 - 30 min)                                                 |
-| "I'll write the clean 2D DP first for clarity, then demonstrate the rolling 1D space-compressed |
-|  version using ReadOnlySpan<char> to guarantee zero heap allocations."                          |
-+-------------------------------------------------------------------------------------------------+
-                                                |
-                                                v
-+-------------------------------------------------------------------------------------------------+
-| Phase 4: Dry Run on Edge Cases (30 - 38 min)                                                    |
-| "Let's trace: 1) Both strings empty, 2) One empty string, 3) Identical strings,                |
-|  and 4) Strings with zero overlapping characters."                                              |
-+-------------------------------------------------------------------------------------------------+
-                                                |
-                                                v
-+-------------------------------------------------------------------------------------------------+
-| Phase 5: Complexity Deconstruction (38 - 45 min)                                                |
-| "Time Complexity: O(M * N). Auxiliary Space: O(min(M, N)) with 1D buffer.                        |
-|  Cache-friendly access pattern with sequential memory reads."                                   |
-+-------------------------------------------------------------------------------------------------+
-```
+| Phase | Time Window | Focus & What to Say |
+| :--- | :---: | :--- |
+| **1. Clarification & Bounds** | `0 - 5 min` | *"Are characters case-sensitive? What are the max lengths `M` and `N`? If `N <= 10^3`, `O(M * N)` runtime is optimal (~`10^6` ops). If `N` is `10^5`, 2D DP will TLE and we must look for greedy/binary search."* |
+| **2. Invariant & Pattern Selection** | `5 - 12 min` | *"Let `dp[i][j]` be the edit distance between `word1[0..i-1]` and `word2[0..j-1]`. Top means Delete, Left means Insert, and Diagonal means Replace or free Match."* |
+| **3. Idiomatic Implementation** | `12 - 30 min` | *"I will write the clean 2D DP first for clarity, then show the rolling 1D space-compressed version using `ReadOnlySpan<char>` to avoid extra heap allocations."* |
+| **4. Dry Run on Edge Cases** | `30 - 38 min` | *"Let's trace: 1) Both strings empty, 2) One empty string, 3) Identical strings, 4) Zero overlapping characters, and 5) Duplicate values for LIS."* |
+| **5. Complexity Deconstruction** | `38 - 45 min` | *"Time Complexity: `O(M * N)`. Auxiliary Space: `O(min(M, N))` with the 1D buffer. Output Space: `O(1)` for length-only, or `O(min(M, N))` when reconstructing the string."* |
 
 ---
 
@@ -697,8 +607,8 @@ public static class LongestCommonSubsequence
             }
         }
 
-        // Backtrack optimal path
-        Span<char> resultChars = stackalloc char[dp[m, n]];
+        // Backtrack optimal path (use heap allocation to avoid StackOverflowException on large strings)
+        char[] resultChars = new char[dp[m, n]];
         int writeIdx = dp[m, n] - 1;
         int currI = m, currJ = n;
 
@@ -710,6 +620,8 @@ public static class LongestCommonSubsequence
                 currI--;
                 currJ--;
             }
+            // Step toward whichever neighbor produced the current best length;
+            // >= consistently breaks ties upward along text1.
             else if (dp[currI - 1, currJ] >= dp[currI, currJ - 1])
             {
                 currI--;
@@ -770,7 +682,7 @@ class LongestCommonSubsequence:
                 else:
                     dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
 
-        # Backtrack optimal subsequence
+        # Backtrack optimal subsequence from bottom-right to top-left
         chars: list[str] = []
         curr_i, curr_j = m, n
         while curr_i > 0 and curr_j > 0:
@@ -778,6 +690,8 @@ class LongestCommonSubsequence:
                 chars.append(text1[curr_i - 1])
                 curr_i -= 1
                 curr_j -= 1
+            # When characters differ, move toward the neighbor that gave the current max length;
+            # using >= consistently breaks ties by stepping up along text1.
             elif dp[curr_i - 1][curr_j] >= dp[curr_i][curr_j - 1]:
                 curr_i -= 1
             else:
@@ -1032,6 +946,9 @@ class LongestIncreasingSubsequence:
         tails: list[int] = []
 
         for x in nums:
+            # Must use bisect_left (not bisect_right) for strictly increasing subsequences:
+            # if x equals an existing tail, bisect_left replaces it in place instead of
+            # appending/extending with a duplicate value.
             idx = bisect_left(tails, x)
             if idx == len(tails):
                 tails.append(x)
@@ -1043,15 +960,36 @@ class LongestIncreasingSubsequence:
 
 ---
 
-## ⚖️ Chapter 7: Explicit Complexity Deconstruction
+## 🧪 Pillar 7: Concrete Edge-Case Dry Run
 
-| Algorithm | Time Complexity | Auxiliary Space (2D) | Auxiliary Space (Compressed) | Bottleneck Operation | Optimization Pivot |
+Before you declare your solution ready, trace these five boundary inputs to verify that your base cases and comparison operators hold up:
+
+| Edge Case | Input | LCS Output | Edit Distance Output | Why It Works |
+| :--- | :--- | :---: | :---: | :--- |
+| **1. Both Empty** | `s1 = ""`, `s2 = ""` | `0` (`""`) | `0` | Outer loops `1..m` never run; returns `dp[0] = 0`. |
+| **2. One Empty** | `s1 = "abc"`, `s2 = ""` | `0` (`""`) | `3` | LCS returns `0`; Edit Distance initializes `dp[0] = i` (3 pure deletions). |
+| **3. Identical Strings** | `s1 = "abc"`, `s2 = "abc"` | `3` (`"abc"`) | `0` | Every character matches along the main diagonal with zero extra edit cost. |
+| **4. Zero Overlap** | `s1 = "xyz"`, `s2 = "abc"` | `0` (`""`) | `3` | LCS carries `0` everywhere; Edit Distance replaces all 3 characters (`dp[3] = 3`). |
+
+### 5. Duplicate Values in LIS (`nums = [2, 2, 2]` and `[3, 1, 2, 2, 4]`)
+- **In `O(N^2)` DP:** We check `nums[j] < nums[i]` (strictly `<`, **never** `<=`). On `[2, 2, 2]`, `2 < 2` is `false`, so every `dp[i]` stays `1`.
+- **In `O(N log N)` Patience Sorting:** We use `bisect_left` (first index `>= x`), **never** `bisect_right`:
+  - Step 1 (`x = 3`): `tails = [3]`
+  - Step 2 (`x = 1`): `bisect_left([3], 1) = 0` -> `tails = [1]`
+  - Step 3 (`x = 2`): `bisect_left([1], 2) = 1` -> `tails = [1, 2]`
+  - Step 4 (`x = 2`, duplicate!): `bisect_left([1, 2], 2) = 1` -> replaces `tails[1]` with `2`, keeping `tails = [1, 2]` (if we had used `bisect_right`, it would have returned index `2` and wrongly produced `[1, 2, 2]` of length `3`!).
+  - Step 5 (`x = 4`): `bisect_left([1, 2], 4) = 2` -> `tails = [1, 2, 4]` -> **LIS Length = 3**.
+
+---
+
+## ⚖️ Pillar 8: Explicit Complexity Deconstruction
+
+| Algorithm | Time Complexity | Auxiliary Space (2D) | Auxiliary Space (Compressed) | Output Space | Bottleneck / Optimization Pivot |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **LCS Standard (LC 1143)** | `O(M * N)` | `O(M * N)` | `O(min(M, N))` | Character equality checks | Rolling 1D array with `prevDiag` |
-| **Edit Distance (LC 72)** | `O(M * N)` | `O(M * N)` | `O(N)` | `min(Insert, Delete, Replace)` | 1D rolling array |
-| **LIS Standard DP (LC 300)** | `O(N^2)` | `O(N)` | `O(N)` | Inner loop scan `j < i` | Unindexed historical lookups |
-| **LIS Patience Sort (LC 300)**| `O(N log N)` | `O(N)` | `O(N)` | `bisect_left` per item | Tails array is strictly monotonic |
-| **Kadane's Algorithm (LC 53)** | `O(N)` | `O(1)` | `O(1)` | Single linear pass | Resets running sum if `< 0` |
+| **LCS (LC 1143)** | `O(M * N)` | `O(M * N)` | `O(min(M, N))` | `O(1)` length-only \| `O(min(M, N))` reconstructed | Rolling 1D array with `prevDiag` |
+| **Edit Distance (LC 72)** | `O(M * N)` | `O(M * N)` | `O(N)` | `O(1)` | Rolling 1D array with `prevDiag` |
+| **LIS Classic DP (LC 300)** | `O(N^2)` | `O(N)` | `O(N)` | `O(1)` length-only \| `O(N)` reconstructed | Inner scan `j < i` over prior indices |
+| **LIS Patience Sort (LC 300)** | `O(N log N)` | `O(N)` | `O(N)` | `O(1)` | `bisect_left` on sorted `tails` array |
 
 ---
 
@@ -1070,11 +1008,11 @@ class LongestIncreasingSubsequence:
 
 ## 🎓 Self-Check & Final Verification
 
-- [x] **Zero LaTeX Check:** Strictly standard Markdown backticks (`O(M * N)`, `O(N log N)`, `10^5`). Zero `$` or `$$` math syntax.
-- [x] **Pedagogical 6-Pillar Blueprint:** Hook, Scaffolding Ladder, Pragmatic Visuals, Rookie Traps, Interview Talk Track, Dual-Language Code.
+- [x] **Zero LaTeX Check:** Strictly standard Markdown backticks (`O(M * N)`, `O(N log N)`, `10^5`). No LaTeX math blocks or directives.
+- [x] **Pedagogical Blueprint:** Hook, Scaffolding Ladder, Pragmatic Visuals, Rookie Traps, Interview Talk Track, Dual-Language Code, Edge-Case Dry Run, Explicit Complexity Deconstruction.
 - [x] **Interactive Micro-Drills:** Included 3 targeted `🧠 Pause & Predict` drills testing edge cases, base cases, and LIS invariants.
-- [x] **Production Dual-Language Code:** Complete, compilable C# (.NET 8/9 with `ReadOnlySpan<char>`, `stackalloc`, and zero allocations) and Python 3.11+.
-- [x] **Visual Pragmatism:** Clean ASCII grid dependencies, ASCII card piles, and a focused Mermaid flowchart for edit operations.
+- [x] **Production Dual-Language Code:** Complete, compilable C# (.NET 8/9 with `ReadOnlySpan<char>` and heap-safe reconstruction) and Python 3.11+.
+- [x] **Visual Pragmatism:** Clean Markdown tables, numbered step-by-step traces, and focused Mermaid flowcharts with zero multi-line ASCII boxes.
 
 ---
 

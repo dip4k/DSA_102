@@ -10,7 +10,7 @@
 
 *   **Master Capacity Scaling Flow**: Understand how thresholding residual paths by powers of two (`Delta`) bounds augmentations to `O(E * log U)`, outperforming standard BFS on large-capacity networks.
 *   **Structural Reductions**: Apply canonical flow transformations: vertex capacities via **Node-Splitting** (`u_in -> u_out`), and multi-worker quota matching.
-*   **Production Dual-Language Architecture**: Implement clean, zero-allocation Capacity Scaling flow solvers in modern C# (.NET 8/9) and idiomatic Python (3.11+).
+*   **Production Dual-Language Architecture**: Implement clean, overflow-safe (64-bit) Capacity Scaling flow solvers, a Node-Splitting wrapper, and multi-constraint matching in modern C# (.NET 8/9) and idiomatic Python (3.11+).
 *   **System-Scale Interview Articulation**: Defend architectural trade-offs between Augmenting Paths (Dinic, Scaling) and Preflow-Push (Push-Relabel) for 100,000-node network simulations.
 
 ---
@@ -27,11 +27,15 @@ Under these conditions:
 2. **Ford-Fulkerson** can execute `O(E * U)` augmentations, requiring trillions of operations.
 3. Standard algorithms ignore **Vertex Bottlenecks** where a router's CPU or backplane saturates before its connecting physical cables.
 
-```text
-       [ Physical Link 100 Gbps ]          [ Physical Link 100 Gbps ]
-Ingress =========================> [Router R] =========================> Egress
-                                  (Backplane:
-                                  Max 50 Gbps)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Ing["🌐 Ingress"] -->|"Link: 100 Gbps"| R["🖥️ Router R<br/>(Backplane: Max 50 Gbps)"]
+    R -->|"Link: 100 Gbps"| Egr["🌐 Egress"]
+
+    style Ing fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style R fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style Egr fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 To engineer real systems, we need two advanced primitives:
@@ -42,30 +46,25 @@ To engineer real systems, we need two advanced primitives:
 
 ## 🧠 Chapter 2: Mental Model & Mathematical Foundations
 
-### 1. The Capacity Scaling Mechanism
+### 1. The Capacity Scaling Mechanism (Naive -> Better -> Optimal)
 
-Instead of searching for any arbitrary augmenting path, Capacity Scaling restricts attention to paths that provide substantial flow.
-Let `U` be the maximum edge capacity in the graph. We initialize:
-`Delta = 2^(floor(log2 U))`
+To see why Capacity Scaling matters, trace the evolution of max-flow algorithms:
+- **Naive (Ford-Fulkerson):** Pushes flow along any augmenting path, even if it only carries 1 unit. If capacities reach `10^9`, it can waste a billion iterations.
+- **Better (Edmonds-Karp):** Always picks the shortest path (fewest edges) via BFS, bounding runtime to `O(V * E^2)` regardless of capacity size. However, on large graphs with `V >= 1000`, `V * E^2` still times out.
+- **Optimal for High-Capacity Networks (Capacity Scaling):** Think of filling a swimming pool. You use a firehose (`Delta = 64`) before switching to a garden hose (`Delta = 32`), and finally a cup (`Delta = 1`) to top it off. By prioritizing fat pipes first, you eliminate tiny, fragmented augmentations.
 
-In each scaling phase:
-- We search for augmenting paths using only edges with `residual_capacity >= Delta`.
-- Once no such path exists, we update `Delta >>= 1`.
-- The algorithm terminates when `Delta == 0`.
+Let `U` be the maximum edge capacity in the graph. We initialize `Delta` to the largest power of two that does not exceed `U`, then halve it whenever no qualifying path remains:
 
-```text
-Initial Delta = 64
-Phase 1: Augment along paths with capacity >= 64
-         No path >= 64 found -> Delta = 32
-Phase 2: Augment along paths with capacity >= 32
-         No path >= 32 found -> Delta = 16
-         ...
-Phase k: Delta = 1 -> Final cleanup pass
-```
+| Phase | Threshold (`Delta`) | Action | Transition |
+| :--- | :--- | :--- | :--- |
+| **Phase 1** | `Delta = 64` | Augment along paths where every edge has residual capacity `>= 64` | No path `>= 64` found -> halve `Delta` to `32` |
+| **Phase 2** | `Delta = 32` | Augment along paths where every edge has residual capacity `>= 32` | No path `>= 32` found -> halve `Delta` to `16` |
+| **Phase k** | `Delta = 1` | Final cleanup pass along remaining residual edges | No path `>= 1` found -> `Delta = 0`, terminate |
 
-**The Invariant Guarantee**:
-At the end of a `Delta`-phase, the maximum flow in the remaining residual network is at most `2 * E * Delta`.
-Therefore, the next `(Delta / 2)`-phase will perform at most `2 * E` augmentations. Across all `log2(U)` phases, total augmentations cannot exceed `O(E * log U)`.
+**How to Spot This Pattern in Interviews:** Reach for Capacity Scaling whenever a problem asks for maximum flow or matching on a graph with huge edge capacities (`10^6` to `10^12`) where standard Ford-Fulkerson would time out and you want a clean, DFS-based solver without implementing Dinic's level graph.
+
+**Why It Finishes Fast:**
+At the end of any `Delta`-phase, no path from source to sink has capacity `>= Delta`. Because of that, the maximum remaining flow in the network is at most `E * Delta` (or `2 * E * Delta` relative to the next half-step). Since each augmentation in the next `(Delta / 2)`-phase pushes at least `Delta / 2` units, there can be at most `2 * E` augmentations per phase. Across all `log2(U)` phases, total augmentations cannot exceed `O(E * log U)`.
 
 ### 2. The Node-Splitting Transformation
 
@@ -75,14 +74,47 @@ When an intermediate vertex `u` has a maximum throughput capacity `K_u`:
 3. Redirect all original incoming edges `(v -> u)` to `(v -> u_in)` with original capacities.
 4. Redirect all original outgoing edges `(u -> w)` from `u_out` to `w` (`u_out -> w`) with original capacities.
 
-```text
-      Incoming Edges                       Internal Choke                     Outgoing Edges
-(v1) ===\                                 +--------------+                                  /===> (w1)
-         ===> [ Node u_in ] ------------> |  Capacity K  | ------------> [ Node u_out ] ===
-(v2) ===/                                 +--------------+                                  \===> (w2)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    V1["📦 v1"] -->|"Incoming"| Uin["📥 Node u_in"]
+    V2["📦 v2"] -->|"Incoming"| Uin
+    Uin -->|"Internal Choke: K_u"| Uout["📤 Node u_out"]
+    Uout -->|"Outgoing"| W1["🎯 w1"]
+    Uout -->|"Outgoing"| W2["🎯 w2"]
+
+    style V1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style V2 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Uin fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style Uout fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style W1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style W2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 This reduces vertex-capacitated flow to standard edge-capacitated flow without altering the underlying algorithmic solver.
+
+### 3. Worked Numerical Dry Run (Capacity Scaling & Backward-Edge Cancellation)
+
+Let us trace Capacity Scaling step by step on a 4-node network (`Source = 0`, `A = 1`, `B = 2`, `Sink = 3`) with the following directed edges:
+- `0 -> 1` (capacity `10`)
+- `0 -> 2` (capacity `6`)
+- `1 -> 2` (capacity `8`)
+- `1 -> 3` (capacity `4`)
+- `2 -> 3` (capacity `10`)
+
+The maximum edge capacity is `U = 10`, so we initialize `Delta = 8` (the largest power of two `<= 10`).
+
+| Step | Phase (`Delta`) | Path Found (Residual `>= Delta`) | Bottleneck | Residual Updates & Cancellation | Total Flow |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Step 1** | `Delta = 8` | `0 -> 1 -> 2 -> 3` | `min(10, 8, 10) = 8` | Forward `0->1` (`2` left), `1->2` (`0` left), `2->3` (`2` left). Reverse `1->0`, `2->1`, `3->2` each gain `8` residual. | `8` |
+| **Step 2** | `Delta = 8` | None (`0->1` has `2 < 8`, `0->2` has `6 < 8`) | `0` | Phase ends; halve `Delta` from `8` to `4`. | `8` |
+| **Step 3** | `Delta = 4` | `0 -> 2 -> 1 -> 3` (uses backward edge `2 -> 1`!) | `min(6, 8, 4) = 4` | `0->2` (`2` left), `1->3` (`0` left). Backward edge `2->1` **cancels `4` units** of earlier `1->2` flow (`1->2` now has `4` residual; `2->1` has `4` residual). | `12` |
+| **Step 4** | `Delta = 4` | None (`0->1` has `2 < 4`, `0->2` has `2 < 4`) | `0` | Phase ends; halve `Delta` from `4` to `2`. | `12` |
+| **Step 5** | `Delta = 2` | `0 -> 2 -> 3` | `min(2, 2) = 2` | `0->2` (`0` left), `2->3` (`0` left). | `14` |
+| **Step 6** | `Delta = 2` | None (`0->1` has `2`, `1->2` has `4`, but `2->3` and `1->3` have `0`) | `0` | Phase ends; halve `Delta` from `2` to `1`. | `14` |
+| **Step 7** | `Delta = 1` | None (all paths to `3` are saturated) | `0` | `Delta` becomes `0`; algorithm terminates with Max Flow = `14`. | `14` |
+
+Notice Step 3: without the backward residual edge `2 -> 1` (created in Step 1), the initial greedy choice `0 -> 1 -> 2 -> 3` would have stranded `4` units of capacity on `1 -> 3`. Backward-edge cancellation lets us reroute `4` units from `0 -> 2` into `1 -> 3` cleanly.
 
 ---
 
@@ -102,11 +134,11 @@ public class CapacityScalingMaxFlow
     public class Edge
     {
         public int To { get; init; }
-        public int Capacity { get; set; }
-        public int Flow { get; set; }
+        public long Capacity { get; set; }
+        public long Flow { get; set; }
         public int RevIndex { get; init; }
 
-        public Edge(int to, int capacity, int revIndex)
+        public Edge(int to, long capacity, int revIndex)
         {
             To = to;
             Capacity = capacity;
@@ -118,7 +150,7 @@ public class CapacityScalingMaxFlow
     private readonly int _nodes;
     private readonly List<Edge>[] _adj;
     private readonly bool[] _visited;
-    private int _maxCapacity = 0;
+    private long _maxCapacity = 0;
 
     public CapacityScalingMaxFlow(int nodes)
     {
@@ -129,9 +161,10 @@ public class CapacityScalingMaxFlow
         _visited = new bool[nodes];
     }
 
-    public void AddEdge(int from, int to, int capacity)
+    public void AddEdge(int from, int to, long capacity)
     {
         if (capacity < 0) throw new ArgumentException("Capacity must be non-negative.");
+        // Store forward edge and 0-capacity reverse edge so we can cancel/redirect flow later
         var forward = new Edge(to, capacity, _adj[to].Count);
         var backward = new Edge(from, 0, _adj[from].Count);
         _adj[from].Add(forward);
@@ -141,50 +174,53 @@ public class CapacityScalingMaxFlow
 
     /// <summary>
     /// Computes Maximum Flow using Capacity Scaling in O(E^2 * log U) time.
+    /// Uses 64-bit longs so capacities up to U = 10^12+ never overflow.
     /// </summary>
-    public int ComputeMaxFlow(int source, int sink)
+    public long ComputeMaxFlow(int source, int sink)
     {
         if (source < 0 || source >= _nodes || sink < 0 || sink >= _nodes || source == sink)
             throw new ArgumentException("Invalid source or sink vertex.");
 
         if (_maxCapacity == 0) return 0;
 
-        int totalFlow = 0;
+        long totalFlow = 0;
 
-        // Initialize Delta to largest power of 2 <= maxCapacity
-        int delta = 1;
-        while (delta * 2 <= _maxCapacity) delta *= 2;
+        // Initialize Delta to the largest power of 2 <= _maxCapacity.
+        // Dividing _maxCapacity by 2 avoids 64-bit integer overflow when _maxCapacity is near long.MaxValue.
+        long delta = 1;
+        while (delta <= _maxCapacity / 2) delta *= 2;
 
         while (delta > 0)
         {
             while (true)
             {
+                // Reset visited array before each DFS to prevent residual graph cycles
                 Array.Fill(_visited, false);
-                int pushed = DfsScaling(source, sink, int.MaxValue, delta);
+                long pushed = DfsScaling(source, sink, long.MaxValue, delta);
                 if (pushed == 0) break;
                 totalFlow += pushed;
             }
 
-            delta >>= 1; // Halve scaling threshold
+            delta >>= 1; // Halve scaling threshold once no >= delta path remains
         }
 
         return totalFlow;
     }
 
-    private int DfsScaling(int u, int sink, int flowIn, int delta)
+    private long DfsScaling(int u, int sink, long flowIn, long delta)
     {
         if (u == sink || flowIn == 0) return flowIn;
         _visited[u] = true;
 
         foreach (var edge in _adj[u])
         {
-            int residual = edge.Capacity - edge.Flow;
+            long residual = edge.Capacity - edge.Flow;
 
             // Only consider edges meeting the current scaling threshold
             if (!_visited[edge.To] && residual >= delta)
             {
-                int bottleNeck = Math.Min(flowIn, residual);
-                int pushed = DfsScaling(edge.To, sink, bottleNeck, delta);
+                long bottleNeck = Math.Min(flowIn, residual);
+                long pushed = DfsScaling(edge.To, sink, bottleNeck, delta);
 
                 if (pushed > 0)
                 {
@@ -202,7 +238,7 @@ public class CapacityScalingMaxFlow
 
 #### B. Idiomatic Python Implementation (Python 3.11+)
 ```python
-from typing import List
+from typing import List, Tuple
 
 class ScalingEdge:
     __slots__ = ('to', 'capacity', 'flow', 'rev_index')
@@ -237,6 +273,7 @@ class CapacityScalingMaxFlow:
 
     def compute_max_flow(self, source: int, sink: int) -> int:
         """Computes Maximum Flow using bitwise capacity thresholding."""
+        # Guard against invalid source/sink or disconnected/zero-capacity graphs
         if not (0 <= source < self.n and 0 <= sink < self.n) or source == sink:
             raise ValueError("Invalid source or sink vertex.")
 
@@ -244,12 +281,14 @@ class CapacityScalingMaxFlow:
             return 0
 
         total_flow = 0
+        # Start Delta at the largest power of 2 <= max_capacity
         delta = 1
         while delta * 2 <= self.max_capacity:
             delta *= 2
 
         while delta > 0:
             while True:
+                # Reset visited flags to prevent infinite loops on backward residual edges
                 self.visited[:] = [False] * self.n
                 pushed = self._dfs(source, sink, float('inf'), delta)
                 if pushed == 0:
@@ -291,10 +330,10 @@ public class QuotaAssignmentRouter
 {
     private readonly int _workerCount;
     private readonly int _taskCount;
-    private readonly int[] _workerQuotas;
-    private readonly List<(int Worker, int Task, int Cost)> _qualifications = new();
+    private readonly long[] _workerQuotas;
+    private readonly List<(int Worker, int Task)> _qualifications = new();
 
-    public QuotaAssignmentRouter(int workerCount, int taskCount, int[] workerQuotas)
+    public QuotaAssignmentRouter(int workerCount, int taskCount, long[] workerQuotas)
     {
         _workerCount = workerCount;
         _taskCount = taskCount;
@@ -303,13 +342,13 @@ public class QuotaAssignmentRouter
 
     public void AddQualification(int worker, int task)
     {
-        _qualifications.Add((worker, task, 1));
+        _qualifications.Add((worker, task));
     }
 
     /// <summary>
     /// Computes maximum tasks completed under individual worker quota constraints.
     /// </summary>
-    public int MaximizeAssignedTasks()
+    public long MaximizeAssignedTasks()
     {
         int source = 0;
         int sink = _workerCount + _taskCount + 1;
@@ -323,7 +362,7 @@ public class QuotaAssignmentRouter
         }
 
         // 2. Worker -> Task (Capacity 1 per specific task)
-        foreach (var (w, t, _) in _qualifications)
+        foreach (var (w, t) in _qualifications)
         {
             int workerNode = w + 1;
             int taskNode = _workerCount + t + 1;
@@ -379,14 +418,102 @@ class QuotaAssignmentRouter:
 
 ---
 
-## 📘 Chapter 4: Performance, Invariants & Systems Architecture
+### 3. Vertex-Capacitated Routing via Node-Splitting (`u_in -> u_out`)
 
-### 1. Exact Governing Invariants
+To model router backplane limits or server throughput caps directly, we split each logical vertex `u` into `InNode(u) = 2 * u` and `OutNode(u) = 2 * u + 1`. Every directed edge `u -> v` connects `OutNode(u) -> InNode(v)`, forcing all flow through the internal bridge `InNode(u) -> OutNode(u)`.
 
-*   **Capacity Scaling Phase Bound Invariant**: At the beginning of a `Delta`-phase, no augmenting path with capacity `>= 2 * Delta` exists. The maximum additional flow remaining in the network is strictly bounded by `2 * E * Delta`. Since every augmentation in the `Delta`-phase pushes at least `Delta` flow, there can be at most `(2 * E * Delta) / Delta = 2 * E` augmentations per phase.
-*   **Total Runtime Bound**: The number of scaling phases is `floor(log2 U) + 1`. Each augmentation performs a DFS taking `O(E)` time. Thus, the total time across all phases is strictly `O(E * log U * E) = O(E^2 * log U)`.
-*   **Node-Splitting Equivalence Invariant**: For any network with vertex capacity `c(v)`, splitting `v` into `(v_in, v_out)` with directed edge capacity `c(v)` preserves flow conservation for all incoming and outgoing edges while strictly enforcing `sum_{u} f(u, v) <= c(v)`.
-*   **Monotonic Residual Redirection**: When pushing flow along a backward edge `(v -> u)`, the physical interpretation is not sending negative fluid, but canceling a prior forward commitment of `f(u -> v)`, redirecting that resource to satisfy a newly discovered global route.
+#### A. Modern C# Implementation (.NET 8/9)
+```csharp
+using System;
+
+namespace AdvancedFlow.Scaling;
+
+public class VertexCapacitatedFlowNetwork
+{
+    private readonly CapacityScalingMaxFlow _solver;
+
+    // Split each vertex u into u_in (2 * u) and u_out (2 * u + 1)
+    private static int InNode(int u) => 2 * u;
+    private static int OutNode(int u) => 2 * u + 1;
+
+    public VertexCapacitatedFlowNetwork(long[] vertexCapacities)
+    {
+        if (vertexCapacities == null || vertexCapacities.Length == 0)
+            throw new ArgumentException("Vertex capacities must be non-empty.");
+
+        _solver = new CapacityScalingMaxFlow(vertexCapacities.Length * 2);
+
+        // Internal choke edge: u_in -> u_out enforces the vertex throughput limit
+        for (int u = 0; u < vertexCapacities.Length; u++)
+        {
+            _solver.AddEdge(InNode(u), OutNode(u), vertexCapacities[u]);
+        }
+    }
+
+    public void AddDirectedEdge(int u, int v, long capacity)
+    {
+        // Route outgoing flow from u_out into v_in so both vertex limits are respected
+        _solver.AddEdge(OutNode(u), InNode(v), capacity);
+    }
+
+    public long ComputeMaxFlow(int source, int sink)
+    {
+        // Start from OutNode(source) and end at InNode(sink) if source/sink are uncapped,
+        // or InNode(source) -> OutNode(sink) when source/sink themselves have quotas.
+        return _solver.ComputeMaxFlow(InNode(source), OutNode(sink));
+    }
+
+    public static long RunRouterBottleneckDemo()
+    {
+        // Node 0: Ingress (uncapped), Node 1: Router R (50 Gbps backplane), Node 2: Egress (uncapped)
+        var network = new VertexCapacitatedFlowNetwork(new long[] { 1_000_000, 50, 1_000_000 });
+        network.AddDirectedEdge(0, 1, 100); // 100 Gbps cable
+        network.AddDirectedEdge(1, 2, 100); // 100 Gbps cable
+        return network.ComputeMaxFlow(0, 2); // Returns 50 due to Router R's internal choke
+    }
+}
+```
+
+#### B. Idiomatic Python Implementation (Python 3.11+)
+```python
+class VertexCapacitatedFlowNetwork:
+    """
+    Reduces vertex-capacitated flow to edge-capacitated flow via Node-Splitting (u_in -> u_out).
+    """
+    def __init__(self, vertex_capacities: List[int]):
+        if not vertex_capacities:
+            raise ValueError("Vertex capacities must be non-empty.")
+        self.solver = CapacityScalingMaxFlow(len(vertex_capacities) * 2)
+
+        # Internal choke edge: u_in -> u_out enforces the vertex throughput limit
+        for u, cap in enumerate(vertex_capacities):
+            self.solver.add_edge(2 * u, 2 * u + 1, cap)
+
+    def add_directed_edge(self, u: int, v: int, capacity: int) -> None:
+        # Connect u_out -> v_in so flow must traverse both vertices' internal choke edges
+        self.solver.add_edge(2 * u + 1, 2 * v, capacity)
+
+    def compute_max_flow(self, source: int, sink: int) -> int:
+        return self.solver.compute_max_flow(2 * source, 2 * sink + 1)
+
+def run_router_bottleneck_demo() -> int:
+    # Node 0: Ingress, Node 1: Router R (50 Gbps backplane), Node 2: Egress
+    network = VertexCapacitatedFlowNetwork([1_000_000, 50, 1_000_000])
+    network.add_directed_edge(0, 1, 100)  # 100 Gbps cable
+    network.add_directed_edge(1, 2, 100)  # 100 Gbps cable
+    return network.compute_max_flow(0, 2)  # Returns 50 due to Router R's internal choke
+```
+
+---
+
+## 📘 Chapter 4: Performance, Guarantees & Systems Architecture
+
+### 1. Why It Works: Core Guarantees
+
+*   **Why Each Phase Finishes Quickly:** At the start of a `Delta`-phase, no augmenting path with capacity `>= 2 * Delta` exists. That means the remaining flow in the network is strictly capped at `2 * E * Delta`. Because every augmentation in the current phase pushes at least `Delta` units of flow, the phase can perform at most `(2 * E * Delta) / Delta = 2 * E` augmentations.
+*   **Total Runtime Bound:** There are `floor(log2 U) + 1` scaling phases in total. Each DFS augmentation takes `O(E)` time, giving a strict worst-case runtime of `O(E * log U * E) = O(E^2 * log U)`.
+*   **Why Node-Splitting Works:** When a vertex `v` has a throughput limit `c(v)`, splitting `v` into `(v_in, v_out)` joined by a single edge of capacity `c(v)` forces all incoming flow to funnel through that bridge before leaving. This enforces the vertex limit using standard edge capacities without changing the solver.
+*   **What Backward Edges Really Mean:** Pushing flow along a backward edge `(v -> u)` does not send "negative fluid." Instead, it cancels part of an earlier forward commitment `f(u -> v)` so that capacity can be redirected to a better global route.
 
 ---
 
@@ -394,7 +521,7 @@ class QuotaAssignmentRouter:
 
 | Algorithm / Paradigm | Time Complexity | Auxiliary Space | Output Space | Key Industrial Advantage |
 | :--- | :--- | :--- | :--- | :--- |
-| **Capacity Scaling** | `O(E^2 * log U)` | `O(V + E)` | `O(1)` | Immune to path fragmentation on massive edge capacities (`U = 10^{12}`). |
+| **Capacity Scaling** | `O(E^2 * log U)` | `O(V + E)` | `O(1)` | Immune to path fragmentation on massive edge capacities (`U = 10^12`). |
 | **Dinic's Algorithm** | `O(V^2 * E)` general | `O(V + E)` | `O(1)` | Dominates on dense graphs and unit networks (`O(E * sqrt(V))`). |
 | **Edmonds-Karp** | `O(V * E^2)` | `O(V^2)` or `O(V + E)` | `O(1)` | Simple to implement, optimal for small graphs (`V <= 300`). |
 | **Push-Relabel (FIFO)** | `O(V^3)` | `O(V^2)` | `O(1)` | Local operations; avoids global augmenting path searches entirely. |
@@ -415,50 +542,17 @@ class QuotaAssignmentRouter:
 
 ## 🎙️ Senior 45-Minute Verbal Talk Track
 
-```text
-+-------------------------------------------------------------------------------+
-| PHASE 1: System Requirements & Constraint Modeling (Minutes 00 - 05)          |
-| - Clarify capacities: are they small integers or massive values (U = 10^9)?   |
-| - Check for vertex capacities or quotas; apply Node-Splitting if needed.      |
-| - Confirm performance target: polynomial scaling without DFS timeouts.        |
-+-------------------------------------------------------------------------------+
-                                      │
-                                      ▼
-+-------------------------------------------------------------------------------+
-| PHASE 2: Baseline Limitations & Scaling Motivation (Minutes 05 - 10)          |
-| - Explain why Edmonds-Karp is O(V * E^2) regardless of capacities.           |
-| - Show Ford-Fulkerson O(E * U) timeout risk on large U.                       |
-| - Introduce Capacity Scaling: bitwise thresholding Delta = 2^k.               |
-+-------------------------------------------------------------------------------+
-                                      │
-                                      ▼
-+-------------------------------------------------------------------------------+
-| PHASE 3: Mathematical Invariant Derivation        (Minutes 10 - 20)           |
-| - Prove maximum remaining flow after Delta-phase is <= 2 * E * Delta.         |
-| - Derive <= 2 * E augmentations per phase => strictly O(E^2 * log U).         |
-| - Show Node-Splitting u_in -> u_out mapping for router backplanes.            |
-+-------------------------------------------------------------------------------+
-                                      │
-                                      ▼
-+-------------------------------------------------------------------------------+
-| PHASE 4: Clean Production Implementation          (Minutes 20 - 35)           |
-| - Code CapacityScalingMaxFlow with bit-shift delta halving.                   |
-| - Wrap in QuotaAssignmentRouter for worker quota dispatch.                    |
-| - Guard against negative capacities, disconnected sinks, and cycle locks.     |
-+-------------------------------------------------------------------------------+
-                                      │
-                                      ▼
-+-------------------------------------------------------------------------------+
-| PHASE 5: Verification & Architectural Scalability (Minutes 35 - 45)           |
-| - Walk through complexity: O(E^2 * log U) time, O(V + E) auxiliary space.     |
-| - Address advanced extensions: lower bounds, Min-Cost Flow, Push-Relabel.     |
-| - Explain production cache locality via flat indexed edge structures.         |
-+-------------------------------------------------------------------------------+
-```
+| Phase | Time Window | Core Focus | Key Talking Points |
+| :--- | :--- | :--- | :--- |
+| **Phase 1** | `00 - 05 min` | **Requirements & Constraint Modeling** | Clarify whether capacities are small integers or massive values (`U = 10^9`). Check for vertex capacities or quotas and apply Node-Splitting if needed. |
+| **Phase 2** | `05 - 10 min` | **Baseline Limitations & Scaling Motivation** | Explain why Edmonds-Karp is `O(V * E^2)` regardless of capacities and why Ford-Fulkerson risks `O(E * U)` timeouts. Introduce `Delta = 2^k` thresholding. |
+| **Phase 3** | `10 - 20 min` | **Why It Works & Node-Splitting** | Show that remaining flow after a `Delta`-phase is `<= 2 * E * Delta`, bounding augmentations to `<= 2 * E` per phase (`O(E^2 * log U)`). Map `u_in -> u_out`. |
+| **Phase 4** | `20 - 35 min` | **Clean Production Implementation** | Code `CapacityScalingMaxFlow` with bit-shift `delta` halving and wrap it in `QuotaAssignmentRouter`. Guard against negative capacities and DFS cycles. |
+| **Phase 5** | `35 - 45 min` | **Verification & Scalability** | Walk through `O(E^2 * log U)` time and `O(V + E)` space. Discuss lower-bound demands, Min-Cost Flow, Push-Relabel, and flat indexed edge locality. |
 
 ### Verbal Script Excerpts
 
-*   **Opening (Minutes 00-05)**: *"For this large-scale routing and quota problem, standard algorithms like Edmonds-Karp can suffer if edge capacities are large (`U approx 10^9`). I will use the Capacity Scaling algorithm. By augmenting only along paths with residual capacity at least `Delta` (where `Delta` starts as the largest power of 2 and halves each phase), we bound total augmentations to `O(E * log U)`, achieving robust `O(E^2 * log U)` execution."*
+*   **Opening (Minutes 00-05)**: *"For this large-scale routing and quota problem, standard Ford-Fulkerson (`O(E * U)`) degrades severely when edge capacities are large (`U approx 10^9` to `10^12`), while Edmonds-Karp (`O(V * E^2)`) is independent of `U` but becomes too slow when `V` and `E` grow large. I will use the Capacity Scaling algorithm. By augmenting only along paths with residual capacity at least `Delta` (where `Delta` starts as the largest power of 2 and halves each phase), we bound total augmentations to `O(E * log U)`, achieving robust `O(E^2 * log U)` execution."*
 *   **Invariant Articulation (Minutes 10-20)**: *"The mathematical invariant that makes Capacity Scaling so fast is that at the end of any `Delta`-phase, every `s-t` path in the residual graph has a bottleneck edge strictly smaller than `Delta`. By the Max-Flow Min-Cut theorem, the remaining flow from source to sink is at most `E * Delta`. When we drop the threshold to `Delta / 2`, each augmentation pushes at least `Delta / 2` units. Therefore, at most `2 * E` augmentations can occur before the next phase drops. With `log2(U)` total phases, the overall runtime is strictly `O(E^2 * log U)`."*
 *   **Node-Splitting Defense (Minutes 35-45)**: *"When individual workers or servers have throughput quotas, we cannot merely bound incoming edges. We apply Node-Splitting: vertex `v` is split into `v_in` and `v_out`, connected by a bridge edge with capacity equal to the worker's quota. All tasks enter `v_in`, and all departures leave `v_out`. This maps vertex capacity directly into standard edge capacity, allowing our flow engine to enforce quotas with zero modification to the solver."*
 
@@ -472,7 +566,18 @@ class QuotaAssignmentRouter:
 3.  **Find Maximum Flow with Vertex Capacities**: Apply node splitting on directed network topologies.
 4.  **Network Routing with Minimum Demands**: Convert lower-bound demands to circulation imbalances.
 
-### 2. Common Misconceptions & Traps
+### 2. Concrete Edge-Case Dry Runs
+
+Before trusting any flow solver in production or an interview, trace these four boundary scenarios:
+
+| Edge Case | Setup / Input | Step-by-Step Solver Execution | Expected Output |
+| :--- | :--- | :--- | :--- |
+| **`maxCapacity == 0`** | Graph has edges, all with `capacity = 0` | `ComputeMaxFlow` sees `_maxCapacity == 0` immediately and returns before initializing `delta` (avoiding an infinite loop or wasted `Delta = 1` pass). | `0` |
+| **Disconnected Source & Sink** | `0 -> 1` (`cap = 100`), `2 -> 3` (`cap = 100`), `source = 0`, `sink = 3` | `delta` starts at `64`, halves down through `32, 16, ..., 1`. In every phase, DFS from `0` reaches only `{0, 1}`, never `3`, so `pushed == 0` and `totalFlow` stays `0`. | `0` |
+| **`source == sink`** | `source = 1`, `sink = 1` | Guard clause `source == sink` triggers immediately at the start of `ComputeMaxFlow`, preventing ambiguous self-flow semantics. | Throws `ArgumentException` (C#) / `ValueError` (Python) |
+| **Vertex-Bottleneck Routing** | `Ingress (0) -> Router (1) -> Egress (2)`, links `100 Gbps`, Router backplane `50 Gbps` | Node-Splitting creates `0_out -> 1_in` (`100`), `1_in -> 1_out` (`50`), `1_out -> 2_in` (`100`). `Delta = 64` finds no path because `1_in -> 1_out` has `50 < 64`. `Delta = 32` finds `0_in -> 0_out -> 1_in -> 1_out -> 2_in -> 2_out` and pushes `min(100, 50, 100) = 50` in one step, saturating `1_in -> 1_out`. | `50` |
+
+### 3. Common Misconceptions & Traps
 *   *Incorrect Idea*: Initializing `Delta` to an arbitrary constant like 1000.
     *   *Correction*: `Delta` must be initialized to the largest power of 2 less than or equal to `max_capacity`. Initializing too small negates the logarithmic scaling advantage; initializing too large wastes iterations on `Delta > max_capacity`.
 *   *Incorrect Idea*: Forgetting to mark nodes visited during the DFS search inside a `Delta`-phase.

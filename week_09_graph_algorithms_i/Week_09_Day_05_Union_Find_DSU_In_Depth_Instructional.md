@@ -369,8 +369,8 @@ Case 2: Equal Ranks (rank[rootA] = 1, rank[rootB] = 1)
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Start["🔍 Call Find(x)"] --> Check{"Is parent(x) == x?<br/>(Is x its own root?)"}
-    Check -->|Yes| Base["🎯 Return x<br/>(Canonical Root Found)"]
-    Check -->|No| Recurse["Recursively call Find(parent(x))"]
+    Check -->|"Yes"| Base["🎯 Return x<br/>(Canonical Root Found)"]
+    Check -->|"No"| Recurse["Recursively call Find(parent(x))"]
     Recurse --> Reparent["⚡ Path Compression:<br/>parent(x) = root"]
     Reparent --> ReturnRoot["🎯 Return parent(x)<br/>(Direct 1-hop shortcut cached!)"]
 
@@ -392,12 +392,12 @@ flowchart TD
 flowchart TD
     Start["⚡ Call Union(u, v)"] --> ResolveRoots["Find Roots:<br/>rootU = Find(u)<br/>rootV = Find(v)"]
     ResolveRoots --> SameCheck{"Is rootU == rootV?"}
-    SameCheck -->|Yes| Cycle["🛑 Cycle Detected!<br/>Already in same component.<br/>Return false (No-op)"]
-    SameCheck -->|No| RankCheck{"Compare Ranks:<br/>rank(rootU) vs rank(rootV)"}
+    SameCheck -->|"Yes"| Cycle["🛑 Cycle Detected!<br/>Already in same component.<br/>Return false (No-op)"]
+    SameCheck -->|"No"| RankCheck{"Compare Ranks:<br/>rank(rootU) vs rank(rootV)"}
     
-    RankCheck -->|rank[rootU] &lt; rank[rootV]| AttachU["Attach rootU under rootV:<br/>parent(rootU) = rootV<br/>size(rootV) += size(rootU)"]
-    RankCheck -->|rank[rootU] &gt; rank[rootV]| AttachV["Attach rootV under rootU:<br/>parent(rootV) = rootU<br/>size(rootU) += size(rootV)"]
-    RankCheck -->|Equal Ranks| TieBreak["Attach rootV under rootU:<br/>parent(rootV) = rootU<br/>size(rootU) += size(rootV)<br/>rank(rootU)++"]
+    RankCheck -->|"rank["rootU"] &lt; rank["rootV"]"| AttachU["Attach rootU under rootV:<br/>parent(rootU) = rootV<br/>size(rootV) += size(rootU)"]
+    RankCheck -->|"rank["rootU"] &gt; rank["rootV"]"| AttachV["Attach rootV under rootU:<br/>parent(rootV) = rootU<br/>size(rootU) += size(rootV)"]
+    RankCheck -->|"Equal Ranks"| TieBreak["Attach rootV under rootU:<br/>parent(rootV) = rootU<br/>size(rootU) += size(rootV)<br/>rank(rootU)++"]
 
     AttachU --> Finalize["Decrement componentCount--<br/>Return true (Merged!)"]
     AttachV --> Finalize

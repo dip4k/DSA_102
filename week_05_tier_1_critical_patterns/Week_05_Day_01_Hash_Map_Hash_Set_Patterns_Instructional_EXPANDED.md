@@ -90,22 +90,35 @@ By maintaining a hash map of past odometer readings (prefix sums), you resolve s
 
 At its core, a hash table is an array of buckets combined with a deterministic hash function:
 
-```
-Key ("alice")   ──> hash("alice")   % 8 ──> Index 3
-Key ("carol")   ──> hash("carol")   % 8 ──> Index 3 (Collision chained)
-Key ("bob")     ──> hash("bob")     % 8 ──> Index 1
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    K1["🔑 'alice'"] -->|"hash % 8 = 3"| B3["📦 Bucket [3]"]
+    K2["🔑 'carol'"] -->|"hash % 8 = 3"| B3
+    K3["🔑 'bob'"] -->|"hash % 8 = 1"| B1["📦 Bucket [1]"]
+    B1 --> V1["'bob' : 15"]
+    B3 --> V2["'alice' : 42"] -->|"⚡ Collision Chain"| V3["'carol' : 99"]
 
-Array of Buckets (Size = 8):
-Index
- [0] ──> null
- [1] ──> [ "bob" : 15 ] ──> null
- [2] ──> null
- [3] ──> [ "alice" : 42 ] ──> [ "carol" : 99 ] ──> null
- [4] ──> [ "dave" : 8 ] ──> null
- [5] ──> null
- [6] ──> [ "eve" : 12 ] ──> null
- [7] ──> null
+    style K1 fill:#e0f2fe,stroke:#0284c7,color:#0369a1
+    style K2 fill:#e0f2fe,stroke:#0284c7,color:#0369a1
+    style K3 fill:#e0f2fe,stroke:#0284c7,color:#0369a1
+    style B1 fill:#fef3c7,stroke:#d97706,color:#92400e
+    style B3 fill:#fef3c7,stroke:#d97706,color:#92400e
+    style V1 fill:#dcfce7,stroke:#16a34a,color:#15803d
+    style V2 fill:#dcfce7,stroke:#16a34a,color:#15803d
+    style V3 fill:#dcfce7,stroke:#16a34a,color:#15803d
 ```
+
+| Bucket Index | Stored Chain (`Key : Value`) |
+| :---: | :--- |
+| `[0]` | `null` |
+| `[1]` | `"bob" : 15` -> `null` |
+| `[2]` | `null` |
+| `[3]` | `"alice" : 42` -> `"carol" : 99` -> `null` *(Collision chained)* |
+| `[4]` | `"dave" : 8` -> `null` |
+| `[5]` | `null` |
+| `[6]` | `"eve" : 12` -> `null` |
+| `[7]` | `null` |
 
 1. **Deterministic Indexing Invariant:** For any key `K`, `hash(K)` always evaluates to the identical integer value throughout execution.
 2. **Localized Search Invariant:** If key `K` exists in the table, it resides strictly within bucket `hash(K) % bucket_count`.
@@ -216,33 +229,23 @@ Map:   prefixCounts = { 0: 1 }  <-- MANDATORY SEED
 
 ## 🎨 CHAPTER 4: PRAGMATIC VISUAL MODELS
 
-### 1. ASCII Visual Model: The Prefix Sum Line & Subarray Identity
+### 1. Visual Model: The Prefix Sum Line & Subarray Identity
 
 The entire mathematics of Subarray Sum Equals K rests on an elementary number-line identity:
 
-```
-Index:            -1      0       1       2       3       4
-Array:           [--]   [ 1   |   2   |   3   |  -2   |   1   ]
-Prefix Sum:       0       1       3       6       4       5
-                          ▲                       ▲
-                          │                       │
-                     Prefix[0]=1             Prefix[3]=4
+| Index | `-1` *(Empty)* | `0` | `1` | `2` | `3` | `4` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Array (`nums`)** | `--` | `1` | `2` | `3` | `-2` | `1` |
+| **Prefix Sum** | `0` | `1` *(Prefix[0])* | `3` | `6` | `4` *(Prefix[3])* | `5` |
 
-The Subarray Identity:
-  Sum(nums[i + 1 ... j]) = Prefix[j] - Prefix[i]
+**The Subarray Identity:**
+- `Sum(nums[i + 1 ... j]) = Prefix[j] - Prefix[i]`
+- When we seek a subarray whose sum equals `K`: `Prefix[j] - Prefix[i] == K` rearranges to `Prefix[i] == Prefix[j] - K`.
 
-When we seek a subarray whose sum equals K:
-  Prefix[j] - Prefix[i] == K   ===>   Prefix[i] == Prefix[j] - K
-
-Visualizing Subarray (0, 3] spanning indices 1 through 3:
-  0 ──[nums[0]=1]──► 1 ──[nums[1]=2]──► 3 ──[nums[2]=3]──► 6 ──[nums[3]=-2]──► 4
-  │                  ▲                                                          ▲
-  │                  │                                                          │
-  └── Prefix[0] = 1 ─┘                                                          │
-  └────────────────────────────── Prefix[3] = 4 ────────────────────────────────┘
-                     ├───────────────── Subarray Sum = 4 - 1 = 3 ───────────────┤
-                     │                  nums[1..3] = [2, 3, -2] == 3            │
-```
+**Tracing Subarray `(0, 3]` spanning indices `1` through `3`:**
+1. **Before index `1` (`Prefix[0]`):** Cumulative sum up to index `0` is `1`.
+2. **At index `3` (`Prefix[3]`):** Cumulative sum up to index `3` is `1 + 2 + 3 + (-2) = 4`.
+3. **Subtracting the prefixes:** `Prefix[3] - Prefix[0] = 4 - 1 = 3`, which matches `nums[1..3] = [2, 3, -2]` (`2 + 3 - 2 = 3`).
 
 Whenever we stand at index `j`, our prefix sum is `Prefix[j]`. If our hash map has previously recorded `Prefix[i] == Prefix[j] - K`, then the segment between `i + 1` and `j` is guaranteed to have a sum of exactly `K`!
 

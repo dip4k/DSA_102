@@ -1,4 +1,4 @@
-# 📘 WEEK 12 DAY 5: GREEDY IN SYSTEMS & LEETCODE HARD — ENGINEERING GUIDE
+# 📘 WEEK 12 DAY 5: GREEDY IN SYSTEMS & FAANG MEDIUMS — ENGINEERING GUIDE
 
 > 🧭 **Navigation:** [← Previous Day](Week_12_Day_04_Fractional_Knapsack_And_Scheduling_Instructional.md) • [🏠 Week Overview](README.md) • [📘 Curriculum Syllabus](../COMPLETE_SYLLABUS.md) • [Week Playbook →](WEEK_12_FULL_PLAYBOOK.md)
 > 
@@ -21,31 +21,17 @@
 
 ## 🎬 PILLAR 1: THE 60-SECOND HOOK & EVERYDAY ANALOGIES
 
-```
-========================================================================================
-                          THE GREEDY SYSTEMS INTUITION HOOK
-========================================================================================
-  Analogy 1: The Desert Highway Odometer Reset (Gas Station)
-  --------------------------------------------------------------------------------------
-  Imagine driving a 2,000-mile circular loop across Death Valley. You pull out of
-  Station A with a full tank. You drive through Station K, refueling along the way,
-  but your engine sputters and dies before reaching Station B.
-  
-  Do you need to test whether starting at Station K would have worked?
-  NO! You arrived at Station K with SOME fuel left over from Station A. If having
-  bonus fuel wasn't enough to survive past Station B, starting at Station K with
-  ZERO fuel will fail even harder. You can instantly eliminate every station from
-  A to B! Your next possible candidate is Station B + 1.
+### The Greedy Systems Intuition Hook
 
-  Analogy 2: The CPU Bento Box (Task Scheduler)
-  --------------------------------------------------------------------------------------
-  Imagine packing a multi-compartment Bento lunchbox where identical dishes must be
-  separated by cooling zones. The tallest dish (the task with maximum frequency)
-  dictates the structure of the box. All other dishes simply fill the empty slots
-  between the tall dividers. You don't need a live clock simulator; you just compute
-  the geometric footprint of the Bento box!
-========================================================================================
-```
+> [!TIP]
+> **Analogy 1: The Desert Highway Odometer Reset (Gas Station)**
+> Imagine driving a 2,000-mile circular loop across Death Valley. You pull out of Station `A` with a full tank. You drive through Station `K`, refueling along the way, but your engine sputters and dies before reaching Station `B`.
+>
+> Do you need to test whether starting at Station `K` would have worked? **No!** You arrived at Station `K` with *some* fuel left over from Station `A`. If having bonus fuel wasn't enough to survive past Station `B`, starting at Station `K` with **zero** fuel will fail even harder. You can instantly eliminate every station from `A` to `B`—your next possible candidate is Station `B + 1`.
+
+> [!TIP]
+> **Analogy 2: The CPU Bento Box (Task Scheduler)**
+> Imagine packing a multi-compartment Bento lunchbox where identical dishes must be separated by cooling zones. The tallest dish (the task with maximum frequency) dictates the structure of the box. All other dishes simply fill the empty slots between the tall dividers. You don't need a live clock simulator; you just compute the geometric footprint of the Bento box!
 
 ### The Engineering Reality
 In high-throughput systems—whether Linux kernel CPU scheduling, distributed stream processing, or autonomous vehicle battery route planning—you cannot afford `O(N^2)` combinatorial backtracks or state-explosion DP tables.
@@ -58,22 +44,12 @@ When an invariant guarantees that a local deficit eliminates an entire prefix of
 
 Let's climb the ladder from warm-up single-pass range tracking to classic FAANG mediums and mathematical scheduling formulas.
 
-```
-       [Level 4: Task Scheduler (LC 621)]
-       -> Bento Box Geometric Framing in O(1) space
-               ▲
-               │
-       [Level 3: Gas Station (LC 134)]
-       -> Circular Prefix Deficit & Valley Reset in O(N)
-               ▲
-               │
-       [Level 2: Jump Game II (LC 45)]
-       -> Implicit BFS Range Wavefront in O(N)
-               ▲
-               │
-       [Level 1: Jump Game I (LC 55)]
-       -> Expanding Searchlight Reachability in O(N)
-```
+| Level | Problem | Core Pattern & Mental Model | Complexity |
+| :--- | :--- | :--- | :--- |
+| **Level 1** | 💡 **Jump Game I** (LC 55) | Expanding searchlight reachability in a single forward scan | `O(N)` time, `O(1)` aux space |
+| **Level 2** | 🦘 **Jump Game II** (LC 45) | Implicit BFS range wavefront without a queue | `O(N)` time, `O(1)` aux space |
+| **Level 3** | ⛽ **Gas Station** (LC 134) | Circular prefix deficit tracking and valley reset | `O(N)` time, `O(1)` aux space |
+| **Level 4** | ⏱️ **Task Scheduler** (LC 621) | Bento-box geometric framing instead of clock simulation | `O(N)` time, `O(1)` aux space |
 
 ---
 
@@ -89,36 +65,22 @@ Imagine standing at index `0` holding a searchlight. At each step `i`, your sear
 
 **Case A: `nums = [2, 3, 1, 1, 4]` (Target = index 4)**
 
-```
-Index i:       0       1       2       3       4
-Value:       [ 2 ]   [ 3 ]   [ 1 ]   [ 1 ]   [ 4 ]
-------------------------------------------------------
-Start:       max_reach = 0
-
-i = 0:       Can reach? 0 <= 0 (Yes).
-             Beam reach: 0 + 2 = 2.
-             max_reach = max(0, 2) = 2.
-
-i = 1:       Can reach? 1 <= 2 (Yes).
-             Beam reach: 1 + 3 = 4.
-             max_reach = max(2, 4) = 4.
-             Target reached! 4 >= 4 -> RETURN TRUE.
-```
+| Step (`i`) | `nums[i]` | Reachable (`i <= max_reach`)? | Beam Reach (`i + nums[i]`) | Updated `max_reach` | Outcome |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Start** | — | — | — | `0` | Initialize at index `0` |
+| `0` | `2` | Yes (`0 <= 0`) | `0 + 2 = 2` | `2` | Continue |
+| `1` | `3` | Yes (`1 <= 2`) | `1 + 3 = 4` | `4` | `4 >= 4` -> **Return `true`** |
 
 **Case B: `nums = [3, 2, 1, 0, 4]` (Target = index 4)**
 
-```
-Index i:       0       1       2       3       4
-Value:       [ 3 ]   [ 2 ]   [ 1 ]   [ 0 ]   [ 4 ]
-------------------------------------------------------
-Start:       max_reach = 0
-
-i = 0:       max_reach = max(0, 0 + 3) = 3.
-i = 1:       1 <= 3 (Yes). max_reach = max(3, 1 + 2) = 3.
-i = 2:       2 <= 3 (Yes). max_reach = max(3, 2 + 1) = 3.
-i = 3:       3 <= 3 (Yes). max_reach = max(3, 3 + 0) = 3.
-i = 4:       4 <= 3 (NO!). Foot hit unlit darkness! -> RETURN FALSE.
-```
+| Step (`i`) | `nums[i]` | Reachable (`i <= max_reach`)? | Beam Reach (`i + nums[i]`) | Updated `max_reach` | Outcome |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Start** | — | — | — | `0` | Initialize at index `0` |
+| `0` | `3` | Yes (`0 <= 0`) | `0 + 3 = 3` | `3` | Continue |
+| `1` | `2` | Yes (`1 <= 3`) | `1 + 2 = 3` | `3` | Continue |
+| `2` | `1` | Yes (`2 <= 3`) | `2 + 1 = 3` | `3` | Continue |
+| `3` | `0` | Yes (`3 <= 3`) | `3 + 0 = 3` | `3` | Continue |
+| `4` | `4` | **No (`4 > 3`)** | — | `3` | Foot hit unlit darkness -> **Return `false`** |
 
 > 🧠 **Pause & Predict 1:**
 > *What if `nums = [0]`? What does the code return?*
@@ -140,36 +102,17 @@ In standard BFS, you explore all nodes at distance 1, then distance 2, then dist
   - `jumps++`
   - `current_jump_end = max_reach`
 
-#### Toy Napkin Trace: `nums = [2, 3, 1, 1, 4]`
+#### Toy Napkin Trace: `nums = [2, 3, 1, 1, 4]` (Target = index 4)
 
-```
-Index i:           0       1       2       3       4
-Value:           [ 2 ]   [ 3 ]   [ 1 ]   [ 1 ]   [ 4 ]
-Target:          Index 4
+Initial state: `jumps = 0`, `current_jump_end = 0`, `max_reach = 0`.
 
-Initial state:   jumps = 0, current_jump_end = 0, max_reach = 0
+| Step (`i`) | `nums[i]` | `max_reach` (`max(max_reach, i + nums[i])`) | `i == current_jump_end`? | Action & Wavefront State |
+| :--- | :--- | :--- | :--- | :--- |
+| `0` | `2` | `max(0, 0 + 2) = 2` | Yes (`0 == 0`) | Commit **Jump #1**: `jumps = 1`, `current_jump_end = 2` (covers `[1..2]`) |
+| `1` | `3` | `max(2, 1 + 3) = 4` | No (`1 != 2`) | Keep scanning current wave |
+| `2` | `1` | `max(4, 2 + 1) = 4` | Yes (`2 == 2`) | Commit **Jump #2**: `jumps = 2`, `current_jump_end = 4` (covers `[3..4]`); `4 >= 4` -> stop |
 
-Step i = 0:
-  max_reach = max(0, 0 + 2) = 2
-  i == current_jump_end (0 == 0) -> MUST COMMIT JUMP #1!
-  jumps = 1
-  current_jump_end = 2
-  [Wavefront for Jump 1 covers indices 1 through 2]
-
-Step i = 1:
-  max_reach = max(2, 1 + 3) = 4
-  i != current_jump_end (1 != 2) -> Keep scanning current wave.
-
-Step i = 2:
-  max_reach = max(4, 2 + 1) = 4
-  i == current_jump_end (2 == 2) -> MUST COMMIT JUMP #2!
-  jumps = 2
-  current_jump_end = 4
-  [Wavefront for Jump 2 covers indices 3 through 4]
-  current_jump_end >= 4 -> Reached target! Stop loop.
-
-Total Jumps = 2 (Jump from 0 -> 1, then from 1 -> 4).
-```
+**Total Jumps = `2`** (Jump from `0 -> 1`, then from `1 -> 4`).
 
 > 🧠 **Pause & Predict 2:**
 > *Why does the loop in Jump Game II terminate at `i < nums.Length - 1` rather than `i < nums.Length`?*
@@ -203,45 +146,16 @@ Two physical facts govern this problem:
 
 #### Toy Napkin Trace: `gas = [1, 2, 3, 4, 5]`, `cost = [3, 4, 5, 1, 2]`
 
-```
-Index i:             0        1        2        3        4
-gas[i]:              1        2        3        4        5
-cost[i]:             3        4        5        1        2
-------------------------------------------------------------
-net[i]:             -2       -2       -2       +3       +3
-Total sum(net) = -2 + (-2) + (-2) + 3 + 3 = 0 (>= 0, solution GUARANTEED!)
+Initial state: `start = 0`, `curr_tank = 0`, `total_tank = 0`.
+Total `sum(net) = -2 + (-2) + (-2) + 3 + 3 = 0` (`>= 0`, so a solution is guaranteed).
 
-Trace with candidate tracking:
-Start with: start = 0, curr_tank = 0, total_tank = 0
-
-i = 0: net = -2.
-       curr_tank += -2 = -2 (< 0!).
-       Cannot reach station 1 from station 0.
-       Eliminate index 0. Next candidate: start = 1.
-       Reset curr_tank = 0.
-
-i = 1: net = -2.
-       curr_tank += -2 = -2 (< 0!).
-       Cannot reach station 2 from station 1.
-       Eliminate index 1. Next candidate: start = 2.
-       Reset curr_tank = 0.
-
-i = 2: net = -2.
-       curr_tank += -2 = -2 (< 0!).
-       Cannot reach station 3 from station 2.
-       Eliminate index 2. Next candidate: start = 3.
-       Reset curr_tank = 0.
-
-i = 3: net = +3.
-       curr_tank += +3 = +3 (>= 0). Keep going! Candidate 3 holds.
-
-i = 4: net = +3.
-       curr_tank += +3 = +6 (>= 0). Keep going!
-
-End of array reached!
-Total net sum = 0 >= 0.
-Final Answer: start = 3.
-```
+| Step (`i`) | `gas[i]` | `cost[i]` | `net` (`gas - cost`) | `curr_tank` after `+= net` | `total_tank` | Action |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `0` | `1` | `3` | `-2` | `-2` (`< 0`) | `-2` | Starved! Eliminate `0`, set `start = 1`, reset `curr_tank = 0` |
+| `1` | `2` | `4` | `-2` | `-2` (`< 0`) | `-4` | Starved! Eliminate `1`, set `start = 2`, reset `curr_tank = 0` |
+| `2` | `3` | `5` | `-2` | `-2` (`< 0`) | `-6` | Starved! Eliminate `2`, set `start = 3`, reset `curr_tank = 0` |
+| `3` | `4` | `1` | `+3` | `+3` (`>= 0`) | `-3` | Candidate `3` holds |
+| `4` | `5` | `2` | `+3` | `+6` (`>= 0`) | `0` | End of array; `total_tank = 0 >= 0` -> **Return `start = 3`** |
 
 > 🧠 **Pause & Predict 3:**
 > *We stopped our loop at the end of the array (index 4) without circularly wrapping around to check if station 3 can reach station 0, 1, and 2. How do we know for 100% certainty that station 3 won't starve on the wrap-around?*
@@ -260,35 +174,32 @@ Instead of simulating a clock tick-by-tick with priority queues and waiting list
 - Suppose task `A` has `max_freq = 3`, and cooling `n = 2`.
 - Task `A` forces `max_freq - 1 = 2` empty frame chunks. Each chunk has width `n + 1` (task `A` itself + `n` cooling slots):
 
-```
-Frame 1:  [ A ] [ _ ] [ _ ]   (length n + 1 = 3)
-Frame 2:  [ A ] [ _ ] [ _ ]   (length n + 1 = 3)
-Last Row: [ A ]               (no cooling needed after final instance!)
-```
+| Row | Slot 1 | Slot 2 | Slot 3 | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Frame 1** | `A` | `_` | `_` | Width `n + 1 = 3` |
+| **Frame 2** | `A` | `_` | `_` | Width `n + 1 = 3` |
+| **Last Row** | `A` | — | — | No cooling needed after final instance |
 
 Now, what if multiple tasks tie for the maximum frequency? (e.g., both `A` and `B` have frequency 3):
 - Each task with `freq == max_freq` occupies a slot in the final row!
 - Let `max_freq_count` be the number of tasks with `freq == max_freq`.
 
-```
-Frame 1:  [ A ] [ B ] [ _ ]
-Frame 2:  [ A ] [ B ] [ _ ]
-Last Row: [ A ] [ B ]
-```
+| Row | Slot 1 | Slot 2 | Slot 3 |
+| :--- | :--- | :--- | :--- |
+| **Frame 1** | `A` | `B` | `_` |
+| **Frame 2** | `A` | `B` | `_` |
+| **Last Row** | `A` | `B` | — |
 
 #### The Universal Formula
-```
-Frame Intervals = (max_freq - 1) * (n + 1) + max_freq_count
-```
+`Frame Intervals = (max_freq - 1) * (n + 1) + max_freq_count`
 
 What if we have lots of other tasks (`C, D, E, F, G...`)?
-- They simply fill in the idle slots `[ _ ]`.
+- They simply fill in the idle slots `_`.
 - What if there are MORE tasks than available idle slots?
 - Then **NO IDLE SLOTS ARE NEEDED AT ALL!** The tasks just naturally stretch the rows wider without violating the `n` cooling distance.
 - Therefore, the answer is simply:
-```
-Total Intervals = max( (max_freq - 1) * (n + 1) + max_freq_count, tasks.Length )
-```
+
+`Total Intervals = max((max_freq - 1) * (n + 1) + max_freq_count, tasks.Length)`
 
 #### Toy Napkin Trace: `tasks = ['A','A','A','B','B','B']`, `n = 2`
 1. Frequency map: `A: 3`, `B: 3`.
@@ -310,80 +221,32 @@ Total Intervals = max( (max_freq - 1) * (n + 1) + max_freq_count, tasks.Length )
 
 ## 🎨 PILLAR 3: PRAGMATIC VISUAL MODELS
 
-### Model A: ASCII Fuel Tank Trace & Candidate Reset (LC 134)
+### Model A: Fuel Tank Trace & Candidate Reset Flow (LC 134)
 
-```
-========================================================================================
-                      GAS STATION VALLEY RESET MECHANICAL TRACE
-========================================================================================
- Station Index:         [ 0 ]         [ 1 ]         [ 2 ]         [ 3 ]         [ 4 ]
- Gas Provided:            1             2             3             4             5
- Cost to Next:            3             4             5             1             2
- Net (Gas - Cost):       -2            -2            -2            +3            +3
-----------------------------------------------------------------------------------------
- Running Tank:
- 
- Start at 0:
- Tank: 0 ---> [ 0 ] == (-2)
-                       |
-                  TANK EMPTY!
-                  Reset candidate to: Start = 1, Tank = 0
- 
- Start at 1:
- Tank: 0 --------------> [ 1 ] == (-2)
-                                 |
-                            TANK EMPTY!
-                            Reset candidate to: Start = 2, Tank = 0
- 
- Start at 2:
- Tank: 0 ------------------------> [ 2 ] == (-2)
-                                           |
-                                      TANK EMPTY!
-                                      Reset candidate to: Start = 3, Tank = 0
- 
- Start at 3:
- Tank: 0 ----------------------------------> [ 3 ] == (+3)
-                                                   |
-                                                   v
-                                             [ 4 ] == (+3) -> Tank = +6!
-                                                   |
-                                                   v (Wrap around to 0, 1, 2)
-                                             [ 0 ] == (-2) -> Tank = +4
-                                             [ 1 ] == (-2) -> Tank = +2
-                                             [ 2 ] == (-2) -> Tank = 0 (Survives!)
-========================================================================================
-```
+Input: `gas = [1, 2, 3, 4, 5]`, `cost = [3, 4, 5, 1, 2]`, `net = [-2, -2, -2, +3, +3]`
+
+1. **Attempt 1 (Start at index `0`):** Tank starts at `0`, adds `net[0] = -2` -> `curr_tank = -2` (empty!). Reset candidate to `start = 1`, `curr_tank = 0`.
+2. **Attempt 2 (Start at index `1`):** Tank starts at `0`, adds `net[1] = -2` -> `curr_tank = -2` (empty!). Reset candidate to `start = 2`, `curr_tank = 0`.
+3. **Attempt 3 (Start at index `2`):** Tank starts at `0`, adds `net[2] = -2` -> `curr_tank = -2` (empty!). Reset candidate to `start = 3`, `curr_tank = 0`.
+4. **Attempt 4 (Start at index `3`):**
+   - Station `3`: `0 + 3 = +3` (survives)
+   - Station `4`: `+3 + 3 = +6` (reaches end of array with `+6` surplus)
+   - *Implicit wrap-around verification:* Station `0` (`+6 - 2 = +4`) -> Station `1` (`+4 - 2 = +2`) -> Station `2` (`+2 - 2 = 0`). Completes the full circuit!
 
 ---
 
-### Model B: ASCII CPU Idle Slot Frame Layout (LC 621)
+### Model B: CPU Idle Slot Frame Layout (LC 621)
 
-```
-========================================================================================
-                         BENTO BOX CPU TASK SCHEDULER FRAMES
-========================================================================================
- Input: tasks = ["A","A","A","B","B","B","C","D"], n = 2
- 
- Counts: A: 3, B: 3, C: 1, D: 1
- max_freq = 3 ('A' and 'B')
- max_freq_count = 2 ('A' and 'B')
- Width of each frame chunk = n + 1 = 3 slots
- 
-           Slot 1        Slot 2        Slot 3 (Cooling / Filler)
-         +-------------+-------------+-------------------------+
- Chunk 1 | Task A      | Task B      | Task C (Fills idle!)    |
-         +-------------+-------------+-------------------------+
- Chunk 2 | Task A      | Task B      | Task D (Fills idle!)    |
-         +-------------+-------------+-------------------------+
- Final   | Task A      | Task B      | (No cooling needed)     |
- Row     +-------------+-------------+
- 
- Calculation:
- (max_freq - 1) chunks * (n + 1) width + max_freq_count
- = (3 - 1) * (2 + 1) + 2
- = (2 * 3) + 2 = 8 total intervals.
-========================================================================================
-```
+Input: `tasks = ["A", "A", "A", "B", "B", "B", "C", "D"]`, `n = 2`
+Counts: `A: 3`, `B: 3`, `C: 1`, `D: 1` (`max_freq = 3`, `max_freq_count = 2`, chunk width `n + 1 = 3`)
+
+| Frame Row | Slot 1 | Slot 2 | Slot 3 (Cooling / Filler) |
+| :--- | :--- | :--- | :--- |
+| **Chunk 1** | `Task A` | `Task B` | `Task C` (fills idle slot) |
+| **Chunk 2** | `Task A` | `Task B` | `Task D` (fills idle slot) |
+| **Final Row** | `Task A` | `Task B` | — (no cooling needed) |
+
+**Calculation:** `(max_freq - 1) * (n + 1) + max_freq_count = (3 - 1) * (2 + 1) + 2 = 8` total intervals (`max(8, 8) = 8`).
 
 ---
 
@@ -856,12 +719,12 @@ def least_interval(tasks: list[str], n: int) -> int:
 
 ## ⚖️ PERFORMANCE & COMPLEXITY DECONSTRUCTION
 
-| Problem | Time Complexity | Auxiliary Space | Bottleneck | Why Greedy Is Optimal |
-| :--- | :--- | :--- | :--- | :--- |
-| **Gas Station** (LC 134) | `O(N)` | `O(1)` | Single array scan | Running dry at `B` invalidates all starts in `[A, B]` (monotonic deficit). |
-| **Jump Game I** (LC 55) | `O(N)` | `O(1)` | Forward iteration | Storing maximum reachability interval is sufficient; no need to explore paths. |
-| **Jump Game II** (LC 45) | `O(N)` | `O(1)` | Wavefront updates | BFS range extension: jumping to max reach boundary covers all possible sub-jumps. |
-| **Task Scheduler** (LC 621)| `O(N)` | `O(1)` | Frequency counting | Idle time is strictly bounded by the highest frequency task; filler tasks expand dynamically. |
+| Problem | Time Complexity | Auxiliary Space | Output Space | Bottleneck | Why Greedy Is Optimal |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Gas Station** (LC 134) | `O(N)` | `O(1)` | `O(1)` | Single array scan | Running dry at `B` invalidates all starts in `[A, B]` (monotonic deficit). |
+| **Jump Game I** (LC 55) | `O(N)` | `O(1)` | `O(1)` | Forward iteration | Storing maximum reachability interval is sufficient; no need to explore paths. |
+| **Jump Game II** (LC 45) | `O(N)` | `O(1)` | `O(1)` | Wavefront updates | BFS range extension: jumping to max reach boundary covers all possible sub-jumps. |
+| **Task Scheduler** (LC 621)| `O(N)` | `O(1)` | `O(1)` | Frequency counting | Idle time is strictly bounded by the highest frequency task; filler tasks expand dynamically. |
 
 ---
 
@@ -891,27 +754,14 @@ def least_interval(tasks: list[str], n: int) -> int:
 
 ---
 
-## 🏁 SUMMARY: THE SYSTEMS GREEDY PLAYBOOK
+## 🏁 SUMMARY: THE SYSTEMS GREEDY MATRIX
 
-```
-+---------------------------------------------------------------------------------------+
-|                              THE SYSTEMS GREEDY MATRIX                                |
-+-----------------------+-------------------------------+-------------------------------+
-| Scenario              | Trap to Avoid                 | Senior Invariant              |
-+-----------------------+-------------------------------+-------------------------------+
-| Circular Energy Loop  | Nested O(N^2) restart loop    | Sub-path failure at B prunes  |
-| (Gas Station)         |                               | all starts in [A, B].         |
-+-----------------------+-------------------------------+-------------------------------+
-| Reachability Scan     | Recursive backtracking        | Searchlight reach: track      |
-| (Jump Game I)         |                               | max_reach = max(i + nums[i]). |
-+-----------------------+-------------------------------+-------------------------------+
-| Minimum Steps BFS     | Heap / Queue allocations      | Implicit BFS wave: update     |
-| (Jump Game II)        |                               | jumps at current_jump_end.    |
-+-----------------------+-------------------------------+-------------------------------+
-| Rate Limiter / CPU    | Simulating clock ticks with   | Bento Box frame:              |
-| (Task Scheduler)      | priority queue                | (max_freq - 1)*(n + 1) + cnt. |
-+-----------------------+-------------------------------+-------------------------------+
-```
+| Scenario | Trap to Avoid | Senior Invariant |
+| :--- | :--- | :--- |
+| **Circular Energy Loop** (Gas Station, LC 134) | Nested `O(N^2)` restart loop | Sub-path failure at `B` prunes all starts in `[A, B]`. |
+| **Reachability Scan** (Jump Game I, LC 55) | Recursive backtracking | Searchlight reach: track `max_reach = max(i + nums[i])`. |
+| **Minimum Steps BFS** (Jump Game II, LC 45) | Heap / Queue allocations | Implicit BFS wave: update jumps at `current_jump_end`. |
+| **Rate Limiter / CPU** (Task Scheduler, LC 621) | Simulating clock ticks with a priority queue | Bento Box frame: `(max_freq - 1) * (n + 1) + max_freq_count`. |
 
 ---
 

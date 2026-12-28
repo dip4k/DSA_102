@@ -3,6 +3,28 @@
 > **Focus:** Cumulative Running States, Balance Points, Prefix Sum + HashMap (`P[j] - P[i-1] = K`), Kadane's Algorithm, Divide & Conquer Parallel Sums, and Immutable Range Queries.  
 > **Source Curriculum:** [`Senior_dsa_question_list.md`](../Senior_dsa_question_list.md) — Phase 4 (Problems #19–#23)
 
+### Phase 04 Pattern Selection Guide
+
+```mermaid
+flowchart TD
+    Start["🔍 Subarray or Range Sum Problem"] --> Q1{"Static range queries<br/>["L, R"]?"}
+    Q1 -->|"Yes"| A1["📌 1-Indexed Sentinel Prefix<br/>O(N) build, O(1) query (#303)"]
+    Q1 -->|"No"| Q2{"Need max contiguous<br/>sum?"}
+    Q2 -->|"Yes"| A2["⚡ Kadane's Greedy Reset<br/>O(N) time, O(1) space (#53)"]
+    Q2 -->|"No"| Q3{"Count subarrays with<br/>sum == K (negatives allowed)?"}
+    Q3 -->|"Yes"| A3["🗺️ Prefix Sum + HashMap<br/>P["i-1"] = P["j"] - K (#560)"]
+    Q3 -->|"No"| Q4{"Find left == right<br/>balance index?"}
+    Q4 -->|"Yes"| A4["⚖️ Total Sum Conservation<br/>right = total - left - nums["i"] (#724)"]
+    Q4 -->|"No"| A5["📈 Running Prefix Sum<br/>P["i"] = P["i-1"] + nums["i"] (#1480)"]
+
+    style Start fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style A1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style A2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style A3 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style A4 fill:#e0f7fa,stroke:#00838f,color:#006064
+    style A5 fill:#fce4ec,stroke:#c2185b,color:#880e4f
+```
+
 ---
 
 ## 19. Running Sum of 1d Array (LeetCode #1480)
@@ -31,57 +53,64 @@
   - **Running Calculations:** `[1, 1+2, 1+2+3, 1+2+3+4]`
   - **Output:** `[1, 3, 6, 10]`
 
-### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
+### 3. Traversal Theory & Mental Model (How to Think About It)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine an odometer in a vehicle traveling along a highway. As the car completes each individual segment of the journey, the odometer does not recalculate the total distance traveled by driving back to the starting point and recounting every mile marker. Instead, it simply adds the length of the latest segment to the existing reading on the dashboard. The accumulated distance of the past is preserved as settled state.
+Imagine you and I are watching the odometer in a car driving down a highway. Each time the car finishes a new mile marker segment, the odometer does not drive back to mile zero and recount every segment from scratch. Instead, it simply takes the reading already on the dashboard and adds the latest segment's distance. That dashboard reading is our settled running state, and it lets us move forward in one simple step.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A brute-force calculation computes each prefix sum independently:
-runningSum[i] = Sum(j=0..i) nums[j]
-- For index 0: 1 operation.
-- For index 1: 2 operations.
-- For index N-1: N operations.
-- Total Additions: Sum(i=1..N) i = (N(N+1)) / (2) = O(N^2) additions.
-- Redundancy: The sub-prefix nums[0 ... i-1] is summed over and over again N - i times across subsequent iterations.
+If we calculate each running sum from scratch, we end up doing a lot of repeated work:
+`runningSum[i] = sum(nums[0..i])`
+- For index `0`, we do 1 addition.
+- For index `1`, we do 2 additions.
+- For index `N - 1`, we do `N` additions.
+- Total work: `1 + 2 + ... + N = N * (N + 1) / 2`, which is `O(N^2)`.
+- Why is this wasteful? Because every single step re-adds `nums[0 .. i - 1]` from scratch, even though we already computed that exact sum one step earlier.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**The Dynamic Prefix Recurrence:**
-Every prefix sum satisfies an exact first-order recurrence relation:
-runningSum[i] = runningSum[i - 1] + nums[i] (for all i >= 1)
-With base case:
-runningSum[0] = nums[0]
-By caching the immediate predecessor's accumulated sum, each new prefix sum is derived in strictly **1 addition**, reducing overall runtime from O(N^2) to O(N).
+#### 3.3 The Breakthrough Insight & Why It Works
+**Carry Forward the Previous Total:**
+Every running sum is just the previous running sum plus the current number:
+`runningSum[i] = runningSum[i - 1] + nums[i]` (for `i >= 1`), starting with `runningSum[0] = nums[0]`.
+Because we already saved `runningSum[i - 1]`, computing the next element takes **one single addition**. That drops our total runtime from `O(N^2)` straight down to `O(N)`.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
-```text
-[ 0 ................. i - 1 ]   [   i   ]   [ i + 1 ................. N - 1 ]
-└─────────────┬─────────────┘   └───┬───┘   └──────────────┬───────────────┘
-     Settled Prefix States          Active          Unprocessed Raw Elements
-    result[j] = sum(0..j)          Element             (Future Stream)
-```
-- Cursor `i`: Sweeps linearly from 1 to N - 1.
-- Region `0 .. i - 1`: Completely evaluated and immutable running sums.
-- Cell `i`: Transformed using `result[i - 1] + nums[i]`.
+#### 3.4 How We Partition the Array as We Walk
 
-#### 3.5 State Transition Triggers & Decision Gates
-1. **Base Ingestion:** `result[0] = nums[0]`.
-2. **Inductive Transfer Gate (1 <= i < N):**
-   - Read settled predecessor: `prev = result[i - 1]`.
-   - Add current element: `result[i] = prev + nums[i]`.
-3. **Completion Gate:** When i = N, emit `result`.
+| Region | Index Range | What It Represents |
+| :--- | :--- | :--- |
+| **Already Summed** | `0 ... i - 1` | Finished running sums (`result[j] = sum(0..j)`) |
+| **Current Element** | `i` | The number we are adding right now using `result[i - 1] + nums[i]` |
+| **Not Visited Yet** | `i + 1 ... N - 1` | Upcoming elements waiting in the array |
 
-#### 3.6 Concrete Step-by-Step State Trace
-Input: `nums = [1, 2, 3, 4]`.
+As our index `i` walks from `1` to `N - 1`, the "Already Summed" region grows by one cell on every step.
 
-| Step i | Raw Element `nums[i]` | Prior Settled `result[i-1]` | Computation | Stored `result[i]` | Invariant State |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| **0** | `1` | — | Base assignment | `1` | Sum(0..0) = 1 |
-| **1** | `2` | `1` | 1 + 2 | `3` | Sum(0..1) = 3 |
-| **2** | `3` | `3` | 3 + 3 | `6` | Sum(0..2) = 6 |
-| **3** | `4` | `6` | 6 + 4 | `10` | Sum(0..3) = 10 |
+#### 3.5 Step-by-Step Decision Flow
+1. **Start at index `0`:** Set `result[0] = nums[0]` because there is nothing before index `0` to add.
+2. **Walk `i` from `1` to `N - 1`:** Grab the previous running sum `result[i - 1]` and add `nums[i]` to get `result[i]`.
+3. **Finish:** Once `i` reaches `N`, every position holds its full running sum, so return `result`.
+
+#### 3.6 Concrete Step-by-Step State Traces
+
+**Happy Path:** `nums = [1, 2, 3, 4]`
+
+| Step `i` | Raw Element `nums[i]` | Previous Sum `result[i-1]` | Computation | Stored `result[i]` | Meaning |
+| :---: | :---: | :---: | :---: | :---: | :--- |
+| **0** | `1` | — | Base assignment | `1` | Sum of `nums[0..0]` = 1 |
+| **1** | `2` | `1` | `1 + 2` | `3` | Sum of `nums[0..1]` = 3 |
+| **2** | `3` | `3` | `3 + 3` | `6` | Sum of `nums[0..2]` = 6 |
+| **3** | `4` | `6` | `6 + 4` | `10` | Sum of `nums[0..3]` = 10 |
 
 Final Output: `[1, 3, 6, 10]`.
+
+**Edge Case — Single-Element Array:** `nums = [42]`
+
+| Step `i` | Raw Element `nums[i]` | Action | Stored `result[i]` | Meaning |
+| :---: | :---: | :--- | :---: | :--- |
+| **0** | `42` | `result[0] = nums[0]` | `42` | Loop `for i in 1..N-1` does not run |
+
+Final Output: `[42]`. (And if `nums` is empty `[]`, our guard clause returns `[]` immediately.)
+
+#### 3.7 What to Say Out Loud (Interview Talk Track)
+> *"A brute-force approach would recompute `sum(nums[0..i])` from scratch at each index `i`, which takes `O(N^2)` time because we keep re-adding the same prefix over and over. Instead, if we carry forward the previous running sum, each new position is just `result[i - 1] + nums[i]`, bringing us down to `O(N)` time. Before coding, I want to clarify one API detail: should I return a new array to keep the caller's input immutable, or is mutating `nums` in-place preferred to save memory?"*
 
 ---
 
@@ -114,7 +143,9 @@ Final Output: `[1, 3, 6, 10]`.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8+)
 
 ```csharp
 // ============================================================================
@@ -176,6 +207,47 @@ public class SolutionInPlace
 }
 ```
 
+#### Python (3.11+)
+
+```python
+# ============================================================================
+# Running Sum of 1d Array (#1480)
+# Core Pattern: First-Order Prefix Sum Accumulation
+# Target Complexity: O(N) Time, O(1) Auxiliary Space (excluding output)
+# Key Invariant: result[i] = result[i - 1] + nums[i]
+# ============================================================================
+
+
+class Solution:
+    def running_sum(self, nums: list[int]) -> list[int]:
+        """Immutable output allocation: preserves caller's input list."""
+        if not nums:
+            return []
+
+        result = [0] * len(nums)
+        # Base Case: Index 0 running sum equals the first element
+        result[0] = nums[0]
+
+        # Inductive Step: Accumulate running total in a single linear pass
+        for i in range(1, len(nums)):
+            # Invariant: result[i - 1] holds the exact sum of nums[0 .. i - 1]
+            result[i] = result[i - 1] + nums[i]
+
+        return result
+
+
+class SolutionInPlace:
+    def running_sum(self, nums: list[int]) -> list[int]:
+        """In-place mutation: O(1) extra space when caller permits mutation."""
+        if not nums or len(nums) <= 1:
+            return nums
+
+        for i in range(1, len(nums)):
+            nums[i] += nums[i - 1]
+
+        return nums
+```
+
 ---
 
 ## 20. Find Pivot Index (LeetCode #724)
@@ -195,7 +267,7 @@ public class SolutionInPlace
 - **Senior Edge Cases to Defend:**
   - Pivot at boundary index 0: Left sum is 0 by definition. If elements at 1 ... N-1 sum to 0, index 0 is a valid pivot.
   - Pivot at boundary index N - 1: Right sum is 0 by definition. If elements at 0 ... N-2 sum to 0, index N - 1 is a valid pivot.
-  - Negative numbers: The presence of negative numbers means running sums do not increase monotonically. A binary search or two-pointer approach will fail; exact algebraic prefix balance is required.
+  - Negative numbers: Because negative numbers mean running sums do not increase steadily, a binary search or two-pointer approach will fail—checking the exact left-versus-right sum balance (`leftSum == totalSum - leftSum - nums[i]`) is required.
   - Multiple valid pivot indices: Must return the first (leftmost) index encountered.
 
 ### 2. Summary & Sample Input / Output
@@ -207,56 +279,73 @@ public class SolutionInPlace
     - rightSum = 5 + 6 = 11.
   - **Output:** `3`
 
-### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
+### 3. Traversal Theory & Mental Model (How to Think About It)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Picture a balanced seesaw. You have a long beam supporting an array of weights. You are looking for an index to position the fulcrum so that the beam balances horizontally. Any weight placed directly atop the fulcrum sits on the pivot point and exerts zero torque on either side. Instead of weighing both sides separately at every candidate position, you pre-weigh the entire beam once. At any candidate position i, you know that whatever weight is not on the left and not on the fulcrum must reside on the right.
+Picture a seesaw with weights placed along a beam, and you and I are looking for the exact spot to place the fulcrum so the beam balances level. Any weight sitting directly on top of the fulcrum doesn't tip the seesaw either way. Instead of re-weighing both sides from scratch at every candidate spot, we weigh the whole beam once up front. Then, as we test each spot `i`, we already know the left side's weight, so whatever isn't on the left or on the fulcrum *must* be on the right.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A brute-force scan tests each candidate index i in [0, N - 1]:
-- Sum left slice Sum(j=0..i-1) nums[j] in O(i).
-- Sum right slice Sum(j=i+1..N-1) nums[j] in O(N - i).
-- Compare left and right sums.
-- Overall complexity: Sum(i=0..N-1) (N - 1) = O(N^2) operations. For N = 10^4, this wastes ~ 10^8 operations recalculating identical sub-slices.
+A brute-force scan tests each candidate index `i` in `[0, N - 1]`:
+- Sum the left slice `nums[0 .. i - 1]` in `O(i)` time.
+- Sum the right slice `nums[i + 1 .. N - 1]` in `O(N - i)` time.
+- Compare the two sums.
+- Total work: roughly `N^2` additions. For `N = 10^4`, that wastes around `10^8` operations re-summing the same slices over and over.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**Conservation of Total Sum:**
-Let totalSum = Sum(j=0..N-1) nums[j]. For any candidate index i:
-totalSum = leftSum_i + nums[i] + rightSum_i
-Rearranging algebraically:
-rightSum_i = totalSum - leftSum_i - nums[i]
-The pivot condition leftSum_i == rightSum_i reduces directly to:
-leftSum_i == totalSum - leftSum_i - nums[i] <=> 2 * leftSum_i + nums[i] == totalSum
-With totalSum computed in an initial pass, we evaluate rightSum_i in strictly **O(1) time** during the second pass.
+#### 3.3 The Breakthrough Insight & Why It Works
+**Use the Total Sum to Find the Right Side in `O(1)`:**
+Since every element in the array belongs to the left side, the pivot itself, or the right side:
+`totalSum = leftSum + nums[i] + rightSum`
+Rearranging that gives us the right side instantly:
+`rightSum = totalSum - leftSum - nums[i]`
+So after one quick pass to compute `totalSum`, we can walk from left to right tracking `leftSum` and check `leftSum == totalSum - leftSum - nums[i]` in **`O(1)` time** at every index.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
-```text
-[ 0 ......... i - 1 ]         [   i   ]         [ i + 1 ......... N - 1 ]
-└─────────┬─────────┘         └───┬───┘         └───────────┬───────────┘
-       leftSum                     Pivot                  rightSum
- (Explicit Scalar)               Candidate            (Derived in O(1))
-```
-- Pass 1: Computes scalar `totalSum`.
-- Pass 2: Pointer i advances from 0 to N - 1.
-- Scalar `leftSum`: Holds Sum(j=0..i-1) nums[j] before examining index i.
+#### 3.4 How We Partition the Array as We Walk
 
-#### 3.5 State Transition Triggers & Decision Gates
-1. **Pass 1:** `totalSum = sum(nums)`.
-2. **Pass 2 (Evaluation at index i):**
-   - **Balance Check Gate:** Does `leftSum == totalSum - leftSum - nums[i]`?
-     - If **True**: Return i immediately (guarantees leftmost match).
-   - **Accumulation Gate:** `leftSum += nums[i]`.
-3. **Exhaustion Gate:** If loop finishes without triggering balance, return `-1`.
+| Region | Index Range | What It Represents |
+| :--- | :--- | :--- |
+| **Left Side** | `0 ... i - 1` | Tracked in `leftSum` before we test index `i` |
+| **Pivot Candidate** | `i` | Excluded from both sides (`nums[i]`) |
+| **Right Side** | `i + 1 ... N - 1` | Computed in `O(1)` via `totalSum - leftSum - nums[i]` |
 
-#### 3.6 Concrete Step-by-Step State Trace
-Input: `nums = [1, 7, 3, 6, 5, 6]`. totalSum = 1 + 7 + 3 + 6 + 5 + 6 = 28.
+Pass 1 computes `totalSum`. Pass 2 walks `i` from `0` to `N - 1` and checks if the two sides match.
 
-| Index i | Element `nums[i]` | `leftSum` | Derived `rightSum` (28 - left - nums[i]) | Balance Check (`left == right`) | Next `leftSum` |
+#### 3.5 Step-by-Step Decision Flow
+1. **Compute the whole sum first:** `totalSum = sum(nums)`, and start with `leftSum = 0`.
+2. **Test each index `i` from left to right:**
+   - Check whether `leftSum == totalSum - leftSum - nums[i]`.
+   - If it matches, return `i` right away (this guarantees we return the leftmost pivot).
+   - Otherwise, add `nums[i]` to `leftSum` before stepping to `i + 1`.
+3. **If we finish the loop:** No index balanced the array, so return `-1`.
+
+#### 3.6 Concrete Step-by-Step State Traces
+
+**Happy Path:** `nums = [1, 7, 3, 6, 5, 6]`, `totalSum = 28`.
+
+| Index `i` | Element `nums[i]` | `leftSum` | `rightSum` (`28 - left - nums[i]`) | Balance Check (`left == right`) | Next `leftSum` |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| **0** | `1` | `0` | 28 - 0 - 1 = 27 | 0 != 27 | 0 + 1 = 1 |
-| **1** | `7` | `1` | 28 - 1 - 7 = 20 | 1 != 20 | 1 + 7 = 8 |
-| **2** | `3` | `8` | 28 - 8 - 3 = 17 | 8 != 17 | 8 + 3 = 11 |
-| **3** | `6` | `11` | 28 - 11 - 6 = 11 | **11 == 11 (MATCH!)** | **Return 3** |
+| **0** | `1` | `0` | `28 - 0 - 1 = 27` | `0 != 27` | `0 + 1 = 1` |
+| **1** | `7` | `1` | `28 - 1 - 7 = 20` | `1 != 20` | `1 + 7 = 8` |
+| **2** | `3` | `8` | `28 - 8 - 3 = 17` | `8 != 17` | `8 + 3 = 11` |
+| **3** | `6` | `11` | `28 - 11 - 6 = 11` | **`11 == 11` (MATCH!)** | **Return `3`** |
+
+**Edge Case 1 — Boundary Pivot at Index `0`:** `nums = [2, 1, -1]`, `totalSum = 2`.
+
+| Index `i` | Element `nums[i]` | `leftSum` | `rightSum` (`2 - left - nums[i]`) | Balance Check (`left == right`) | Action |
+| :---: | :---: | :---: | :---: | :---: | :--- |
+| **0** | `2` | `0` | `2 - 0 - 2 = 0` | **`0 == 0` (MATCH!)** | **Return `0`** |
+
+Notice how `leftSum` starts at `0` for index `0`, and the right side (`1 + (-1) = 0`) also equals `0`, so index `0` is caught immediately.
+
+**Edge Case 2 — No Valid Pivot:** `nums = [1, 2, 3]`, `totalSum = 6`.
+
+| Index `i` | Element `nums[i]` | `leftSum` | `rightSum` (`6 - left - nums[i]`) | Balance Check (`left == right`) | Next `leftSum` |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| **0** | `1` | `0` | `6 - 0 - 1 = 5` | `0 != 5` | `1` |
+| **1** | `2` | `1` | `6 - 1 - 2 = 3` | `1 != 3` | `3` |
+| **2** | `3` | `3` | `6 - 3 - 3 = 0` | `3 != 0` | Loop ends -> **Return `-1`** |
+
+#### 3.7 What to Say Out Loud (Interview Talk Track)
+> *"The brute-force solution checks every index `i` and loops left and right to sum both sides, which is `O(N^2)`. Notice we can't use two pointers moving inward because negative numbers mean the sums aren't monotonic. Instead, if I compute `totalSum` once up front, then at any index `i` the right sum is just `totalSum - leftSum - nums[i]`. That lets me check the balance condition in `O(1)` per index for an `O(N)` time, `O(1)` space solution—and scanning left to right automatically returns the leftmost pivot."*
 
 ---
 
@@ -290,12 +379,14 @@ Input: `nums = [1, 7, 3, 6, 5, 6]`. totalSum = 1 + 7 + 3 + 6 + 5 + 6 = 28.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8+)
 
 ```csharp
 // ============================================================================
 // HEADER ANCHOR BLOCK: Find Pivot Index (#724)
-// Core Pattern: Algebraic Prefix Balance Reduction
+// Core Pattern: Left-Right Balance Using Total Sum
 // Target Complexity: O(N) Time, O(1) Auxiliary Space
 // Key Invariant: rightSum = totalSum - leftSum - nums[i]
 // ============================================================================
@@ -328,9 +419,8 @@ public class Solution
         int leftSum = 0;
         for (int i = 0; i < nums.Length; i++)
         {
-            // Algebraic deduction:
-            // totalSum = leftSum + nums[i] + rightSum
-            // => rightSum = totalSum - leftSum - nums[i]
+            // Since totalSum = leftSum + nums[i] + rightSum,
+            // we get rightSum = totalSum - leftSum - nums[i] in O(1) time.
             if (leftSum == totalSum - leftSum - nums[i])
             {
                 // Return immediately upon first discovery to satisfy the
@@ -345,6 +435,38 @@ public class Solution
         return -1;
     }
 }
+```
+
+#### Python (3.11+)
+
+```python
+# ============================================================================
+# Find Pivot Index (#724)
+# Core Pattern: Left-Right Balance Using Total Sum
+# Target Complexity: O(N) Time, O(1) Auxiliary Space
+# Key Invariant: right_sum = total_sum - left_sum - nums[i]
+# ============================================================================
+
+
+class Solution:
+    def pivot_index(self, nums: list[int]) -> int:
+        if not nums:
+            return -1
+
+        # Pass 1: Pre-calculate the total sum of the entire list
+        total_sum = sum(nums)
+        left_sum = 0
+
+        # Pass 2: Check balance at each candidate index from left to right
+        for i, num in enumerate(nums):
+            # total_sum = left_sum + num + right_sum
+            if left_sum == total_sum - left_sum - num:
+                # Returning immediately guarantees the leftmost pivot index
+                return i
+
+            left_sum += num
+
+        return -1
 ```
 
 ---
@@ -378,74 +500,88 @@ public class Solution
 - **Sample 2 (Negative Numbers):**
   - **Input:** `nums = [1, -1, 1, -1]`, `k = 0` => `4`
 
-### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
+### 3. Traversal Theory & Mental Model (How to Think About It)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine hiking along an undulating mountain trail. At every milestone j, your altimeter reads your cumulative altitude P[j]. You want to discover how many earlier viewpoints i-1 you passed that were at an altitude exactly k meters below your current altitude:
-P[i-1] = P[j] - k
-Instead of turning around and hiking backward to re-check all previous milestones, you carry a ledger. Whenever you stand at altitude P[j], you consult your ledger: *"How many times in the past have I stood at altitude P[j] - k?"* If the ledger says 3 times, then exactly 3 distinct trails ending at your current position have an altitude gain of k. You then record your current altitude into the ledger and continue forward.
+Imagine you and I are hiking along a mountain trail that goes both up and down. At every milestone `j`, your altimeter shows your current cumulative elevation `P[j]`. We want to know how many earlier viewpoints `i - 1` were at an elevation exactly `k` meters below where we are standing right now (`P[j] - k`). Instead of turning around and hiking back to check every past milestone, you keep a small notebook of every elevation you've seen and how many times you've stood at it. Whenever you reach a new milestone, you just ask your notebook: *"How many times have I already seen elevation `currentSum - k`?"* That number tells you immediately how many valid trails end right here.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A brute-force scan enumerates all pairs (i, j) with 0 <= i <= j < N:
-- Summing `nums[i..j]` takes O(N) without prefix arrays => O(N^3) total time.
-- Even with a precomputed prefix array P, evaluating all (N(N+1)) / (2) pairs takes O(N^2) time.
-- For N = 2 x 10^4, N^2 = 4 x 10^8 iterations, which triggers a TLE in competitive and production SLA environments.
+A brute-force scan checks every pair `(i, j)` with `0 <= i <= j < N`:
+- Summing `nums[i..j]` from scratch takes `O(N^3)` total time.
+- Even if we track a running sum in the inner loop, checking all pairs still takes `O(N^2)` time.
+- For `N = 2 * 10^4`, `N^2 = 4 * 10^8` operations, which will time out in interviews and production systems.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**The Prefix Sum Complement Identity:**
-Any contiguous subarray sum can be expressed as the difference of two prefix sums:
-Sum(nums[i ... j]) = P[j] - P[i - 1]
-We require:
-P[j] - P[i - 1] = k <=> P[i - 1] = P[j] - k
-At current index j with running sum P[j], any historical index i - 1 whose prefix sum was P[j] - k forms a valid subarray ending at j.
-By maintaining a frequency map of seen prefix sums:
-- Looking up `prefixCounts[P[j] - k]` provides the exact count of valid subarrays ending at index j in **O(1) amortized time**.
-- **Base Case Invariant:** `prefixCounts[0] = 1`. This accounts for valid subarrays that start at index 0 (where i - 1 = -1 corresponds to an empty prefix with sum 0).
+#### 3.3 The Breakthrough Insight & Why It Works
+**Turn a Subarray Sum Into a Past Prefix Lookup:**
+Any contiguous subarray sum `nums[i .. j]` is just the difference between two running totals from the start:
+`sum(nums[i .. j]) = P[j] - P[i - 1]`
+We want that difference to equal `k`, which means:
+`P[j] - P[i - 1] = k`  is the exact same question as  `P[i - 1] = P[j] - k`
+So as we walk through the array with our running sum `currentSum`:
+- Looking up `prefixCounts[currentSum - k]` tells us in **`O(1)` average time** how many earlier starting points form a valid subarray ending right here at `j`.
+- **Don't forget the empty prefix:** We seed `prefixCounts[0] = 1` before the loop starts. That way, if `currentSum` itself equals `k` (meaning `currentSum - k == 0`), we count the subarray starting from index `0`.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
-```text
-[ 0 ................. i - 1 ]   [ i ..................... j ]   [ j + 1 ......... N - 1 ]
-└─────────────┬─────────────┘   └─────────────┬─────────────┘   └───────────┬───────────┘
-        Prefix P[i-1]                 Valid Subarray                  Unexplored
-      Stored in HashMap             Sum = P[j]-P[i-1] = k               Future
+#### 3.4 How We Partition the Array as We Walk
+
+| Region | Index Range | What It Represents |
+| :--- | :--- | :--- |
+| **Seen Prefixes** | `0 ... i - 1` | Prefix sums `P[i-1]` already saved in `prefixCounts` |
+| **Matching Subarray** | `i ... j` | Contiguous slice whose sum is `P[j] - P[i-1] == k` |
+| **Not Visited Yet** | `j + 1 ... N - 1` | Elements ahead of our cursor `j` |
+
+```mermaid
+flowchart LR
+    Step1["📥 Add nums["j"]<br/>to currentSum"] --> Step2["🧮 Compute<br/>target = currentSum - k"]
+    Step2 --> Step3{"target in<br/>prefixCounts?"}
+    Step3 -->|"✅ Yes"| Step4["➕ total +=<br/>prefixCounts["target"]"]
+    Step3 -->|"❌ No"| Step5["📝 Record currentSum<br/>in prefixCounts"]
+    Step4 --> Step5
+
+    style Step1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Step2 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style Step3 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style Step4 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Step5 fill:#e0f7fa,stroke:#00838f,color:#006064
 ```
-- Cursor j: Current element being processed.
-- `currentSum`: Cumulative prefix sum P[j].
-- `targetPrefix = currentSum - k`: The exact historical prefix sum required to form sum k.
-- `prefixCounts`: Map storing `{ prefixSum : occurrenceFrequency }`.
 
-#### 3.5 State Transition Triggers & Decision Gates
-1. **Bootstrap Gate:** Initialize `prefixCounts[0] = 1`. Set `currentSum = 0`, `totalSubarrays = 0`.
-2. **Iteration Step (j in [0, N - 1]):**
-   - Accumulate: `currentSum += nums[j]`.
-   - Calculate complement: `targetPrefix = currentSum - k`.
-   - **Lookup Gate:** If `prefixCounts.TryGetValue(targetPrefix, out int count)`:
-     - `totalSubarrays += count`.
-   - **Registration Gate:** `prefixCounts[currentSum] = prefixCounts.GetValueOrDefault(currentSum, 0) + 1`.
-3. **Termination:** Return `totalSubarrays`.
+#### 3.5 Step-by-Step Decision Flow
+1. **Seed the map:** Put `prefixCounts[0] = 1` in the hash map, and set `currentSum = 0`, `totalSubarrays = 0`.
+2. **Walk `j` from `0` to `N - 1`:**
+   - Add `nums[j]` to `currentSum`.
+   - Check if `currentSum - k` is already in `prefixCounts`. If yes, add its count to `totalSubarrays`.
+   - Add `1` to `prefixCounts[currentSum]` *after* the lookup (so when `k = 0`, a prefix doesn't match itself as an empty subarray).
+3. **Finish:** Return `totalSubarrays`.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Input: `nums = [1, -1, 1, 1, 1]`, `k = 2`.
+#### 3.6 Concrete Step-by-Step State Traces
+
+**Happy Path:** `nums = [1, -1, 1, 1, 1]`, `k = 2`.  
 Initial State: `prefixCounts = { 0: 1 }`, `totalSubarrays = 0`.
 
-| Step j | Element `nums[j]` | `currentSum` | `targetPrefix` (curr - 2) | Matches in Map? | Count Added | `totalSubarrays` | Updated `prefixCounts` |
+| Step `j` | Element `nums[j]` | `currentSum` | `targetPrefix` (`curr - 2`) | Matches in Map? | Count Added | `totalSubarrays` | Updated `prefixCounts` |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **Init** | — | `0` | — | — | — | `0` | `{ 0:1 }` |
-| **0** | `1` | `1` | 1 - 2 = -1 | No | 0 | 0 | `{ 0:1, 1:1 }` |
-| **1** | `-1` | `0` | 0 - 2 = -2 | No | 0 | 0 | `{ 0:2, 1:1 }` |
-| **2** | `1` | `1` | 1 - 2 = -1 | No | 0 | 0 | `{ 0:2, 1:2 }` |
-| **3** | `1` | `2` | 2 - 2 = 0 | **Yes (`0` has count 2)** | +2 | **2** | `{ 0:2, 1:2, 2:1 }` |
-| **4** | `1` | `3` | 3 - 2 = 1 | **Yes (`1` has count 2)** | +2 | **4** | `{ 0:2, 1:2, 2:1, 3:1 }` |
+| **0** | `1` | `1` | `1 - 2 = -1` | No | `0` | `0` | `{ 0:1, 1:1 }` |
+| **1** | `-1` | `0` | `0 - 2 = -2` | No | `0` | `0` | `{ 0:2, 1:1 }` |
+| **2** | `1` | `1` | `1 - 2 = -1` | No | `0` | `0` | `{ 0:2, 1:2 }` |
+| **3** | `1` | `2` | `2 - 2 = 0` | **Yes (`0` has count 2)** | `+2` | **`2`** | `{ 0:2, 1:2, 2:1 }` |
+| **4** | `1` | `3` | `3 - 2 = 1` | **Yes (`1` has count 2)** | `+2` | **`4`** | `{ 0:2, 1:2, 2:1, 3:1 }` |
 
-Subarrays found:
-- At j=3 (`curr=2`):
-  1. From empty prefix (idx 0..3: `[1, -1, 1, 1]`, sum = 2)
-  2. From prefix at idx 1 (idx 2..3: `[1, 1]`, sum = 2)
-- At j=4 (`curr=3`):
-  1. From prefix at idx 0 (idx 1..4: `[-1, 1, 1, 1]`, sum = 2)
-  2. From prefix at idx 2 (idx 3..4: `[1, 1]`, sum = 2)
+Final Result: `4` (`[1, -1, 1, 1]`, `[1, 1]` at `2..3`, `[-1, 1, 1, 1]`, and `[1, 1]` at `3..4`).
 
-Final Result: `4`.
+**Edge Case — `k = 0` with Cancelling Negatives:** `nums = [1, -1, 1]`, `k = 0`.  
+Initial State: `prefixCounts = { 0: 1 }`, `totalSubarrays = 0`.
+
+| Step `j` | Element `nums[j]` | `currentSum` | `targetPrefix` (`curr - 0`) | Matches in Map? | Count Added | `totalSubarrays` | Updated `prefixCounts` |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Init** | — | `0` | — | — | — | `0` | `{ 0:1 }` |
+| **0** | `1` | `1` | `1` | No | `0` | `0` | `{ 0:1, 1:1 }` |
+| **1** | `-1` | `0` | `0` | **Yes (`0` has count 1)** | `+1` | **`1`** | `{ 0:2, 1:1 }` |
+| **2** | `1` | `1` | `1` | **Yes (`1` has count 1)** | `+1` | **`2`** | `{ 0:2, 1:2 }` |
+
+Final Result: `2` (`[1, -1]` at `0..1` and `[-1, 1]` at `1..2`). Notice how looking up *before* inserting `currentSum` prevents an element from matching itself as a zero-length subarray when `k = 0`.
+
+#### 3.7 What to Say Out Loud (Interview Talk Track)
+> *"Checking all `(i, j)` pairs takes `O(N^2)` time. My first thought for subarray sums is usually a sliding window, but `nums` can contain negative numbers, which breaks monotonicity—expanding the window might shrink the sum, and shrinking might grow it. Instead, I can rewrite `sum(i..j) == k` as `prefix[j] - prefix[i - 1] == k`, or `prefix[i - 1] == prefix[j] - k`. If I keep a hash map of how many times each prefix sum has appeared so far (seeded with `{0: 1}` for subarrays starting at index `0`), I can count all valid subarrays ending at each index in `O(1)` average time, giving `O(N)` time and `O(N)` space."*
 
 ---
 
@@ -479,7 +615,9 @@ Final Result: `4`.
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8+)
 
 ```csharp
 // ============================================================================
@@ -544,6 +682,45 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+
+```python
+# ============================================================================
+# Subarray Sum Equals K (#560)
+# Core Pattern: Prefix Sum Difference with Hash Complement Lookup
+# Target Complexity: O(N) Time, O(N) Auxiliary Space
+# Key Invariant: P[j] - P[i-1] = k <=> P[i-1] = P[j] - k
+# ============================================================================
+
+from collections import defaultdict
+
+
+class Solution:
+    def subarray_sum(self, nums: list[int], k: int) -> int:
+        if not nums:
+            return 0
+
+        # Base Invariant: An empty prefix sum of 0 has occurred once before index 0
+        # so subarrays starting at index 0 with sum == k are counted properly.
+        prefix_counts: dict[int, int] = defaultdict(int)
+        prefix_counts[0] = 1
+
+        current_sum = 0
+        total_subarrays = 0
+
+        for num in nums:
+            current_sum += num
+
+            # Look up how many historical prefixes equal current_sum - k
+            target_prefix = current_sum - k
+            total_subarrays += prefix_counts[target_prefix]
+
+            # Record current_sum after the lookup so a zero-length subarray is never counted
+            prefix_counts[current_sum] += 1
+
+        return total_subarrays
+```
+
 ---
 
 ## 22. Maximum Subarray (LeetCode #53)
@@ -572,62 +749,83 @@ public class Solution
   - **Optimal Subarray:** `[4, -1, 2, 1]`
   - **Output:** `6`
 
-### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
+### 3. Traversal Theory & Mental Model (How to Think About It)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Think of financial risk management. You are managing an investment portfolio day by day. Every day brings a gain or a loss. If the cumulative balance of your current portfolio ever drops below zero, that portfolio has become a toxic liability. Carrying negative equity forward into tomorrow will strictly reduce whatever gains tomorrow might bring. The mathematically optimal decision is to declare bankruptcy on the past, wipe the slate clean, and start a brand-new fund beginning today.
+Think about managing a day-by-day investment portfolio. Each day brings either a profit or a loss. If the total balance of your current streak ever drops below zero, that streak has become dead weight—carrying a negative balance into tomorrow will only drag down whatever gains tomorrow brings. The smartest move is to walk away from the losing streak, reset your balance to zero, and start fresh with today's number.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A brute-force scan enumerates all O(N^2) subarrays and computes their sums:
-MaxSum = max_0 <= i <= j < N Sum(k=i..j) nums[k]
-- Total Time: O(N^2) with running accumulation, or O(N^3) with naive re-summing.
-- For N = 10^5, N^2 = 10^10 operations, causing an immediate TLE.
+A brute-force scan tries every possible subarray `[i .. j]`:
+- Re-summing each subarray takes `O(N^3)` time, and even keeping a running sum in the inner loop takes `O(N^2)` time.
+- For `N = 10^5`, `N^2 = 10^10` operations, which will time out immediately.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**Kadane's Dynamic Recurrence (Greedy State Reset):**
-Let dp[i] be the maximum subarray sum that **must end at index i**.
-At index i, we face a binary choice:
-1. Extend the best subarray ending at i - 1: dp[i - 1] + nums[i]
-2. Start a fresh subarray consisting solely of nums[i]: nums[i]
-therefore dp[i] = max(nums[i], dp[i - 1] + nums[i])
-Notice that nums[i] is common to both terms:
-dp[i] = nums[i] + max(0, dp[i - 1])
-If dp[i - 1] < 0, it is a net deficit; we discard it (0). If dp[i - 1] >= 0, it is an asset; we retain it.
-Because dp[i] depends only on dp[i - 1], we reduce the O(N) DP table to a single scalar `currentMax`, achieving **O(1) auxiliary space**.
+#### 3.3 The Breakthrough Insight & Why It Works
+**Extend the Current Streak or Start Fresh (Kadane's Algorithm):**
+At each index `i`, ask yourself one simple question: *"Is the best subarray ending right here better if I extend my previous streak, or if I start a brand-new subarray at `nums[i]`?"*
+`currentMax = max(nums[i], currentMax + nums[i])`
+If `currentMax` before `nums[i]` was negative, adding it to `nums[i]` can only make `nums[i]` smaller—so we drop the negative streak and start fresh at `nums[i]`. If it was `>= 0`, extending it helps (or at worst leaves it unchanged). Because we only ever need the previous step's `currentMax` and the best `globalMax` seen so far, we get `O(N)` time and **`O(1)` space**.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
-```text
-[ 0 ......... i - 1 ]         [   i   ]         [ i + 1 ......... N - 1 ]
-└─────────┬─────────┘         └───┬───┘         └───────────┬───────────┘
-   Historical Best Streak        Current               Unexplored Future
-   (Reset to 0 if negative)      Element
+#### 3.4 How We Partition the Array as We Walk
+
+| Region | Index Range | What It Represents |
+| :--- | :--- | :--- |
+| **Previous Streak** | `0 ... i - 1` | Summarized in `currentMax` (dropped if `< 0`) |
+| **Current Element** | `i` | Either extends `currentMax` or starts a fresh subarray |
+| **Not Visited Yet** | `i + 1 ... N - 1` | Remaining elements ahead of us |
+
+```mermaid
+flowchart TD
+    Next["📥 Inspect nums["i"]"] --> Check{"currentMax &lt; 0?"}
+    Check -->|"✅ Yes (Negative Debt)"| Reset["🔄 Reset: currentMax = nums["i"]"]
+    Check -->|"❌ No (Asset &gt;= 0)"| Extend["➕ Extend: currentMax += nums["i"]"]
+    Reset --> Global["🎯 globalMax = max(globalMax, currentMax)"]
+    Extend --> Global
+
+    style Next fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Check fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style Reset fill:#fce4ec,stroke:#c2185b,color:#880e4f
+    style Extend fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Global fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
-- `currentMax`: The maximum subarray sum ending strictly at the current index.
-- `globalMax`: The maximum subarray sum observed anywhere in the array so far.
 
-#### 3.5 State Transition Triggers & Decision Gates
-1. **Bootstrap:** `currentMax = nums[0]`, `globalMax = nums[0]`.
-2. **Step (i = 1 ... N - 1):**
-   - **Reset / Extend Gate:** `currentMax = Math.Max(nums[i], currentMax + nums[i])`.
-   - **Global Extremum Gate:** `globalMax = Math.Max(globalMax, currentMax)`.
-3. **Termination:** Return `globalMax`.
+#### 3.5 Step-by-Step Decision Flow
+1. **Start with index `0`:** Set `currentMax = nums[0]` and `globalMax = nums[0]` (never `0`, so all-negative arrays still work).
+2. **Walk `i` from `1` to `N - 1`:**
+   - Update `currentMax = max(nums[i], currentMax + nums[i])`.
+   - Update `globalMax = max(globalMax, currentMax)`.
+3. **Finish:** Return `globalMax`.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Input: `nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4]`.
+#### 3.6 Concrete Step-by-Step State Traces
 
-| i | `nums[i]` | Choice 1: Start Fresh (`nums[i]`) | Choice 2: Extend (`curr + nums[i]`) | `currentMax` Result | `globalMax` | Decision Rationale |
+**Happy Path:** `nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4]`.
+
+| `i` | `nums[i]` | Start Fresh (`nums[i]`) | Extend (`curr + nums[i]`) | `currentMax` | `globalMax` | Why |
 | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **0** | `-2` | `-2` | — | `-2` | `-2` | Base element |
-| **1** | `1` | `1` | -2 + 1 = -1 | **1** | **1** | Discard negative debt (-2); start fresh |
-| **2** | `-3` | `-3` | 1 + (-3) = -2 | **-2** | 1 | Extend (-2 > -3) |
-| **3** | `4` | `4` | -2 + 4 = 2 | **4** | **4** | Discard negative debt (-2); start fresh |
-| **4** | `-1` | `-1` | 4 + (-1) = 3 | **3** | 4 | Extend (3 > -1) |
-| **5** | `2` | `2` | 3 + 2 = 5 | **5** | **5** | Extend (5 > 2) |
-| **6** | `1` | `1` | 5 + 1 = 6 | **6** | **6** | Extend (6 > 1) |
-| **7** | `-5` | `-5` | 6 + (-5) = 1 | **1** | 6 | Extend (1 > -5) |
-| **8** | `4` | `4` | 1 + 4 = 5 | **5** | 6 | Extend (5 > 4) |
+| **0** | `-2` | `-2` | — | `-2` | `-2` | Initialize both to `nums[0]` |
+| **1** | `1` | `1` | `-2 + 1 = -1` | **`1`** | **`1`** | Drop negative streak (`-2`); start fresh |
+| **2** | `-3` | `-3` | `1 + (-3) = -2` | **`-2`** | `1` | Extend (`-2 > -3`) |
+| **3** | `4` | `4` | `-2 + 4 = 2` | **`4`** | **`4`** | Drop negative streak (`-2`); start fresh |
+| **4** | `-1` | `-1` | `4 + (-1) = 3` | **`3`** | `4` | Extend (`3 > -1`) |
+| **5** | `2` | `2` | `3 + 2 = 5` | **`5`** | **`5`** | Extend (`5 > 2`) |
+| **6** | `1` | `1` | `5 + 1 = 6` | **`6`** | **`6`** | Extend (`6 > 1`) |
+| **7** | `-5` | `-5` | `6 + (-5) = 1` | **`1`** | `6` | Extend (`1 > -5`) |
+| **8** | `4` | `4` | `1 + 4 = 5` | **`5`** | `6` | Extend (`5 > 4`) |
 
 Final Maximum Subarray Sum: `6` (subarray `[4, -1, 2, 1]`).
+
+**Edge Case — All-Negative Input:** `nums = [-5, -2, -8, -1]`.
+
+| `i` | `nums[i]` | Start Fresh (`nums[i]`) | Extend (`curr + nums[i]`) | `currentMax` | `globalMax` | Why |
+| :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **0** | `-5` | `-5` | — | `-5` | `-5` | Initialize to `nums[0]` (not `0`!) |
+| **1** | `-2` | `-2` | `-5 + (-2) = -7` | **`-2`** | **`-2`** | Drop `-5`; `-2` is a better single element |
+| **2** | `-8` | `-8` | `-2 + (-8) = -10` | **`-8`** | `-2` | Drop `-2`; `-8 > -10`, `globalMax` stays `-2` |
+| **3** | `-1` | `-1` | `-8 + (-1) = -9` | **`-1`** | **`-1`** | Drop `-8`; `-1` beats `-2` |
+
+Final Maximum Subarray Sum: `-1`. If we had initialized `globalMax` to `0`, we would have wrongly returned `0` for an array with no non-negative elements.
+
+#### 3.7 What to Say Out Loud (Interview Talk Track)
+> *"Checking every subarray takes `O(N^2)` time. To get to `O(N)`, I'll track the best subarray sum ending at the current index (`currentMax`). Whenever `currentMax` goes negative, carrying it forward only hurts the next element, so I reset it to `nums[i]`—otherwise I extend it by adding `nums[i]`. I'll initialize both `currentMax` and `globalMax` to `nums[0]` so all-negative arrays still return the largest single element instead of `0`. That gives `O(N)` time and `O(1)` space."*
 
 ---
 
@@ -664,7 +862,9 @@ Final Maximum Subarray Sum: `6` (subarray `[4, -1, 2, 1]`).
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8+)
 
 ```csharp
 // ============================================================================
@@ -771,6 +971,74 @@ public class SolutionDivideAndConquer
 }
 ```
 
+#### Python (3.11+)
+
+```python
+# ============================================================================
+# Maximum Subarray (#53)
+# Core Pattern: Kadane's Algorithm & Divide and Conquer Segment Merge
+# Target Complexity: O(N) Time, O(1) Auxiliary Space
+# Key Invariant: current_max = max(nums[i], current_max + nums[i])
+# ============================================================================
+
+from dataclasses import dataclass
+
+
+class Solution:
+    def max_sub_array(self, nums: list[int]) -> int:
+        """Kadane's Algorithm: O(N) time, O(1) space."""
+        if not nums:
+            raise ValueError("Input list cannot be empty.")
+
+        # Initialize to nums[0] so all-negative inputs return the largest negative value
+        current_max = nums[0]
+        global_max = nums[0]
+
+        for num in nums[1:]:
+            # Discard negative prior streak if it drags down the current element
+            current_max = max(num, current_max + num)
+            if current_max > global_max:
+                global_max = current_max
+
+        return global_max
+
+
+@dataclass(frozen=True, slots=True)
+class _Segment:
+    total_sum: int
+    left_max: int
+    right_max: int
+    max_sub_sum: int
+
+
+class SolutionDivideAndConquer:
+    def max_sub_array(self, nums: list[int]) -> int:
+        """Divide and Conquer segment merge: O(N) time, O(log N) recursion stack."""
+        if not nums:
+            return 0
+        return self._divide(nums, 0, len(nums) - 1).max_sub_sum
+
+    def _divide(self, nums: list[int], left: int, right: int) -> _Segment:
+        if left == right:
+            val = nums[left]
+            return _Segment(val, val, val, val)
+
+        mid = left + (right - left) // 2
+        left_seg = self._divide(nums, left, mid)
+        right_seg = self._divide(nums, mid + 1, right)
+
+        total_sum = left_seg.total_sum + right_seg.total_sum
+        left_max = max(left_seg.left_max, left_seg.total_sum + right_seg.left_max)
+        right_max = max(right_seg.right_max, right_seg.total_sum + left_seg.right_max)
+        max_sub_sum = max(
+            left_seg.max_sub_sum,
+            right_seg.max_sub_sum,
+            left_seg.right_max + right_seg.left_max,
+        )
+
+        return _Segment(total_sum, left_max, right_max, max_sub_sum)
+```
+
 ---
 
 ## 23. Range Sum Query — Immutable (LeetCode #303)
@@ -804,69 +1072,63 @@ public class SolutionDivideAndConquer
   - `SumRange(2, 5)`: 3 + (-5) + 2 + (-1) = -1
   - `SumRange(0, 5)`: (-2) + 0 + 3 + (-5) + 2 + (-1) = -3
 
-### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
+### 3. Traversal Theory & Mental Model (How to Think About It)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Picture mile markers along a national highway. Marker 0 is at the state border (Mile 0). Marker 5 is at Mile 50. Marker 12 is at Mile 140. If a motorist asks, *"How long is the stretch of highway between Marker 5 and Marker 12?"*, the highway patrol does not dispatch a cruiser to drive and measure the asphalt between Marker 5 and Marker 12. They simply calculate:
-140 - 50 = 90 miles
-By front-loading the measurement cost into milestone signposts during highway construction, every subsequent travel query is answered instantly.
+Picture mile markers along a highway. Marker `0` is at the state border (Mile `0`), Marker `3` is at Mile `50`, and Marker `6` is at Mile `140`. If someone asks you and me, *"How long is the stretch between Marker `3` and Marker `6`?"*, we don't drive out and measure the road again. We just subtract: `140 - 50 = 90` miles. By putting those cumulative mile markers in place once during setup, every range question later takes a single subtraction.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-Without precomputation, each call to `SumRange(left, right)` iterates through the array from `left` to `right`:
-- Query Time: O(R - L + 1) = O(N).
-- Total Cost for Q queries: O(Q * N).
-- With Q = 10^4 and N = 10^4, total operations reach 10^8. In server applications handling millions of user requests, this creates unacceptable request latency.
+Without precomputation, every call to `SumRange(left, right)` has to loop from `left` to `right`:
+- Each query takes `O(R - L + 1)`, which is up to `O(N)`.
+- Across `Q` queries, total work is `O(Q * N)`.
+- With `Q = 10^4` and `N = 10^4`, that's `10^8` operations—far too slow when the array never changes.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-**The 1-Indexed Sentinel Trick (Branchless Invariant):**
-Define prefix array P of size N + 1 such that:
-P[k] = Sum(j=0..k - 1) nums[j] (k >= 1), with P[0] = 0
-For any range query [L, R]:
-Sum(j=L..R) nums[j] = Sum(j=0..R) nums[j] - Sum(j=0..L-1) nums[j] = P[R + 1] - P[L]
-Notice the beauty of P[0] = 0:
-When L = 0, the query becomes:
-P[R + 1] - P[0] = P[R + 1] - 0 = P[R + 1]
-This completely eliminates the need for an `if (left == 0)` conditional check inside `SumRange`. The code becomes strictly branchless, allowing CPU instruction pipelines to execute without branch misprediction penalties.
+#### 3.3 The Breakthrough Insight & Why It Works
+**Use a 1-Indexed Prefix Array with a Leading Zero:**
+We build a prefix array `_prefix` of size `N + 1` where `_prefix[0] = 0` and `_prefix[k]` holds the sum of `nums[0 .. k - 1]`.
+Then any inclusive range `[left, right]` is simply:
+`SumRange(left, right) = _prefix[right + 1] - _prefix[left]`
+Why is `_prefix[0] = 0` so helpful? When `left = 0`, the formula becomes `_prefix[right + 1] - _prefix[0] = _prefix[right + 1] - 0`. You don't need an `if (left == 0)` special case at all—every query runs through the exact same `O(1)` subtraction.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
-```text
-Prefix Array P (Length N + 1):
-[  P[0]  ]   [ P[1] ... P[L] ]   [ P[L+1] ... P[R+1] ]   [ P[R+2] ... P[N] ]
-└───┬────┘   └───────┬───────┘   └─────────┬─────────┘   └────────┬────────┘
- Sentinel         Sum before               Range Sum              Remaining
-  ( = 0 )          Index L                [ L ... R ]              Elements
-```
-- `_prefix[0] = 0`: Dummy identity element.
-- `_prefix[k]`: Stores sum of first k elements (nums[0 ... k - 1]).
-- Query [L, R] maps directly to `_prefix[R + 1] - _prefix[L]`.
+#### 3.4 How `_prefix` Maps to `nums`
 
-#### 3.5 State Transition Triggers & Decision Gates
-1. **Construction Phase:**
-   - Allocate `_prefix = new int[nums.Length + 1]`.
-   - Set `_prefix[0] = 0`.
-   - Loop i = 0 ... N - 1: `_prefix[i + 1] = _prefix[i] + nums[i]`.
-2. **Query Phase (`SumRange(left, right)`):**
-   - Strictly evaluate: `return _prefix[right + 1] - _prefix[left]`.
+| Prefix Slice | Index Range in `_prefix` | What It Stores |
+| :--- | :--- | :--- |
+| **Leading Zero** | `_prefix[0]` | `0`, so queries starting at `left = 0` need no `if` branch |
+| **Before `left`** | `_prefix[1] ... _prefix[left]` | Sum of `nums[0 ... left - 1]` |
+| **Target Range `[left, right]`** | `_prefix[left + 1] ... _prefix[right + 1]` | Answered directly by `_prefix[right + 1] - _prefix[left]` |
+| **After `right`** | `_prefix[right + 2] ... _prefix[N]` | Cumulative sums beyond `right` |
 
-#### 3.6 Concrete Step-by-Step State Trace
+#### 3.5 Step-by-Step Decision Flow
+1. **In the constructor (`NumArray`):** Allocate `_prefix` of length `N + 1` with `_prefix[0] = 0`, then walk `i` from `0` to `N - 1` setting `_prefix[i + 1] = _prefix[i] + nums[i]`.
+2. **In `SumRange(left, right)`:** Validate bounds if needed, then return `_prefix[right + 1] - _prefix[left]`.
+
+#### 3.6 Concrete Step-by-Step State Traces
 Input: `nums = [-2, 0, 3, -5, 2, -1]`.
 
 Prefix Array Construction:
 
-| Index k | Corresponding Slice | Formula | Value `_prefix[k]` |
+| Index `k` | Corresponding Slice | Formula | Value `_prefix[k]` |
 | :---: | :---: | :---: | :---: |
-| **0** | Empty Prefix | Sentinel | `0` |
-| **1** | `nums[0]` | 0 + (-2) | `-2` |
-| **2** | `nums[0..1]` | -2 + 0 | `-2` |
-| **3** | `nums[0..2]` | -2 + 3 | `1` |
-| **4** | `nums[0..3]` | 1 + (-5) | `-4` |
-| **5** | `nums[0..4]` | -4 + 2 | `-2` |
-| **6** | `nums[0..5]` | -2 + (-1) | `-3` |
+| **0** | Empty Prefix | Leading zero | `0` |
+| **1** | `nums[0]` | `0 + (-2)` | `-2` |
+| **2** | `nums[0..1]` | `-2 + 0` | `-2` |
+| **3** | `nums[0..2]` | `-2 + 3` | `1` |
+| **4** | `nums[0..3]` | `1 + (-5)` | `-4` |
+| **5** | `nums[0..4]` | `-4 + 2` | `-2` |
+| **6** | `nums[0..5]` | `-2 + (-1)` | `-3` |
 
-Executing Queries:
-- `SumRange(0, 2)`: `_prefix[3] - _prefix[0]` = 1 - 0 = 1.
-- `SumRange(2, 5)`: `_prefix[6] - _prefix[2]` = -3 - (-2) = -1.
-- `SumRange(0, 5)`: `_prefix[6] - _prefix[0]` = -3 - 0 = -3.
+**Happy-Path Queries:**
+- `SumRange(0, 2)`: `_prefix[3] - _prefix[0]` = `1 - 0` = **`1`**.
+- `SumRange(2, 5)`: `_prefix[6] - _prefix[2]` = `-3 - (-2)` = **`-1`**.
+- `SumRange(0, 5)`: `_prefix[6] - _prefix[0]` = `-3 - 0` = **`-3`**.
+
+**Edge-Case Queries (Single-Element & Boundary `0`):**
+- `SumRange(2, 2)` (single middle element): `_prefix[3] - _prefix[2]` = `1 - (-2)` = **`3`**, which matches `nums[2] = 3`.
+- `SumRange(0, 0)` (single element at boundary `0`): `_prefix[1] - _prefix[0]` = `-2 - 0` = **`-2`**, which matches `nums[0] = -2` without any `if (left == 0)` branch.
+
+#### 3.7 What to Say Out Loud (Interview Talk Track)
+> *"If I loop from `left` to `right` on every query, `Q` queries take `O(Q * N)` time. Since `nums` is immutable, I can precompute a cumulative prefix array of size `N + 1` in the constructor in `O(N)` time, with `prefix[0] = 0`. That extra leading zero lets every `SumRange(left, right)` query—even when `left == 0`—run in `O(1)` time as `prefix[right + 1] - prefix[left]` with no special-case branching."*
 
 ---
 
@@ -898,7 +1160,9 @@ Executing Queries:
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
+
+#### C# (.NET 8+)
 
 ```csharp
 // ============================================================================
@@ -951,4 +1215,32 @@ public class NumArray
         return _prefix[right + 1] - _prefix[left];
     }
 }
+```
+
+#### Python (3.11+)
+
+```python
+# ============================================================================
+# Range Sum Query - Immutable (#303)
+# Core Pattern: Precomputed Prefix Sum with 1-Indexed Sentinel Identity
+# Target Complexity: O(N) Precomputation, O(1) Query Time, O(N) Space
+# Key Invariant: sum_range(left, right) = _prefix[right + 1] - _prefix[left]
+# ============================================================================
+
+
+class NumArray:
+    def __init__(self, nums: list[int]) -> None:
+        if nums is None:
+            raise ValueError("Input list cannot be None.")
+
+        # _prefix[0] = 0 serves as the sentinel so queries starting at 0 need no branch
+        self._prefix = [0] * (len(nums) + 1)
+        for i, num in enumerate(nums):
+            self._prefix[i + 1] = self._prefix[i] + num
+
+    def sum_range(self, left: int, right: int) -> int:
+        if left < 0 or right >= len(self._prefix) - 1 or left > right:
+            raise IndexError("Provided range [left, right] is out of valid bounds.")
+
+        return self._prefix[right + 1] - self._prefix[left]
 ```

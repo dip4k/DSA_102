@@ -57,13 +57,11 @@ Because you cut the remaining space in half on every single question, how many g
 
 Now scale that up to production reality:
 
-```text
-Collection Size (N)       Linear Search O(N)       Binary Search O(log2 N)       Speedup
-────────────────────────────────────────────────────────────────────────────────────────────
-1,000 (10^3)              1,000 ops                10 comparisons                100x
-1,000,000 (10^6)          1,000,000 ops            20 comparisons                50,000x
-1,000,000,000 (10^9)      1,000,000,000 ops        30 comparisons                33,333,333x
-```
+| Collection Size (`N`) | Linear Search `O(N)` | Binary Search `O(log2 N)` | Speedup |
+| :--- | :--- | :--- | :--- |
+| `1,000` (`10^3`) | `1,000` ops | `10` comparisons | `100x` |
+| `1,000,000` (`10^6`) | `1,000,000` ops | `20` comparisons | `50,000x` |
+| `1,000,000,000` (`10^9`) | `1,000,000,000` ops | `30` comparisons | `33,333,333x` |
 
 Searching 1 billion sorted database records linearly at 1 microsecond per check takes **16.6 minutes**. Binary search does it in **30 microseconds**. That is a **33-million-times speedup**.
 
@@ -206,14 +204,12 @@ A classical exact-match binary search might land on index `1`, index `2`, or ind
 
 For production systems and FAANG problems (e.g. LeetCode 34: *Find First and Last Position of Element in Sorted Array*), we need deterministic boundary finders:
 
-```text
-Array with Duplicates: Target = 4
-Index:      0      1      2      3      4      5
-Value:   [  2  |   4  |   4  |   4  |   7  |   9  ]
-                   ▲                    ▲
-                   │                    └─ Upper Bound (idx 4: first element > 4)
-                   └─ Lower Bound (idx 1: first element >= 4)
-```
+**Array with Duplicates (`target = 4`):** `arr = [2, 4, 4, 4, 7, 9]`
+
+| Index | `0` | `1` | `2` | `3` | `4` | `5` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Value** | `2` | `4` | `4` | `4` | `7` | `9` |
+| **Boundary Role** | — | **Lower Bound** (`arr[1] >= 4`) | Duplicate | Duplicate | **Upper Bound** (`arr[4] > 4`) | — |
 
 1. **Lower Bound (`bisect_left`):** Returns the first index `i` where `arr[i] >= target`.
 2. **Upper Bound (`bisect_right`):** Returns the first index `i` where `arr[i] > target`.
@@ -253,29 +249,24 @@ You are looking at **Binary Search on Answer Space**!
 
 ### Pointer Contraction Dynamics
 
-```text
-1. When arr[mid] < target:
-   Target must be in the right half.
-   Discard left half by setting: left = mid + 1
+**Case 1: When `arr[mid] < target`** — Target must be in the right half. Discard the left half by setting `left = mid + 1`.
 
-   Index:    0    1    2    3    4    5
-   Array:  [ 2  | 4  | 6  | 7  | 9  | 11 ]
-             ▲         ▲              ▲
-            left      mid           right
-           (Val 2)  (Val 6)        (Val 11)
-                     └─ Discard ──► [New Window: idx 3 .. 5]
+- **Current array:** `[2, 4, 6, 7, 9, 11]`
+- **Before:** `left = 0` (`2`), `mid = 2` (`6`), `right = 5` (`11`) -> active window `[0 .. 5]`
+- **Action:** Since `6 < target`, indices `0..2` are eliminated.
+- **After:** `left = mid + 1 = 3`, `right = 5` -> new window `[3 .. 5]`
 
-2. When arr[mid] > target:
-   Target must be in the left half.
-   Discard right half by setting: right = mid - 1
+**Case 2: When `arr[mid] > target`** — Target must be in the left half. Discard the right half by setting `right = mid - 1`.
 
-   Index:    0    1    2    3    4    5
-   Array:  [ 2  | 4  | 6  | 7  | 9  | 11 ]
-                            ▲    ▲    ▲
-                           left mid  right
-                         (Val 7)(Val 9)(Val 11)
-             [New Window: idx 3 .. 3] ◄── Discard ─┘
-```
+- **Current array:** `[2, 4, 6, 7, 9, 11]`
+- **Before:** `left = 3` (`7`), `mid = 4` (`9`), `right = 5` (`11`) -> active window `[3 .. 5]`
+- **Action:** Since `9 > target`, indices `4..5` are eliminated.
+- **After:** `left = 3`, `right = mid - 1 = 3` -> new window `[3 .. 3]`
+
+| Condition | Pointer State Before | Eliminated Indices | Pointer Update | New Search Window |
+| :--- | :--- | :--- | :--- | :--- |
+| `arr[mid] < target` | `left = 0, mid = 2, right = 5` | `[0 .. 2]` | `left = mid + 1` (`3`) | `[3 .. 5]` |
+| `arr[mid] > target` | `left = 3, mid = 4, right = 5` | `[4 .. 5]` | `right = mid - 1` (`3`) | `[3 .. 3]` |
 
 ---
 
@@ -287,14 +278,14 @@ Use this visual decision guide to pick the exact right template in under 10 seco
 flowchart TD
     Start["🎯 What is your search objective?"] --> Q1{"Is it an optimization<br/>problem over values?"}
     
-    Q1 -->|Yes| BSAnswer["📦 Binary Search on Answer Space<br/>• Range: (min_val, max_val)<br/>• Predicate: Feasible(mid)<br/>• Template: Lower Bound on monotonic range"]
-    Q1 -->|No| Q2{"Are you looking for an<br/>Exact Match or a Boundary?"}
+    Q1 -->|"Yes"| BSAnswer["📦 Binary Search on Answer Space<br/>• Range: (min_val, max_val)<br/>• Predicate: Feasible(mid)<br/>• Template: Lower Bound on monotonic range"]
+    Q1 -->|"No"| Q2{"Are you looking for an<br/>Exact Match or a Boundary?"}
     
-    Q2 -->|Exact Match| Exact["🎯 Exact Match Template<br/>• Window: (left, right) inclusive<br/>• Loop: while (left &le; right)<br/>• Updates: left = mid + 1, right = mid - 1<br/>• Return: mid if arr(mid) == target, else -1"]
-    Q2 -->|Boundary / Duplicates| Q3{"Which boundary<br/>do you need?"}
+    Q2 -->|"Exact Match"| Exact["🎯 Exact Match Template<br/>• Window: (left, right) inclusive<br/>• Loop: while (left &le; right)<br/>• Updates: left = mid + 1, right = mid - 1<br/>• Return: mid if arr(mid) == target, else -1"]
+    Q2 -->|"Boundary / Duplicates"| Q3{"Which boundary<br/>do you need?"}
     
-    Q3 -->|First element &ge; target| LB["👈 Lower Bound (bisect_left)<br/>• Window: (left, right) half-open<br/>• Loop: while (left &lt; right)<br/>• if arr(mid) &ge; target: right = mid<br/>• else: left = mid + 1<br/>• Return: left"]
-    Q3 -->|First element &gt; target| UB["👉 Upper Bound (bisect_right)<br/>• Window: (left, right) half-open<br/>• Loop: while (left &lt; right)<br/>• if arr(mid) &gt; target: right = mid<br/>• else: left = mid + 1<br/>• Return: left"]
+    Q3 -->|"First element &ge; target"| LB["👈 Lower Bound (bisect_left)<br/>• Window: (left, right) half-open<br/>• Loop: while (left &lt; right)<br/>• if arr(mid) &ge; target: right = mid<br/>• else: left = mid + 1<br/>• Return: left"]
+    Q3 -->|"First element &gt; target"| UB["👉 Upper Bound (bisect_right)<br/>• Window: (left, right) half-open<br/>• Loop: while (left &lt; right)<br/>• if arr(mid) &gt; target: right = mid<br/>• else: left = mid + 1<br/>• Return: left"]
 
     classDef startNode fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
     classDef decision fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100

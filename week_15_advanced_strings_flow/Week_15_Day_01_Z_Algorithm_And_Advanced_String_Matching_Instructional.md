@@ -34,19 +34,20 @@ When you type `"app"`, the system instantly suggests:
 
 Why does it suggest these in microseconds, even if the dictionary contains 500,000 words? Because all three words branch from the **exact same trunk**: `root -> 'a' -> 'p' -> 'p'`.
 
-```text
-                     [ Root ]
-                        |
-                       'a'
-                        |
-                       'p'
-                        |
-                       'p'  <-- Prefix "app" matched here!
-                     /     \
-                   'l'     'l'
-                   /         \
-                 'e' [*]     'y' [*]
-               ("apple")    ("apply")
+```mermaid
+flowchart TD
+    R["🌳 Root"] -->|"'a'"| A["a"]
+    A -->|"'p'"| P1["p"]
+    P1 -->|"'p'"| P2["p (prefix 'app' matched)"]
+    P2 -->|"'l'"| L1["l"]
+    L1 -->|"'e'"| E["✅ 'apple'"]
+    P2 -->|"'l' (branch)"| L2["l"]
+    L2 -->|"'y'"| Y["✅ 'apply'"]
+
+    style R fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style P2 fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style E fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Y fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 A **Trie** (derived from re**trie**val, pronounced "try") organizes strings as a tree of characters. Every node represents a common prefix shared by all its descendants.
@@ -66,40 +67,39 @@ Each node in a Trie contains two fundamental fields:
    - Distinguishes valid words from mere intermediate prefixes.
    - For example, if `"apple"` and `"app"` are both stored, the node at the second `'p'` has `isEndOfWord = true` (signifying `"app"` is a complete word), while also having a child pointer to `'l'` leading to `"apple"`.
 
-```text
-+-------------------------------------------------------------+
-|                       TrieNode Memory Model                  |
-+-------------------------------------------------------------+
-|  isEndOfWord: bool (true / false)                           |
-|  children: TrieNode*[26] (Pointers to 'a' through 'z')      |
-|  [0]='a' | [1]='b' | ... | [15]='p' | ... | [25]='z'        |
-+-------------------------------------------------------------+
-```
+| Field | Type | Purpose | Memory / Mapping |
+| :--- | :--- | :--- | :--- |
+| `isEndOfWord` | `bool` (`true` / `false`) | Marks whether the path from the root to this node forms a complete, valid word. | 1 byte (distinguishes valid words from intermediate prefixes). |
+| `children` | `TrieNode?[26]` (or `Dictionary<char, TrieNode>`) | References to child nodes for each subsequent character. | Fixed array maps `[0]` -> `'a'`, `[1]` -> `'b'`, ..., `[15]` -> `'p'`, ..., `[25]` -> `'z'`. |
 
 ---
 
-### 3. Visual ASCII Diagram: Building a Trie Step-by-Step
+### 3. Visualizing Building a Trie Step-by-Step
 
 Let's insert words `"car"`, `"card"`, `"cat"`, and `"dog"` into an initially empty Trie:
 
-```text
-                                [ Root ]
-                               /        \
-                            'c'          'd'
-                            /              \
-                          'a'              'o'
-                         /   \               \
-                       'r'   't' [*]         'g' [*]
-                      / [*]  ("cat")         ("dog")
-                    'd' [*]
-                   ("card")
+```mermaid
+flowchart TD
+    R["🌳 Root"] -->|"'c'"| C["c"]
+    R -->|"'d'"| D1["d"]
+    C -->|"'a'"| A["a"]
+    A -->|"'r'"| R1["✅ r ('car')"]
+    A -->|"'t'"| T["✅ t ('cat')"]
+    R1 -->|"'d'"| D2["✅ d ('card')"]
+    D1 -->|"'o'"| O["o"]
+    O -->|"'g'"| G["✅ g ('dog')"]
 
-Nodes marked with [*] have isEndOfWord = true.
-Notice:
-1. "car" and "cat" share the prefix "ca".
-2. "card" extends the existing path of "car" without duplicating 'c', 'a', or 'r'.
-3. "car" has isEndOfWord = true (it is a valid word), and it also branches to 'd'.
+    style R fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style R1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style T fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style D2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style G fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
+
+Nodes marked with `✅` have `isEndOfWord = true`:
+1. `"car"` and `"cat"` share the prefix `"ca"`.
+2. `"card"` extends the existing path of `"car"` without duplicating `'c'`, `'a'`, or `'r'`.
+3. `"car"` has `isEndOfWord = true` (it is a valid word), and it also branches to `'d'`.
 
 ---
 
@@ -187,18 +187,38 @@ In a standard Trie, words with long common paths with no branching (e.g., `"test
 
 A **Compressed Trie (Radix Tree)** compresses every chain of single-child nodes into a single edge holding a substring:
 
-```text
-Standard Trie:
-[ Root ] --'t'--> [ ] --'e'--> [ ] --'s'--> [ ] --'t'--> [*] --'e'--> [ ] --'r'--> [*]
-                                                            \
-                                                            'i'--> [ ] --'n'--> [ ] --'g'--> [*]
+**Standard Trie (10 nodes for `"test"`, `"tester"`, `"testing"`):**
 
-Compressed Trie (Radix Tree):
-[ Root ] -------- "test" --------> [*]
-                                   /  \
-                             "er" /    \ "ing"
-                                 v      v
-                                [*]    [*]
+```mermaid
+flowchart LR
+    R["🌳 Root"] -->|"'t'"| T1["t"]
+    T1 -->|"'e'"| E1["e"]
+    E1 -->|"'s'"| S["s"]
+    S -->|"'t'"| T2["✅ 'test'"]
+    T2 -->|"'e'"| E2["e"]
+    E2 -->|"'r'"| R2["✅ 'tester'"]
+    T2 -->|"'i'"| I["i"]
+    I -->|"'n'"| N["n"]
+    N -->|"'g'"| G["✅ 'testing'"]
+
+    style R fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style T2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style R2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style G fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+```
+
+**Compressed Trie / Radix Tree (4 nodes for the same words):**
+
+```mermaid
+flowchart LR
+    CR["🌳 Root"] -->|"'test'"| CT["✅ 'test'"]
+    CT -->|"'er'"| CTE["✅ 'tester'"]
+    CT -->|"'ing'"| CTI["✅ 'testing'"]
+
+    style CR fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style CT fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style CTE fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style CTI fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 **Radix Tree Guarantee:** A Radix Tree storing `K` words has at most `2K` total nodes, eliminating all redundant single-child allocations!
 
@@ -618,6 +638,20 @@ We initialize `Z[0] = 0` (unused/sentinel), and `L = 0, R = 0` (no Z-box discove
 
 - **Case B — inside the box (`i ≤ R`):** We compute the mirrored offset `k = i - L`. We already know `Z[k]` from earlier in our walk (since `k < i`, it was computed already). If `Z[k] < R - i + 1`, the mirrored match doesn't reach the edge of the box, so it's *safe* to copy: `Z[i] = Z[k]`, with zero character comparisons needed. If `Z[k] ≥ R - i + 1`, we know the match reaches at least to the edge of the box, but we don't yet know if it continues *beyond* `R` — so we start comparing directly at position `R + 1` onward (skipping the part we already know matches), extend as far as possible, and update `L = i, R =` the new extended boundary.
 
+```mermaid
+flowchart TD
+    S["🔍 Index i"] --> Q1{"i &lt;= R?"}
+    Q1 -->|"No (Outside Z-box)"| EX["⚡ Compare from S["0"] & update [L, R]"]
+    Q1 -->|"Yes (Inside Z-box)"| Q2{"Z["i - L"] &lt; R - i + 1?"}
+    Q2 -->|"Yes (Safe Copy)"| SC["✅ Z["i"] = Z["i - L"] in O(1)"]
+    Q2 -->|"No (Hits/Passes R)"| EXT["⚡ Extend from R + 1 & update [L, R]"]
+
+    style S fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style SC fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style EX fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style EXT fill:#fff3e0,stroke:#f57c00,color:#e65100
+```
+
 **🧪 Trace Table: Building the Z-Array for `S = "aabxaabxcaabxaabxay"`**
 
 Let's trace through the full construction, one index at a time. Recall `S` has length 19 (indices 0–18).
@@ -883,46 +917,13 @@ Every single lookup in this trace required *at most one* character comparison at
 
 ## 🎙️ Senior 45-Minute Verbal Talk Track
 
-```text
-+-------------------------------------------------------------------------------+
-| PHASE 1: Requirements & Alphabet Boundaries (Minutes 00 - 05)                |
-| - Verify alphabet constraints (ASCII, Unicode, binary) and length (N, M <= 10^6). |
-| - Clarify sentinel character choice (e.g. '\0', '\x01') to avoid collisions.   |
-+-------------------------------------------------------------------------------+
-                                      │
-                                      ▼
-+-------------------------------------------------------------------------------+
-| PHASE 2: Naive Backtracking & Waste Analysis (Minutes 05 - 10)                |
-| - State brute force O(N * M): re-evaluating text throws away prefix insights.  |
-| - Demonstrate the pathological repetitive string case ("aaaa...").             |
-+-------------------------------------------------------------------------------+
-                                      │
-                                      ▼
-+-------------------------------------------------------------------------------+
-| PHASE 3: The Z-Box Invariant [L, R]          (Minutes 10 - 20)                |
-| - Define Z[i]: length of longest common prefix between S and S[i...].         |
-| - Maintain [L, R]: the rightmost segment matching prefix S[0...R-L].          |
-| - Branch 1 (Safe Copy): if Z[i - L] < R - i + 1, set Z[i] = Z[i - L] in O(1).  |
-| - Branch 2 (Extension): if match reaches or exceeds R, extend R via while loop.|
-+-------------------------------------------------------------------------------+
-                                      │
-                                      ▼
-+-------------------------------------------------------------------------------+
-| PHASE 4: Dual-Language Implementation         (Minutes 20 - 35)                |
-| - Code BuildZArray and FindAllOccurrences in idiomatic C# (.NET 8) / Python 3.11. |
-| - Enforce guard clauses: empty inputs, pattern length > text length.          |
-| - Handle 0-based offset translation: textPosition = i - (M + 1).              |
-+-------------------------------------------------------------------------------+
-                                      │
-                                      ▼
-+-------------------------------------------------------------------------------+
-| PHASE 5: Amortized Proof & Streaming Follow-ups (Minutes 35 - 45)             |
-| - Prove amortized O(N) bound: R increases at most N times; at most 1 mismatch |
-|   comparison per i.                                                           |
-| - Compare with KMP: Z-algorithm looks forward; KMP looks backward (automaton).|
-| - Discuss memory optimization: streaming chunks to avoid N + M concatenation. |
-+-------------------------------------------------------------------------------+
-```
+| Phase | Time Window | Key Talking Points |
+| :--- | :--- | :--- |
+| **Phase 1: Requirements & Alphabet Boundaries** | Minutes 00–05 | Verify alphabet constraints (ASCII, Unicode, binary) and length (`N, M <= 10^6`). Clarify sentinel character choice (e.g., `'\0'`, `'\x01'`) to avoid collisions. |
+| **Phase 2: Naive Backtracking & Waste Analysis** | Minutes 05–10 | State brute force `O(N * M)`: re-evaluating text throws away prefix insights. Demonstrate the pathological repetitive string case (`"aaaa..."`). |
+| **Phase 3: The Z-Box Invariant `[L, R]`** | Minutes 10–20 | Define `Z[i]` as the longest common prefix between `S` and `S[i...]`. Maintain `[L, R]`: the rightmost segment matching prefix `S[0...R-L]`. Explain Branch 1 (Safe Copy in `O(1)`) vs. Branch 2 (Extension past `R`). |
+| **Phase 4: Dual-Language Implementation** | Minutes 20–35 | Code `BuildZArray` and `FindAllOccurrences` in idiomatic C# (.NET 8) and Python 3.11. Enforce guard clauses (empty inputs, `pattern.Length > text.Length`) and handle 0-based offset translation (`textPosition = i - (M + 1)`). |
+| **Phase 5: Amortized Proof & Streaming Follow-ups** | Minutes 35–45 | Prove amortized `O(N)` bound (`R` increases at most `N` times; at most 1 mismatch comparison per `i`). Compare with KMP (forward Z-boxes vs. backward automaton) and discuss streaming chunking to avoid `N + M` concatenation. |
 
 ### Verbal Script Excerpts
 

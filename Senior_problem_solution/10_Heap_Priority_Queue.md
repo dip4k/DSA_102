@@ -5,6 +5,20 @@
 
 ---
 
+## Pattern Recognition Cheat Sheet (How to Spot the Right Tool)
+
+When you see a "Top K", "Kth", or "Streaming Order" problem in an interview, your choice of data structure comes down to what you are keeping, whether the input can be mutated, and whether the score is bounded:
+
+| Interview Trigger | Pattern to Reach For | Why It Works |
+| :--- | :--- | :--- |
+| **"Find the `k` largest"** or streaming data you cannot sort | **Min-Heap of size `k`** | The smallest of your `k` winners sits at the root, ready to be evicted the moment a bigger candidate arrives. |
+| **"Find the `k` smallest" or "`k` closest"** | **Max-Heap of size `k`** | Flip the heap! Keeping the *worst* (largest) of your `k` best candidates at the root lets you evict it in `O(log k)`. |
+| **"Top `k` most frequent"** (or any score bounded by `N`) | **Bucket Sort** | Frequencies never exceed `N`, so you can index directly into `buckets[freq]` and skip `O(N log N)` sorting altogether. |
+| **"Find the `k`-th element"** in a mutable in-memory array | **3-Way Quickselect** | Partitions around a random pivot and throws away the half you do not need, giving `O(N)` average time and `O(1)` extra space. |
+| **"Running median"** or dynamic lower/upper split | **Two Heaps (Max + Min)** | A Max-Heap holds the lower half and a Min-Heap holds the upper half, keeping both middle boundaries at the roots in `O(1)`. |
+
+---
+
 ## 56. Kth Largest Element in an Array (LeetCode #215)
 
 | Attribute | Specification |
@@ -35,44 +49,42 @@
 
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 - **3.1 The Intuitive Spark & Conceptual Metaphor:**
-  - *The VIP Velvet Rope (Min-Heap of size k):* Imagine an exclusive club with exactly k VIP seats. The bouncer only tracks the *poorest* person in the VIP room (the root of the min-heap). When a newcomer arrives, if the VIP room is not full, they enter. If full, the bouncer compares the newcomer with the poorest VIP: if the newcomer is wealthier, the poorest VIP is evicted and the newcomer enters. After checking the entire queue of N candidates, the person sitting right at the door of the VIP room is precisely the k-th wealthiest person!
-  - *The Targeted Searchlight (Quickselect):* Sorting the entire array (O(N log N)) is overkill because we do not care about the relative order of elements above or below rank k. Quickselect picks a pivot, partitions the array into three zones `[ < pivot | == pivot | > pivot ]`, and points its searchlight *only* into the partition containing the target index N - k.
+  - *The VIP Velvet Rope (Min-Heap of size k):* Imagine an exclusive club with exactly `k` VIP seats. The bouncer only tracks the *poorest* person in the VIP room (the root of the min-heap). When a newcomer arrives, if the VIP room is not full, they enter. If it is full, the bouncer compares the newcomer with the poorest VIP: if the newcomer is wealthier, the poorest VIP is evicted and the newcomer enters. After checking the entire queue of `N` candidates, the person sitting right at the door of the VIP room is precisely the `k`-th wealthiest person!
+  - *The Targeted Searchlight (Quickselect):* Sorting the entire array (`O(N log N)`) is overkill because we do not care about the relative order of elements above or below rank `k`. Quickselect picks a pivot, partitions the array into three zones (`< pivot`, `== pivot`, and `> pivot`), and points its searchlight *only* into the partition containing our target index `N - k`.
 - **3.2 The Naive Bottleneck & Redundant Computation:**
-  - Full comparison sort (O(N log N)) establishes N! possible permutations, doing immense redundant work ordering elements that are irrelevant to rank k.
-  - A Min-Heap of size k spends only O(log k) per element, giving O(N log k) total time, with bounded O(k) memory.
-  - Quickselect discards roughly half of the search space at each iteration, yielding an O(N) geometric series: N + N/2 + N/4 + ... = 2N.
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **Min-Heap Invariant:**
-    for all x in Heap: x >= Heap.Peek() AND |Heap| = k
-    When the heap contains k elements, every element ever evicted was <= Heap.Peek(). Hence, Heap.Peek() is guaranteed to be the k-th largest element.
-  - **Dutch National Flag (3-Way) Partition Invariant:**
-    To guarantee linear average time even with thousands of identical elements, partition the array into:
-    Zone 1: [0 ... lt - 1] < pivot | Zone 2: [lt ... gt] = pivot | Zone 3: [gt + 1 ... N - 1] > pivot
-    If target index T in [lt, gt], terminate immediately in O(1)!
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  Min-Heap Streaming Architecture (Capacity k):
-  [ Discarded Elements <= Root ]  |  Heap: [ (Root = k-th Largest) <= Larger Contenders ]
-  
-  Quickselect 3-Way Partition Architecture:
-  +----------------------+----------------------+----------------------+
-  |    < Pivot (lt)      |     == Pivot         |     > Pivot (gt)     |
-  |  Index: 0 ... lt-1   |  Index: lt ... gt    |  Index: gt+1 ... N-1 |
-  +----------------------+----------------------+----------------------+
-                         ^                      ^
-                  Target in here? -> Found!
-  ```
-- **3.5 State Transition Triggers & Decision Gates:**
-  - **Heap Enqueue Gate:** Always enqueue arriving number.
-  - **Heap Eviction Gate:** If `minHeap.Count > k`, execute `minHeap.Dequeue()`.
-  - **Quickselect Target Gate:**
-    - If T in [lt, gt] => Return `nums[T]`.
-    - If T < lt => Recurse left: `Quickselect(left, lt - 1)`.
-    - If T > gt => Recurse right: `Quickselect(gt + 1, right)`.
-- **3.6 Concrete Step-by-Step State Trace:**
-  - Input: `nums = [3, 2, 1, 5, 6, 4]`, `k = 2` (Target: 2-nd largest => index 6 - 2 = 4 in sorted order).
+  - A full comparison sort (`O(N log N)`) arranges every single element into exact global order, doing a lot of extra work on elements we are about to ignore.
+  - By contrast, a Min-Heap of size `k` spends only `O(log k)` per element, giving `O(N log k)` total time with bounded `O(k)` memory.
+  - Quickselect goes even further by discarding roughly half of the search space on each pass, yielding an `O(N)` average geometric series (`N + N/2 + N/4 + ... = 2N`).
+- **3.3 The Breakthrough Insight & Why It Works:**
+  - **Min-Heap Rule:** Every number inside our Min-Heap is at least as large as the root (`Heap.Peek()`), and the heap never holds more than `k` elements. Because every element we ever evicted was smaller than or equal to the root, once all `N` numbers pass through, `Heap.Peek()` is guaranteed to be the `k`-th largest element.
+  - **Dutch National Flag (3-Way) Partition Rule:** To keep linear average time even when the input has thousands of duplicate values, we partition the array into three clean zones: `[0 ... lt - 1]` holds values `< pivot`, `[lt ... gt]` holds values `== pivot`, and `[gt + 1 ... N - 1]` holds values `> pivot`. If our target index `T` lands anywhere inside `[lt, gt]`, we can stop immediately!
+- **3.4 Visual Architecture & Decision Flow:**
+  ```mermaid
+  flowchart LR
+      In["📥 Incoming num"] --> Push["Push to Min-Heap"]
+      Push --> Check{"Size &gt; k?"}
+      Check -->|"Yes"| Evict["❌ Evict Root (Smallest)"]
+      Check -->|"No"| Keep["✅ Keep in Top-k"]
+      Evict --> Root["🎯 Root = k-th Largest"]
+      Keep --> Root
 
-  *Min-Heap Trace (Size bounded to 2):*
+      style In fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+      style Push fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+      style Check fill:#fff3e0,stroke:#ef6c00,color:#e65100
+      style Evict fill:#ffebee,stroke:#c62828,color:#b71c1c
+      style Keep fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+      style Root fill:#e0f2f1,stroke:#00695c,color:#004d40
+  ```
+  - **Quickselect 3-Way Partition Zones:** `[0 ... lt - 1]` holds elements `< pivot`, `[lt ... gt]` holds elements `== pivot`, and `[gt + 1 ... N - 1]` holds elements `> pivot`. If target index `N - k` lands inside `[lt, gt]`, we return immediately.
+- **3.5 State Transition Triggers & Decision Gates:**
+  - **Heap Enqueue Gate:** Always enqueue the arriving number.
+  - **Heap Eviction Gate:** If `minHeap.Count > k`, immediately call `minHeap.Dequeue()` to evict the smallest candidate.
+  - **Quickselect Target Gate:**
+    - If `targetIndex` lands inside `[lt, gt]`, return `nums[targetIndex]` right away.
+    - If `targetIndex < lt`, recurse left on `[left, lt - 1]`.
+    - If `targetIndex > gt`, recurse right on `[gt + 1, right]`.
+- **3.6 Concrete Step-by-Step State Trace (Happy Path & Edge Case):**
+  - **Happy Path:** `nums = [3, 2, 1, 5, 6, 4]`, `k = 2` (Target: 2-nd largest => index `6 - 2 = 4` in sorted order).
 
   | Step | Processed `num` | Heap Before Eviction | Action | Heap After Eviction | Root Value (`Peek`) |
   | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -85,27 +97,35 @@
 
   *Result:* `minHeap.Peek() == 5`.
 
+  - **Edge Case (All Duplicates & `k = 1` vs `k = 2`):** `nums = [4, 4, 4, 4]`, `k = 2`.
+    - *Min-Heap Trace:* Step 1 pushes `4` (`[4]`); Step 2 pushes `4` (`[4, 4]`); Step 3 pushes `4` and evicts `4` (`[4, 4]`); Step 4 pushes `4` and evicts `4` (`[4, 4]`). `Peek()` returns `4`.
+    - *3-Way Quickselect Trace:* We pick pivot `4`. After one pass, `lt = 0` and `gt = 3` (`[0 ... 3]` all equal `4`). Since `targetIndex = 4 - 2 = 2` falls inside `[0, 3]`, Quickselect terminates in a single `O(N)` pass instead of degrading to `O(N^2)`.
+
+- **3.7 What to Say Out Loud (45-Minute Interview Talk Track):**
+  > "The simplest baseline is sorting the array and returning `nums[N - k]`, which takes `O(N log N)` time. The bottleneck there is that we spend work ordering all `N` elements when we only care about the top `k`. If the data is streaming or we cannot mutate the input, I can keep a Min-Heap of size `k` so the `k`-th largest element always sits at the root, bringing time down to `O(N log k)` and space to `O(k)`. If we *can* mutate the array in memory, I can pivot to randomized 3-way Quickselect to discard half the array each step for `O(N)` average time and `O(1)` extra space—and using 3-way partitioning protects us from `O(N^2)` blowups on duplicate-heavy inputs."
+
 ### 4. Approach & Complexity Deconstruction
 - **4.1 Anchor Points & Approach Selection Criteria:**
   - **Approach 1 (Min-Heap of Size k):** The production standard for streaming data, read-only constraints, or multi-threaded pipelines. Memory is strictly O(k) and the input array is never mutated.
   - **Approach 2 (In-Place 3-Way Quickselect):** Optimal for offline in-memory data where mutating `nums` is permitted. Provides average O(N) execution with zero auxiliary heap allocations.
 - **4.2 Step-by-Step Natural Progression Flow:**
-  - *Step 1: Setup & Boundaries:* Validate k in [1, N]. Compute target index N - k.
-  - *Step 2: Main Exploration Loop:* Stream through elements (Heap) or recursively partition active sub-array (Quickselect).
-  - *Step 3: Invariant Maintenance & Condition Gates:* Evict root when heap count exceeds k; or advance Dutch National Flag pointers `lt`, `i`, `gt`.
-  - *Step 4: Resolution & Return:* Return `minHeap.Peek()` or `nums[targetIndex]`.
+  - *Step 1 (Setup & Boundaries):* Validate that `k` is between `1` and `N`, and compute the target index `N - k` if using Quickselect.
+  - *Step 2 (Main Exploration Loop):* Stream through elements (Heap) or recursively partition the active sub-array (Quickselect).
+  - *Step 3 (Invariant Maintenance & Condition Gates):* Evict the root whenever the heap count exceeds `k`, or advance the Dutch National Flag pointers `lt`, `i`, and `gt`.
+  - *Step 4 (Resolution & Return):* Return `minHeap.Peek()` or `nums[targetIndex]`.
 - **4.3 Alternative Approaches Analysis:**
   - Max-Heap of size N: Heapifying all N elements takes O(N) time, followed by k deletions taking O(k log N). When k << N, this is competitive, but consumes O(N) auxiliary memory.
 - **4.4 Multi-Dimensional Complexity & Trade-Off Matrix:**
 
-| Approach | Time (Best) | Time (Avg) | Time (Worst) | Aux Space | In-Place Mutability | Streaming Suitability |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Min-Heap of Size k** | O(N log k) | O(N log k) | O(N log k) | O(k) | Read-Only | Optimal (O(k) memory) |
-| **3-Way Quickselect** | O(N) | O(N) | O(N^2) (adversarial) | O(1) | Mutates Input | Poor (requires random access) |
-| **Full Array Sort** | O(N log N) | O(N log N) | O(N log N) | O(1) or O(N) | Mutates / Clones | Unsuitable |
+| Approach | Time (Best) | Time (Avg) | Time (Worst) | Aux Space | Output Space | In-Place Mutability | Streaming Suitability |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Min-Heap of Size k** | O(N log k) | O(N log k) | O(N log k) | O(k) | O(1) | Read-Only | Optimal (O(k) memory) |
+| **3-Way Quickselect** | O(N) | O(N) | O(N^2) (adversarial) | O(1) | O(1) | Mutates Input | Poor (requires random access) |
+| **Full Array Sort** | O(N log N) | O(N log N) | O(N log N) | O(1) or O(N) | O(1) | Mutates / Clones | Unsuitable |
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
 
+#### C# (.NET 8/9)
 ```csharp
 // ============================================================================
 // ARCHITECTURE ANCHOR: Kth Largest Element in an Array
@@ -224,6 +244,74 @@ public class SolutionQuickselect
 }
 ```
 
+#### Python (3.11+)
+```python
+import heapq
+import random
+from typing import List
+
+
+class Solution:
+    def findKthLargest(self, nums: List[int], k: int) -> int:
+        """
+        Finds the k-th largest element using a Min-Heap of capacity k.
+        Time: O(N log k) | Space: O(k) | Non-destructive & streaming-safe.
+        """
+        if not nums or k <= 0 or k > len(nums):
+            raise ValueError("k must be between 1 and len(nums).")
+
+        min_heap: List[int] = []
+        for num in nums:
+            # Maintain a min-heap of at most k largest elements seen so far
+            if len(min_heap) < k:
+                heapq.heappush(min_heap, num)
+            elif num > min_heap[0]:
+                # heappushpop is faster than push + pop because it sifts only once
+                heapq.heappushpop(min_heap, num)
+
+        # Root of the size-k min-heap is the smallest of the top k => k-th largest
+        return min_heap[0]
+
+
+class SolutionQuickselect:
+    def findKthLargest(self, nums: List[int], k: int) -> int:
+        """
+        Finds the k-th largest element in-place using randomized 3-way Quickselect.
+        Time: O(N) average | Space: O(1) iterative.
+        """
+        if not nums or k <= 0 or k > len(nums):
+            raise ValueError("k must be between 1 and len(nums).")
+
+        target_index = len(nums) - k
+        left, right = 0, len(nums) - 1
+
+        while left <= right:
+            # Random pivot defends against pre-sorted worst-case inputs
+            pivot_val = nums[random.randint(left, right)]
+
+            # 3-way Dutch National Flag partition: [< pivot | == pivot | > pivot]
+            lt, i, gt = left, left, right
+            while i <= gt:
+                if nums[i] < pivot_val:
+                    nums[lt], nums[i] = nums[i], nums[lt]
+                    lt += 1
+                    i += 1
+                elif nums[i] > pivot_val:
+                    nums[gt], nums[i] = nums[i], nums[gt]
+                    gt -= 1
+                else:
+                    i += 1
+
+            if lt <= target_index <= gt:
+                return nums[target_index]
+            elif target_index < lt:
+                right = lt - 1
+            else:
+                left = gt + 1
+
+        return nums[target_index]
+```
+
 ---
 
 ## 57. Top K Frequent Elements (LeetCode #347)
@@ -259,25 +347,19 @@ public class SolutionQuickselect
 - **3.1 The Intuitive Spark & Conceptual Metaphor:**
   - *Frequency Inversion / Pigeonhole Buckets:* The maximum frequency any number can possibly achieve in an array of length N is N. Instead of sorting unique numbers by frequency (which takes O(U log U)), create N + 1 distinct buckets where slot f contains all numbers that occurred exactly f times. Walk backward from bucket N down to 1, harvesting numbers until k items are gathered. This completely bypasses comparison sorting!
 - **3.2 The Naive Bottleneck & Redundant Computation:**
-  - Sorting unique elements by frequency using `Array.Sort` or LINQ `OrderByDescending` takes O(U log U) where U is unique count. When U ~ N, this burns unnecessary logarithmic overhead on values already bounded by N.
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **Bucket Boundedness Invariant:**
-    for all x in nums: 1 <= Frequency(x) <= N
-  - Scanning buckets in descending order from N down to 1 guarantees that every element pulled out has a frequency strictly greater than or equal to any element in subsequent buckets.
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  Bucket Sort Inverted Array [0 ... N]:
-  Freq Index:    0       1             2             3       ...     N
-  Bucket Lists: [ - ] [ [3] ]     [ [2] ]       [ [1] ]    ...   [ - ]
-                                  ^             ^
-                          Harvest Direction <=== (Descending scan)
-  ```
+  - Sorting unique elements by frequency using `Array.Sort` or LINQ `OrderByDescending` takes `O(U log U)` time, where `U` is the number of unique elements. When most numbers in the array are unique, `U` is nearly as large as `N`, so sorting them burns unnecessary logarithmic time even though every frequency is already capped at `N`.
+- **3.3 The Breakthrough Insight & Why It Works:**
+  - **Bucket Boundedness Rule:** Every number in `nums` must appear at least once and at most `N` times, so its frequency always fits cleanly into a bucket index from `1` to `N`.
+  - Scanning buckets backward from `N` down to `1` guarantees that every element we collect has a frequency greater than or equal to anything left in lower buckets—giving us the top `k` without a single comparison sort.
+- **3.4 Visual Architecture & Bucket Inversion:**
+  - **Frequency Map -> Inverted Buckets:** First count occurrences in `{num: freq}`, then place each `num` into `buckets[freq]`. Finally, walk `f` backward from `N` down to `1` and collect until `k` items are gathered.
+  - **Example (`nums = [1, 1, 1, 2, 2, 3], k = 2`):** `buckets[3] = [1]` -> `buckets[2] = [2]` -> `buckets[1] = [3]`. Scanning from `N` downward yields `[1, 2]` in `O(N)` time without sorting.
 - **3.5 State Transition Triggers & Decision Gates:**
   - Frequency Counting Gate: `map[num] = map.GetValueOrDefault(num, 0) + 1;`
   - Bucket Placement Gate: `buckets[freq].Add(num);`
   - Harvest Termination Gate: `if (gathered == k) break;`
-- **3.6 Concrete Step-by-Step State Trace:**
-  - Input: `nums = [1, 1, 1, 2, 2, 3]`, `k = 2`
+- **3.6 Concrete Step-by-Step State Trace (Happy Path & Edge Case):**
+  - **Happy Path:** `nums = [1, 1, 1, 2, 2, 3]`, `k = 2`
 
   | Phase | Structure State | Detail |
   | :--- | :--- | :--- |
@@ -286,6 +368,14 @@ public class SolutionQuickselect
   | Harvest f = 6 ... 4 | Null / Empty | Skipped |
   | Harvest f = 3 | `bucket[3]` contains `1` | Gathered: `[1]`, count = 1 |
   | Harvest f = 2 | `bucket[2]` contains `2` | Gathered: `[1, 2]`, count = 2 => **STOP (k reached)** |
+
+  - **Edge Case (Uniform Frequencies & Negative Values):** `nums = [7, -3, 10]`, `k = 3`.
+    - *Step 1 (Freq Map):* `{ 7: 1, -3: 1, 10: 1 }` (negative keys hash cleanly).
+    - *Step 2 (Buckets):* `bucket[1] = [7, -3, 10]`, `bucket[2] = null`, `bucket[3] = null`.
+    - *Step 3 (Harvest):* `f = 3` and `f = 2` are skipped; at `f = 1`, we collect `7`, `-3`, and `10`, hitting `gathered == 3` and returning `[7, -3, 10]`.
+
+- **3.7 What to Say Out Loud (45-Minute Interview Talk Track):**
+  > "After counting frequencies in an `O(N)` hash map, the naive next step is sorting the unique `(value, frequency)` pairs, which costs `O(U log U)`—or `O(N log N)` when every number is unique. Since the prompt asks for better than `O(N log N)`, the key observation is that a number's frequency can never exceed `N`. So instead of sorting, I can invert the map into `N + 1` frequency buckets and walk backward from `N` down to `1` until I collect `k` items in `O(N)` time. If memory is tight or `k` is tiny compared to `U`, I can instead stream the frequency pairs through a Min-Heap of size `k` in `O(N + U log k)` time."
 
 ### 4. Approach & Complexity Deconstruction
 - **4.1 Anchor Points & Approach Selection Criteria:**
@@ -300,14 +390,15 @@ public class SolutionQuickselect
   - Quickselect on unique pairs `(value, frequency)` achieves average O(U) time and O(U) space, but requires more code than bucket sort.
 - **4.4 Multi-Dimensional Complexity & Trade-Off Matrix:**
 
-| Approach | Time (Best/Avg/Worst) | Aux Space | Cache Locality | Streaming Friendly |
-| :--- | :--- | :--- | :--- | :--- |
-| **Bucket Sort** | O(N) | O(N) | High | No (requires total frequencies) |
-| **Min-Heap of Size k** | O(N + U log k) | O(U + k) | Medium | Semi (streaming with map) |
-| **Quickselect on Pairs** | O(N + U) avg, O(U^2) worst | O(U) | High | No |
+| Approach | Time (Best/Avg/Worst) | Aux Space | Output Space | Cache Locality | Streaming Friendly |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Bucket Sort** | O(N) | O(N) | O(k) | High | No (requires total frequencies) |
+| **Min-Heap of Size k** | O(N + U log k) | O(U + k) | O(k) | Medium | Semi (streaming with map) |
+| **Quickselect on Pairs** | O(N + U) avg, O(U^2) worst | O(U) | O(k) | High | No |
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
 
+#### C# (.NET 8/9)
 ```csharp
 // ============================================================================
 // ARCHITECTURE ANCHOR: Top K Frequent Elements
@@ -405,6 +496,60 @@ public class SolutionHeap
 }
 ```
 
+#### Python (3.11+)
+```python
+from collections import Counter
+import heapq
+from typing import List
+
+
+class Solution:
+    def topKFrequent(self, nums: List[int], k: int) -> List[int]:
+        """
+        Gathers the k most frequent elements in guaranteed O(N) time using Bucket Sort.
+        """
+        if not nums or k <= 0:
+            return []
+
+        freq_map = Counter(nums)
+
+        # Bucket index equals frequency; maximum possible frequency is len(nums)
+        buckets: List[List[int]] = [[] for _ in range(len(nums) + 1)]
+        for val, freq in freq_map.items():
+            buckets[freq].append(val)
+
+        # Harvest from highest frequency down to 1 until k elements are collected
+        result: List[int] = []
+        for freq in range(len(buckets) - 1, 0, -1):
+            for val in buckets[freq]:
+                result.append(val)
+                if len(result) == k:
+                    return result
+
+        return result
+
+
+class SolutionHeap:
+    def topKFrequent(self, nums: List[int], k: int) -> List[int]:
+        """
+        Gathers the k most frequent elements using a bounded Min-Heap of size k.
+        Time: O(N + U log k) | Space: O(U + k).
+        """
+        if not nums or k <= 0:
+            return []
+
+        freq_map = Counter(nums)
+        min_heap: List[tuple[int, int]] = []
+
+        for val, freq in freq_map.items():
+            heapq.heappush(min_heap, (freq, val))
+            # Evict the lowest-frequency item whenever heap exceeds k
+            if len(min_heap) > k:
+                heapq.heappop(min_heap)
+
+        return [val for _, val in min_heap]
+```
+
 ---
 
 ## 58. K Closest Points to Origin (LeetCode #973)
@@ -439,30 +584,34 @@ public class SolutionHeap
 - **3.1 The Intuitive Spark & Conceptual Metaphor:**
   - *Max-Heap Funnel Inversion:* To retain the k *closest* points, you do NOT use a min-heap; you use a **Max-Heap**! Why? Because the *worst* of your current k best candidates sits directly at the root. When a new point arrives, if it is closer than the root, you decapitate the root and insert the closer point. The Max-Heap acts as an adaptive filter ceiling.
 - **3.2 The Naive Bottleneck & Redundant Computation:**
-  - Calculating sqrt(x^2 + y^2) is computationally expensive. Because sqrt(z) is strictly monotonically increasing for z >= 0:
-    d_1 < d_2 <=> d_1^2 < d_2^2
-  - Sorting all points takes O(N log N) time and pollutes cache with unnecessary swaps.
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **Monotonic Distance Preservation:** Avoid floating-point arithmetic by comparing x^2 + y^2.
-  - **Max-Heap Eviction Invariant:** Any point evicted from the size-k Max-Heap has distance >= all points remaining in the heap.
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  Max-Heap Ceiling Filter (Size k):
-  [ Evicted Points with dist >= Heap Ceiling ] | Heap: [ (Root = Farthest of Top-k) >= Closer Candidates ]
-  ```
+  - Computing `sqrt(x^2 + y^2)` is unnecessary work. Because distances are never negative, comparing `x^2 + y^2` gives the exact same ordering as comparing `sqrt(x^2 + y^2)`, without any slow floating-point square roots or precision drift.
+  - Sorting all points takes `O(N log N)` time and shuffles elements we do not need in order.
+- **3.3 The Breakthrough Insight & Why It Works:**
+  - **Monotonic Distance Rule:** Avoid floating-point arithmetic altogether by comparing `x^2 + y^2` as integers.
+  - **Max-Heap Eviction Rule:** By keeping a Max-Heap of size `k`, the farthest point among our `k` candidates always sits at the root. Any point we evict is guaranteed to be at least as far away as every point still inside the heap.
+- **3.4 Visual Architecture & Ceiling Filter:**
+  - **Max-Heap Ceiling Filter (Size `k`):** The heap root always holds the *farthest* point among our current `k` closest candidates. Whenever the heap size exceeds `k`, the root is evicted, leaving only the `k` closest points inside.
 - **3.5 State Transition Triggers & Decision Gates:**
   - Enqueue with reversed priority: `maxHeap.Enqueue(pt, distSquared);` (using custom descending comparer).
   - Eviction Gate: `if (maxHeap.Count > k) maxHeap.Dequeue();`
-- **3.6 Concrete Step-by-Step State Trace:**
-  - Input: `points = [[1, 3], [-2, 2]]`, k = 1
-  - Distances: P_1(1, 3) => 1^2 + 3^2 = 10; P_2(-2, 2) => (-2)^2 + 2^2 = 8.
+- **3.6 Concrete Step-by-Step State Trace (Happy Path & Edge Case):**
+  - **Happy Path:** `points = [[1, 3], [-2, 2]]`, `k = 1`
+    - Distances: `P1(1, 3) => 1^2 + 3^2 = 10`; `P2(-2, 2) => (-2)^2 + 2^2 = 8`.
 
   | Step | Point | Dist^2 | Heap Contents (Max at Root) | Action | Resulting Heap |
   | :--- | :--- | :--- | :--- | :--- | :--- |
   | 1 | `[1, 3]` | 10 | `[ [1, 3]: 10 ]` | Count <= 1 | `[ [1, 3]: 10 ]` |
   | 2 | `[-2, 2]` | 8 | `[ [1, 3]: 10, [-2, 2]: 8 ]` | Count > 1 => Dequeue root `[1, 3]` | `[ [-2, 2]: 8 ]` |
 
-  *Result:* `[-2, 2]` with distance 8.
+  *Result:* `[-2, 2]` with squared distance `8`.
+
+  - **Edge Case (Distance Ties & Negative Coordinates):** `points = [[-1, 2], [2, -1], [0, 3]]`, `k = 2`.
+    - *Step 1 (`[-1, 2]`, dist^2 = 5):* Heap becomes `[ [-1, 2]: 5 ]` (size 1 <= 2).
+    - *Step 2 (`[2, -1]`, dist^2 = 5):* Heap becomes `[ [-1, 2]: 5, [2, -1]: 5 ]` (size 2 <= 2; tie preserved).
+    - *Step 3 (`[0, 3]`, dist^2 = 9):* Heap becomes `[ [0, 3]: 9, [-1, 2]: 5, [2, -1]: 5 ]` (size 3 > 2). Root `[0, 3]: 9` is evicted, leaving `[ [-1, 2], [2, -1] ]`.
+
+- **3.7 What to Say Out Loud (45-Minute Interview Talk Track):**
+  > "A straightforward baseline is sorting all `N` points by `x^2 + y^2` in `O(N log N)` time—dropping the square root right away since `x^2 + y^2` preserves distance order without floating-point issues. The bottleneck is sorting all `N` points when we only need the `k` closest. To improve to `O(N log k)` with `O(k)` memory, I will use a **Max-Heap** of size `k`—not a Min-Heap—so the farthest of our `k` candidates sits at the root and gets evicted whenever a closer point arrives. If mutating the input array is allowed, we can also pivot to Quickselect for `O(N)` average time."
 
 ### 4. Approach & Complexity Deconstruction
 - **4.1 Anchor Points & Approach Selection Criteria:**
@@ -477,14 +626,15 @@ public class SolutionHeap
   - Full sort by distance: O(N log N) time, simple one-liner with `Array.Sort`, but wastes significant cycles on large N.
 - **4.4 Multi-Dimensional Complexity & Trade-Off Matrix:**
 
-| Approach | Time (Best/Avg) | Time (Worst) | Aux Space | In-Place Mutability | Streaming Friendly |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Max-Heap of Size k** | O(N log k) | O(N log k) | O(k) | Read-Only | Optimal |
-| **In-Place Quickselect** | O(N) | O(N^2) | O(1) | Mutates Input | No |
-| **Full Array Sort** | O(N log N) | O(N log N) | O(1) or O(N) | Mutates / Clones | No |
+| Approach | Time (Best/Avg) | Time (Worst) | Aux Space | Output Space | In-Place Mutability | Streaming Friendly |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Max-Heap of Size k** | O(N log k) | O(N log k) | O(k) | O(k) | Read-Only | Optimal |
+| **In-Place Quickselect** | O(N) | O(N^2) | O(1) | O(k) | Mutates Input | No |
+| **Full Array Sort** | O(N log N) | O(N log N) | O(1) or O(N) | O(k) | Mutates / Clones | No |
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
 
+#### C# (.NET 8/9)
 ```csharp
 // ============================================================================
 // ARCHITECTURE ANCHOR: K Closest Points to Origin
@@ -594,6 +744,75 @@ public class SolutionQuickselect
 }
 ```
 
+#### Python (3.11+)
+```python
+import heapq
+import random
+from typing import List
+
+
+class Solution:
+    def kClosest(self, points: List[List[int]], k: int) -> List[List[int]]:
+        """
+        Finds the k closest points to the origin using a bounded Max-Heap of size k.
+        Negates squared distance to simulate a Max-Heap using Python's min-heap (heapq).
+        Time: O(N log k) | Space: O(k).
+        """
+        if not points or k <= 0:
+            return []
+
+        max_heap: List[tuple[int, int, int]] = []
+        for x, y in points:
+            # Negate squared distance so the farthest point sits at index 0
+            neg_dist = -(x * x + y * y)
+            if len(max_heap) < k:
+                heapq.heappush(max_heap, (neg_dist, x, y))
+            elif neg_dist > max_heap[0][0]:
+                # Closer than the current farthest top-k point; swap and sift
+                heapq.heappushpop(max_heap, (neg_dist, x, y))
+
+        return [[x, y] for _, x, y in max_heap]
+
+
+class SolutionQuickselect:
+    def kClosest(self, points: List[List[int]], k: int) -> List[List[int]]:
+        """
+        Partitions points in-place using randomized 3-way Quickselect.
+        Time: O(N) average | Space: O(1) extra.
+        """
+        if not points or k <= 0:
+            return []
+
+        def dist(pt: List[int]) -> int:
+            return pt[0] * pt[0] + pt[1] * pt[1]
+
+        left, right = 0, len(points) - 1
+        while left <= right:
+            pivot_dist = dist(points[random.randint(left, right)])
+            lt, i, gt = left, left, right
+
+            while i <= gt:
+                d = dist(points[i])
+                if d < pivot_dist:
+                    points[lt], points[i] = points[i], points[lt]
+                    lt += 1
+                    i += 1
+                elif d > pivot_dist:
+                    points[gt], points[i] = points[i], points[gt]
+                    gt -= 1
+                else:
+                    i += 1
+
+            if lt <= k <= gt + 1:
+                break
+            elif k < lt:
+                right = lt - 1
+            else:
+                left = gt + 1
+
+        return points[:k]
+```
+
 ---
 
 ## 59. Find Median from Data Stream (LeetCode #295)
@@ -635,31 +854,35 @@ public class SolutionQuickselect
   - Maintaining a sorted list via insertion sort takes O(N) time per insertion => O(N^2) across N operations.
   - Re-sorting on every median query takes O(N log N) per query.
   - Dual heaps reduce insertion to O(log N) and median lookup to O(1).
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **Ordering Invariant:** Every element in the lower half is <= every element in the upper half:
-    max(MaxHeap) <= min(MinHeap)
-  - **Size Balance Invariant:**
-    0 <= MaxHeap.Count - MinHeap.Count <= 1
-  - **Deterministic Median Formula:**
-    Median = MaxHeap.Peek() if Total Count is Odd
-(MaxHeap.Peek() + MinHeap.Peek()) / (2.0) if Total Count is Even
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  Dual Balanced Heap Architecture:
-  +--------------------------------+       +--------------------------------+
-  |    Lower Half (Max-Heap)       |  <=   |    Upper Half (Min-Heap)       |
-  |    Capacity: k or k + 1        |       |    Capacity: k                 |
-  |    Peak Root: max(Lower Half)  |       |    Peak Root: min(Upper Half)  |
-  +--------------------------------+       +--------------------------------+
-                  \                               /
-                   \----- [ Median Bridge ] -----/
+- **3.3 The Breakthrough Insight & Why It Works:**
+  - **Ordering Rule:** Every element in the lower half is less than or equal to every element in the upper half (`max(MaxHeap) <= min(MinHeap)`).
+  - **Size Balance Rule:** `MaxHeap` always holds either the exact same number of elements as `MinHeap`, or at most `1` extra element (`0 <= MaxHeap.Count - MinHeap.Count <= 1`).
+  - **Median Lookup:**
+    - If the total count is **odd**, the median is simply `MaxHeap.Peek()`.
+    - If the total count is **even**, the median is `(MaxHeap.Peek() + MinHeap.Peek()) / 2.0`.
+- **3.4 Visual Architecture & Rebalancing Flow:**
+  ```mermaid
+  flowchart LR
+      In["📥 AddNum(num)"] --> MaxH["Push to Lower Half (Max-Heap)"]
+      MaxH --> Move["Move Max-Heap Root -&gt; Upper Half (Min-Heap)"]
+      Move --> Bal{"Min-Heap &gt; Max-Heap?"}
+      Bal -->|"Yes"| Rebal["⚖️ Move Min-Heap Root -&gt; Max-Heap"]
+      Bal -->|"No"| Ready["✅ Invariants Satisfied"]
+      Rebal --> Ready
+
+      style In fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+      style MaxH fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+      style Move fill:#fff3e0,stroke:#ef6c00,color:#e65100
+      style Bal fill:#fce4ec,stroke:#c2185b,color:#880e4f
+      style Rebal fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+      style Ready fill:#e0f2f1,stroke:#00695c,color:#004d40
   ```
 - **3.5 State Transition Triggers & Decision Gates:**
   - Phase 1 (Insert): Push `num` into `maxHeap`.
   - Phase 2 (Order Invariant Restoration): Pop largest from `maxHeap` and push into `minHeap`.
   - Phase 3 (Size Invariant Restoration): If `minHeap.Count > maxHeap.Count`, pop smallest from `minHeap` and return to `maxHeap`.
-- **3.6 Concrete Step-by-Step State Trace:**
-  - Sequence: `AddNum(1)`, `AddNum(2)`, `FindMedian()`, `AddNum(3)`, `FindMedian()`
+- **3.6 Concrete Step-by-Step State Trace (Happy Path & Edge Case):**
+  - **Happy Path:** `AddNum(1)`, `AddNum(2)`, `FindMedian()`, `AddNum(3)`, `FindMedian()`
 
   | Step | Operation | Action Detail | Max-Heap State | Min-Heap State | Balance Check | Computed Median |
   | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -668,6 +891,19 @@ public class SolutionQuickselect
   | 3 | `FindMedian()`| Even count (1 == 1) | `[1]` (Root 1) | `[2]` (Root 2) | - | (1 + 2) / 2.0 = 1.5 |
   | 4 | `AddNum(3)` | Push 3 to Max -> Pop 3 to Min -> Balance: Min count (2) > Max (1) => Pop 2 from Min to Max | `[2, 1]` (Count 2) | `[3]` (Count 1) | 2 - 1 = 1 (OK) | - |
   | 5 | `FindMedian()`| Odd count (2 > 1) | `[2, 1]` (Root 2) | `[3]` (Root 3) | - | Max.Peek() = 2.0 |
+
+  - **Edge Case (Duplicate Stream Values & Odd/Even Parity Transitions):** `AddNum(5)`, `AddNum(5)`, `FindMedian()`, `AddNum(5)`, `FindMedian()`
+
+  | Step | Operation | Action Detail | Max-Heap State | Min-Heap State | Parity | Computed Median |
+  | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+  | 1 | `AddNum(5)` | Push 5 to Max -> Pop 5 to Min -> Rebalance 5 back to Max | `[5]` (Count 1) | `[]` (Count 0) | Odd | - |
+  | 2 | `AddNum(5)` | Push 5 to Max -> Pop 5 to Min | `[5]` (Count 1) | `[5]` (Count 1) | Even | - |
+  | 3 | `FindMedian()`| Even parity: average both roots | `[5]` (Root 5) | `[5]` (Root 5) | Even | `(5 + 5) / 2.0 = 5.0` |
+  | 4 | `AddNum(5)` | Push 5 to Max -> Pop 5 to Min -> Rebalance 5 back to Max | `[5, 5]` (Count 2) | `[5]` (Count 1) | Odd | - |
+  | 5 | `FindMedian()`| Odd parity: return `Max.Peek()` | `[5, 5]` (Root 5) | `[5]` (Root 5) | Odd | `5.0` |
+
+- **3.7 What to Say Out Loud (45-Minute Interview Talk Track):**
+  > "A naive baseline is keeping a sorted array and binary-searching on `AddNum`, which gives `O(1)` `FindMedian`—but shifting array elements on every insert makes `AddNum` `O(N)` and `O(N^2)` overall. The bottleneck is maintaining total sorted order when we only ever need the middle one or two values. Instead, I can split the stream into two balanced heaps: a Max-Heap for the lower half and a Min-Heap for the upper half, keeping their sizes within `1` of each other. Every `AddNum` routes through both heaps in `O(log N)` time, and `FindMedian` just peeks at the roots in `O(1)`."
 
 ### 4. Approach & Complexity Deconstruction
 - **4.1 Anchor Points & Approach Selection Criteria:**
@@ -685,11 +921,13 @@ public class SolutionQuickselect
 | :--- | :--- | :--- | :--- |
 | **AddNum Time** | O(log N) | O(N) (due to array shifts) | O(log N) |
 | **FindMedian Time** | O(1) | O(1) | O(log N) or O(1) with pointer |
-| **Auxiliary Space** | O(N) | O(N) | O(N) |
+| **Aux Space** | O(N) | O(N) | O(N) |
+| **Output Space** | O(1) | O(1) | O(1) |
 | **Implementation Complexity** | Low (Standard library queues) | Low | High (Custom tree rotations) |
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
 
+#### C# (.NET 8/9)
 ```csharp
 // ============================================================================
 // ARCHITECTURE ANCHOR: Find Median from Data Stream
@@ -759,4 +997,47 @@ public class MedianFinder
         return (_maxHeap.Peek() + (double)_minHeap.Peek()) / 2.0;
     }
 }
+```
+
+#### Python (3.11+)
+```python
+import heapq
+from typing import List
+
+
+class MedianFinder:
+    """
+    Maintains the running median of a data stream using two balanced heaps:
+    - _max_heap (negated values): stores the smaller half; root is max(lower_half).
+    - _min_heap (normal values): stores the larger half; root is min(upper_half).
+    Time: AddNum O(log N), FindMedian O(1) | Space: O(N).
+    """
+
+    def __init__(self) -> None:
+        self._max_heap: List[int] = []
+        self._min_heap: List[int] = []
+
+    def addNum(self, num: int) -> None:
+        # Phase 1: Push to lower half (negated to simulate Max-Heap)
+        heapq.heappush(self._max_heap, -num)
+
+        # Phase 2 (Order Invariant): Move largest of lower half into upper half
+        largest_lower = -heapq.heappop(self._max_heap)
+        heapq.heappush(self._min_heap, largest_lower)
+
+        # Phase 3 (Balance Invariant): Keep len(_max_heap) >= len(_min_heap)
+        if len(self._min_heap) > len(self._max_heap):
+            smallest_upper = heapq.heappop(self._min_heap)
+            heapq.heappush(self._max_heap, -smallest_upper)
+
+    def findMedian(self) -> float:
+        if not self._max_heap:
+            raise ValueError("Stream contains no elements.")
+
+        # Odd total count: lower half holds the extra middle element
+        if len(self._max_heap) > len(self._min_heap):
+            return float(-self._max_heap[0])
+
+        # Even total count: average the two middle roots
+        return (-self._max_heap[0] + self._min_heap[0]) / 2.0
 ```

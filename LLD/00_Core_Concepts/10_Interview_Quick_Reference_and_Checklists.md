@@ -159,6 +159,12 @@ Use this checklist during every LLD / Machine Coding interview:
 
 ## 🛠️ 7. Dual-Language Concurrency Reference Templates
 
+In LLD and Machine Coding rounds, interviewers rarely want you to invent lock-free algorithms from scratch—they want to see that you recognize the **workload shape** and pick the right concurrency primitive. Use the three templates below as your go-to mental toolkit:
+
+- **Read-Heavy Cache (`ReaderWriterLockSlim` / `RLock`):** Reach for this when 90%+ of traffic is reads (e.g., feature flags, routing tables, product catalogs). Multiple readers can proceed in parallel without blocking each other, while writers take an exclusive lock. *(Note: if writes are frequent—say >30%—or critical sections are tiny, a simple `lock` / `threading.Lock` is faster because `ReaderWriterLockSlim` has higher bookkeeping overhead.)*
+- **Token Bucket Rate Limiter (`lock` + Monotonic Clock):** Reach for this when you need to smooth out traffic while still allowing controlled bursts. Always pair a **monotonic clock** (`Stopwatch.GetTimestamp()` / `time.monotonic()`) with **atomic state updates** so NTP wall-clock jumps and concurrent refills never corrupt token counts.
+- **Asynchronous Producer-Consumer Pipeline (`Channel<T>` / `asyncio.Queue`):** Reach for this when producers (API threads, event emitters) outpace consumers (DB writers, notification senders). A **bounded capacity** enforces backpressure so slow downstream services cannot cause unbounded memory growth (OOM).
+
 ### Pattern 1: Read-Heavy Caching
 
 #### C# (.NET 8/9 with `ReaderWriterLockSlim`)
@@ -166,10 +172,12 @@ Use this checklist during every LLD / Machine Coding interview:
 public sealed class ReadHeavyCache<TKey, TValue> : IDisposable where TKey : notnull
 {
     private readonly Dictionary<TKey, TValue> _store = new();
+    // NoRecursion avoids extra thread-tracking overhead and prevents accidental re-entrant deadlocks.
     private readonly ReaderWriterLockSlim _rwLock = new(LockRecursionPolicy.NoRecursion);
 
     public bool TryGet(TKey key, out TValue? value)
     {
+        // Multiple reader threads can hold the read lock simultaneously as long as no writer is active.
         _rwLock.EnterReadLock();
         try
         {
@@ -177,12 +185,14 @@ public sealed class ReadHeavyCache<TKey, TValue> : IDisposable where TKey : notn
         }
         finally
         {
+            // Always release in finally so an exception never leaves the lock permanently held.
             _rwLock.ExitReadLock();
         }
     }
 
     public void Put(TKey key, TValue value)
     {
+        // Write lock is exclusive: blocks new readers and waits for active readers to drain.
         _rwLock.EnterWriteLock();
         try
         {
@@ -194,6 +204,7 @@ public sealed class ReadHeavyCache<TKey, TValue> : IDisposable where TKey : notn
         }
     }
 
+    // ReaderWriterLockSlim holds unmanaged OS synchronization primitives and must be disposed.
     public void Dispose() => _rwLock.Dispose();
 }
 ```
@@ -207,11 +218,16 @@ K = TypeVar("K")
 V = TypeVar("V")
 
 class ThreadSafeCache(Generic[K, V]):
-    def __init__(self):
+    """Thread-safe in-memory cache protecting a shared dict with a re-entrant lock."""
+
+    def __init__(self) -> None:
         self._store: Dict[K, V] = {}
+        # Python's stdlib lacks a built-in RWLock; RLock allows safe re-entrant calls on the same thread.
+        # For extreme read concurrency in Python, shard across N buckets each with its own Lock.
         self._lock = threading.RLock()
 
     def try_get(self, key: K) -> Optional[V]:
+        # Context manager guarantees lock release even if key hashing raises an exception.
         with self._lock:
             return self._store.get(key)
 
@@ -222,44 +238,54 @@ class ThreadSafeCache(Generic[K, V]):
 
 ---
 
-### Pattern 2: Atomic Token Bucket Rate Limiting
+### Pattern 2: Thread-Safe Token Bucket Rate Limiting
 
-#### C# (.NET 8/9 with `Interlocked`)
+#### C# (.NET 8/9 with Monotonic Clock & Fractional Accumulation)
 ```csharp
+using System.Diagnostics;
+
 public sealed class AtomicTokenBucket
 {
     private readonly int _capacity;
-    private readonly double _refillRatePerMillisecond;
-    private long _availableTokens;
-    private long _lastRefillTimestampTicks;
+    private readonly double _refillRatePerSecond;
+    // Single lock ensures token count and timestamp always update together atomically (no split-update race).
+    private readonly object _syncRoot = new();
+    // Store tokens as double so small elapsed intervals accumulate fractional tokens instead of truncating to 0.
+    private double _availableTokens;
+    private long _lastRefillTimestamp;
 
-    public AtomicTokenBucket(int capacity, int refillPerSecond)
+    public AtomicTokenBucket(int capacity, double refillPerSecond)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(refillPerSecond);
+
         _capacity = capacity;
-        _refillRatePerMillisecond = refillPerSecond / 1000.0;
+        _refillRatePerSecond = refillPerSecond;
         _availableTokens = capacity;
-        _lastRefillTimestampTicks = Environment.TickCount64;
+        // Stopwatch.GetTimestamp() is monotonic and immune to system wall-clock / NTP jumps.
+        _lastRefillTimestamp = Stopwatch.GetTimestamp();
     }
 
     public bool TryConsume(int tokens = 1)
     {
-        while (true)
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tokens);
+
+        lock (_syncRoot)
         {
-            long currentTokens = Interlocked.Read(ref _availableTokens);
-            long lastTicks = Interlocked.Read(ref _lastRefillTimestampTicks);
-            long now = Environment.TickCount64;
-            long elapsedMs = Math.Max(0, now - lastTicks);
+            long now = Stopwatch.GetTimestamp();
+            double elapsedSeconds = Math.Max(0.0, (double)(now - _lastRefillTimestamp) / Stopwatch.Frequency);
 
-            long refilledTokens = Math.Min(_capacity, currentTokens + (long)(elapsedMs * _refillRatePerMillisecond));
+            // Refill lazily on demand, capping at bucket capacity to bound burst size.
+            _availableTokens = Math.Min(_capacity, _availableTokens + elapsedSeconds * _refillRatePerSecond);
+            _lastRefillTimestamp = now;
 
-            if (refilledTokens < tokens)
-                return false;
-
-            if (Interlocked.CompareExchange(ref _availableTokens, refilledTokens - tokens, currentTokens) == currentTokens)
+            if (_availableTokens < tokens)
             {
-                Interlocked.Exchange(ref _lastRefillTimestampTicks, now);
-                return true;
+                return false;
             }
+
+            _availableTokens -= tokens;
+            return true;
         }
     }
 }
@@ -271,17 +297,28 @@ import time
 import threading
 
 class TokenBucket:
-    def __init__(self, capacity: int, refill_rate_per_sec: float):
+    """Thread-safe lazy-refill token bucket using a monotonic clock."""
+
+    def __init__(self, capacity: int, refill_rate_per_sec: float) -> None:
+        if capacity <= 0 or refill_rate_per_sec <= 0:
+            raise ValueError("capacity and refill_rate_per_sec must be positive")
+
         self.capacity = capacity
         self.refill_rate = refill_rate_per_sec
         self.tokens = float(capacity)
-        self.last_refill = time.time()
+        # Use monotonic() instead of time() so NTP clock adjustments cannot cause negative elapsed time.
+        self.last_refill = time.monotonic()
         self._lock = threading.Lock()
 
     def try_consume(self, count: int = 1) -> bool:
+        if count <= 0:
+            raise ValueError("count must be positive")
+
+        # Lock protects the read-refill-deduct invariant across concurrent threads.
         with self._lock:
-            now = time.time()
-            elapsed = now - self.last_refill
+            now = time.monotonic()
+            elapsed = max(0.0, now - self.last_refill)
+            # Accumulate fractional tokens and cap at capacity to enforce burst limits.
             self.tokens = min(self.capacity, self.tokens + elapsed * self.refill_rate)
             self.last_refill = now
 
@@ -305,6 +342,9 @@ public sealed class AsyncEventDispatcher<TEvent>
 
     public AsyncEventDispatcher(int boundedCapacity = 10_000)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(boundedCapacity);
+
+        // Bounded channel + Wait mode applies backpressure: slow consumers pause producers instead of OOMing.
         _channel = Channel.CreateBounded<TEvent>(new BoundedChannelOptions(boundedCapacity)
         {
             FullMode = BoundedChannelFullMode.Wait,
@@ -315,42 +355,57 @@ public sealed class AsyncEventDispatcher<TEvent>
 
     public async ValueTask PublishAsync(TEvent evt, CancellationToken ct = default)
     {
+        // Suspends asynchronously without blocking an OS thread when the channel is full.
         await _channel.Writer.WriteAsync(evt, ct);
     }
 
     public async IAsyncEnumerable<TEvent> ConsumeAllAsync(
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
     {
+        // WaitToReadAsync yields until items arrive or the channel is marked complete.
         while (await _channel.Reader.WaitToReadAsync(ct))
         {
+            // Drain all currently buffered items in a tight non-allocating loop before awaiting again.
             while (_channel.Reader.TryRead(out var item))
             {
                 yield return item;
             }
         }
     }
+
+    // Signals consumers that no further events will be published so ConsumeAllAsync can exit cleanly.
+    public void Complete() => _channel.Writer.TryComplete();
 }
 ```
 
 #### Python (3.11+ with `asyncio.Queue`)
 ```python
 import asyncio
-from typing import AsyncGenerator, TypeVar
+from typing import AsyncGenerator, Generic, TypeVar
 
 T = TypeVar("T")
 
-class AsyncEventDispatcher:
-    def __init__(self, bounded_capacity: int = 10_000):
-        self._queue: asyncio.Queue = asyncio.Queue(maxsize=bounded_capacity)
+class AsyncEventDispatcher(Generic[T]):
+    """Bounded async event pipeline providing backpressure between producers and consumers."""
+
+    def __init__(self, bounded_capacity: int = 10_000) -> None:
+        if bounded_capacity <= 0:
+            raise ValueError("bounded_capacity must be positive")
+        # maxsize > 0 enforces backpressure: producers await when the queue is full.
+        self._queue: asyncio.Queue[T] = asyncio.Queue(maxsize=bounded_capacity)
 
     async def publish(self, event: T) -> None:
+        # Suspends the coroutine if the queue is at capacity rather than dropping or buffering unboundedly.
         await self._queue.put(event)
 
     async def consume_all(self) -> AsyncGenerator[T, None]:
         while True:
             item = await self._queue.get()
-            yield item
-            self._queue.task_done()
+            try:
+                yield item
+            finally:
+                # Notify queue.join() waiters even if the consumer breaks early or raises.
+                self._queue.task_done()
 ```
 
 ---
@@ -383,8 +438,12 @@ flowchart LR
 - **Problem:** A hot key expires, and 50,000 concurrent threads simultaneously miss the cache and overwhelm the SQL database.
 - **Solution:**
   1. **Distributed Mutex / SingleFlight:** The first thread to miss acquires a lock (`Redlock` or in-memory `SemaphoreSlim`) to rebuild the cache; all other threads wait or return the stale value.
-  2. **Probabilistic Early Expiration (XFetch Algorithm):** Refresh the cache asynchronously before it officially expires:
+  2. **Probabilistic Early Expiration (XFetch Algorithm):** Refresh the cache asynchronously *before* it officially expires using:
      `currentTime - (beta * delta * ln(random())) > expiryTime`
+     - `delta`: How long it took to recompute/fetch the value on the last cache miss (recomputation cost).
+     - `beta`: A tunable aggressiveness factor (typically `1.0`; higher values trigger earlier refreshes).
+     - `random()`: A uniform random float in `(0, 1]`. Because `ln(random())` is always negative (or `0`), `- (beta * delta * ln(random()))` adds a positive random jitter proportional to `delta`.
+     - **Intuition:** As `currentTime` gets closer to `expiryTime`, the chance that one lucky request crosses the threshold grows smoothly. Expensive queries (large `delta`) start refreshing earlier, so a single background thread updates the cache *before* the hard TTL expires and 50,000 requests stampede the database.
   3. **Stale-While-Revalidate:** Serve expired data for a 10-second grace window while a background worker refreshes the entry.
 
 ### Scenario 4: "What happens when the primary database node crashes?"
@@ -411,41 +470,30 @@ flowchart LR
    - If status is `PROCESSING`, return `409 Conflict` or poll.
 4. Execute business logic, update `Status = 'COMPLETED'`, and commit.
 
+### Scenario 7 (OOD Extensibility): "What if we need to add a new pricing rule or eviction policy tomorrow?"
+Interviewers love testing whether your object-oriented design truly follows the **Open/Closed Principle (OCP)**—open for extension, closed for modification.
+1. **Clarify & Isolate the Axis of Change:** "Is the new rule mutually exclusive (pick one strategy, like LRU vs. LFU eviction) or composable (stackable pricing rules, like Weekend Surge + VIP Discount)?"
+2. **Pinpoint the Fragile Spot:** Adding `if (policy == "LFU") ... else if (policy == "LRU") ...` inside the core `Cache` or `OrderService` forces you to modify and re-test core business logic every time a new rule ships.
+3. **Apply Strategy + Dependency Inversion:**
+   - Define a thin contract (`IEvictionPolicy<TKey>` with `OnAccess(key)` / `EvictCandidate()`, or `IPricingRule` with `Apply(OrderContext)`).
+   - Inject the policy (or `IEnumerable<IPricingRule>`) through the constructor so `Cache` or `CheckoutService` depends only on the abstraction.
+   - To ship a new LFU policy or Holiday Discount tomorrow, you add **one new class** and wire it in Dependency Injection—zero edits to existing tested classes.
+4. **Discuss Trade-offs:** Strategy interfaces add a small amount of indirection (one extra file per rule), so avoid over-abstracting stable invariants that never change. Reserve Strategy/Decorator for business rules that evolve frequently.
+
 ---
 
 ## 🎖️ 9. Mock Interview Self-Scoring Rubric (50-Point FAANG Scale)
 
 Rate yourself from 1 (Poor) to 10 (Mastery) across all five dimensions:
 
-```
-1. Communication & Requirement Mining       [ __ / 10 ]
-   • Asked clarifying questions about scale, concurrency, and constraints.
-   • Stated explicit assumptions and confirmed alignment before coding.
-   • Maintained proactive think-aloud communication.
-
-2. Systematic Architecture & SOLID Design    [ __ / 10 ]
-   • Identified correct entities, value objects, and domain services.
-   • Applied GoF patterns (Strategy, State, Factory, Observer) purposefully.
-   • Prevented God Classes and maintained clean separation of concerns.
-
-3. Technical Depth & Concurrency Safety      [ __ / 10 ]
-   • Protected shared state against race conditions and deadlocks.
-   • Chose optimal data structures for O(1) or O(log N) operations.
-   • Justified memory and runtime costs (GC, allocations, lock overhead).
-
-4. Problem Solving & Edge Case Defense       [ __ / 10 ]
-   • Handled zero capacity, null bounds, duplicate keys, and failure modes.
-   • Adapted quickly and positively when challenged by the interviewer.
-   • Articulated trade-offs between competing approaches.
-
-5. Code Execution & Time Management          [ __ / 10 ]
-   • Delivered compilable, clean, production-grade code within 35–40 minutes.
-   • Covered key functional paths without getting trapped in boilerplate.
-   • Left time for follow-up scaling and distributed systems questions.
-
-─────────────────────────────────────────────────────────────────────────────
-TOTAL SCORE:                                 [ __ / 50 ]
-```
+| # | Evaluation Dimension | Key Signals & Criteria | Score |
+| :--- | :--- | :--- | :--- |
+| **1** | **Communication & Requirement Mining** | • Asked clarifying questions about scale, concurrency, and constraints.<br/>• Stated explicit assumptions and confirmed alignment before coding.<br/>• Maintained proactive think-aloud communication. | `__ / 10` |
+| **2** | **Systematic Architecture & SOLID Design** | • Identified correct entities, value objects, and domain services.<br/>• Applied GoF patterns (Strategy, State, Factory, Observer) purposefully.<br/>• Prevented God Classes and maintained clean separation of concerns. | `__ / 10` |
+| **3** | **Technical Depth & Concurrency Safety** | • Protected shared state against race conditions and deadlocks.<br/>• Chose optimal data structures for `O(1)` or `O(log N)` operations.<br/>• Justified memory and runtime costs (GC, allocations, lock overhead). | `__ / 10` |
+| **4** | **Problem Solving & Edge Case Defense** | • Handled zero capacity, null bounds, duplicate keys, and failure modes.<br/>• Adapted quickly and positively when challenged by the interviewer.<br/>• Articulated trade-offs between competing approaches. | `__ / 10` |
+| **5** | **Code Execution & Time Management** | • Delivered compilable, clean, production-grade code within 35–40 minutes.<br/>• Covered key functional paths without getting trapped in boilerplate.<br/>• Left time for follow-up scaling and distributed systems questions. | `__ / 10` |
+| | **TOTAL SCORE** | | **`__ / 50`** |
 
 ### Readiness Tiers
 - **45 – 50 (FAANG Ready / Staff Level):** Exceptional design clarity, proactive concurrency defense, effortless follow-up scaling.
@@ -471,5 +519,5 @@ TOTAL SCORE:                                 [ __ / 50 ]
 ### 1 Hour Before
 - [ ] Hydrate and use the restroom.
 - [ ] Perform 5 deep breaths (box breathing).
-- [ ] Review the **6-Step Design Funnel:** Mining -> Classes -> Relationships -> Patterns -> Evolution -> Tradeoffs.
+- [ ] Review the **6-Phase LLD Architectural Arc:** Scope & NFRs -> Core Domain Contracts -> Class & State Modeling -> Patterns & Concurrency -> Idiomatic Code -> Extensibility Drill.
 - [ ] Remember: **The interviewer is your future peer. Treat the interview as a collaborative design meeting.**

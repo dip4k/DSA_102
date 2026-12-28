@@ -402,7 +402,7 @@ flowchart TD
     CheckHash -- "Yes (Hash Hit!)" --> Verify{"Las Vegas Check:<br/>text(i..i+M) == pattern?"}
     
     Verify -- "Match Confirmed!" --> RecordMatch["✅ Record Match Index i"]
-    Verify -- "Mismatch (Spurious Collision!)" --> Defense["🛡️ Reject Spurious Hit<br/><i>(Hash collision detected)</i>"]
+    Verify -- "Mismatch (Spurious Collision!)" --> Defense["🛡️ Reject Spurious Hit<br/>&lt;i&gt;(Hash collision detected)&lt;/i&gt;"]
     
     RecordMatch --> CanSlide
     Defense --> CanSlide
@@ -1091,14 +1091,14 @@ flowchart TD
     Q1 -- "Single Pattern" --> Q2{"Can the text pointer<br/>backtrack in memory?"}
     Q1 -- "Multiple Patterns (K)" --> Q3{"Are all K patterns the<br/>exact same length M?"}
     
-    Q2 -- "No (Streaming socket / pipe)" --> A1["⚡ Knuth-Morris-Pratt (KMP)<br/><i>O(N + M) strictly forward text pointer</i>"]
+    Q2 -- "No (Streaming socket / pipe)" --> A1["⚡ Knuth-Morris-Pratt (KMP)<br/>&lt;i&gt;O(N + M) strictly forward text pointer&lt;/i&gt;"]
     Q2 -- "Yes (Random access memory)" --> Q4{"Is pattern length M large<br/>and alphabet standard?"}
     
-    Q4 -- "Yes (M &gt; 10, Natural text)" --> A2["🚀 Boyer-Moore<br/><i>O(N / M) sub-linear skips</i>"]
-    Q4 -- "No (Short pattern / simple code)" --> A3["🎯 Rabin-Karp or KMP<br/><i>O(N + M) clean implementation</i>"]
+    Q4 -- "Yes (M &gt; 10, Natural text)" --> A2["🚀 Boyer-Moore<br/>&lt;i&gt;O(N / M) sub-linear skips&lt;/i&gt;"]
+    Q4 -- "No (Short pattern / simple code)" --> A3["🎯 Rabin-Karp or KMP<br/>&lt;i&gt;O(N + M) clean implementation&lt;/i&gt;"]
     
-    Q3 -- "Yes (Fixed-length M)" --> A4["📦 Rabin-Karp + HashSet<br/><i>O(N + K*M) slides one window across all patterns</i>"]
-    Q3 -- "No (Variable lengths)" --> A5["🌲 Aho-Corasick Automaton<br/><i>Trie + KMP failure links</i>"]
+    Q3 -- "Yes (Fixed-length M)" --> A4["📦 Rabin-Karp + HashSet<br/>&lt;i&gt;O(N + K*M) slides one window across all patterns&lt;/i&gt;"]
+    Q3 -- "No (Variable lengths)" --> A5["🌲 Aho-Corasick Automaton<br/>&lt;i&gt;Trie + KMP failure links&lt;/i&gt;"]
 
     style Q1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
     style Q2 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1

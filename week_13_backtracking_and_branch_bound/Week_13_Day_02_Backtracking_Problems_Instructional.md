@@ -28,25 +28,18 @@ Imagine you are the chief of protocol at a royal summit. You have **8 foreign qu
 
 If any queen can see another queen, war breaks out!
 
-```
-How many ways can you place 8 queens on 64 squares?
-Brute Force Permutations: (64 choose 8) = 4,426,165,368 possibilities!
-Even a supercomputer evaluating every leaf will choke and stall.
-```
+How many ways can you place 8 queens on 64 squares? If you try every combination of 8 squares out of 64 (`64 choose 8`), that is **4,426,165,368** possibilities. Even a fast computer evaluating every leaf will stall.
 
 How does an intelligent human place them?
-1. You know every row MUST have exactly one queen.
+1. You know every row **must** have exactly one queen.
 2. Put Queen 0 in Row 0, Column 0.
-3. Move to Row 1. Can you put Queen 1 in Column 0? No (Column 0 blocked). Column 1? No (Diagonal blocked). Put her in Column 2!
+3. Move to Row 1. Can you put Queen 1 in Column 0? No (Column 0 is blocked). Column 1? No (Diagonal is blocked). Put her in Column 2!
 4. The instant a square is threatened, **you don't even consider it**.
 
-```
-Combinatorial Shrinkage:
-- Naive 64-square placement: 4.4 BILLION states.
-- Row-by-row placement (N!): 40,320 states.
-- Row-by-row with O(1) Column & Diagonal Pruning: ONLY 2,057 states explored!
-  (Over 99.999% of dead-end trees are pruned before they ever spawn!)
-```
+Notice how dramatically pruning shrinks the search space for an `8 x 8` board:
+- **Naive 64-square placement:** 4.4 billion states.
+- **Row-by-row placement (`8!`):** 40,320 states.
+- **Row-by-row with `O(1)` column and diagonal pruning:** only 2,057 states explored (over 99.999% of dead-end branches are cut off before they ever start!).
 
 ---
 
@@ -68,101 +61,72 @@ And notice the fundamental goal difference:
 
 Let's climb from 4-Queens to Sudoku cell verification and grid word search.
 
-```
-       [Level 3: Word Search (LC 79)]
-       -> 2D Grid DFS with In-Place Character Masking
-               ▲
-               │
-       [Level 2: Sudoku Solver (LC 37)]
-       -> Constraint Checking + Boolean Short-Circuit Unwinding
-               ▲
-               │
-       [Level 1: N-Queens (LC 51)]
-       -> Row-by-Row + O(1) Column/Diagonal Hashing
+```mermaid
+flowchart BT
+    L1["🪜 Level 1: N-Queens (LC 51)<br/>Row-by-Row + O(1) Column/Diagonal Hashing"] --> L2["✏️ Level 2: Sudoku Solver (LC 37)<br/>Constraint Checking + Boolean Short-Circuit"]
+    L2 --> L3["🔍 Level 3: Word Search (LC 79)<br/>2D Grid DFS with In-Place Character Masking"]
+
+    style L1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style L2 fill:#fff3e0,stroke:#f57c00,color:#e65100
+    style L3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 ---
 
-### Level 1: N-Queens (LeetCode 51) — The 4x4 Napkin Trace
+### Level 1: N-Queens (LeetCode 51) — First-Principles Math & 4x4 Napkin Trace
 
-Let's trace `N = 4` on a `4 x 4` board. We place queens row-by-row (`r = 0, 1, 2, 3`).
+Let's trace `N = 4` on a `4 x 4` board. Because every row must hold exactly one queen, we place queens row-by-row (`r = 0, 1, 2, 3`), which eliminates row conflicts automatically.
 
-```
-How to Identify Threats in O(1):
-- Column c: blocked if cols.Contains(c)
-- Main Diagonal (\): Row and Col both increase together -> (r - c) is constant!
-  Range: -(N - 1) to (N - 1)
-- Anti-Diagonal (/): Row increases, Col decreases -> (r + c) is constant!
-  Range: 0 to 2N - 2
-```
+#### Why `r - c` and `r + c` Identify Diagonals in `O(1)`
+Instead of scanning the board in `O(N)` time to check if another queen sits on a diagonal, we can use simple arithmetic:
+- **Column `c`:** Tracked directly with `cols[c]`.
+- **Main Diagonal (`\`):** When you move one step down-right (`r + 1`, `c + 1`), both `r` and `c` increase by `1`. Their difference stays unchanged: `(r + 1) - (c + 1) = r - c`. Every square on the same `\` diagonal shares the exact same `r - c` value! Because `r - c` ranges from `-(N - 1)` to `(N - 1)`, we add `N - 1` (`r - c + N - 1`) to shift it into safe non-negative array indices `[0 ... 2N - 2]`.
+- **Anti-Diagonal (`/`):** When you move one step down-left (`r + 1`, `c - 1`), `r` increases by `1` while `c` decreases by `1`. Their sum stays unchanged: `(r + 1) + (c - 1) = r + c`. Every square on the same `/` diagonal shares the exact same `r + c` value, ranging from `0` to `2N - 2`.
 
-#### Step-by-Step 4x4 Trace:
+#### Step-by-Step 4x4 Trace
 
-```
-[Row 0]: Try Column 0 -> Place Q at (0, 0).
-         Occupied: col=0, diag1=(0-0)=0, diag2=(0+0)=0
+| Step | Row | Try Col | Conflict Check (`col`, `r - c`, `r + c`) | Action |
+| :--- | :--- | :--- | :--- | :--- |
+| **1** | `0` | `0` | `col=0`, `d1=0`, `d2=0` are all free | Place `Q` at `(0, 0)` |
+| **2** | `1` | `0, 1` | Col `0` blocked (`col=0`); Col `1` blocked (`d1=1-1=0`) | Skip `0` and `1` |
+| **3** | `1` | `2` | `col=2`, `d1=-1`, `d2=3` are all free | Place `Q` at `(1, 2)` |
+| **4** | `2` | `0..3` | `0`: `col=0`; `1`: `d2=3`; `2`: `col=2`; `3`: `d1=-1` | Dead end! Backtrack to Row `1` |
+| **5** | `1` | `3` | Erase `(1, 2)`. Try `3`: `col=3`, `d1=-2`, `d2=4` free | Place `Q` at `(1, 3)` |
+| **6** | `2` | `0, 1` | `0`: `col=0`; `1`: `col=1`, `d1=1`, `d2=3` free | Place `Q` at `(2, 1)` |
+| **7** | `3` | `0..3` | `0`: `col=0`; `1`: `col=1`; `2`: `d1=1`; `3`: `col=3` | Dead end! Backtrack to Row `0` |
+| **8** | `0` | `1` | Erase `(2, 1)`, `(1, 3)`, `(0, 0)`. Place `Q` at `(0, 1)` | Leads to Solution 1: `(0,1), (1,3), (2,0), (3,2)` |
 
-[Row 1]: Try Col 0: Blocked by col=0!
-         Try Col 1: Blocked by diag1=(1-1)=0!
-         Try Col 2: (1-2)=-1, (1+2)=3 -> FREE! Place Q at (1, 2).
-         Occupied: col={0, 2}, diag1={0, -1}, diag2={0, 3}
+**Solution 1 Visualized:**
 
-[Row 2]: Try Col 0: Blocked by col=0!
-         Try Col 1: (2-1)=1, (2+1)=3 (Blocked by diag2=3!)
-         Try Col 2: Blocked by col=2!
-         Try Col 3: (2-3)=-1 (Blocked by diag1=-1!)
-         💥 ALL COLUMNS IN ROW 2 BLOCKED! DEAD END!
+| Row \ Col | 0 | 1 | 2 | 3 |
+| :--- | :---: | :---: | :---: | :---: |
+| **Row 0** | `.` | `Q` | `.` | `.` |
+| **Row 1** | `.` | `.` | `.` | `Q` |
+| **Row 2** | `Q` | `.` | `.` | `.` |
+| **Row 3** | `.` | `.` | `Q` | `.` |
 
-[Backtrack to Row 1]:
-         Erase Q from (1, 2).
-         Try Col 3: (1-3)=-2, (1+3)=4 -> FREE! Place Q at (1, 3).
-         Occupied: col={0, 3}, diag1={0, -2}, diag2={0, 4}
-
-[Row 2]: Try Col 0: Blocked by col=0!
-         Try Col 1: (2-1)=1, (2+1)=3 -> FREE! Place Q at (2, 1).
-         Occupied: col={0, 3, 1}, diag1={0, -2, 1}, diag2={0, 4, 3}
-
-[Row 3]: Try Col 0, 1, 2, 3:
-         Col 0: Blocked by col=0
-         Col 1: Blocked by col=1
-         Col 2: (3-2)=1 (Blocked by diag1=1!)
-         Col 3: Blocked by col=3
-         💥 ALL BLOCKED! DEAD END!
-
-[Backtrack all the way to Row 0]:
-         Erase Q from (0, 0).
-         Try Col 1: Place Q at (0, 1)!
-         Following this branch leads directly to SOLUTION 1:
-         Row 0: Col 1 | Row 1: Col 3 | Row 2: Col 0 | Row 3: Col 2
-```
-
-```
-Solution 1 Visualized:
-  . Q . .    (Row 0, Col 1)
-  . . . Q    (Row 1, Col 3)
-  Q . . .    (Row 2, Col 0)
-  . . Q .    (Row 3, Col 2)
-  No two queens share a row, column, or diagonal!
-```
+No two queens share a row, column, or diagonal!
 
 ---
 
-### Level 2: Sudoku Solver (LeetCode 37) — Boolean Short-Circuiting
+### Level 2: Sudoku Solver (LeetCode 37) — Naive to Optimal & Boolean Short-Circuiting
 
-In Sudoku, we search for the **first empty cell** `board[r][c] == '.'`. We attempt digits `'1'` through `'9'`.
+- **Naive Baseline:** Fill every empty cell with every possible combination of `'1'` through `'9'` (`9^E` boards, where `E` is the number of empty cells) and only check whether the board is valid once all 81 cells are filled.
+- **Bottleneck:** You waste time building millions of invalid boards when a single duplicate digit in Row 0 already doomed the branch, and you keep searching even after finding a valid solution.
+- **Pattern Pivot:** Check row, column, and 3x3 box rules *before* placing each digit (eager pruning), and return a `bool` so the first valid board bubbles `true` straight up the call stack without undoing its own digits.
 
-#### The 3x3 Box Formula:
-Which 3x3 box does cell `(r, c)` belong to?
-```
-Box Top-Left Row:    startRow = (r / 3) * 3
-Box Top-Left Column: startCol = (c / 3) * 3
+#### Why the 3x3 Box Formula Works
+To check the 3x3 box containing cell `(r, c)` in one loop (`i = 0..8`):
+1. **Snapping to the box's top-left corner (`3 * (r / 3)` and `3 * (c / 3)`):** Integer division by `3` drops the remainder, so rows `0, 1, 2` all become `0`, rows `3, 4, 5` become `1`, and rows `6, 7, 8` become `2`. Multiplying by `3` snaps directly to the box's starting row or column in `{0, 3, 6}`.
+2. **Walking the 9 cells (`i / 3` and `i % 3`):** As `i` goes from `0` to `8`, `i / 3` steps through row offsets `0, 0, 0, 1, 1, 1, 2, 2, 2`, while `i % 3` cycles through column offsets `0, 1, 2, 0, 1, 2, 0, 1, 2`. Together, they visit every cell in the 3x3 box!
 
-Cell in Box at offset i (0..8):
-Row = startRow + (i / 3)
-Col = startCol + (i % 3)
-```
+#### Toy Napkin Trace (Two Empty Cells)
+Suppose a partially solved board has only two empty cells left, `(0, 0)` and `(0, 1)`, where `'1'` and `'2'` are still missing from Row 0, and `'1'` is already present in Column 0:
+1. **Step 1:** Visit `(0, 0)`. Try `'1'` -> blocked by Column 0. Try `'2'` -> valid! Pencil in `board[0][0] = '2'` and recurse.
+2. **Step 2:** Visit `(0, 1)`. Try `'1'` -> valid! Pencil in `board[0][1] = '1'` and recurse.
+3. **Step 3:** No empty cells remain -> return `true`!
+4. **Step 4:** Back in `(0, 1)` and `(0, 0)`, `if (Solve(board)) return true;` triggers immediately. Neither cell erases its digit, so the solved board stays intact.
 
-#### Boolean Short-Circuit Mechanism:
 ```csharp
 // If deeper recursion finds the full solution, RETURN TRUE IMMEDIATELY!
 // Do NOT unchoose! Leave the board solved!
@@ -175,26 +139,33 @@ board[r][c] = '.'; // Only unchoose if this digit led to a dead end!
 
 ---
 
-### Level 3: Word Search (LeetCode 79) — In-Place Grid Masking
+### Level 3: Word Search (LeetCode 79) — Naive to Optimal & In-Place Grid Masking
 
-When searching for word `"ABCCED"` in a 2D grid, how do you prevent walking back onto the same cell (e.g. from `(0, 1)` back to `(0, 0)`)?
+- **Naive Baseline:** From each cell matching `word[0]`, launch a 4-directional DFS and pass a `HashSet<(int, int)>` or allocate a `bool[M, N]` visited array to avoid walking back onto cells already used in the current path.
+- **Bottleneck:** Allocating or copying visited sets on every search path creates unnecessary heap memory and garbage-collection pressure.
+- **Pattern Pivot:** Mutate the board cell **in-place** with a sentinel character (`'#'`) when entering a cell, explore the 4 neighbors, and restore the original character before returning. That keeps auxiliary heap space at `O(1)`.
 
-- **Rookie Approach:** Allocate `bool[,] visited = new bool[m, n]`.
-  Creating this array or passing a set of coordinates creates unnecessary memory allocations on every DFS step.
-- **Senior Architect Approach:** Mutate the board cell **in-place**!
-  ```csharp
-  char original = board[r][c];
-  board[r][c] = '#'; // Choose: mask cell so future steps cannot match
+#### Toy Napkin Trace
+Consider a `2 x 3` grid `[['A', 'B', 'C'], ['S', 'F', 'E']]` and target word `"ABCE"`:
+1. **Step 1 (`k = 0`):** Start at `(0, 0) = 'A'`. Mask `board[0][0] = '#'`.
+2. **Step 2 (`k = 1`):** Move right to `(0, 1) = 'B'`. Mask `board[0][1] = '#'`.
+3. **Step 3 (`k = 2`):** Move down to `(1, 1) = 'F'` -> does not match `'C'`, returns `false`. Move right to `(0, 2) = 'C'` -> matches! Mask `board[0][2] = '#'`.
+4. **Step 4 (`k = 3`):** Move down to `(1, 2) = 'E'` -> matches! Mask `board[1][2] = '#'`.
+5. **Step 5 (`k = 4`):** `k == word.Length`, so return `true`! As the call stack unwinds, each frame restores its `#` back to `'E'`, `'C'`, `'B'`, and `'A'`.
 
-  // Explore 4 cardinal directions
-  bool found = Dfs(r + 1, c, k + 1) ||
-               Dfs(r - 1, c, k + 1) ||
-               Dfs(r, c + 1, k + 1) ||
-               Dfs(r, c - 1, k + 1);
+```csharp
+char original = board[r][c];
+board[r][c] = '#'; // Choose: mask cell so future steps cannot match
 
-  board[r][c] = original; // Unchoose: ALWAYS restore original char!
-  return found;
-  ```
+// Explore 4 cardinal directions
+bool found = Dfs(r + 1, c, k + 1) ||
+             Dfs(r - 1, c, k + 1) ||
+             Dfs(r, c + 1, k + 1) ||
+             Dfs(r, c - 1, k + 1);
+
+board[r][c] = original; // Unchoose: ALWAYS restore original char!
+return found;
+```
 
 ---
 
@@ -217,18 +188,16 @@ When searching for word `"ABCCED"` in a 2D grid, how do you prevent walking back
 flowchart TD
     subgraph Exhaustive ["👑 Exhaustive Search (N-Queens LC 51)"]
         E1["Dfs(row)"] --> E2{"row == N?"}
-        E2 -->|Yes| E3["📸 Snapshot to Solutions<br/>solutions.Add(...)"]
-        E3 --> E4["↩️ Return to loop<br/>CONTINUE SEARCH!"]
-        E2 -->|No| E5["Try next column<br/>Unchoose and keep searching"]
+        E2 -->|"Yes"| E3["📸 Save snapshot & return<br/>to keep searching"]
+        E2 -->|"No"| E4["Try next col, unchoose,<br/>and continue"]
     end
 
     subgraph ShortCircuit ["🧩 Short-Circuit Search (Sudoku LC 37)"]
         S1["bool Solve()"] --> S2{"All 81 cells filled?"}
-        S2 -->|Yes| S3["🏁 return true!"]
-        S2 -->|No| S4["Try digits '1'..'9'"]
-        S4 --> S5{"if Solve() == true?"}
-        S5 -->|Yes| S6["⚡ Bubble TRUE up!<br/>DO NOT UNCHOOSE!"]
-        S5 -->|No| S7["board(r)(c) = '.'<br/>Try next digit"]
+        S2 -->|"Yes"| S3["🏁 return true!"]
+        S2 -->|"No"| S4{"Try '1'..'9':<br/>if Solve()?"}
+        S4 -->|"Yes"| S5["⚡ Bubble TRUE up!<br/>DO NOT UNCHOOSE!"]
+        S4 -->|"No"| S6["board["r"][c] = '.'<br/>Try next digit"]
     end
 
     classDef default fill:#f8f9fa,stroke:#37474f,stroke-width:2px,color:#263238
@@ -236,99 +205,93 @@ flowchart TD
     classDef actionNode fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
     classDef winNode fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
 
-    class E2,S2,S5 checkNode
-    class E3,E4,E5,S4,S7 actionNode
-    class S3,S6 winNode
+    class E2,S2,S4 checkNode
+    class E3,E4,S6 actionNode
+    class S3,S5 winNode
 ```
 
 ---
 
 ## 🛑 PILLAR 4: THE ROOKIE TRAP ZONE
 
+> [!WARNING]
+> **Trap 1: Negative Index Array Crash on `r - c`**
+> For `r = 0, c = 3`, `r - c` is `-3`. Indexing `diag1[r - c]` directly throws `IndexOutOfRangeException` in C# or wraps around to the wrong end of the list in Python. Shift the index by `n - 1` so `[-(n - 1) ... (n - 1)]` maps cleanly to `[0 ... 2n - 2]`, or use a `HashSet<int>`.
+
+```csharp
+// ❌ WRONG: Negative index crashes on row 0, col 3
+if (diag1[r - c]) continue;
+
+// ✅ CORRECT: Shift by (n - 1) to keep indices >= 0
+int d1 = r - c + n - 1;
+if (diag1[d1]) continue;
 ```
-=============================================================================================
-                                   THE ROOKIE TRAP ZONE
-=============================================================================================
 
-❌ ROOKIE TRAP 1: The Negative Index Array Crash on (r - c)
----------------------------------------------------------------------------------------------
-Problem: Using `bool[] diag1 = new bool[2 * n];` and indexing `diag1[r - c]`.
-Why it Fails: For row 0, col 3: `r - c = -3`. In C# and Python, indexing negative offsets in
-an array throws `IndexOutOfRangeException` or wraps around incorrectly.
-Senior Architect Fix:
-- Option A: Add offset `(r - c + n - 1)` to shift range `[-(n-1) .. (n-1)]` to `[0 .. 2n-2]`.
-- Option B: Use a `HashSet<int>` or bitmask.
+> [!WARNING]
+> **Trap 2: Leaking the `'#'` Mask on Return `true`**
+> In Word Search, returning `true` inside the 4-directional search without restoring `board[r][c] = original` leaves the caller's grid permanently corrupted with `'#'` characters. Always restore the original character before returning on *every* exit path.
 
-❌ ROOKIE TRAP 2: Leaking the Masking Token '#' on Return True
----------------------------------------------------------------------------------------------
-Problem: In Word Search, returning `true` inside the 4-directional search without restoring
-the board character. If the caller checks the board again or has multiple searches,
-the board is permanently corrupted with '#' characters.
-Senior Architect Fix: Always restore `board[r][c] = original` in a finally block or before
-every exit path, ensuring strict board idempotency.
+```csharp
+// ❌ WRONG: Returns early and leaves '#' on the board
+if (Dfs(r + 1, c, k + 1)) return true;
 
-❌ ROOKIE TRAP 3: Overwriting a Solved Sudoku Board
----------------------------------------------------------------------------------------------
-Problem: Forgetting to check the boolean return of the recursive step in Sudoku:
-`Solve(board); board[r][c] = '.';`
-Why it Fails: The recursive call successfully solves the entire board and returns `true`,
-but the caller ignores the return value, executes the unchoose step, and erases the solution!
-Senior Architect Fix: Wrap in an immediate guard:
-`if (Solve(board)) return true; // Bubble up without unchoosing!`
+// ✅ CORRECT: Compute result, restore cell, then return
+bool found = Dfs(r + 1, c, k + 1) || Dfs(r - 1, c, k + 1) ||
+             Dfs(r, c + 1, k + 1) || Dfs(r, c - 1, k + 1);
+board[r][c] = original;
+return found;
+```
 
-❌ ROOKIE TRAP 4: Allocating Visited Sets in 2D Grid Traversal
----------------------------------------------------------------------------------------------
-Problem: Creating `HashSet<(int, int)> visited` for each DFS step in Word Search.
-Why it Fails: Heap allocation on every cell causes massive garbage collection pressure.
-Senior Architect Fix: In-place grid replacement (`'#'`) achieves zero auxiliary heap space.
-=============================================================================================
+> [!WARNING]
+> **Trap 3: Overwriting a Solved Sudoku Board**
+> Ignoring the boolean return value of `Solve(board)` causes the caller to execute `board[r][c] = '.'` on the way back up, erasing the valid solution it just found.
+
+```csharp
+// ❌ WRONG: Ignores return value and erases the solved board
+Solve(board);
+board[r][c] = '.';
+
+// ✅ CORRECT: Bubble true straight up without unchoosing
+if (Solve(board)) return true;
+board[r][c] = '.';
+```
+
+> [!WARNING]
+> **Trap 4: Allocating Visited Sets in 2D Grid Traversal**
+> Creating a `HashSet<(int, int)>` or `bool[,]` inside Word Search adds unnecessary heap allocations and garbage-collection pressure. Use in-place `'#'` masking instead for `O(1)` auxiliary heap space.
+
+```csharp
+// ❌ WRONG: Extra heap allocation per search
+var visited = new bool[m, n];
+
+// ✅ CORRECT: Zero-allocation in-place masking
+char original = board[r][c];
+board[r][c] = '#';
 ```
 
 ---
 
 ## 🎙️ PILLAR 5: 45-MINUTE INTERVIEW TALK TRACK
 
-When presented with N-Queens or Sudoku in a FAANG interview, use this structured verbal script:
+When presented with N-Queens, Sudoku, or Word Search in a FAANG interview, use this structured verbal script:
 
-```
-[00:00 - 05:00] Clarifying Requirements & Search Objective
-"Let's identify the core objective:
- 1. Are we finding ALL valid configurations (exhaustive enumeration, void return) or
-    are we finding ONE valid solution / checking existence (target search, bool return)?
- 2. For N-Queens, we want all boards. For Sudoku and Word Search, we want immediate short-circuiting.
- 3. What are the grid dimensions? For N-Queens N <= 12, Sudoku is fixed 9x9, Word Search is M x N.
-    These small bounds explicitly signal combinatorial backtracking with pruning."
+### `[00:00 - 05:00]` Clarifying Requirements & Search Objective
+> "Let's clarify the goal first: are we finding **all** valid configurations (exhaustive search with a `void` helper) or **one** valid solution / existence check (short-circuit search with a `bool` helper)? For N-Queens, we collect all boards. For Sudoku and Word Search, we stop as soon as we find one valid path. Also, the small bounds (`N <= 9` or `12`, `9 x 9` Sudoku, small `M x N` Word Search grid) confirm combinatorial backtracking with eager pruning."
 
-[05:00 - 10:00] Invariant Formulation & Math Proof
-"For N-Queens, placing one queen per row eliminates all row collisions by construction.
- To check columns and diagonals in O(1):
- - Columns are tracked via a boolean array cols[c].
- - Main diagonals (\) have constant (r - c); we index with offset (r - c + N - 1).
- - Anti-diagonals (/) have constant (r + c).
- This reduces conflict detection from an O(N) board scan to 3 O(1) lookups."
+### `[05:00 - 10:00]` Key Rules & Math Intuition
+> "For N-Queens, placing one queen per row eliminates row conflicts by construction. To check columns and diagonals in `O(1)` instead of scanning the board, I'll track `cols[c]`, main diagonals `\` via `r - c + N - 1`, and anti-diagonals `/` via `r + c`."
 
-[10:00 - 15:00] Short-Circuit Architecture (For Sudoku / Word Search)
-"For Sudoku, our recursive method returns a boolean.
- When all 81 cells are filled, we return true.
- In the loop: we Choose a digit, Explore via if (Solve()) return true, and Unchoose only if false.
- This ensures that once the solution is found, the call stack collapses instantly without
- undoing the solved numbers."
+### `[10:00 - 15:00]` Short-Circuit Architecture (Sudoku / Word Search)
+> "For Sudoku, my recursive helper returns `bool`. When all 81 cells are filled, it returns `true`. Inside the digit loop, I choose a valid digit, check `if (Solve()) return true;` to bubble success straight up without undoing the solved board, and only reset to `'.'` if that digit hits a dead end."
 
-[15:00 - 35:00] Coding Implementation
-(Write clean C# / Python using boolean arrays or in-place masking.)
+### `[15:00 - 35:00]` Coding Implementation
+Write clean C# or Python using boolean arrays, box-index math, or in-place `'#'` masking.
 
-[35:00 - 40:00] Edge Cases & Bounds Check
-"Edge cases:
- - N = 1 (Trivial single queen: valid).
- - N = 2 and N = 3 (No solutions exist: returns empty list).
- - Unsolvable Sudoku board (returns false gracefully).
- - Word Search where word length exceeds total grid cells (early return false)."
+### `[35:00 - 40:00]` Edge Cases & Bounds Check
+> "Let's check edge cases: `N = 1` returns `[[\"Q\"]]`, `N = 2` and `N = 3` return an empty list, an unsolvable Sudoku board returns `false` without corrupting given clues, and Word Search returns `false` immediately if the board is empty, the word is empty, or `word.Length > M * N`."
 
-[40:00 - 45:00] Complexity Deconstruction
-"N-Queens: O(N!) time upper bound, O(N) auxiliary stack and hashing memory.
- Sudoku: O(9^(empty cells)) worst-case, but constraint propagation prunes it to milliseconds.
- Word Search: O(M * N * 3^L) time, O(L) auxiliary stack space, O(1) heap memory."
-```
+### `[40:00 - 45:00]` Complexity Deconstruction
+> "N-Queens runs in `O(N!)` time with `O(N)` auxiliary space and `O(S * N^2)` output space for `S` solutions. Sudoku is `O(9^E)` worst-case for `E` empty cells, `O(E)` stack space, and `O(1)` output space. Word Search is `O(M * N * 3^L)` time because after the first character we never step back onto the masked previous cell, with `O(L)` stack space and `O(1)` heap space."
 
 ---
 
@@ -472,7 +435,10 @@ public static class ClassicBacktrackingProblems
     {
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(word);
-        if (word.Length == 0) return true;
+        if (board.Length == 0 || board[0].Length == 0 || word.Length == 0)
+        {
+            return false;
+        }
 
         int m = board.Length, n = board[0].Length;
         if (word.Length > m * n) return false; // Guard: word longer than board capacity
@@ -610,7 +576,7 @@ class ClassicBacktrackingProblems:
     # =========================================================================
     @staticmethod
     def exist(board: List[List[str]], word: str) -> bool:
-        if not board or not word:
+        if not board or not board[0] or not word:
             return False
 
         m, n = len(board), len(board[0])
@@ -648,17 +614,35 @@ class ClassicBacktrackingProblems:
 
 ## 🔬 PERFORMANCE & COMPLEXITY DECONSTRUCTION
 
-| Problem | Time Complexity | Auxiliary Stack Space | Auxiliary Heap Space | Governing Invariant |
-| :--- | :--- | :--- | :--- | :--- |
-| **N-Queens (LC 51)** | `O(N!)` | `O(N)` | `O(N)` (boolean arrays) | 1 Queen per row; `O(1)` diagonal hashing |
-| **Sudoku Solver (LC 37)** | `O(9^E)` (`E <= 81` empty cells) | `O(E)` | `O(1)` | Immediate boolean bubbling on full board |
-| **Word Search (LC 79)** | `O(M * N * 3^L)` (`L` = word length) | `O(L)` | `O(1)` in-place masking | At most 3 branch choices at step `k > 0` |
+| Problem | Time Complexity | Auxiliary Stack Space | Auxiliary Heap Space | Output Space | Key Idea |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **N-Queens (LC 51)** | `O(N!)` | `O(N)` | `O(N)` (boolean arrays) | `O(S * N^2)` (`S` solutions) | 1 Queen per row; `O(1)` diagonal hashing |
+| **Sudoku Solver (LC 37)** | `O(9^E)` (`E <= 81` empty cells) | `O(E)` | `O(1)` | `O(1)` (in-place board) | Immediate boolean bubbling on full board |
+| **Word Search (LC 79)** | `O(M * N * 3^L)` (`L` = word length) | `O(L)` | `O(1)` in-place masking | `O(1)` | At most 3 branch choices after step `k = 0` |
+
+**Why Word Search is `O(M * N * 3^L)` instead of `O(M * N * 4^L)`:**
+From the starting cell (`k = 0`), we can try up to 4 directions. At every step after that (`k > 0`), one of the 4 adjacent cells is the cell we just came from—which is currently masked as `'#'`—so it immediately fails the character check. That leaves at most **3** active branches per step, giving `3^L` per starting cell.
+
+---
+
+## 🧪 CONCRETE EDGE-CASE DRY RUNS
+
+1. **N-Queens (`N = 2` and `N = 1`):**
+   - **`N = 1`:** Row `0` places `'Q'` at `(0, 0)`, recurses to `r = 1 == N`, and snapshots `[["Q"]]`.
+   - **`N = 2`:** Row `0` tries `(0, 0)` -> Row `1` finds `(1, 0)` blocked by column `0` and `(1, 1)` blocked by `r - c = 0`. Backtracks to Row `0` and tries `(0, 1)` -> Row `1` finds `(1, 0)` blocked by `r + c = 1` and `(1, 1)` blocked by column `1`. Both branches fail, returning `[]`.
+2. **Word Search (Single-Cell Board, Empty Board, & Oversized Word):**
+   - **`board = [['A']]`, `word = "A"`:** Matches `'A'` at `(0, 0)`, masks `board[0][0] = '#'`, recurses to `k = 1 == word.Length` and returns `true`, then restores `board[0][0] = 'A'`.
+   - **`board = [['A']]`, `word = "AA"`:** `word.Length > m * n` (`2 > 1`) triggers the early guard and returns `false` without starting DFS.
+   - **`board = []` or `word = ""`:** Both C# and Python guard clauses return `false` immediately before indexing `board[0]`.
+3. **Unsolvable Sudoku Board:**
+   - Suppose cell `(0, 2)` is empty (`'.'`), while Row `0` already contains `'1'..'5'` and Column `2` already contains `'6'..'9'`.
+   - The inner loop tests `'1'` through `'9'`; every digit fails `IsValidSudokuCell`. The loop finishes and returns `false`, causing earlier frames to erase their tentative digits (`board[r][c] = '.'`) and cleanly exit with the original clues untouched.
 
 ---
 
 ## ⚔️ PRACTICE DRILLS & MASTERY PROBLEMS
 
-| # | Problem | Source | Difficulty | Target Invariant |
+| # | Problem | Source | Difficulty | Core Pattern |
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | N-Queens | LeetCode 51 | Hard | `r - c` and `r + c` diagonal hashing |
 | 2 | N-Queens II | LeetCode 52 | Hard | Solution count without string building |

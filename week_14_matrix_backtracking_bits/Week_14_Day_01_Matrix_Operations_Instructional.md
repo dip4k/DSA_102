@@ -11,10 +11,10 @@
 *By the end of this module, you will be able to:*
 
 - 🎬 **Deconstruct** 2D row-major memory mapping (`Address = Base + (r * W + c) * sizeof(T)`) to explain why column traversals thrash CPU L1 cache lines.
-- 🔄 **Rotate** an $N \times N$ matrix 90 degrees clockwise in-place with zero auxiliary memory using the **Transpose + Reverse Rows** decomposition.
+- 🔄 **Rotate** an `N x N` matrix 90 degrees clockwise in-place with zero auxiliary memory using the **Transpose + Reverse Rows** decomposition.
 - 🌀 **Implement** the **Concentric Boundary Spiral Scan** (LC 54) with ironclad boundary guards preventing duplicate row/column double-counting.
-- 🪜 **Execute** the **Staircase Search** (LC 240) in row-and-column-sorted matrices in $O(M + N)$ time starting from the top-right saddle point.
-- 💾 **Optimize** Set Matrix Zeroes (LC 73) from $O(M + N)$ auxiliary memory to strict $O(1)$ by repurposing row 0 and column 0 as in-place bit-flags.
+- 🪜 **Execute** the **Staircase Search** (LC 240) in row-and-column-sorted matrices in `O(M + N)` time starting from the top-right two-way decision corner.
+- 💾 **Optimize** Set Matrix Zeroes (LC 73) from `O(M + N)` auxiliary memory to strict `O(1)` by repurposing row 0 and column 0 as in-place bit-flags.
 - 🛑 **Eliminate** the 4 classic rookie blunders: double-swapping transpose cells, non-square spiral boundary overruns, premature zero-marker corruption, and cache-unfriendly column iterations.
 - 🎙️ **Deliver** the exact 3-sentence verbal talk track to explain in-place coordinate reflections in a FAANG interview.
 - ⚡ **Ship** production-grade C# (.NET 8/9 with zero allocation) and Python (3.11+) implementations.
@@ -27,18 +27,16 @@
 
 Imagine holding your smartphone in portrait orientation. You snap a photo and click "Rotate 90° Clockwise".
 
-In human eyes, the 2D image smoothly turns on its axis.
+In human eyes, the 2D image smoothly turns on its axis:
 
-```
-HUMAN PERSPECTIVE (2D Grid):          HARDWARE PERSPECTIVE (1D Memory Bus):
-[ A | B | C ]                         [ A | B | C | D | E | F | G | H | I ]
-[ D | E | F ]                         └── Row 0 ──┘└── Row 1 ──┘└── Row 2 ──┘
-[ G | H | I ]                         Contiguous 64-byte CPU Cache Line!
-```
+| Perspective | Memory Layout | Hardware Behavior |
+| :--- | :--- | :--- |
+| **Human 2D Grid** | `[A, B, C]`, `[D, E, F]`, `[G, H, I]` | Visualized as 3 rows and 3 columns. |
+| **1D Memory Bus** | `[A, B, C \| D, E, F \| G, H, I]` | Stored as one contiguous 64-byte CPU cache line (`Row 0`, then `Row 1`, then `Row 2`). |
 
 In physical RAM, there is no such thing as a "2D grid"! Hardware memory is a single, flat, continuous strip of byte addresses. To find cell `(r, c)` in a matrix of width `W`:
 
-$$\text{Address}(r, c) = \text{Base} + (r \times W + c) \times \text{ElementSize}$$
+`Address(r, c) = Base + (r * W + c) * ElementSize`
 
 When you iterate **across a row** (`col = 0 .. W - 1`), the CPU prefetcher pulls 64 consecutive bytes into L1 cache in a single memory clock cycle. Every lookup is an instant **Cache Hit** (~1 nanosecond)!
 
@@ -50,140 +48,170 @@ When you iterate **down a column** (`row = 0 .. H - 1`), every step jumps `W * E
 
 Suppose you want to rotate a 3x3 Rubik's cube face 90 degrees clockwise:
 - **The Junior Approach (Auxiliary Buffer):** Buy a second Rubik's cube, copy the stickers into their new rotated slots (`dest[c][N - 1 - r] = src[r][c]`), and throw the first cube in the trash.
-  - Memory: $O(N^2)$ auxiliary allocation! For a 4K image, this allocates 33 Megabytes and triggers garbage collector pauses.
+  - Memory: `O(N^2)` auxiliary allocation! For a 4K image, this allocates 33 Megabytes and triggers garbage collector pauses.
 - **The Senior Architect (Geometric Decomposition):** You don't need a second cube! You decompose the 90° clockwise rotation into two simple in-place reflections:
-  1. **Diagonal Reflection (Transpose):** Swap elements across the main diagonal ($M[i][j] \leftrightarrow M[j][i]$).
+  1. **Diagonal Reflection (Transpose):** Swap elements across the main diagonal (`M[i][j] <-> M[j][i]`, for `j > i`).
   2. **Horizontal Reflection (Reverse Each Row):** Reverse the elements of each row horizontally!
 
-```text
-  INPUT GRID              1. DIAGONAL TRANSPOSE        2. REVERSE EACH ROW
-  [ A | B | C ]               [ A | D | G ]              [ G | D | A ]
-  [ D | E | F ]     ===>      [ B | E | H ]     ===>     [ H | E | B ]
-  [ G | H | I ]               [ C | F | I ]              [ I | F | C ]
-                              (Swap j > i)               (Reverse Row)
-                                                         ==> 90° CLOCKWISE!
-```
+| Step | Grid State | Operation Applied |
+| :--- | :--- | :--- |
+| **Input Grid** | `[A, B, C]` / `[D, E, F]` / `[G, H, I]` | Original `3 x 3` matrix |
+| **1. Diagonal Transpose** | `[A, D, G]` / `[B, E, H]` / `[C, F, I]` | Swap `M[i][j]` and `M[j][i]` for `j > i` |
+| **2. Reverse Each Row** | `[G, D, A]` / `[H, E, B]` / `[I, F, C]` | Reverse each row horizontally -> **90° Clockwise!** |
 
-Zero extra memory allocated! Strict $O(1)$ auxiliary space!
+Zero extra memory allocated! Strict `O(1)` auxiliary space!
 
 ---
 
 ## 🪜 PILLAR 2: THE SCAFFOLDING LADDER & TOY NAPKIN TRACES
 
-Let's master the 4 canonical matrix operations asked in FAANG interviews:
+When you encounter a 2D matrix problem in an interview, use this decision flowchart to pick the right pattern from the problem's constraints:
 
-```
-                  [THE 4 CANONICAL MATRIX PATTERNS]
-                                  │
-         ┌────────────────────────┼────────────────────────┐
-         ▼                        ▼                        ▼
-  [1. ROTATE IMAGE]       [2. SPIRAL MATRIX]      [3. STAIRCASE SEARCH]
-  (Transpose + Reverse)   (4 Shrinking Bounds)    (Saddle Point O(M+N))
-  LeetCode 48             LeetCode 54             LeetCode 240
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Start["📦 Matrix Problem Signals"] --> Q1{"🔄 Rotate 90°<br/>in-place?"}
+    Q1 -->|"Yes"| P1["✅ Transpose + Reverse Rows<br/>LC 48 · O(N^2) / O(1)"]
+    Q1 -->|"No"| Q2{"🌀 Visit all cells<br/>in layer order?"}
+    Q2 -->|"Yes"| P2["✅ 4 Shrinking Bounds<br/>LC 54 · O(M*N) / O(1) Aux"]
+    Q2 -->|"No"| Q3{"🔍 Search sorted<br/>2D grid?"}
+    Q3 -->|"Global row order"| P3a["✅ Flattened Binary Search<br/>LC 74 · O(log(M*N))"]
+    Q3 -->|"Rows & cols independent"| P3b["✅ Top-Right Staircase<br/>LC 240 · O(M + N) / O(1)"]
+    Q3 -->|"No"| P4["💾 Row 0 / Col 0 Markers<br/>LC 73 · O(M*N) / O(1)"]
+
+    style Start fill:#f3e5f5,stroke:#6a1b9a,stroke-width:2px,color:#4a148c
+    style Q1 fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c
+    style Q2 fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c
+    style Q3 fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c
+    style P1 fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    style P2 fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    style P3a fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    style P3b fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    style P4 fill:#fce4ec,stroke:#c2185b,stroke-width:2px,color:#880e4f
 ```
 
 ---
 
 ### Scaffold Level 1: Rotate Image (LeetCode 48)
 
-**Problem:** Given an $N \times N$ 2D matrix representing an image, rotate the image by 90 degrees (clockwise) **in-place**.
+**Problem:** Given an `N x N` 2D matrix representing an image, rotate the image by 90 degrees (clockwise) **in-place**.
 
-#### Mathematical Invariant:
-- To rotate 90° Clockwise: **Transpose**, then **Reverse each row**.
-- To rotate 90° Counter-Clockwise: **Reverse each row**, then **Transpose** (or Transpose, then Reverse each column).
+#### Naive -> Bottleneck -> Pattern Pivot:
+- **Naive Baseline (`O(N^2)` time, `O(N^2)` auxiliary space):** Allocate a second `N x N` matrix `dest` and copy each element to its rotated coordinates: `dest[c][N - 1 - r] = matrix[r][c]`.
+- **The Bottleneck:** Allocating an `O(N^2)` buffer violates the strict in-place `O(1)` auxiliary space constraint.
+- **Pattern Pivot & First-Principles Proof:** Why does **Transpose + Reverse Each Row** equal a 90-degree clockwise rotation?
+  - A 90-degree clockwise rotation must move every cell `(r, c)` to `(c, N - 1 - r)`.
+  - **Step 1 (Transpose):** Swapping across the main diagonal maps `(r, c) -> (c, r)`.
+  - **Step 2 (Reverse Each Row):** Reversing a row of length `N` replaces column index `col` with `N - 1 - col`. Applying that to `(c, r)` maps `(c, r) -> (c, N - 1 - r)`.
+  - Composing those two simple reflections produces the exact `(c, N - 1 - r)` destination with **zero extra memory**.
+- **Counter-Clockwise Variant:** To rotate 90° Counter-Clockwise, **Reverse each row** first, then **Transpose** (which maps `(r, c) -> (r, N - 1 - c) -> (N - 1 - c, r)`).
 
-#### Toy Napkin Trace: $N = 3$
+#### Toy Napkin Trace: `N = 3`
 
-```
-Initial Matrix:
-[ 1, 2, 3 ]
-[ 4, 5, 6 ]
-[ 7, 8, 9 ]
+Starting matrix: `[1, 2, 3]` / `[4, 5, 6]` / `[7, 8, 9]`
 
-Step 1: Transpose across main diagonal (swap M[i][j] with M[j][i] ONLY when j > i):
-- i = 0: swap (0, 1) and (1, 0) -> swap 2 and 4
-         swap (0, 2) and (2, 0) -> swap 3 and 7
-- i = 1: swap (1, 2) and (2, 1) -> swap 6 and 8
-Matrix after Transpose:
-[ 1, 4, 7 ]
-[ 2, 5, 8 ]
-[ 3, 6, 9 ]
-
-Step 2: Reverse each row horizontally:
-- Row 0: [ 1, 4, 7 ] -> [ 7, 4, 1 ]
-- Row 1: [ 2, 5, 8 ] -> [ 8, 5, 2 ]
-- Row 2: [ 3, 6, 9 ] -> [ 9, 6, 3 ]
-
-Final Rotated Matrix:
-[ 7, 4, 1 ]
-[ 8, 5, 2 ]
-[ 9, 6, 3 ]
-Provably identical to 90° clockwise rotation in O(N^2) time and O(1) memory!
-```
+1. **Step 1 — Transpose across main diagonal (swap `M[i][j]` with `M[j][i]` ONLY when `j > i`):**
+   - `i = 0`: swap `(0, 1)` and `(1, 0)` -> swap `2` and `4`; swap `(0, 2)` and `(2, 0)` -> swap `3` and `7`.
+   - `i = 1`: swap `(1, 2)` and `(2, 1)` -> swap `6` and `8`.
+   - Matrix after Transpose: `[1, 4, 7]` / `[2, 5, 8]` / `[3, 6, 9]`.
+2. **Step 2 — Reverse each row horizontally:**
+   - Row 0: `[1, 4, 7]` -> `[7, 4, 1]`
+   - Row 1: `[2, 5, 8]` -> `[8, 5, 2]`
+   - Row 2: `[3, 6, 9]` -> `[9, 6, 3]`
+3. **Final Rotated Matrix:** `[7, 4, 1]` / `[8, 5, 2]` / `[9, 6, 3]` — identical to a 90° clockwise rotation in `O(N^2)` time and `O(1)` auxiliary memory.
 
 ---
 
 ### Scaffold Level 2: Spiral Matrix (LeetCode 54)
 
-**Problem:** Given an $M \times N$ matrix, return all elements of the matrix in spiral order.
+**Problem:** Given an `M x N` matrix, return all elements of the matrix in spiral order.
 
-#### Core Invariant: The 4 Shrinking Castle Walls
-We maintain 4 boundary pointers: `top = 0`, `bottom = M - 1`, `left = 0`, `right = N - 1`.
+#### Naive -> Bottleneck -> Pattern Pivot:
+- **Naive Baseline (`O(M * N)` time, `O(M * N)` auxiliary space):** Walk forward cell by cell using a direction array `(dr, dc)` and a `visited[M][N]` boolean grid; whenever the next step hits a wall or a visited cell, turn 90 degrees clockwise.
+- **The Bottleneck:** The `visited` matrix consumes `O(M * N)` auxiliary memory just to remember which outer rings have already been peeled off.
+- **Pattern Pivot (The 4 Shrinking Castle Walls):** Because each completed edge is a straight line across an entire row or column, we only need **4 boundary pointers** (`top = 0`, `bottom = M - 1`, `left = 0`, `right = N - 1`) to shrink the unvisited rectangle in `O(1)` auxiliary space.
+
 At each iteration:
-1. Walk **Left $\to$ Right** across row `top`, then increment `top++`.
-2. Walk **Top $\to$ Bottom** down column `right`, then decrement `right--`.
-3. Walk **Right $\to$ Left** across row `bottom` (GUARD: `if (top <= bottom)`), then decrement `bottom--`.
-4. Walk **Bottom $\to$ Top** up column `left` (GUARD: `if (left <= right)`), then increment `left++`.
+1. Walk **Left -> Right** across row `top`, then increment `top++`.
+2. Walk **Top -> Bottom** down column `right`, then decrement `right--`.
+3. Walk **Right -> Left** across row `bottom` (GUARD: `if (top <= bottom)`), then decrement `bottom--`.
+4. Walk **Bottom -> Top** up column `left` (GUARD: `if (left <= right)`), then increment `left++`.
 
-```
-Napkin Trace: Matrix 3 x 3
-[ 1, 2, 3 ]
-[ 4, 5, 6 ]
-[ 7, 8, 9 ]
+**Napkin Trace (`3 x 3` Matrix):** `[1, 2, 3]` / `[4, 5, 6]` / `[7, 8, 9]` with initial boundaries `top=0, bottom=2, left=0, right=2`:
 
-Boundaries: top=0, bottom=2, left=0, right=2
+| Round | Step | Guard Check | Action & Emitted Elements | Updated Boundaries |
+| :--- | :--- | :--- | :--- | :--- |
+| **1** | Left -> Right | `top <= bottom && left <= right` | Row `0`, cols `0..2`: emit `1, 2, 3` | `top = 1` |
+| **1** | Top -> Bottom | — | Col `2`, rows `1..2`: emit `6, 9` | `right = 1` |
+| **1** | Right -> Left | `top <= bottom` (`1 <= 2`: Yes) | Row `2`, cols `1..0`: emit `8, 7` | `bottom = 1` |
+| **1** | Bottom -> Top | `left <= right` (`0 <= 1`: Yes) | Col `0`, rows `1..1`: emit `4` | `left = 1` |
+| **2** | Left -> Right | `top <= bottom && left <= right` | Row `1`, cols `1..1`: emit `5` | `top = 2` (`top > bottom` -> Stop!) |
 
-Round 1:
-1. Walk Left->Right (row top=0, col 0..2): Emit 1, 2, 3. Shrink top -> top=1.
-2. Walk Top->Bottom (col right=2, row 1..2): Emit 6, 9. Shrink right -> right=1.
-3. Check top <= bottom (1 <= 2: Yes):
-   Walk Right->Left (row bottom=2, col 1..0): Emit 8, 7. Shrink bottom -> bottom=1.
-4. Check left <= right (0 <= 1: Yes):
-   Walk Bottom->Top (col left=0, row 1..1): Emit 4. Shrink left -> left=1.
-
-Round 2: Boundaries: top=1, bottom=1, left=1, right=1
-1. Walk Left->Right (row top=1, col 1..1): Emit 5. Shrink top -> top=2.
-2. top (2) > bottom (1) -> Loop terminates!
-
-Output: [ 1, 2, 3, 6, 9, 8, 7, 4, 5 ]
-```
+**Output:** `[1, 2, 3, 6, 9, 8, 7, 4, 5]`
 
 ---
 
 ### Scaffold Level 3: Search a 2D Matrix II (LeetCode 240) — Staircase Pruning
 
-**Problem:** Integers in each row are sorted in ascending from left to right. Integers in each column are sorted in ascending from top to bottom. Search for `target` in $O(M + N)$ time.
+**Problem:** Integers in each row are sorted in ascending order from left to right. Integers in each column are sorted in ascending order from top to bottom. Search for `target` in `O(M + N)` time.
 
-#### The Saddle-Point Intuition:
-If you start at `(0, 0)`, moving right increases the value, and moving down *also* increases the value. You cannot make a binary decision!
-Instead, start at the **Top-Right Corner `(0, N - 1)`**:
-- Moving **Left** strictly **decreases** values.
-- Moving **Down** strictly **increases** values.
+#### Naive -> Better -> Bottleneck -> Pattern Pivot:
+- **Naive Baseline (`O(M * N)` time, `O(1)` space):** Scan every cell in the matrix linearly.
+- **Better Baseline (`O(M log N)` time, `O(1)` space):** Run binary search on each of the `M` rows independently.
+- **The Bottleneck:** Binary-searching each row uses the row sorting, but completely ignores that **columns are also sorted**.
+- **Pattern Pivot (Top-Right Two-Way Decision Corner):** If you start at `(0, 0)`, moving right increases the value and moving down *also* increases the value—you cannot tell which way to go! Instead, start at the **Top-Right Corner `(0, N - 1)`** (or Bottom-Left `(M - 1, 0)`):
+  - Moving **Left** strictly **decreases** values.
+  - Moving **Down** strictly **increases** values.
 
-```
-At cell (r, c):
-- If matrix[r][c] == target -> 🎯 FOUND!
-- If matrix[r][c] > target  -> Target CANNOT be in column c! Move LEFT: col--.
-- If matrix[r][c] < target  -> Target CANNOT be in row r! Move DOWN: row++.
+At cell `(r, c)`:
+- If `matrix[r][c] == target` -> **Found!** Return `true`.
+- If `matrix[r][c] > target` -> `target` cannot be in column `c` (everything below is even larger), so eliminate the column and move **Left** (`col--`).
+- If `matrix[r][c] < target` -> `target` cannot be in row `r` (everything to the left is even smaller), so eliminate the row and move **Down** (`row++`).
 
-At every step, you eliminate an ENTIRE row or an ENTIRE column!
-Total Steps <= M + N. Time: O(M + N). Space: O(1).
-```
+At every step, you eliminate an **entire row** or an **entire column**, so total steps are at most `M + N`. Time: `O(M + N)`, Auxiliary Space: `O(1)`.
+
+---
+
+### Scaffold Level 4: Set Matrix Zeroes (LeetCode 73) — In-Place Boundary Markers
+
+**Problem:** Given an `M x N` integer matrix, if an element is `0`, set its entire row and column to `0` **in-place**.
+
+#### Naive -> Better -> Optimal Progression:
+- **Naive Baseline (`O(M * N)` time, `O(M * N)` auxiliary space):** Copy the entire matrix into a snapshot grid, then read zeros from the snapshot while writing zeros into the original matrix. This prevents newly written zeros from triggering chain-reaction zeroes across the whole grid.
+- **Better Baseline (`O(M * N)` time, `O(M + N)` auxiliary space):** Allocate two boolean arrays—`zeroRows[M]` and `zeroCols[N]`. Pass 1 marks which rows and columns contain a `0`; Pass 2 zeroes any cell `(r, c)` where `zeroRows[r]` or `zeroCols[c]` is `true`.
+- **Optimal Pivot (`O(M * N)` time, `O(1)` auxiliary space):** Instead of allocating separate `zeroRows` and `zeroCols` arrays, **repurpose column `0` and row `0` of the matrix itself** as the marker arrays!
+  - Because `matrix[0][0]` sits at the intersection of row `0` and column `0`, using it for both would create ambiguity.
+  - **Fix:** Scan row `0` and column `0` **first** into two booleans (`firstRowHasZero`, `firstColHasZero`), then use `matrix[r][0]` and `matrix[0][c]` strictly for interior cells `(1..M-1, 1..N-1)`, zero the interior cells, and finally zero row `0` and column `0` at the very end if their saved flags are `true`.
+
+#### Toy Napkin Trace (`3 x 4` Matrix with a Zero at `(0, 0)`):
+
+Starting matrix: `[0, 1, 2, 0]` / `[3, 4, 5, 2]` / `[1, 3, 1, 5]`
+
+| Phase | Action | Matrix State |
+| :--- | :--- | :--- |
+| **1. Scan Edges** | Row `0` has `0` -> `firstRowHasZero = true`. Col `0` has `0` -> `firstColHasZero = true`. | `[0, 1, 2, 0]` / `[3, 4, 5, 2]` / `[1, 3, 1, 5]` |
+| **2. Mark Interior** | Scan `r = 1..2, c = 1..3`. No interior zeros found. | Markers unchanged. |
+| **3. Zero Interior** | For `r = 1..2, c = 1..3`, check `matrix[r][0] == 0 \|\| matrix[0][c] == 0`. Column `3` has `matrix[0][3] == 0`, so `(1, 3)` and `(2, 3)` become `0`. | `[0, 1, 2, 0]` / `[3, 4, 5, 0]` / `[1, 3, 1, 0]` |
+| **4. Zero Edges** | `firstRowHasZero` zeroes row `0`; `firstColHasZero` zeroes col `0`. | `[0, 0, 0, 0]` / `[0, 4, 5, 0]` / `[0, 3, 1, 0]` |
+
+---
+
+### 🔍 Pattern Recognition Triggers for Unseen Interview Problems
+
+Use these signals to distinguish closely related matrix problems under interview pressure:
+
+| Problem Signal in Prompt | Pattern to Choose | Why It Fits |
+| :--- | :--- | :--- |
+| "Rotate `N x N` grid 90° / 180° / 270° in-place" | **Transpose + Row/Col Reverse** (LC 48) | Decomposes 2D rotation into two cache-friendly `O(1)`-space reflections. |
+| "Return elements in spiral / layer-by-layer order" | **4 Shrinking Boundary Pointers** (LC 54, LC 59) | Peels outer rings in `O(1)` auxiliary space using mid-loop guards. |
+| "Rows sorted AND first element of row `r+1` > last element of row `r`" | **Flattened 1D Binary Search** (LC 74) | The entire `M x N` grid is one sorted 1D array (`O(log(M * N))` time). |
+| "Each row sorted AND each column sorted independently" | **Top-Right Staircase Search** (LC 240) | Row `r+1` can be smaller than row `r` ends; top-right corner prunes 1 row/col per step (`O(M + N)`). |
+| "Propagate state across whole row/col in-place" | **Row 0 / Col 0 In-Place Markers** (LC 73) | Saves `O(M + N)` space by storing flags in the matrix's own first row/col. |
 
 ---
 
 ### 🧠 Pause & Predict Micro-Drill
-**Question:** In Spiral Matrix on a non-square matrix of size $1 \times 5$: `[[1, 2, 3, 4, 5]]`, what happens if you omit the `if (top <= bottom)` guard before the Right $\to$ Left walk?
+**Question:** In Spiral Matrix on a non-square matrix of size `1 x 5`: `[[1, 2, 3, 4, 5]]`, what happens if you omit the `if (top <= bottom)` guard before the Right -> Left walk?
 *Take 5 seconds to think.*
 -
 -
@@ -204,12 +232,12 @@ flowchart TD
     Step1 --> Step2["⬇️ 2. Walk Top -&gt; Bottom<br/>for r = top .. bottom: emit matrix(r)(right)<br/>right--"]
     
     Step2 --> CheckRow{"🛑 Guard:<br/>top &le; bottom?"}
-    CheckRow -->|Yes| Step3["⬅️ 3. Walk Right -&gt; Left<br/>for c = right .. left: emit matrix(bottom)(c)<br/>bottom--"]
-    CheckRow -->|No| Terminate["🏁 Return Spiral Sequence"]
+    CheckRow -->|"Yes"| Step3["⬅️ 3. Walk Right -&gt; Left<br/>for c = right .. left: emit matrix(bottom)(c)<br/>bottom--"]
+    CheckRow -->|"No"| Terminate["🏁 Return Spiral Sequence"]
     
     Step3 --> CheckCol{"🛑 Guard:<br/>left &le; right?"}
-    CheckCol -->|Yes| Step4["⬆️ 4. Walk Bottom -&gt; Top<br/>for r = bottom .. top: emit matrix(r)(left)<br/>left++"]
-    CheckCol -->|No| Terminate
+    CheckCol -->|"Yes"| Step4["⬆️ 4. Walk Bottom -&gt; Top<br/>for r = bottom .. top: emit matrix(r)(left)<br/>left++"]
+    CheckCol -->|"No"| Terminate
     
     Step4 --> Start
 
@@ -227,45 +255,25 @@ flowchart TD
 
 ## 🛑 PILLAR 4: THE ROOKIE TRAP ZONE
 
-```
-=============================================================================================
-                                   THE ROOKIE TRAP ZONE
-=============================================================================================
+> [!WARNING]
+> **Rookie Trap 1 — The Transpose Double-Swap Reversion:**
+> Iterating `for (int j = 0; j < n; j++)` swaps `(0, 1)` with `(1, 0)` and then swaps them *back* at `(1, 0)`, leaving the matrix unchanged.
+> **Fix:** Only iterate strictly above the main diagonal: `for (int j = i + 1; j < n; j++)`.
 
-❌ ROOKIE TRAP 1: The Transpose Double-Swap Reversion
----------------------------------------------------------------------------------------------
-Problem: Writing the transpose loop as:
-`for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) Swap(matrix[i][j], matrix[j][i]);`
-Why it Fails: At (i=0, j=1), you swap (0,1) with (1,0). Later, at (i=1, j=0), you swap them
-back again! The matrix returns to its original un-transposed state!
-Senior Architect Fix: Only iterate strictly above the diagonal: `for (int j = i + 1; j < n; j++)`.
+> [!WARNING]
+> **Rookie Trap 2 — Omitting Boundary Guards in Spiral Matrix:**
+> Assuming `top <= bottom && left <= right` at the top of the `while` loop protects all 4 walks. In single-row or single-column matrices (`1 x 4` or `4 x 1`), Steps 1 and 2 push `top > bottom` or `left > right` mid-loop, causing Steps 3 and 4 to re-emit elements in reverse.
+> **Fix:** Always guard Step 3 with `if (top <= bottom)` and Step 4 with `if (left <= right)`.
 
-❌ ROOKIE TRAP 2: Omitting Boundary Guards in Spiral Matrix
----------------------------------------------------------------------------------------------
-Problem: Assuming that `top <= bottom && left <= right` at the top of the while-loop is sufficient
-for all 4 directional walks.
-Why it Fails: Steps 1 and 2 modify `top` and `right`. In single-row or single-column matrices
-(e.g., 1 x 4 or 4 x 1), `top` will exceed `bottom` midway through the loop, causing steps 3
-and 4 to re-traverse already emitted elements in reverse.
-Senior Architect Fix: Always guard Step 3 with `if (top <= bottom)` and Step 4 with `if (left <= right)`.
+> [!WARNING]
+> **Rookie Trap 3 — Overwriting First Row/Col in Set Matrix Zeroes:**
+> Writing zeros into `matrix[0][j]` and `matrix[i][0]` immediately without recording whether row 0 or column 0 originally had zeros corrupts the edge flags and wipes the entire matrix to zeros.
+> **Fix:** Scan row 0 and column 0 first into two booleans (`firstRowHasZero`, `firstColHasZero`), use row 0 and col 0 for interior markers, and update the edges last.
 
-❌ ROOKIE TRAP 3: Overwriting First Row/Col in Set Matrix Zeroes
----------------------------------------------------------------------------------------------
-Problem: Scanning cells and writing zeros into `matrix[0][j]` and `matrix[i][0]` immediately,
-without saving whether row 0 and column 0 originally contained zeros.
-Why it Fails: The original zero flags get hopelessly mixed up with newly marked zeros,
-causing the entire matrix to wipe to all zeros!
-Senior Architect Fix: Check row 0 and col 0 first using two booleans `firstRowHasZero` and
-`firstColHasZero`. Then use row 0 and col 0 to store interior markers, and update the edges last.
-
-❌ ROOKIE TRAP 4: Allocating an Auxiliary Matrix in In-Place Constraints
----------------------------------------------------------------------------------------------
-Problem: Allocating `int[][] copy = new int[n][n]` in LeetCode 48 Rotate Image.
-Why it Fails: The problem explicitly states: "You have to rotate the image in-place. Do not
-allocate another 2D matrix." The interviewer will fail you immediately.
-Senior Architect Fix: Transpose + Reverse achieves true in-place transformation with zero bytes.
-=============================================================================================
-```
+> [!WARNING]
+> **Rookie Trap 4 — Allocating an Auxiliary Matrix in In-Place Constraints:**
+> Allocating `int[][] copy = new int[n][n]` in Rotate Image (LC 48) violates the strict in-place `O(1)` auxiliary space requirement.
+> **Fix:** Transpose + Reverse achieves true in-place rotation with zero extra memory.
 
 ---
 
@@ -292,23 +300,41 @@ When solving matrix problems in a FAANG technical interview:
 
 [10:00 - 15:00] Explaining Staircase Elimination (Search 2D Matrix II)
 "To search in O(M + N) rather than O(M * N) or O(M log N):
- We start at the top-right corner (0, N - 1). This is a saddle point:
- Moving left decreases values; moving down increases values.
+ We start at the top-right corner (0, N - 1), which gives us a clean two-way decision:
+ Moving left strictly decreases values; moving down strictly increases values.
  At each step, if the value is greater than target, the entire column can be eliminated (col--).
  If less than target, the entire row can be eliminated (row++).
  We prune one row or column per step, completing in at most M + N steps."
 
 [15:00 - 35:00] Writing Clean, Modular Code
-(Write production C# / Python using guard clauses and clean boundaries.)
+(Write production C# / Python using guard clauses for null/empty matrices and clean boundary checks.)
 
-[35:00 - 40:00] Dry Run on Asymmetric Input
-(Trace a 2x3 matrix or 3x3 matrix showing pointer movements.)
+[35:00 - 40:00] Concrete Edge-Case Dry Runs
+1. Empty Matrix (`[]` or `[[]]`):
+   - Guard clauses (`matrix.Length == 0 || matrix[0].Length == 0`) return immediately (`[]` for Spiral, `false` for Search, no-op for Rotate/SetZeroes) before indexing `matrix[0]`.
+2. Single Cell (`1 x 1`, e.g., `[[42]]`):
+   - Rotate: `n <= 1` returns immediately.
+   - Spiral: Step 1 emits `42`, `top` becomes `1 > bottom`, guards skip Steps 3 & 4, returns `[42]`.
+   - Search: Checks `(0, 0) == target` and returns `true` or `false` in 1 step.
+   - SetZeroes: `firstRowHasZero` / `firstColHasZero` handles `(0, 0)` cleanly without interior loops running.
+3. Single-Row Rectangular (`1 x 4`, e.g., `[[1, 2, 3, 4]]`) in Spiral Matrix:
+   - Step 1 emits `1, 2, 3, 4` and sets `top = 1` (`top > bottom`).
+   - Step 2 loop (`r = 1..0`) does not run; `right` becomes `2`.
+   - Step 3 guard `if (top <= bottom)` (`1 <= 0` is false!) skips the backward sweep, preventing duplicate output.
+4. Target Absent in Search 2D Matrix II (`[[1, 4], [2, 5]]`, `target = 3`):
+   - Start `(0, 1) = 4 > 3` -> move Left (`col = 0`).
+   - At `(0, 0) = 1 < 3` -> move Down (`row = 1`).
+   - At `(1, 0) = 2 < 3` -> move Down (`row = 2 == matrix.Length`) -> loop ends, returns `false`.
+5. Zero at `(0, 0)` in Set Matrix Zeroes (`[[0, 1, 2], [3, 4, 5], [6, 7, 8]]`):
+   - Edge scan sets `firstRowHasZero = true` and `firstColHasZero = true`.
+   - Interior scan (`r = 1..2, c = 1..2`) finds no zeros, so `4, 5, 7, 8` stay untouched.
+   - Final edge pass zeroes row `0` and col `0`, producing `[[0, 0, 0], [0, 4, 5], [0, 7, 8]]`.
 
 [40:00 - 45:00] Complexity Deconstruction
-"Rotate Image: O(N^2) time, O(1) space.
- Spiral Matrix: O(M * N) time, O(1) auxiliary space.
- Search 2D Matrix II: O(M + N) time, O(1) space.
- Memory is optimal and zero garbage collection pressure is produced."
+"Rotate Image: O(N^2) time, O(1) auxiliary space, O(1) output space (in-place).
+ Spiral Matrix: O(M * N) time, O(1) auxiliary space, O(M * N) output space for the returned list.
+ Search 2D Matrix II: O(M + N) time, O(1) auxiliary space, O(1) output space.
+ Set Matrix Zeroes: O(M * N) time, O(1) auxiliary space, O(1) output space (in-place)."
 ```
 
 ---
@@ -422,7 +448,7 @@ public static class MatrixSolvers
         if (matrix.Length == 0 || matrix[0].Length == 0) return false;
 
         int row = 0;
-        int col = matrix[0].Length - 1; // Start at top-right saddle point
+        int col = matrix[0].Length - 1; // Start at top-right two-way decision corner
 
         while (row < matrix.Length && col >= 0)
         {
@@ -452,8 +478,10 @@ public static class MatrixSolvers
     public static void SetZeroes(int[][] matrix)
     {
         ArgumentNullException.ThrowIfNull(matrix);
+        // Guard before accessing matrix[0].Length to prevent IndexOutOfRangeException on empty arrays
+        if (matrix.Length == 0 || matrix[0].Length == 0) return;
+
         int m = matrix.Length, n = matrix[0].Length;
-        if (m == 0 || n == 0) return;
 
         bool firstRowHasZero = false;
         bool firstColHasZero = false;
@@ -600,18 +628,54 @@ class MatrixSolvers:
                 row += 1  # Move Down
 
         return False
+
+    # =========================================================================
+    # 4. SET MATRIX ZEROES (LeetCode 73) — In-Place Markers
+    # Time: O(M * N) | Space: O(1) In-Place
+    # =========================================================================
+    @staticmethod
+    def set_zeroes(matrix: List[List[int]]) -> None:
+        if not matrix or not matrix[0]:
+            return
+
+        m, n = len(matrix), len(matrix[0])
+        first_row_has_zero = any(matrix[0][c] == 0 for c in range(n))
+        first_col_has_zero = any(matrix[r][0] == 0 for r in range(m))
+
+        # Use row 0 and col 0 to store interior zero markers
+        for r in range(1, m):
+            for c in range(1, n):
+                if matrix[r][c] == 0:
+                    matrix[r][0] = 0
+                    matrix[0][c] = 0
+
+        # Zero out interior cells based on markers
+        for r in range(1, m):
+            for c in range(1, n):
+                if matrix[r][0] == 0 or matrix[0][c] == 0:
+                    matrix[r][c] = 0
+
+        # Zero first row if needed
+        if first_row_has_zero:
+            for c in range(n):
+                matrix[0][c] = 0
+
+        # Zero first col if needed
+        if first_col_has_zero:
+            for r in range(m):
+                matrix[r][0] = 0
 ```
 
 ---
 
 ## 🔬 PERFORMANCE & COMPLEXITY DECONSTRUCTION
 
-| Problem | Time Complexity | Auxiliary Space | Memory Access Pattern | Key Architectural Invariant |
-| :--- | :--- | :--- | :--- | :--- |
-| **Rotate Image (LC 48)** | `O(N^2)` | `O(1)` In-Place | Sequential row writes after transpose | Transpose + Horizontal Flip = 90° Clockwise |
-| **Spiral Matrix (LC 54)** | `O(M * N)` | `O(1)` | Boundary sweeps | 4 shrinking walls with mid-loop guards |
-| **Search 2D Matrix II (LC 240)**| `O(M + N)` | `O(1)` | Top-right saddle walk | Saddle-point binary decision (Left vs Down) |
-| **Set Matrix Zeroes (LC 73)** | `O(M * N)` | `O(1)` In-Place | Two-pass boundary markers | Reuse row 0 and col 0 as scratch storage |
+| Problem | Time Complexity | Auxiliary Space | Output Space | Memory Access Pattern | Key Architectural Invariant |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Rotate Image (LC 48)** | `O(N^2)` | `O(1)` In-Place | `O(1)` (Mutates input) | Sequential row writes after transpose | Transpose + Horizontal Flip = 90° Clockwise |
+| **Spiral Matrix (LC 54)** | `O(M * N)` | `O(1)` | `O(M * N)` (Result list) | Boundary sweeps | 4 shrinking walls with mid-loop guards |
+| **Search 2D Matrix II (LC 240)** | `O(M + N)` | `O(1)` | `O(1)` (Boolean) | Top-right staircase walk | Two-way corner decision (Left vs Down) |
+| **Set Matrix Zeroes (LC 73)** | `O(M * N)` | `O(1)` In-Place | `O(1)` (Mutates input) | Two-pass boundary markers | Reuse row 0 and col 0 as scratch storage |
 
 ---
 

@@ -253,18 +253,18 @@ Process D:    [ DONE  ]   [ DONE  ]   [ DONE  ]   [ DONE  ]  --> Queue Empty!
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start["🚀 Kahn's Queue: Pop Node u"]:::nodeStart --> ReachCheck{"Is Node u Reachable?<br/><code>dist(u) != -INF</code>"}
+    Start["🚀 Kahn's Queue: Pop Node u"]:::nodeStart --> ReachCheck{"Is Node u Reachable?<br/>&lt;code&gt;dist(u) != -INF&lt;/code&gt;"}
     
-    ReachCheck -->|No: Unreachable| Skip["⏭️ Skip Relaxation<br/>(Only decrement in-degrees)"]:::nodeSkip
-    ReachCheck -->|Yes: Reachable| RelaxLoop["Iterate All Outgoing Edges<br/><code>(u -&gt; v, weight)</code>"]:::nodeProcess
+    ReachCheck -->|"No: Unreachable"| Skip["⏭️ Skip Relaxation<br/>(Only decrement in-degrees)"]:::nodeSkip
+    ReachCheck -->|"Yes: Reachable"| RelaxLoop["Iterate All Outgoing Edges<br/>&lt;code&gt;(u -&gt; v, weight)&lt;/code&gt;"]:::nodeProcess
     
-    RelaxLoop --> UpdateDP["🎯 Relax Neighbor State:<br/><code>dist(v) = max(dist(v), dist(u) + wt)</code>"]:::nodeUpdate
-    UpdateDP --> DecDegree["📉 Decrement In-Degree:<br/><code>inDegree(v)--</code>"]:::nodeProcess
+    RelaxLoop --> UpdateDP["🎯 Relax Neighbor State:<br/>&lt;code&gt;dist(v) = max(dist(v), dist(u) + wt)&lt;/code&gt;"]:::nodeUpdate
+    UpdateDP --> DecDegree["📉 Decrement In-Degree:<br/>&lt;code&gt;inDegree(v)--&lt;/code&gt;"]:::nodeProcess
     Skip --> DecDegree
     
-    DecDegree --> ZeroCheck{"Is <code>inDegree(v) == 0</code>?"}
-    ZeroCheck -->|Yes: All Predecessors Done| PushQ["📥 Enqueue Node v<br/>(Node v is now finalized!)"]:::nodeSuccess
-    ZeroCheck -->|No: Waiting for Others| Wait["⏳ Do Nothing<br/>(Predecessors still pending)"]:::nodeWait
+    DecDegree --> ZeroCheck{"Is &lt;code&gt;inDegree(v) == 0&lt;/code&gt;?"}
+    ZeroCheck -->|"Yes: All Predecessors Done"| PushQ["📥 Enqueue Node v<br/>(Node v is now finalized!)"]:::nodeSuccess
+    ZeroCheck -->|"No: Waiting for Others"| Wait["⏳ Do Nothing<br/>(Predecessors still pending)"]:::nodeWait
 
     classDef nodeStart fill:#0d47a1,stroke:#82b1ff,stroke-width:2px,color:#ffffff
     classDef nodeProcess fill:#37474f,stroke:#90a4ae,stroke-width:2px,color:#ffffff

@@ -67,19 +67,11 @@ Consider computing the 50th Fibonacci number `F(50)`:
 - At depth 50, the recursion tree generates over `2^50` function calls.
 - `2^50` is approximately `1,125,899,906,842,624` operations (`~1.12 * 10^15`).
 
-```text
-=============================================================================
-THE HARDWARE REALITY CHECK: N = 50
-=============================================================================
-CPU Frequency:                 3.0 GHz (~10^9 operations per second)
-Naive Recursion Operations:    2^50 ≈ 1.12 * 10^15 calls
-Execution Time (Naive):        1,125,899 seconds ≈ 13.03 DAYS of pegged 100% CPU!
-
-Memoized DP Operations:        50 array reads/writes
-Execution Time (DP):           50 nanoseconds (0.00000005 seconds)!
-Performance Multiplier:        22,500,000,000,000x faster!
-=============================================================================
-```
+| Metric | Naive Recursion (`N = 50`) | Memoized DP (`N = 50`) |
+| :--- | :--- | :--- |
+| **Operations Executed** | `2^50` ≈ `1.12 * 10^15` calls | `50` array reads/writes |
+| **Estimated Time (3.0 GHz CPU)** | `~1,125,899` seconds (`~13.03 days`) | `~50` nanoseconds (`0.00000005` seconds) |
+| **Relative Speedup** | `1x` (Baseline) | `~22,500,000,000,000x` faster |
 
 > [!CAUTION]
 > The CPU is not freezing because `N = 50` is a deep recursion. A stack depth of 50 frames takes less than 4 Kilobytes of memory! The thread freezes because of **uncontrolled redundancy**: `F(25)` is computed from scratch over `2.3 million` times in a single run.
@@ -104,17 +96,12 @@ Dynamic Programming is not applicable to every problem. It strictly requires two
 
 ## 🪜 PILLAR 2: The Scaffolding Ladder & Toy Napkin Trace
 
-To master DP, you must never jump directly to space-optimized code on a whiteboard. You climb the **4-Stage Scaffolding Ladder**:
+To master DP, you must never jump directly to space-optimized code on a whiteboard. You climb the **4-Stage Scaffolding Ladder** from bottom to top:
 
-```text
-  [ Stage 4: Space-Optimized ]  <-- 2 rolling variables, O(1) memory, zero allocations
-             ^
-  [ Stage 3: Bottom-Up Tab ]    <-- Flat iterative for-loop, cache friendly, no stack
-             ^
-  [ Stage 2: Top-Down Memo ]    <-- Recursive tree + array cache to prune redundant work
-             ^
-  [ Stage 1: Naive Recursion ]  <-- Mathematical recurrence formulation (Brute Force)
-```
+1. **Stage 1: Naive Recursion (Brute Force)** — Formulate the mathematical recurrence and branching choices directly.
+2. **Stage 2: Top-Down Memoization** — Add an indexed cache (`memo`) to prune duplicate subtrees into a linear DAG.
+3. **Stage 3: Bottom-Up Tabulation** — Invert recursion into a flat iterative `for`-loop to eliminate call-stack overhead and gain L1 cache locality.
+4. **Stage 4: Space-Optimized Rolling Variables** — Discard the `dp` array and keep only the `k` scalar variables needed for the transition (`O(1)` auxiliary memory).
 
 ---
 
@@ -128,23 +115,28 @@ Recurrence: `ways(n) = ways(n - 1) + ways(n - 2)`.
 
 #### Stage 1: The Brute-Force Decision Tree (The Exponential Sprawl)
 
-Tracing `ways(5)` naively branches downward:
+Tracing `ways(5)` naively branches downward into overlapping subproblems (showing the top 3 levels):
 
-```text
-                               ways(5)
-                             /         \
-                      ways(4)           ways(3) [DUPLICATE 1]
-                     /       \          /     \
-               ways(3)       ways(2)  ways(2) ways(1)
-              /      \       /    \   [DUP 3]  (Base)
-          ways(2)   ways(1) (Base)(Base)
-          [DUP 2]   (Base)
-          /    \
-      ways(1) ways(0)
-      (Base)  (Base)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    W5["🎯 ways(5)"] --> W4["ways(4)"]
+    W5 --> W3R["❌ ways(3) [Duplicate]"]
+    W4 --> W3L["ways(3)"]
+    W4 --> W2M["❌ ways(2) [Duplicate]"]
+    W3L --> W2L["ways(2)"]
+    W3L --> W1L["🛑 ways(1) = 1"]
+
+    style W5 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style W4 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style W3L fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style W2L fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style W1L fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style W3R fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style W2M fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
-Notice the massive redundancy:
+Notice the massive redundancy when expanded all the way to the base cases:
 - `ways(3)` is computed **2 times** completely independently.
 - `ways(2)` is computed **3 times** completely independently.
 - `ways(1)` is evaluated **5 times**.
@@ -154,102 +146,91 @@ Notice the massive redundancy:
 
 #### Stage 2: Top-Down Memoization (The Pruned DAG)
 
-We allocate a cache array `memo` of size `6` initialized to `-1`:
-```text
-Index:     0     1     2     3     4     5
-memo:   [ -1 ][ -1 ][ -1 ][ -1 ][ -1 ][ -1 ]
-```
+We allocate a cache array `memo` of size `6` initialized to `-1`: `[-1, -1, -1, -1, -1, -1]`.
 
-Now trace the execution:
-1. `ways(5)` checks `memo[5]`: `-1` (uncomputed). Calls `ways(4)`.
-2. `ways(4)` checks `memo[4]`: `-1`. Calls `ways(3)`.
-3. `ways(3)` checks `memo[3]`: `-1`. Calls `ways(2)`.
-4. `ways(2)` checks `memo[2]`: `-1`. Calls `ways(1)`.
-5. `ways(1)` hits base case: returns `1`.
-6. `ways(2)` calls `ways(0)`: hits base case: returns `1`.
-7. `ways(2)` sums `1 + 1 = 2`. Writes `memo[2] = 2` and returns `2`.
-8. `ways(3)` calls right branch `ways(1)`: hits base case: returns `1`.
-9. `ways(3)` sums `2 + 1 = 3`. Writes `memo[3] = 3` and returns `3`.
-10. `ways(4)` calls right branch `ways(2)`:
-    - **CACHE HIT!** `memo[2]` is already `2`!
-    - **Instantly returns `2` without recursing into `ways(1)` or `ways(0)`.**
-11. `ways(4)` sums `3 + 2 = 5`. Writes `memo[4] = 5` and returns `5`.
-12. `ways(5)` calls right branch `ways(3)`:
-    - **MASSIVE CACHE HIT!** `memo[3]` is already `3`!
-    - **Instantly returns `3` without inspecting any sub-branches.**
-13. `ways(5)` sums `5 + 3 = 8`. Writes `memo[5] = 8` and returns `8`.
+| Step | Call | Cache Check | Action / Result | `memo` State (`[0..5]`) |
+| :-: | :--- | :--- | :--- | :--- |
+| 1 | `ways(5)` | `memo[5] == -1` | Miss: recurse `ways(4)` | `[-1, -1, -1, -1, -1, -1]` |
+| 2 | `ways(4)` | `memo[4] == -1` | Miss: recurse `ways(3)` | `[-1, -1, -1, -1, -1, -1]` |
+| 3 | `ways(3)` | `memo[3] == -1` | Miss: recurse `ways(2)` | `[-1, -1, -1, -1, -1, -1]` |
+| 4 | `ways(2)` | `memo[2] == -1` | Miss: call `ways(1)` and `ways(0)` (both base `1`) | `[-1, -1, -1, -1, -1, -1]` |
+| 5 | `ways(2)` | Base cases return `1 + 1` | Store `memo[2] = 2`, return `2` | `[1, 1, 2, -1, -1, -1]` |
+| 6 | `ways(3)` | Right child `ways(1)` = `1` | Store `memo[3] = 2 + 1 = 3`, return `3` | `[1, 1, 2, 3, -1, -1]` |
+| 7 | `ways(4)` | Right child `memo[2] == 2` | **Cache Hit!** Return `2` in `O(1)`; store `memo[4] = 3 + 2 = 5` | `[1, 1, 2, 3, 5, -1]` |
+| 8 | `ways(5)` | Right child `memo[3] == 3` | **Cache Hit!** Return `3` in `O(1)`; store `memo[5] = 5 + 3 = 8` | `[1, 1, 2, 3, 5, 8]` |
 
-Total calls reduced from **15** down to **9** (and only 6 unique states are evaluated).
-
-```text
-Final Memo Table in Memory:
-Index:    0    1    2    3    4    5
-memo:   [ 1 ][ 1 ][ 2 ][ 3 ][ 5 ][ 8 ]
-```
+Total calls drop from **15** down to **9** (and only 6 unique states are evaluated).
 
 ---
 
 #### Stage 3: Bottom-Up Tabulation (The Iterative Array)
 
-Instead of recursing top-down and relying on the runtime call stack, we invert the dependency. We fill an array `dp` from base cases upward:
+Instead of recursing top-down and relying on the runtime call stack, we invert the dependency and fill `dp[0..5]` from the base cases upward:
 
-```text
-Step 0: Allocate dp[6] and populate base cases:
-        dp[0] = 1, dp[1] = 1
-        [ 1 ][ 1 ][ ? ][ ? ][ ? ][ ? ]
+| Step / `i` | Transition Formula | Computed Value | `dp` Array State (`[0..5]`) | Action |
+| :-: | :--- | :-: | :--- | :--- |
+| Init (`0, 1`) | Base cases | `1, 1` | `[1, 1, ?, ?, ?, ?]` | Initialize `dp[0] = 1` and `dp[1] = 1` |
+| `i = 2` | `dp[1] + dp[0]` | `1 + 1 = 2` | `[1, 1, 2, ?, ?, ?]` | Store `dp[2] = 2` |
+| `i = 3` | `dp[2] + dp[1]` | `2 + 1 = 3` | `[1, 1, 2, 3, ?, ?]` | Store `dp[3] = 3` |
+| `i = 4` | `dp[3] + dp[2]` | `3 + 2 = 5` | `[1, 1, 2, 3, 5, ?]` | Store `dp[4] = 5` |
+| `i = 5` | `dp[4] + dp[3]` | `5 + 3 = 8` | `[1, 1, 2, 3, 5, 8]` | Target reached; return `dp[5] = 8` |
 
-Step 1 (i = 2): dp[2] = dp[1] + dp[0] = 1 + 1 = 2
-        [ 1 ][ 1 ][ 2 ][ ? ][ ? ][ ? ]
-
-Step 2 (i = 3): dp[3] = dp[2] + dp[1] = 2 + 1 = 3
-        [ 1 ][ 1 ][ 2 ][ 3 ][ ? ][ ? ]
-
-Step 3 (i = 4): dp[4] = dp[3] + dp[2] = 3 + 2 = 5
-        [ 1 ][ 1 ][ 2 ][ 3 ][ 5 ][ ? ]
-
-Step 4 (i = 5): dp[5] = dp[4] + dp[3] = 5 + 3 = 8  ===> Target Reached!
-        [ 1 ][ 1 ][ 2 ][ 3 ][ 5 ][ 8 ]
-```
-
-- Runtime: Exactly `5 - 2 + 1 = 4` loop iterations. `O(N)` time.
-- Auxiliary Space: `O(N)` array in heap memory. `O(1)` call stack frames.
+- Runtime: Exactly `5 - 2 + 1 = 4` loop iterations (`O(N)` time).
+- Auxiliary Space: `O(N)` array in heap memory, `O(1)` call stack frames.
 
 ---
 
 #### Stage 4: Space-Optimized Rolling Variables (`O(1)` Space)
 
-Look closely at the transition formula in Stage 3:
-```text
-dp[i] = dp[i - 1] + dp[i - 2]
-```
-To calculate `dp[5]`, did we need `dp[0]`, `dp[1]`, or `dp[2]`? **No!**  
-We strictly needed `dp[4]` and `dp[3]`. All earlier cells were dead historical weight!
+Look closely at the transition formula in Stage 3: `dp[i] = dp[i - 1] + dp[i - 2]`.  
+To calculate `dp[5]`, we never need `dp[0]`, `dp[1]`, or `dp[2]`—we strictly need `dp[4]` and `dp[3]`. Therefore, we discard the array and keep only **two scalar variables**:
 
-Therefore, we discard the array and keep only **two scalar variables**:
-```text
-Initial (Base Cases):
-  prev2 = dp[0] = 1
-  prev1 = dp[1] = 1
-
-Iteration i = 2:
-  current = prev1 + prev2 = 1 + 1 = 2
-  Shift: prev2 = prev1 (1),  prev1 = current (2)
-
-Iteration i = 3:
-  current = prev1 + prev2 = 2 + 1 = 3
-  Shift: prev2 = 2,          prev1 = 3
-
-Iteration i = 4:
-  current = prev1 + prev2 = 3 + 2 = 5
-  Shift: prev2 = 3,          prev1 = 5
-
-Iteration i = 5:
-  current = prev1 + prev2 = 5 + 3 = 8
-  Shift: prev2 = 5,          prev1 = 8  ===> Result is prev1 (8)!
-```
+| Step / `i` | `prev2` (Before) | `prev1` (Before) | `current = prev1 + prev2` | `prev2` (After) | `prev1` (After) | Action |
+| :-: | :-: | :-: | :-: | :-: | :-: | :--- |
+| Init | `1` | `1` | `—` | `1` | `1` | Set `prev2 = dp[0] = 1`, `prev1 = dp[1] = 1` |
+| `i = 2` | `1` | `1` | `2` | `1` | `2` | Shift window forward |
+| `i = 3` | `1` | `2` | `3` | `2` | `3` | Shift window forward |
+| `i = 4` | `2` | `3` | `5` | `3` | `5` | Shift window forward |
+| `i = 5` | `3` | `5` | `8` | `5` | `8` | Loop ends; return `prev1` (`8`) |
 
 - Auxiliary Space drops from `O(N)` down to **`O(1)`**.
-- Memory: Resides purely inside CPU hardware registers (`RAX`, `RBX`). Zero heap allocation!
+- Memory: Resides purely inside CPU hardware registers (`RAX`, `RBX`) with zero heap allocation!
+
+---
+
+### Concrete Edge-Case Dry Runs
+
+Before coding, always verify boundary inputs and tricky value distributions with a quick trace table.
+
+#### 1. Boundary Cases (`N = 0` and `N = 1`) — Fibonacci (LC 509) vs. Climbing Stairs (LC 70)
+
+| Problem | Input `N` | Guard Clause Triggered? | Return Value | Why? |
+| :--- | :-: | :--- | :-: | :--- |
+| **LC 509 (Fibonacci)** | `N = 0` | Yes (`if (n <= 1) return n;`) | `0` | `F(0) = 0` by definition |
+| **LC 509 (Fibonacci)** | `N = 1` | Yes (`if (n <= 1) return n;`) | `1` | `F(1) = 1` by definition |
+| **LC 70 (Climbing Stairs)** | `N = 0` | Yes (`if (n <= 1) return 1;`) | `1` | 1 way to stay on ground floor (take 0 steps) |
+| **LC 70 (Climbing Stairs)** | `N = 1` | Yes (`if (n <= 1) return 1;`) | `1` | 1 way to reach step 1 (single 1-step) |
+
+#### 2. LC 746 (Min Cost Climbing Stairs): Standard Trace (`cost = [10, 15, 20]`, `N = 3`)
+
+Goal: Reach the top floor at index `3`. Base cases: `prev2 = 0` (step `0` is free to start on), `prev1 = 0` (step `1` is free to start on).
+
+| Step / `i` | `prev2` | `prev1` | `prev1 + cost[i - 1]` | `prev2 + cost[i - 2]` | `current = min(...)` | Action |
+| :-: | :-: | :-: | :-: | :-: | :-: | :--- |
+| Init | `0` | `0` | `—` | `—` | `—` | Start free at index `0` or `1` |
+| `i = 2` | `0` | `0` | `0 + 15 = 15` | `0 + 10 = 10` | `10` | Shift: `prev2 = 0`, `prev1 = 10` |
+| `i = 3` | `0` | `10` | `10 + 20 = 30` | `0 + 15 = 15` | `15` | Shift: `prev2 = 10`, `prev1 = 15`; return `15` |
+
+#### 3. LC 746 Zero-Cost Edge Case (`cost = [0, 0, 0, 0]`, `N = 4`)
+
+Why does this case break naive `0`-initialized memo arrays? Because every valid subproblem returns `0`!
+
+| Step / `i` | `prev2` | `prev1` | `min(prev1 + cost[i-1], prev2 + cost[i-2])` | `memo[i]` (with `-1` sentinel) | Action |
+| :-: | :-: | :-: | :-: | :-: | :--- |
+| Init | `0` | `0` | `—` | `memo = [-1, -1, -1, -1, -1]` | Sentinel `-1` distinguishes uncomputed vs `0` |
+| `i = 2` | `0` | `0` | `min(0 + 0, 0 + 0) = 0` | `memo[2] = 0` | Cached `0` is a valid hit (`memo[2] != -1`) |
+| `i = 3` | `0` | `0` | `min(0 + 0, 0 + 0) = 0` | `memo[3] = 0` | Returns `0` in `O(1)` without recomputing |
+| `i = 4` | `0` | `0` | `min(0 + 0, 0 + 0) = 0` | `memo[4] = 0` | Final answer: `0` |
 
 ---
 
@@ -305,83 +286,60 @@ Fix: Always initialize memo tables to a sentinel value that cannot be a valid an
 
 ## 🎨 PILLAR 3: Pragmatic Visual Models
 
-### 1. ASCII Tree Comparison: Naive Sprawl vs Pruned DAG
+### 1. Tree vs. DAG Comparison: Naive Sprawl vs. Pruned Memoization
 
-```text
-=============================================================================
-1. NAIVE RECURSION TREE: COMBINATORIAL EXPLOSION (O(2^N) Calls)
-=============================================================================
-                                  fib(5)
-                                /        \
-                        fib(4)            fib(3)  <-- Duplicate Branch #1!
-                       /      \          /      \
-                  fib(3)      fib(2)   fib(2)   fib(1)
-                 /      \     /    \   /    \
-             fib(2)   fib(1) ...  ... ...   ...   <-- Duplicate Branch #2!
-             /    \
-          fib(1)  fib(0)
+In naive recursion, duplicate subtrees are recomputed from scratch (`O(2^N)` calls):
 
-=============================================================================
-2. MEMOIZED EXECUTION DAG: LINEAR PRUNING (O(N) Calls)
-=============================================================================
-                                  fib(5)
-                                /        \
-                        fib(4)            [fib(3)] <-- O(1) Cache Hit!
-                       /      \                        (Immediate Return)
-                  fib(3)      [fib(2)] <-- O(1) Cache Hit!
-                 /      \
-             fib(2)   [fib(1)] <-- Base Case (O(1))
-             /    \
-         fib(1)  fib(0)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    F5["🎯 fib(5)"] --> F4["fib(4)"]
+    F5 --> F3R["❌ fib(3) [Recomputed]"]
+    F4 --> F3L["fib(3)"]
+    F4 --> F2M["❌ fib(2) [Recomputed]"]
+    F3L --> F2L["fib(2)"]
+    F3L --> F1L["🛑 fib(1) = 1"]
 
-Mechanical Invariant: Every unique node in the DAG is computed once.
-Subsequent edges pointing to existing nodes take O(1) time.
-=============================================================================
+    style F5 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style F4 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style F3L fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style F2L fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style F1L fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style F3R fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style F2M fill:#ffebee,stroke:#c62828,color:#b71c1c
+```
+
+With Top-Down Memoization, the recursion tree collapses into a **6-node Directed Acyclic Graph (DAG)**. Every unique node is computed once; subsequent edges hit the cache in `O(1)` time:
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    D5["🎯 fib(5)"] --> D4["fib(4)"]
+    D5 -.->|"⚡ O(1) Cache Hit"| D3["fib(3)"]
+    D4 --> D3
+    D4 -.->|"⚡ O(1) Cache Hit"| D2["fib(2)"]
+    D3 --> D2
+    D3 -.->|"🛑 Base O(1)"| D1["fib(1) = 1"]
+    D2 --> D1
+    D2 --> D0["🛑 fib(0) = 0"]
+
+    style D5 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style D4 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style D3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style D2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style D1 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style D0 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
 
 ---
 
-### 2. Physical Memory Layout: Stack vs Heap vs Registers
+### 2. Physical Memory Layout: Stack vs. Heap vs. Registers
 
-```text
-=============================================================================
-HARDWARE MEMORY LAYOUT ACROSS DP IMPLEMENTATIONS
-=============================================================================
-
-1. TOP-DOWN RECURSION + MEMOIZATION:
-Stack Memory (Thread Stack, ~1 MB Limit):
-+-------------------------------------------------------------+
-| Frame: fib(1) [n=1, ret=1]          | <-- Stack Pointer ESP |
-| Frame: fib(2) [n=2, waiting on f(0)]|                       |
-| Frame: fib(3) [n=3, waiting on f(1)]|                       |
-| Frame: fib(4) [n=4, waiting on f(2)]|                       |
-| Frame: fib(5) [n=5, waiting on f(3)]| <-- Base Stack Frame  |
-+-------------------------------------------------------------+
-Heap Memory:
-  memo array: [ 0 | 1 | 1 | 2 | 3 | 5 ] (Requires separate heap allocation)
-  Danger: Calling fib(100_000) causes an unrecoverable StackOverflowException!
-
-2. BOTTOM-UP TABULATION:
-Stack Memory:
-+-------------------------------------------------------------+
-| Single Frame: Tabulation() [i=5, n=5]                       | <-- O(1) Stack!
-+-------------------------------------------------------------+
-Heap Memory (Contiguous Array, Cache Friendly):
-  dp array: [ 0 | 1 | 1 | 2 | 3 | 5 ]
-  CPU Pre-fetcher loads entire array into 64-byte L1 Cache lines!
-
-3. SPACE-OPTIMIZED TABULATION:
-Stack Memory:
-+-------------------------------------------------------------+
-| Single Frame: Optimized() [prev2, prev1, current]           |
-+-------------------------------------------------------------+
-CPU Hardware Registers:
-  RAX: [ prev1   = 5 ]  <-- Blazing fast register read/write
-  RBX: [ prev2   = 3 ]
-  RCX: [ current = 5 ]
-  Heap Allocations: Exactly 0 bytes! Zero Garbage Collector pressure!
-=============================================================================
-```
+| Implementation | Call Stack Usage | Heap Allocation | CPU / Hardware Behavior | Scale Risk |
+| :--- | :--- | :--- | :--- | :--- |
+| **Top-Down Memoization** | `O(N)` frames (`fib(5)` down to `fib(1)` on ~1 MB thread stack) | `memo[0..N]` array on heap | Indirect jumps across stack frames | `StackOverflowException` at `N = 100,000` |
+| **Bottom-Up Tabulation** | `O(1)` single frame (`Tabulation()` loop) | `dp[0..N]` contiguous array on heap | Hardware pre-fetcher loads 64-byte L1 cache lines sequentially | Memory limit if `N = 10^8` |
+| **Space-Optimized** | `O(1)` single frame (`Optimized()` loop) | `0` bytes (Zero GC pressure) | `prev1`, `prev2`, `current` live in CPU registers (`RAX`, `RBX`, `RCX`) | 32-bit `int` overflow at `F(47)` |
 
 ---
 
@@ -409,33 +367,24 @@ Use this decision tree during FAANG interviews to immediately route any problem 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start["❓ Recursive Recurrence Identified"] --> Overlap{"Overlapping<br/>Subproblems?"}
-    
-    Overlap -->|No| DAndC["⚡ Divide & Conquer<br/>(Merge Sort, Binary Search)"]
-    Overlap -->|Yes| OptSub{"Optimal<br/>Substructure?"}
-    
-    OptSub -->|No| Backtrack["🔍 NP-Hard / Exhaustive Search<br/>(Backtracking, Branch & Bound)"]
-    OptSub -->|Yes| Recipe["🎯 Apply 3-Step DP Recipe<br/>1. Choice 2. State 3. Transition"]
-    
-    Recipe --> TopDown["1️⃣ Write Top-Down + Memo<br/>(Natural recurrence, quick prototype)"]
-    TopDown --> DeepStack{"Risk of Stack Overflow?<br/>(N &gt; 10^4 or strict memory)"}
-    
-    DeepStack -->|No & Sparse States| KeepTD["✅ Keep Top-Down Memo<br/>(Skips unreachable state space)"]
-    DeepStack -->|Yes OR Dense States| Tabulation["2️⃣ Invert to Bottom-Up Tabulation<br/>(Flat for-loop, cache locality)"]
-    
-    Tabulation --> Lookback{"Transition depends only on<br/>last k constant states?"}
-    Lookback -->|Yes: k is constant O(1)| Rolling["3️⃣ Compress to Rolling Variables<br/>Auxiliary Space: O(1)"]
-    Lookback -->|No: depends on variable prior states| FullTable["✅ Retain Full DP Table<br/>Auxiliary Space: O(N) or O(N^2)"]
+    Start{"❓ Overlapping<br/>Subproblems?"} -->|"No"| DAndC["⚡ Divide & Conquer<br/>(Merge Sort, Binary Search)"]
+    Start -->|"Yes"| OptSub{"Optimal<br/>Substructure?"}
+    OptSub -->|"No"| Backtrack["🔍 Backtracking<br/>(Exhaustive Search)"]
+    OptSub -->|"Yes"| TopDown["1️⃣ Top-Down + Memo<br/>(3-Step DP Recipe)"]
+    TopDown --> StackCheck{"Deep Stack or<br/>Dense States?"}
+    StackCheck -->|"No & Sparse"| KeepTD["✅ Keep Top-Down Memo<br/>(Skips Unreachable States)"]
+    StackCheck -->|"Yes OR Dense"| Tabulation["2️⃣ Bottom-Up Tabulation<br/>(O(N) Array, O(1) Stack)"]
+    Tabulation --> Rolling["3️⃣ Rolling Variables<br/>(O(1) Space if k-Window)"]
 
     style Start fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
     style DAndC fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style OptSub fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
     style Backtrack fill:#ffebee,stroke:#c62828,color:#b71c1c
-    style Recipe fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style TopDown fill:#e0f2f1,stroke:#00897b,color:#004d40
+    style StackCheck fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style KeepTD fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
     style Tabulation fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style Rolling fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
-    style FullTable fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 ---
@@ -692,42 +641,15 @@ In a live FAANG technical interview, the first 60 seconds of verbal communicatio
 
 ---
 
-### The 45-Minute Interview Delivery Blueprint
+### The 45-Minute Live Interview Delivery Timeline
 
-```text
-===================================================================================
-                   45-MINUTE LIVE INTERVIEW DELIVERY TIMELINE
-===================================================================================
-
-[00:00 - 05:00] PHASE 1: CLARIFICATION & CONSTRAINTS
-- "What is the maximum value of N? If N <= 45, 32-bit int suffices; if N <= 90, we need 64-bit long."
-- "What are the base cases? What should we return for N = 0 or negative inputs?"
-- "Can costs or weights be zero or negative? (Crucial for memoization sentinel selection)."
-
-[05:00 - 12:00] PHASE 2: THE 3-STEP RECIPE DERIVATION
-- 1. Choice: "At step i, we arrived either from i - 1 (1-step leap) or i - 2 (2-step leap)."
-- 2. State: "Let dp[i] represent the minimum cost / total ways to reach step i."
-- 3. Transition: "dp[i] = dp[i - 1] + dp[i - 2], with base cases dp[0] = 1, dp[1] = 1."
-- Draw the toy napkin tree for N = 4 to explicitly point out duplicate branches.
-
-[12:00 - 25:00] PHASE 3: PRODUCTION IMPLEMENTATION
-- Announce your plan: "I will implement the space-optimized bottom-up approach directly."
-- Write clean guard clauses for edge cases (`N <= 1`).
-- Declare rolling variables (`prev2`, `prev1`) with descriptive domain names.
-- Write the flat `for` loop from `2` up to `N`.
-
-[25:00 - 35:00] PHASE 4: SYSTEMATIC DRY-RUN WITH NAPKIN TRACE
-- Walk through `N = 3` and `N = 4` step-by-step:
-  Show the exact value of prev2, prev1, and current on every iteration.
-- Test boundary cases: `N = 0`, `N = 1`.
-- Verify off-by-one loop conditions (`i <= n` vs `i < n`).
-
-[35:00 - 45:00] PHASE 5: COMPLEXITY & ENTERPRISE TRADE-OFFS
-- Explicitly state Time: O(N) and Auxiliary Space: O(1).
-- Contrast Top-Down vs Bottom-Up: explain call stack limits and L1 cache locality.
-- Discuss scale: "If N were 10^18, we could compute this in O(log N) time using Matrix Exponentiation."
-===================================================================================
-```
+| Time Window | Phase | Key Actions & Verbal Signposts |
+| :--- | :--- | :--- |
+| **00:00 – 05:00** | **1. Clarification & Constraints** | Confirm max `N` (`32-bit int` vs `64-bit long`), base cases (`N = 0`, negative inputs), and whether costs/weights can be `0` (determines memoization sentinel). |
+| **05:00 – 12:00** | **2. The 3-Step Recipe Derivation** | State **Choice** (`i - 1` or `i - 2`), **State** (`dp[i]` meaning), and **Transition** (`dp[i] = dp[i - 1] + dp[i - 2]`). Sketch `N = 4` to expose duplicate subproblems. |
+| **12:00 – 25:00** | **3. Production Implementation** | Announce the space-optimized bottom-up plan. Write guard clauses (`N <= 1`), name rolling variables (`prev2`, `prev1`), and code the `for` loop from `2` to `N`. |
+| **25:00 – 35:00** | **4. Systematic Dry-Run** | Trace `N = 3` and `N = 4` in a table (`prev2`, `prev1`, `current`). Verify boundary cases (`N = 0`, `N = 1`) and off-by-one bounds (`i <= n`). |
+| **35:00 – 45:00** | **5. Complexity & Trade-Offs** | State `O(N)` time and `O(1)` auxiliary space. Contrast Top-Down vs. Bottom-Up (stack limits, L1 cache locality) and mention `O(log N)` Matrix Exponentiation for `N = 10^18`. |
 
 ---
 
@@ -1347,7 +1269,7 @@ When an interviewer asks you to compare **Top-Down Memoization** vs **Bottom-Up 
 
 Before declaring this topic mastered, verify your understanding against this checklist:
 
-- [x] **Zero LaTeX Check:** All complexities and mathematical bounds use standard Markdown backticks (`O(N)`, `O(2^N)`, `10^5`, `2^50`). Zero `$` or `\to` syntax.
+- [x] **Zero LaTeX Check:** All complexities and mathematical bounds use standard Markdown backticks (`O(N)`, `O(2^N)`, `10^5`, `2^50`) with plain text arrows (`->`) instead of LaTeX syntax.
 - [x] **6-Pillar YouTuber-Teacher Blueprint:** Full alignment across Hook, Scaffolding Ladder, Visual Models, Rookie Trap Zone, 45-Min Talk Track, and Production Dual-Language Implementations.
 - [x] **Code Completeness:** C# (.NET 8/9) and Python (3.11+) implementations provide full, production-ready code for LC 509, LC 70, and LC 746 across all 4 paradigms without ellipses or omitted methods.
 - [x] **Universal 3-Step Recipe:** Explicit breakdown of Choice, State Definition, and Base Cases & Transitions.

@@ -39,16 +39,24 @@
 
 ### The Physical Mental Models
 
-```text
-┌─────────────────────────┐    ┌─────────────────────────┐    ┌─────────────────────────┐
-│     STACK (LIFO)        │    │      QUEUE (FIFO)       │    │   CIRCULAR DEQUE/RING   │
-│   Cafeteria Tray Stack  │    │    Coffee Shop Line     │    │ Airport Baggage Carousel│
-│                         │    │                         │    │                         │
-│       [ Plate 3 ]  ▲    │    │ [C1] ──► [C2] ──► [C3]  │    │     [Slot 0] ──► [Slot 1]│
-│       [ Plate 2 ]  │    │      ▲                   ▲   │    │        ▲            │   │
-│       [ Plate 1 ]  ▼    │      │                   │   │    │        │            ▼   │
-│   (Top Only: Push/Pop)  │    │ Dequeue           Enqueue │  │     [Slot 3] ◄── [Slot 2]│
-└─────────────────────────┘    └─────────────────────────┘    └─────────────────────────┘
+| Structure | Everyday Analogy | Entry Point | Exit Point | Core Discipline |
+| :--- | :--- | :--- | :--- | :--- |
+| **Stack** | Spring-loaded cafeteria plate stack | Top (`Push`) | Top (`Pop`) | **LIFO** (Last In, First Out) |
+| **Queue** | Coffee shop customer line | Back (`Enqueue`) | Front (`Dequeue`) | **FIFO** (First In, First Out) |
+| **Circular Deque / Ring** | Airport circular baggage carousel | Both Ends (`PushFront` / `PushBack`) | Both Ends (`PopFront` / `PopBack`) | **Double-Ended** with wrap-around |
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    S0["🧳 Slot 0<br/>(Wrap Target)"] --> S1["🧳 Slot 1"]
+    S1 --> S2["🧳 Slot 2"]
+    S2 --> S3["🧳 Slot 3<br/>(End of Array)"]
+    S3 -->|"(3 + 1) % 4 = 0"| S0
+
+    style S0 fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    style S1 fill:#e8f5e9,stroke:#43a047,stroke-width:2px,color:#1b5e20
+    style S2 fill:#e8f5e9,stroke:#43a047,stroke-width:2px,color:#1b5e20
+    style S3 fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
 ```
 
 #### 1. The Stack: The Spring-Loaded Cafeteria Plate Stack (LIFO)
@@ -240,38 +248,51 @@ A rookie mistake is keeping a single `minVal` variable. If the current minimum i
 **The Invariant Solution:**  
 Store each element alongside the minimum observed *up to that point*: `(Value, MinSoFar)`.
 
-```text
-Push(5):   min(5, ∞) = 5   ──► Stack: [ (5, min: 5) ]
-Push(3):   min(3, 5) = 3   ──► Stack: [ (5, min: 5), (3, min: 3) ]
-Push(7):   min(7, 3) = 3   ──► Stack: [ (5, min: 5), (3, min: 3), (7, min: 3) ]
-Push(2):   min(2, 3) = 2   ──► Stack: [ (5, min: 5), (3, min: 3), (7, min: 3), (2, min: 2) ]
-
-GetMin():  Returns top frame's min: 2 in O(1)!
-Pop():     Removes (2, min: 2)
-GetMin():  Returns top frame's min: 3 in O(1)! (Automatically restored!)
-```
+| Step | Operation | Calculation | Stack State `(Value, MinSoFar)` | Result / Note |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `Push(5)` | `min(5, +inf) = 5` | `[(5, 5)]` | Top min is `5` |
+| 2 | `Push(3)` | `min(3, 5) = 3` | `[(5, 5), (3, 3)]` | Top min updates to `3` |
+| 3 | `Push(7)` | `min(7, 3) = 3` | `[(5, 5), (3, 3), (7, 3)]` | Top min remains `3` |
+| 4 | `Push(2)` | `min(2, 3) = 2` | `[(5, 5), (3, 3), (7, 3), (2, 2)]` | Top min updates to `2` |
+| 5 | `GetMin()` | Read top frame | `[(5, 5), (3, 3), (7, 3), (2, 2)]` | Returns `2` in `O(1)` |
+| 6 | `Pop()` | Remove `(2, 2)` | `[(5, 5), (3, 3), (7, 3)]` | Previous min `3` is restored |
+| 7 | `GetMin()` | Read top frame | `[(5, 5), (3, 3), (7, 3)]` | Returns `3` in `O(1)` |
 
 ---
 
 ## 🎨 PILLAR 3: PRAGMATIC VISUAL MODELS
 
-### 1. ASCII Visual: Array-Backed Stack vs. Linked-List Stack
+### 1. Visual Model: Array-Backed Stack vs. Linked-List Stack
 
-```text
-1. Array-Backed Stack (Contiguous Memory, Top at Tail):
-┌────┬────┬────┬────┬────┬────┐
-│ 10 │ 20 │ 30 │ 40 │ __ │ __ │   Count = 4, Capacity = 6
-└────┴────┴────┴────┴────┴────┘   Top = Count - 1 (Index 3 -> Val 40)
-                                  Push(50) -> Writes to Index 4 in O(1)
-                                  Pop()    -> Decrements Count to 3 in O(1)
+**1. Array-Backed Stack (Contiguous Memory, Top at Tail):**
 
-2. Linked-List-Backed Stack (Scattered Heap Nodes, Top at Head):
-Top ──► ┌───────────────┐      ┌───────────────┐      ┌───────────────┐
-        │ Val: 40 | Next├─────►│ Val: 30 | Next├─────►│ Val: 20 | null │
-        └───────────────┘      └───────────────┘      └───────────────┘
-        Push(50) -> Prepend newNode.Next = Top; Top = newNode in O(1)
-        Pop()    -> Top = Top.Next in O(1)
+| Index | `0` | `1` | `2` | `3` (Top) | `4` | `5` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Value** | `10` | `20` | `30` | `40` | `__` | `__` |
+
+- **State:** `Count = 4`, `Capacity = 6`, `Top = Count - 1` (Index `3` -> Value `40`).
+- **Step 1 (`Push(50)`):** Writes `50` to Index `4` (`buffer[Count++] = 50`) in `O(1)`.
+- **Step 2 (`Pop()`):** Decrements `Count` to `3` and returns `40` in `O(1)`.
+
+**2. Linked-List-Backed Stack (Scattered Heap Nodes, Top at Head):**
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Top["👉 Top"] --> N1["📦 Val: 40"]
+    N1 --> N2["📦 Val: 30"]
+    N2 --> N3["📦 Val: 20"]
+    N3 --> Null["🛑 null"]
+
+    style Top fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
+    style N1 fill:#ede7f6,stroke:#7e57c2,stroke-width:2px,color:#311b92
+    style N2 fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    style N3 fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    style Null fill:#eceff1,stroke:#607d8b,stroke-width:1px,color:#37474f
 ```
+
+- **Step 1 (`Push(50)`):** Prepend `newNode.Next = Top; Top = newNode;` in `O(1)`.
+- **Step 2 (`Pop()`):** Advance `Top = Top.Next;` in `O(1)`.
 
 ---
 
@@ -284,9 +305,9 @@ When tackling a FAANG algorithmic challenge, use this mental flowchart to immedi
 flowchart TD
     Start["🎯 Choose Linear Abstract Data Type"] --> Q1{"What access discipline<br/>does the problem require?"}
     
-    Q1 -->|Most Recent First / Backtracking| S1["📚 Stack (LIFO)"]
-    Q1 -->|First Come First Served / Sequential Waves| Q2["🚶 Queue (FIFO)"]
-    Q1 -->|Both Ends / Sliding Window Extrema| D1["↔️ Deque (Double-Ended)"]
+    Q1 -->|"Most Recent First / Backtracking"| S1["📚 Stack (LIFO)"]
+    Q1 -->|"First Come First Served / Sequential Waves"| Q2["🚶 Queue (FIFO)"]
+    Q1 -->|"Both Ends / Sliding Window Extrema"| D1["↔️ Deque (Double-Ended)"]
     
     S1 --> S_Ex["💡 Use Cases:<br/>• DFS / Recursion Simulation<br/>• Undo / Redo Buffers<br/>• Bracket Matching / Syntax Parsing<br/>• Monotonic Next Greater Element"]
     Q2 --> Q_Ex["💡 Use Cases:<br/>• BFS Level-Order Traversal<br/>• Producer-Consumer Message Queues<br/>• Async Task Schedulers<br/>• Rate Limiting Leaky Bucket"]
@@ -370,22 +391,11 @@ public class ProductionQueue<T>
 
 When an interviewer asks you to implement a Queue or Deque from scratch, do NOT just start coding. Deliver this polished 3-sentence talk track first:
 
-```text
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                  🎙️ THE 3-SENTENCE SENIOR TALK TRACK                         │
-├─────────────────────────────────────────────────────────────────────────────┤
-│ 1. "A naive queue built by removing from index 0 of a dynamic array forces  │
-│    an O(N) memory shift on every dequeue, degrading throughput to O(N^2)."  │
-│                                                                             │
-│ 2. "To achieve strictly O(1) time across all operations with zero memory     │
-│    reallocations, I will back this queue with a fixed-size Circular Buffer   │
-│    using modulo arithmetic: (index + 1) % capacity."                        │
-│                                                                             │
-│ 3. "To cleanly differentiate between completely empty and completely full   │
-│    states without wasting a buffer slot, I will maintain an explicit count  │
-│    tracker alongside our head and tail pointers."                           │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+> [!TIP]
+> **🎙️ The 3-Sentence Senior Talk Track**
+> 1. *"A naive queue built by removing from index 0 of a dynamic array forces an `O(N)` memory shift on every dequeue, degrading throughput to `O(N^2)`."*
+> 2. *"To achieve strictly `O(1)` time across all operations with zero memory reallocations, I will back this queue with a fixed-size Circular Buffer using modulo arithmetic: `(index + 1) % capacity`."*
+> 3. *"To cleanly differentiate between completely empty and completely full states without wasting a buffer slot, I will maintain an explicit `count` tracker alongside our `head` and `tail` pointers."*
 
 ### Verbal Script 2: Defending the MinStack O(1) Auxiliary Space Invariant
 > *"To support `GetMin()` in strictly `O(1)` time without scanning the stack, we augment our stack frames. A common pitfall is storing a single global minimum variable, which breaks as soon as that minimum element is popped off. Instead, each stack frame stores an immutable tuple: `(Value, MinSoFar)`, where `MinSoFar = min(Value, previousMin)`. Because stack operations strictly obey LIFO ordering, the minimum of the active prefix is preserved immutably at the top frame, guaranteeing `O(1)` retrieval with modest `O(N)` auxiliary space."*

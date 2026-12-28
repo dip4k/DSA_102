@@ -127,55 +127,48 @@ Even though an individual resize takes `O(N)` worst-case time, it happens so rar
 
 A dynamic array object is merely a lightweight control structure on the stack (or heap header) holding a reference to a contiguous buffer on the managed heap:
 
-```text
-DynamicArray Control Block (Stack / Header)
-┌──────────────────────────────────────────────┐
-│ _count:    4  (logical number of items)      │
-│ _capacity: 8  (total allocated slots in RAM) │
-│ _items:    0x5000 (heap pointer)             │
-└──────────────────────┬───────────────────────┘
-                       │
-                       ▼
-Contiguous Heap Buffer at Memory Address 0x5000:
-Index:       0       1       2       3       4       5       6       7
-Values:  [  10   |  20   |  30   |  40   |  __   |  __   |  __   |  __   ]
-         |<────── Active Payload ───────>|<────── Free Headroom ────────>|
-         |           Count = 4           |      Capacity - Count = 4     |
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Ctrl["📋 DynamicArray Control Block<br/>_count = 4, _capacity = 8<br/>_items = 0x5000"] -->|"points to"| Active["📦 Active Payload (Indices 0..3)<br/>[ 10 | 20 | 30 | 40 ]"]
+    Active -.->|"contiguous with"| Free["🆓 Free Headroom (Indices 4..7)<br/>[ __ | __ | __ | __ ]"]
+
+    classDef ctrl fill:#e1f5fe,stroke:#0288d1,color:#01579b,stroke-width:2px
+    classDef active fill:#e8f5e9,stroke:#388e3c,color:#1b5e20,stroke-width:2px
+    classDef free fill:#fff9c4,stroke:#fbc02d,color:#f57f17,stroke-width:2px
+
+    class Ctrl ctrl
+    class Active active
+    class Free free
 ```
+
+| Buffer Region | Index Range | Size | Access Behavior |
+| :--- | :--- | :--- | :--- |
+| **Active Payload** | `0` to `Count - 1` (`0..3`) | `4` slots | Valid user elements; readable and writable in `O(1)`. |
+| **Free Headroom** | `Count` to `Capacity - 1` (`4..7`) | `4` slots | Pre-allocated spare RAM; throws `IndexOutOfRangeException` if accessed directly. |
 
 - **`Count` (or `Size`, `Length`):** The number of valid elements inserted by the user. Legal indices are strictly `0 <= index < Count`.
 - **`Capacity`:** The total physical memory slots reserved in RAM. Accessing an index in the headroom (`Count <= index < Capacity`) triggers an `IndexOutOfRangeException`, preventing access to uninitialized memory.
 
 ---
 
-### ASCII Memory Migration Trace: Resizing on the Heap
+### Memory Migration Trace: Resizing on the Heap
 
-What physically happens when `Count == Capacity` and we append a new item?
+What physically happens when `Count == Capacity` and we append a new item (`50`)?
 
-```text
-STEP 1: Heap Buffer is FULL at Address 0x1000 (Count = 4, Capacity = 4)
-Address:   0x1000   0x1004   0x1008   0x100C
-Value:   [   10   |   20   |   30   |   40   ]
-           ▲
-           └─ DynamicArray._items points here
+1. **Step 1 — Buffer Exhausted:** The heap buffer at `0x1000` is completely full (`Count = 4`, `Capacity = 4`), holding `[10, 20, 30, 40]`. `DynamicArray._items` points to `0x1000`.
+2. **Step 2 — Allocate Double-Sized Buffer:** The runtime allocates a brand-new contiguous heap buffer of `Capacity = 8` at address `0x3000`, initialized with empty slots.
+3. **Step 3 — Bulk Block Copy:** A fast hardware-optimized block copy (`Array.Copy` / `memmove`) copies `[10, 20, 30, 40]` from `0x1000` into indices `0..3` of `0x3000`.
+4. **Step 4 — Append & Rebind Pointer:** The new value `50` is written to index `4` at `0x3000`. `DynamicArray._items` is updated to point to `0x3000` (`Count = 5`, `Capacity = 8`).
+5. **Step 5 — Garbage Collection:** The old buffer at `0x1000` now has zero active references and is reclaimed by the Garbage Collector.
 
-STEP 2: Allocate NEW Contiguous Buffer of Capacity 8 at Address 0x3000
-Address:   0x3000   0x3004   0x3008   0x300C   0x3010   0x3014   0x3018   0x301C
-Value:   [   __   |   __   |   __   |   __   |   __   |   __   |   __   |   __   ]
-
-STEP 3: Fast Block Copy (e.g., Array.Copy / memmove) from 0x1000 to 0x3000
-Address:   0x3000   0x3004   0x3008   0x300C
-Value:   [   10   |   20   |   30   |   40   |   __   |   __   |   __   |   __   ]
-
-STEP 4: Append New Value 50 at index 4 and update pointer
-Address:   0x3000   0x3004   0x3008   0x300C   0x3010
-Value:   [   10   |   20   |   30   |   40   |   50   |   __   |   __   |   __   ]
-           ▲
-           └─ DynamicArray._items now points to 0x3000! (Capacity = 8, Count = 5)
-
-STEP 5: Garbage Collector Reclaims Old Buffer at 0x1000
-Address 0x1000 has 0 references remaining -> Marked for GC reclamation.
-```
+| Step | Heap Address (`_items`) | Count | Capacity | Buffer State |
+| :---: | :---: | :---: | :---: | :--- |
+| **1** | `0x1000` | `4` | `4` | `[ 10, 20, 30, 40 ]` (Full) |
+| **2** | `0x1000` (new at `0x3000`) | `4` | `4` | New `0x3000`: `[ _, _, _, _, _, _, _, _ ]` |
+| **3** | `0x1000` (copying to `0x3000`) | `4` | `4` | `0x3000`: `[ 10, 20, 30, 40, _, _, _, _ ]` |
+| **4** | `0x3000` | `5` | `8` | `[ 10, 20, 30, 40, 50, _, _, _ ]` |
+| **5** | `0x3000` | `5` | `8` | `0x1000` reclaimed by GC |
 
 > [!WARNING]
 > **The Pointer Invalidation Hazard:**  
@@ -188,14 +181,14 @@ Address 0x1000 has 0 references remaining -> Marked for GC reclamation.
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start(["⚡ Append(val) Invoked"]) --> Check{"Buffer Full?<br/><code>Count == Capacity</code>"}
-    Check -- "No (Headroom exists)" --> DirectWrite["✍️ Direct Write:<br/><code>_items(Count) = val</code>"]
-    DirectWrite --> IncCount["➕ Increment Count:<br/><code>Count++</code>"]
+    Start(["⚡ Append(val) Invoked"]) --> Check{"Buffer Full?<br/>&lt;code&gt;Count == Capacity&lt;/code&gt;"}
+    Check -- "No (Headroom exists)" --> DirectWrite["✍️ Direct Write:<br/>&lt;code&gt;_items(Count) = val&lt;/code&gt;"]
+    DirectWrite --> IncCount["➕ Increment Count:<br/>&lt;code&gt;Count++&lt;/code&gt;"]
     IncCount --> ReturnDone(["✅ Return (O(1) fast path)"])
 
-    Check -- "Yes (Capacity exhausted)" --> AllocNew["📦 Allocate New Heap Buffer:<br/><code>NewCapacity = Capacity * 2</code>"]
-    AllocNew --> CopyElements["🚚 Bulk Copy Elements:<br/><code>Array.Copy(oldBuffer, newBuffer, Count)</code>"]
-    CopyElements --> SwapBuffer["🔄 Rebind Internal Pointer:<br/><code>_items = newBuffer; Capacity *= 2;</code>"]
+    Check -- "Yes (Capacity exhausted)" --> AllocNew["📦 Allocate New Heap Buffer:<br/>&lt;code&gt;NewCapacity = Capacity * 2&lt;/code&gt;"]
+    AllocNew --> CopyElements["🚚 Bulk Copy Elements:<br/>&lt;code&gt;Array.Copy(oldBuffer, newBuffer, Count)&lt;/code&gt;"]
+    CopyElements --> SwapBuffer["🔄 Rebind Internal Pointer:<br/>&lt;code&gt;_items = newBuffer; Capacity *= 2;&lt;/code&gt;"]
     SwapBuffer --> GCOld["🗑️ Abandon Old Buffer<br/>(Marked for GC Reclamation)"]
     GCOld --> DirectWrite
 
@@ -225,35 +218,22 @@ flowchart TD
 To insert into the middle of a dynamic array, all downstream elements must slide one slot to the right to make room without losing data.
 
 #### Step-by-Step Shifting Trace:
-Initial State: `Count = 4`, `Capacity = 8`. Insert value `99` at `index = 1`.
+Initial State: `Count = 4`, `Capacity = 8`, Buffer = `[10, 20, 30, 40, _, _, _, _]`. We want to insert `99` at `index = 1`.
 
-```text
-Initial State:
-Index:     0      1      2      3      4      5      6      7
-Value:  [ 10  |  20  |  30  |  40  |  __  |  __  |  __  |  __  ]
-Count = 4         ▲
-                Insert 99 here
+1. **Step 1:** Shift element from `index 3` to `index 4` (start from the back!).
+2. **Step 2:** Shift element from `index 2` to `index 3`.
+3. **Step 3:** Shift element from `index 1` to `index 2`.
+4. **Step 4:** Overwrite `index 1` with the new value `99`.
+5. **Step 5:** Increment `Count` from `4` to `5`.
 
-Step 1: Shift element from index 3 -> 4 (Start from back!)
-Value:  [ 10  |  20  |  30  |  40  |  40  |  __  |  __  |  __  ]
-                               ▲──────┘
-
-Step 2: Shift element from index 2 -> 3
-Value:  [ 10  |  20  |  30  |  30  |  40  |  __  |  __  |  __  ]
-                         ▲──────┘
-
-Step 3: Shift element from index 1 -> 2
-Value:  [ 10  |  20  |  20  |  30  |  40  |  __  |  __  |  __  ]
-                   ▲──────┘
-
-Step 4: Overwrite index 1 with new value 99
-Value:  [ 10  |  99  |  20  |  30  |  40  |  __  |  __  |  __  ]
-                   ▲
-                 Write 99
-
-Step 5: Increment Count: Count = 5
-Result: [ 10, 99, 20, 30, 40 ] (Count = 5, Capacity = 8)
-```
+| Step | Action | `0` | `1` | `2` | `3` | `4` | `5..7` | `Count` |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Init** | Target `index = 1` | `10` | `20` | `30` | `40` | `_` | `_` | `4` |
+| **1** | Copy `3 -> 4` | `10` | `20` | `30` | `40` | **`40`** | `_` | `4` |
+| **2** | Copy `2 -> 3` | `10` | `20` | `30` | **`30`** | `40` | `_` | `4` |
+| **3** | Copy `1 -> 2` | `10` | `20` | **`20`** | `30` | `40` | `_` | `4` |
+| **4** | Write `99` at `1` | `10` | **`99`** | `20` | `30` | `40` | `_` | `4` |
+| **5** | Increment `Count` | `10` | `99` | `20` | `30` | `40` | `_` | **`5`** |
 
 > [!IMPORTANT]
 > **Direction Invariant:** When shifting right, you **must iterate backwards** (`from Count down to index + 1`). If you iterate forwards, you will overwrite elements before they have been copied forward!
@@ -265,32 +245,20 @@ Result: [ 10, 99, 20, 30, 40 ] (Count = 5, Capacity = 8)
 Deleting from the middle leaves an empty hole. All downstream elements must slide one slot to the left to close the gap.
 
 #### Step-by-Step Shifting Trace:
-Initial State: `Count = 5`, `Capacity = 8`. Remove element at `index = 1` (value `99`).
+Initial State: `Count = 5`, `Capacity = 8`, Buffer = `[10, 99, 20, 30, 40, _, _, _]`. We want to remove the element at `index = 1` (`99`).
 
-```text
-Initial State:
-Index:     0      1      2      3      4      5      6      7
-Value:  [ 10  |  99  |  20  |  30  |  40  |  __  |  __  |  __  ]
-Count = 5         ▲
-                Remove
+1. **Step 1:** Shift element from `index 2` to `index 1` (start from the front!).
+2. **Step 2:** Shift element from `index 3` to `index 2`.
+3. **Step 3:** Shift element from `index 4` to `index 3`.
+4. **Step 4:** Decrement `Count` to `4` and clear the stale tail slot at `index 4` (`default` / `null`) for GC cleanup.
 
-Step 1: Shift element from index 2 -> 1 (Start from front!)
-Value:  [ 10  |  20  |  20  |  30  |  40  |  __  |  __  |  __  ]
-                   └──────►▲
-
-Step 2: Shift element from index 3 -> 2
-Value:  [ 10  |  20  |  30  |  30  |  40  |  __  |  __  |  __  ]
-                            └──────►▲
-
-Step 3: Shift element from index 4 -> 3
-Value:  [ 10  |  20  |  30  |  40  |  40  |  __  |  __  |  __  ]
-                                      └──────►▲
-
-Step 4: Decrement Count to 4 AND clear stale slot at index 4 (GC cleanup)
-Value:  [ 10  |  20  |  30  |  40  |  __  |  __  |  __  |  __  ]
-                                          ▲
-                                     Set to default / null!
-```
+| Step | Action | `0` | `1` | `2` | `3` | `4` | `5..7` | `Count` |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Init** | Target `index = 1` | `10` | `99` | `20` | `30` | `40` | `_` | `5` |
+| **1** | Copy `2 -> 1` | `10` | **`20`** | `20` | `30` | `40` | `_` | `5` |
+| **2** | Copy `3 -> 2` | `10` | `20` | **`30`** | `30` | `40` | `_` | `5` |
+| **3** | Copy `4 -> 3` | `10` | `20` | `30` | **`40`** | `40` | `_` | `5` |
+| **4** | Clear `4`, `Count--` | `10` | `20` | `30` | `40` | **`_`** | `_` | **`4`** |
 
 > [!WARNING]
 > **The Loitering Reference Leak:**  
@@ -317,14 +285,10 @@ Cost: O(N) reallocation on EVERY SINGLE CALL! Amortized O(1) is completely destr
 #### The Architect Fix: Quarter-Capacity Hysteresis
 Only halve capacity when `Count <= Capacity / 4` (25% utilization), and resize to `Capacity / 2`:
 
-```text
-Capacity 16:
-[ x | x | x | x | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ ]
-                  ▲
-                  └─ Count reaches 4 (<= 16 / 4 = 4)
-                     Halve capacity to 8:
-[ x | x | x | x | _ | _ | _ | _ ]  (Capacity = 8, Count = 4)
-```
+| State | `Count` | `Capacity` | Utilization | Action |
+| :--- | :---: | :---: | :---: | :--- |
+| **Before Shrink** | `4` | `16` | `25%` (`Count <= 16 / 4`) | Threshold reached! Halve capacity to `8`. |
+| **After Shrink** | `4` | `8` | `50%` | `[ x, x, x, x, _, _, _, _ ]` (Balanced headroom) |
 
 Now, after shrinking, the array is at 50% capacity. An adversary must perform at least 4 consecutive appends or 2 consecutive pops to trigger another resize. This guarantees that `RemoveAt` and `Pop` maintain their **`O(1)` amortized** runtime!
 

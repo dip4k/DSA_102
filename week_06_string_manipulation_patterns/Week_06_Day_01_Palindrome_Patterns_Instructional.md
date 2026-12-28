@@ -48,16 +48,15 @@ Yes. And you don't need academic dynamic programming tables or PhD-level papers.
 
 Imagine standing in front of a mirror, or looking down at a butterfly pinned to an entomologist's board:
 
-```
-               🦋 THE BUTTERFLY WINGS METAPHOR 🦋
-                     
-                     Left Wing   Spine   Right Wing
-                       [ a ]      [ b ]     [ a ]
-                         \          │         /
-                          \         │        /
-                       <- Left      │     Right ->
-                       Expands      │     Expands
-                       Outward      │     Outward
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Spine["🦋 Spine (Center)<br/>&lt;code&gt;b&lt;/code&gt;"] -->|"👈 Expand Left"| Left["Left Wing<br/>&lt;code&gt;a&lt;/code&gt;"]
+    Spine -->|"👉 Expand Right"| Right["Right Wing<br/>&lt;code&gt;a&lt;/code&gt;"]
+
+    style Spine fill:#1e293b,stroke:#0ea5e9,stroke-width:2px,color:#f8fafc
+    style Left fill:#064e3b,stroke:#10b981,stroke-width:2px,color:#ecfdf5
+    style Right fill:#064e3b,stroke:#10b981,stroke-width:2px,color:#ecfdf5
 ```
 
 - When you check if a butterfly's wings are symmetrical, do you cut off the left wing, photocopy it, rotate it 180 degrees, and superimpose it on the right wing? **Of course not.** That's what `s == s[::-1]` does!
@@ -232,52 +231,33 @@ When this while loop terminates, `left` and `right` have each taken one extra st
 
 ## 🎨 CHAPTER 3: PRAGMATIC VISUAL MODELS (PILLAR 3)
 
-### ASCII Architectural Visual 1: The 2N - 1 Centers Grid
+### Visual 1: The `2N - 1` Centers Grid
 
-Let's visualize exactly how all `2N - 1` centers map onto a 4-character string `"cbbd"`:
+Let's map all `2N - 1 = 7` candidate centers onto the 4-character string `"cbbd"` (indices `0..3`):
 
-```
-VISUALIZING 2N - 1 CENTERS ON "cbbd" (Length N = 4, Centers = 2 * 4 - 1 = 7)
-
-Character Indices:       0               1               2               3
-Contiguous Memory:    [  c  ]         [  b  ]         [  b  ]         [  d  ]
-                         │               │               │               │
-Center ID:              (0)     (1)     (2)     (3)     (4)     (5)     (6)
-                         │       │       │       │       │       │       │
-Center Type:            Odd    Even     Odd    Even     Odd    Even     Odd
-                         │       │       │       │       │       │       │
-Center Pivot:          On 'c'   Gap    On 'b'   Gap    On 'b'   Gap    On 'd'
-Initial (L, R):        (0, 0)  (0, 1)  (1, 1)  (1, 2)  (2, 2)  (2, 3)  (3, 3)
-Longest Palindrome:     "c"     None    "b"     "bb"    "b"     None    "d"
-                         ▲                       ▲
-                     Single char            Mirror Gap!
-```
+| Center ID | Center Type | Pivot Location | Initial `(L, R)` | Longest Palindrome |
+| :--- | :--- | :--- | :--- | :--- |
+| `(0)` | Odd | On `'c'` (index `0`) | `(0, 0)` | `"c"` (Single char) |
+| `(1)` | Even | Gap between `'c'` and `'b'` | `(0, 1)` | None |
+| `(2)` | Odd | On `'b'` (index `1`) | `(1, 1)` | `"b"` |
+| `(3)` | Even | Gap between `'b'` and `'b'` (Mirror Gap) | `(1, 2)` | `"bb"` |
+| `(4)` | Odd | On `'b'` (index `2`) | `(2, 2)` | `"b"` |
+| `(5)` | Even | Gap between `'b'` and `'d'` | `(2, 3)` | None |
+| `(6)` | Odd | On `'d'` (index `3`) | `(3, 3)` | `"d"` (Single char) |
 
 ---
 
-### ASCII Architectural Visual 2: Inward Convergence vs Outward Expansion
+### Visual 2: Inward Convergence vs. Outward Expansion
 
-```
-1. INWARD CONVERGENCE (Validation: LC 125, O(N) Time, O(1) Space)
-   Goal: Check if the ENTIRE string is a palindrome.
-   
-   [ r ] ─── [ a ] ─── [ c ] ─── [ e ] ─── [ c ] ─── [ a ] ─── [ r ]
-     👉 L                                                    👈 R
-   
-   Rule: Advance L inward (L++) and R inward (R--) while s[L] == s[R].
-   Terminate early on first mismatch. Pointers cross at the center.
+1. **Inward Convergence (Validation: LC 125, `O(N)` Time, `O(1)` Space)**
+   - **Goal:** Check if the **entire** string is a palindrome.
+   - **Pointer Setup on `"racecar"`:** `👉 L` starts at index `0` (`'r'`) and `👈 R` starts at index `6` (`'r'`).
+   - **Rule:** Advance `L` inward (`L++`) and `R` inward (`R--`) while `s[L] == s[R]`. Terminate early on the first mismatch; otherwise, pointers cross at the center.
 
-
-2. OUTWARD EXPANSION (Discovery: LC 5 / LC 647, O(N^2) Time, O(1) Space)
-   Goal: Discover arbitrary palindromic SUBSTRINGS.
-   
-   [ r ] ─── [ a ] ─── [ c ] ─── [ e ] ─── [ c ] ─── [ a ] ─── [ r ]
-                                   🎯 Center Pivot
-                                 👈 L     R 👉
-   
-   Rule: Start L and R at the center spine.
-   Blossom outward (L--, R++) as long as characters match and bounds hold.
-```
+2. **Outward Expansion (Discovery: LC 5 / LC 647, `O(N^2)` Time, `O(1)` Space)**
+   - **Goal:** Discover arbitrary palindromic **substrings**.
+   - **Pointer Setup on `"racecar"`:** Start `L` and `R` at the `🎯 Center Pivot` (e.g., index `3`, `'e'`).
+   - **Rule:** Blossom outward (`👈 L--`, `R++ 👉`) as long as characters match and bounds hold.
 
 ---
 
@@ -288,16 +268,16 @@ The following flowchart models the exact conditional loop of the outward expansi
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start["🎯 Candidate Center Initialized<br/><code>L = left, R = right</code>"] --> CheckLeft{"Is <code>L &gt;= 0</code>?"}
+    Start["🎯 Candidate Center Initialized<br/>&lt;code&gt;L = left, R = right&lt;/code&gt;"] --> CheckLeft{"Is &lt;code&gt;L &gt;= 0&lt;/code&gt;?"}
     
-    CheckLeft -->|"❌ No (Left Out of Bounds)"| Terminate["🛑 Terminate Expansion<br/>Valid range: <code>(L + 1 .. R - 1)</code><br/>Length = <code>R - L - 1</code>"]
-    CheckLeft -->|"✅ Yes"| CheckRight{"Is <code>R &lt; Length</code>?"}
+    CheckLeft -->|"❌ No (Left Out of Bounds)"| Terminate["🛑 Terminate Expansion<br/>Valid range: &lt;code&gt;(L + 1 .. R - 1)&lt;/code&gt;<br/>Length = &lt;code&gt;R - L - 1&lt;/code&gt;"]
+    CheckLeft -->|"✅ Yes"| CheckRight{"Is &lt;code&gt;R &lt; Length&lt;/code&gt;?"}
     
     CheckRight -->|"❌ No (Right Out of Bounds)"| Terminate
-    CheckRight -->|"✅ Yes"| CheckMatch{"Do characters match?<br/><code>s(L) == s(R)</code>"}
+    CheckRight -->|"✅ Yes"| CheckMatch{"Do characters match?<br/>&lt;code&gt;s(L) == s(R)&lt;/code&gt;"}
     
     CheckMatch -->|"❌ No (Symmetry Broken)"| Terminate
-    CheckMatch -->|"✅ Yes (Valid Palindrome)"| Expand["🔍 Expand Window Outward<br/><code>L = L - 1</code><br/><code>R = R + 1</code>"]
+    CheckMatch -->|"✅ Yes (Valid Palindrome)"| Expand["🔍 Expand Window Outward<br/>&lt;code&gt;L = L - 1&lt;/code&gt;<br/>&lt;code&gt;R = R + 1&lt;/code&gt;"]
     
     Expand --> CheckLeft
 

@@ -145,14 +145,14 @@ If the query points `x_i` are strictly increasing (monotonic):
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Add["AddLine(m_new, b_new)"] --> CheckPrune{"Deque has &ge; 2 lines?<br/>AND IsBad(L(end-1), L(end), L_new)?"}
-    CheckPrune -->|Yes| PopBack["Pop L(end)<br/>Shadowed redundant line!"]
+    CheckPrune -->|"Yes"| PopBack["Pop L(end)<br/>Shadowed redundant line!"]
     PopBack --> CheckPrune
-    CheckPrune -->|No| PushBack["Push L_new to back of Deque"]
+    CheckPrune -->|"No"| PushBack["Push L_new to back of Deque"]
 
     Query["QueryMin(x)"] --> CheckFront{"Deque has &ge; 2 lines?<br/>AND L(0).Eval(x) &ge; L(1).Eval(x)?"}
-    CheckFront -->|Yes| PopFront["Pop L(0)<br/>Obsolete for all future x!"]
+    CheckFront -->|"Yes"| PopFront["Pop L(0)<br/>Obsolete for all future x!"]
     PopFront --> CheckFront
-    CheckFront -->|No| Answer["Return L(0).Eval(x)"]
+    CheckFront -->|"No"| Answer["Return L(0).Eval(x)"]
 
     style Add fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style CheckPrune fill:#fff3e0,stroke:#ef6c00,color:#e65100

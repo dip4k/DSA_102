@@ -20,12 +20,28 @@ What if you never had to move data in memory ever again?
 
 Welcome to the **Linked List paradigm**. Instead of locking data into a rigid contiguous block of concrete, we scatter independent node objects across the heap. To insert or delete an element anywhere, we never move a single byte of cargo—we simply rewire a memory address pointer in strictly **`O(1)` time**.
 
-```
-Contiguous Array (Rigid Concrete Slab):
-[ 10 | 20 | 30 | 40 | 50 ]  <-- Inserting at index 0 forces 5 memory moves!
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph Array["🧱 Contiguous Array (O(N) Shift on Head Insert)"]
+        A0["10"] --- A1["20"] --- A2["30"] --- A3["40"] --- A4["50"]
+    end
 
-Linked List (Independent Rafts on the Heap):
-[ 10 | Next ] ──► [ 20 | Next ] ──► [ 30 | Next ]  <-- Insert? Rewire 1 pointer in O(1)!
+    subgraph LinkedList["🔗 Linked List (O(1) Pointer Rewire)"]
+        L1["📦 10 | Next"] --> L2["📦 20 | Next"] --> L3["📦 30 | Next"] --> LNull["null"]
+    end
+
+    style Array fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style LinkedList fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style A0 fill:#ffffff,stroke:#c62828,color:#b71c1c
+    style A1 fill:#ffffff,stroke:#c62828,color:#b71c1c
+    style A2 fill:#ffffff,stroke:#c62828,color:#b71c1c
+    style A3 fill:#ffffff,stroke:#c62828,color:#b71c1c
+    style A4 fill:#ffffff,stroke:#c62828,color:#b71c1c
+    style L1 fill:#ffffff,stroke:#2e7d32,color:#1b5e20
+    style L2 fill:#ffffff,stroke:#2e7d32,color:#1b5e20
+    style L3 fill:#ffffff,stroke:#2e7d32,color:#1b5e20
+    style LNull fill:#f5f5f5,stroke:#616161,color:#212121
 ```
 
 ---
@@ -47,16 +63,27 @@ Here is a dirty secret about standard linked list code: **90% of production cras
 
 Why? Because the real `head` of a list has no predecessor! When you delete an internal node, you say `prev.next = curr.next`. But when you delete the `head`, there is no `prev`. Suddenly, your clean code explodes into 15 lines of nested `if (head == null)`, `if (head.next == null)`, `if (head.val == target)` spaghetti.
 
-```
-Without Sentinel (Brittle):
-head ──► [ Node 1 ] ──► [ Node 2 ] ──► null
-          ▲
-          Who is Node 1's parent? Nobody! Null pointer danger!
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph Brittle["❌ Without Sentinel (Brittle Head Edge Case)"]
+        H1["head (No Parent!)"] --> N1["📦 Node 1"] --> N2["📦 Node 2"] --> Z1["null"]
+    end
 
-With Sentinel Bodyguard (Invulnerable):
-[ Dummy Sentinel ] ──► [ Node 1 ] ──► [ Node 2 ] ──► null
-         ▲                  ▲
-    The Bodyguard       Real Head
+    subgraph Safe["🛡️ With Sentinel Bodyguard (Uniform Logic)"]
+        D["🛡️ Dummy Sentinel"] --> S1["📦 Node 1 (Real Head)"] --> S2["📦 Node 2"] --> Z2["null"]
+    end
+
+    style Brittle fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style Safe fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style H1 fill:#ffcdd2,stroke:#c62828,color:#b71c1c
+    style N1 fill:#ffffff,stroke:#c62828,color:#b71c1c
+    style N2 fill:#ffffff,stroke:#c62828,color:#b71c1c
+    style Z1 fill:#f5f5f5,stroke:#616161,color:#212121
+    style D fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style S1 fill:#ffffff,stroke:#2e7d32,color:#1b5e20
+    style S2 fill:#ffffff,stroke:#2e7d32,color:#1b5e20
+    style Z2 fill:#f5f5f5,stroke:#616161,color:#212121
 ```
 
 **The Sentinel Bodyguard Pattern:** Before performing any pointer surgery, we instantiate a dummy node (`dummy.next = head`). The dummy node stands guard in front of the list. It never holds real business data, and it is never deleted. 
@@ -82,15 +109,12 @@ Now, the real head has a parent! Every single node in the list—first, middle, 
 
 Let's build your mental model progressively, starting with a 3-node napkin trace and scaling up to FAANG interview mastery:
 
-```
-       [ Level 4: Edge Cases & Sentinel LRU Boundaries ]   <-- Dual sentinels, cycles, O(1) detach
-                              ^
-       [ Level 3: Classic FAANG Medium Pattern ]            <-- Floyd's Tortoise & Hare Cycle Entry
-                              ^
-       [ Level 2: Warm-up Pointer Surgery ]                <-- Sentinel deletion & 2-pointer runners
-                              ^
-       [ Level 1: The 3-Node Toy Napkin Reversal ]         <-- prev, curr, nextNode pointer dance
-```
+| Level | Focus Area | Core Skill Unlocked |
+| :--- | :--- | :--- |
+| **Level 1** | **The 3-Node Toy Napkin Reversal** | `prev`, `curr`, `nextNode` pointer dance in `O(1)` space |
+| **Level 2** | **Warm-up Pointer Surgery** | Sentinel dummy-node deletion & 2-pointer runners |
+| **Level 3** | **Classic FAANG Medium Pattern** | Floyd's Tortoise & Hare cycle detection and entry proof |
+| **Level 4** | **Edge Cases & Sentinel LRU Boundaries** | Dual sentinels, cycles, and `O(1)` arbitrary node detachment |
 
 ---
 
@@ -103,75 +127,17 @@ We maintain three pointer fingers:
 - `curr`: tracks the node we are currently rewiring (starts at `head`).
 - `nextNode`: a temporary safety rope that holds the rest of the downstream list before we cut the link.
 
-```text
-================================================================================
-INITIAL STATE:
-================================================================================
-prev = null
-curr = Node(1)
+**Initial State:** `prev = null`, `curr = Node(1)`, and the list is `1 -> 2 -> 3 -> null`.
 
-[ prev: null ]
+| Iteration | Step-by-Step Pointer Actions | `prev` | `curr` | `nextNode` | Rewired List State |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Start** | Initialize `prev = null`, `curr = Node(1)` | `null` | `1` | `—` | `1 -> 2 -> 3 -> null` |
+| **Iter 1** | 1. `nextNode = curr.next` (`2`)<br>2. `curr.next = prev` (`1 -> null`)<br>3. `prev = curr` (`1`)<br>4. `curr = nextNode` (`2`) | `1` | `2` | `2` | `null <- 1` &nbsp; `2 -> 3 -> null` |
+| **Iter 2** | 1. `nextNode = curr.next` (`3`)<br>2. `curr.next = prev` (`2 -> 1`)<br>3. `prev = curr` (`2`)<br>4. `curr = nextNode` (`3`) | `2` | `3` | `3` | `null <- 1 <- 2` &nbsp; `3 -> null` |
+| **Iter 3** | 1. `nextNode = curr.next` (`null`)<br>2. `curr.next = prev` (`3 -> 2`)<br>3. `prev = curr` (`3`)<br>4. `curr = nextNode` (`null`, loop ends) | `3` | `null` | `null` | `null <- 1 <- 2 <- 3` |
 
-       curr          curr.next
-         │               │
-         ▼               ▼
-   ┌───────────┐   ┌───────────┐   ┌───────────┐
-   │  Val: 1   │   │  Val: 2   │   │  Val: 3   │ ──► null
-   │ Next: [2] ├──►│ Next: [3] ├──►│ Next: null│
-   └───────────┘   └───────────┘   └───────────┘
-
-================================================================================
-ITERATION 1:
-================================================================================
-Step 1: nextNode = curr.next    // Grab safety rope to Node(2)
-Step 2: curr.next = prev        // Invert link: Node(1).next points to null!
-Step 3: prev = curr             // Advance prev to Node(1)
-Step 4: curr = nextNode         // Advance curr to Node(2)
-
-              prev            curr          nextNode
-               │                │               │
-               ▼                ▼               ▼
-null ◄── ┌───────────┐    ┌───────────┐   ┌───────────┐
-         │  Val: 1   │    │  Val: 2   │   │  Val: 3   │ ──► null
-         │ Next: null│    │ Next: [3] ├──►│ Next: null│
-         └───────────┘    └───────────┘   └───────────┘
-
-================================================================================
-ITERATION 2:
-================================================================================
-Step 1: nextNode = curr.next    // Grab safety rope to Node(3)
-Step 2: curr.next = prev        // Invert link: Node(2).next points to Node(1)!
-Step 3: prev = curr             // Advance prev to Node(2)
-Step 4: curr = nextNode         // Advance curr to Node(3)
-
-                              prev            curr          nextNode
-                                │               │               │
-                                ▼               ▼               ▼
-null ◄── ┌───────────┐ ◄── ┌───────────┐  ┌───────────┐
-         │  Val: 1   │     │  Val: 2   │  │  Val: 3   │ ──► null
-         │ Next: null│     │ Next: [1] │  │ Next: null│
-         └───────────┘     └───────────┘  └───────────┘
-
-================================================================================
-ITERATION 3:
-================================================================================
-Step 1: nextNode = curr.next    // Grab safety rope: nextNode = null
-Step 2: curr.next = prev        // Invert link: Node(3).next points to Node(2)!
-Step 3: prev = curr             // Advance prev to Node(3)
-Step 4: curr = nextNode         // Advance curr to null (LOOP TERMINATES!)
-
-                                              prev            curr
-                                                │               │
-                                                ▼               ▼
-null ◄── ┌───────────┐ ◄── ┌───────────┐ ◄── ┌───────────┐   [ null ]
-         │  Val: 1   │     │  Val: 2   │     │  Val: 3   │
-         │ Next: null│     │ Next: [1] │     │ Next: [2] │
-         └───────────┘     └───────────┘     └───────────┘
-
-FINAL RETURN: prev points to Node(3).
-Reversed List: 3 -> 2 -> 1 -> null
-Time Complexity: O(N) | Auxiliary Space: O(1)
-```
+**Final Return:** `prev` points to `Node(3)`. The reversed list is `3 -> 2 -> 1 -> null`.  
+**Time Complexity:** `O(N)` | **Auxiliary Space:** `O(1)`
 
 ---
 
@@ -212,33 +178,34 @@ Time Complexity: O(N) | Auxiliary Space: O(1)
 
 Look at how sentinel nodes encapsulate boundary conditions:
 
-```text
-A. Singly Linked List with Sentinel Dummy Node:
-┌──────────────┐         ┌──────────────┐         ┌──────────────┐
-│  dummyHead   │  Next   │   Node (10)  │  Next   │   Node (20)  │  Next
-│  (Sentinel)  ├────────►│  (Real Head) ├────────►│  (Real Tail) ├────────► null
-└──────────────┘         └──────────────┘         └──────────────┘
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    subgraph SLL["A. Singly Linked List with Sentinel Dummy Node"]
+        SD["🛡️ dummyHead"] -->|"Next"| SN1["📦 Node (10)<br/>Real Head"] -->|"Next"| SN2["📦 Node (20)<br/>Real Tail"] -->|"Next"| SNull["null"]
+    end
 
-B. Doubly Linked List with Dual Sentinel Boundaries (The LRU Cache Foundation):
-┌──────────────┐         ┌──────────────┐         ┌──────────────┐         ┌──────────────┐
-│  dummyHead   │  Next   │   Node (10)  │  Next   │   Node (20)  │  Next   │  dummyTail   │
-│  (Sentinel)  ├────────►│  (Real Head) ├────────►│  (Real Tail) ├────────►│  (Sentinel)  │
-│              │◄────────┤              │◄────────┤              │◄────────┤              │
-└──────────────┘  Prev   └──────────────┘  Prev   └──────────────┘  Prev   └──────────────┘
+    subgraph DLL["B. Doubly Linked List with Dual Sentinels (LRU Foundation)"]
+        DDH["🛡️ dummyHead"] <-->|"Next / Prev"| DN1["📦 Node (10)<br/>Real Head"] <-->|"Next / Prev"| DN2["📦 Node (20)<br/>Real Tail"] <-->|"Next / Prev"| DDT["🛡️ dummyTail"]
+    end
+
+    style SLL fill:#f8f9fa,stroke:#546e7a,color:#263238
+    style DLL fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style SD fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style DDH fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style DDT fill:#e1f5fe,stroke:#0288d1,color:#01579b
 ```
 
 #### Physical Heap Memory Scatter:
 Unlike an array where `arr[1]` sits immediately next to `arr[0]` in contiguous RAM, linked list nodes are scattered arbitrarily across virtual memory:
 
-```text
-Heap Address Space:
-0x1040: [ Val: 10 | Next: 0x8820 ] ────────┐ (Hop across 30,000 bytes of RAM)
-0x1050: (Unrelated Object)                 │
-...                                        ▼
-0x8820: [ Val: 20 | Next: 0x3100 ] ────────┐ (Hop across another page)
-...                                        ▼
-0x3100: [ Val: 30 | Next: null   ] ──► null
-```
+| Heap Address | Stored Payload | Next Pointer | Hardware / Cache Effect |
+| :--- | :--- | :--- | :--- |
+| `0x1040` | `Val: 10` | `0x8820` | Jumps across 30,000+ bytes of RAM to reach Node 2 |
+| `0x1050` | *(Unrelated Object)* | `—` | Occupies the same cache line, wasting prefetch bandwidth |
+| `0x8820` | `Val: 20` | `0x3100` | Cache miss; jumps across another memory page |
+| `0x3100` | `Val: 30` | `null` | Cache miss; traversal terminates |
+
 *Every single hop across the heap forces the CPU to chase an 8-byte pointer, triggering a hardware cache miss.*
 
 ---
@@ -283,32 +250,24 @@ We launch two pointers from `head`:
 - **Slow Runner (Tortoise):** Advances 1 node per iteration (`slow = slow.next`).
 - **Fast Runner (Hare):** Advances 2 nodes per iteration (`fast = fast.next.next`).
 
-```text
-Floyd's Cycle Finding (Tortoise & Hare) - Distance Closure:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    N1["1 (Head)"] --> N2["2"] --> N3["3"] --> N4["🎯 4 (Cycle Entry)"]
+    N4 -->|"1 step / 2 steps"| N5["5"] --> N6["6"] -->|"Loops back (C = 3)"| N4
 
-        L (Straight Path: head to cycle entry)
-[ 1 ] ──► [ 2 ] ──► [ 3 ] ──► [ 4 ] (Cycle Entry)
-                                │       ▲
-                              1 step  2 steps
-                                ▼       │
-                              [ 5 ] ──► [ 6 ]
-                                (Cycle length C = 3)
-
-Speed Mechanics:
-- Slow advances 1 node per tick: S(t) = t
-- Fast advances 2 nodes per tick: F(t) = 2t
-- Relative speed gap: F - S = 1 node per tick!
-
-Distance Closure Proof:
-Once both pointers enter the cycle of length C, let the initial distance 
-behind Fast relative to Slow be d (where 0 <= d < C).
-At every subsequent clock tick:
-Distance(next) = (Distance - 1) mod C
-
-Because the distance decreases by EXACTLY 1 every single step:
-d -> d - 1 -> d - 2 -> ... -> 0 (Collision guaranteed in <= C steps!)
-Auxiliary Space: O(1) | Time Complexity: O(N)
+    style N1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N4 fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style N5 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style N6 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
 ```
+
+**Speed Mechanics & Distance Closure Proof:**
+- **Slow (`🐢`):** Advances 1 node per tick (`S(t) = t`).
+- **Fast (`⚡`):** Advances 2 nodes per tick (`F(t) = 2t`), so the relative speed gap is `F - S = 1` node per tick.
+- Once both pointers enter the cycle of length `C`, let the initial distance from `Fast` behind `Slow` be `d` (where `0 <= d < C`).
+- On every tick, the gap shrinks by **exactly 1**: `Distance(next) = (Distance - 1) mod C`, stepping `d -> d - 1 -> ... -> 0`.
+- Collision is guaranteed in at most `C` steps, achieving **`O(N)` time** and **`O(1)` auxiliary space**.
 
 #### Finding the Cycle Entry Node (Phase 2):
 Once `slow` and `fast` collide at some node `k` steps past the cycle entry:
@@ -317,24 +276,11 @@ Once `slow` and `fast` collide at some node `k` steps past the cycle entry:
 3. Advance **both** pointers at a uniform speed of **1 step per tick**.
 4. The node where they meet is **mathematically guaranteed to be the exact cycle entry**!
 
-```text
-Why does Phase 2 work?
-Let L = distance from head to cycle entry.
-Let k = distance from cycle entry to collision point.
-Let C = cycle length.
-
-When they collide:
-Distance Slow traveled = L + k
-Distance Fast traveled = 2 * (L + k)
-Since Fast is inside the cycle, Fast also traveled m full loops ahead:
-2 * (L + k) - (L + k) = m * C
-L + k = m * C
-L = m * C - k
-
-In English: The distance from 'head' to the cycle entry (L) equals the 
-distance from the collision point to the cycle entry around the cycle (m * C - k)!
-Moving both at 1 step/tick guarantees they collide at the entry door!
-```
+**Why Phase 2 Works:**
+Let `L` be the distance from `head` to the cycle entry, `k` be the distance from the cycle entry to the collision point, and `C` be the cycle length:
+1. When they collide, `Slow` has traveled `L + k` steps, while `Fast` has traveled `2 * (L + k)` steps.
+2. Because `Fast` is inside the cycle, `Fast` has traveled `m` full loops ahead of `Slow`, so `2 * (L + k) - (L + k) = m * C`, which simplifies to `L + k = m * C`, or `L = m * C - k`.
+3. In plain English: the straight-line distance from `head` to the cycle entry (`L`) equals the remaining distance from the collision point around the cycle back to the entry (`m * C - k`). Moving both pointers at 1 step per tick guarantees they meet right at the cycle entry door!
 
 ---
 

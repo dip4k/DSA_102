@@ -137,9 +137,9 @@ flowchart TD
     SortL --> TwoP["Two-Pointer Reconciliation<br/>p1 at Left(0), p2 at Right(end)"]
     SortR --> TwoP
     TwoP --> Match{"p1 &lt; len AND p2 &ge; 0?"}
-    Match -->|Yes| Step["sum = Left(p1) + Right(p2)<br/>Update minDiff<br/>If sum &lt; target: p1++<br/>Else: p2--"]
+    Match -->|"Yes"| Step["sum = Left(p1) + Right(p2)<br/>Update minDiff<br/>If sum &lt; target: p1++<br/>Else: p2--"]
     Step --> Match
-    Match -->|No| Ret["Return Best Closest Difference"]
+    Match -->|"No"| Ret["Return Best Closest Difference"]
 
     style In fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style Split fill:#fff3e0,stroke:#ef6c00,color:#e65100

@@ -125,10 +125,10 @@ flowchart TD
     QIn["Collect Q Offline Queries<br/>(L_i, R_i, QueryID)"] --> Sort["Sort Queries by (L / B) Ascending,<br/>then R Ascending/Descending (Zig-Zag)"]
     Sort --> Init["Initialize curL = 0, curR = -1<br/>State: empty frequency table"]
     Init --> Loop{"More queries to process?"}
-    Loop -->|Yes| Slide["Expand / Contract Pointers:<br/>while curL &gt; Q.L: Add(--curL)<br/>while curR &lt; Q.R: Add(++curR)<br/>while curL &lt; Q.L: Remove(curL++)<br/>while curR &gt; Q.R: Remove(curR--)"]
+    Loop -->|"Yes"| Slide["Expand / Contract Pointers:<br/>while curL &gt; Q.L: Add(--curL)<br/>while curR &lt; Q.R: Add(++curR)<br/>while curL &lt; Q.L: Remove(curL++)<br/>while curR &gt; Q.R: Remove(curR--)"]
     Slide --> Store["answer(Q.ID) = currentResult"]
     Store --> Loop
-    Loop -->|No| Ret["Return answer() array"]
+    Loop -->|"No"| Ret["Return answer() array"]
 
     style QIn fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style Sort fill:#fff3e0,stroke:#ef6c00,color:#e65100

@@ -150,10 +150,10 @@ Total Time: O(N log N)!
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     In["Process Value A(i)"] --> Comp{"Is Heap L non-empty<br/>AND A(i) &lt; L.Top()?"}
-    Comp -->|Yes: Left of Valley| Left["minCost += (L.Top() - A(i))<br/>Add penalty to global min"]
+    Comp -->|"Yes: Left of Valley"| Left["minCost += (L.Top() - A(i))<br/>Add penalty to global min"]
     Left --> L_Adjust["Push L.Top() into R<br/>Pop L.Top()<br/>Push A(i) into L twice"]
 
-    Comp -->|No: Right of Valley| Right["minCost unchanged!<br/>Push A(i) into L"]
+    Comp -->|"No: Right of Valley"| Right["minCost unchanged!<br/>Push A(i) into L"]
 
     L_Adjust --> Next["Ready for A(i + 1)"]
     Right --> Next

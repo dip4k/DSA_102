@@ -15,9 +15,11 @@
     assets: [],
   };
 
+  const ASSET_VERSION = "20261228a";
   const STORAGE_READ_KEY = "dsa-wiki-read-pages";
   const STORAGE_THEME_KEY = "dsa-wiki-color-scheme";
   const PYODIDE_CDN = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+  const openSidebarGroups = new Set();
 
   // DOM Elements
   const appShell = document.getElementById("app-shell");
@@ -200,7 +202,12 @@
       const details = document.createElement("details");
       details.className = "nav-group";
       details.dataset.groupId = group.id;
-      if (group.defaultOpen) details.open = true;
+      if (group.defaultOpen) openSidebarGroups.add(group.id);
+      details.open = openSidebarGroups.has(group.id);
+      details.addEventListener("toggle", () => {
+        if (details.open) openSidebarGroups.add(group.id);
+        else openSidebarGroups.delete(group.id);
+      });
 
       const summary = document.createElement("summary");
       summary.className = "nav-group-summary";
@@ -231,6 +238,11 @@
           const subDetails = document.createElement("details");
           subDetails.className = "nav-subgroup";
           subDetails.dataset.subgroupId = sub.id;
+          subDetails.open = openSidebarGroups.has(sub.id);
+          subDetails.addEventListener("toggle", () => {
+            if (subDetails.open) openSidebarGroups.add(sub.id);
+            else openSidebarGroups.delete(sub.id);
+          });
 
           const subSummary = document.createElement("summary");
           subSummary.className = "nav-subgroup-summary";
@@ -401,7 +413,7 @@
 
     if (window.location.protocol !== "file:") {
       try {
-        const resp = await fetch(`pages/${encodeURIComponent(pageId)}.json`);
+        const resp = await fetch(`pages/${encodeURIComponent(pageId)}.json?v=${ASSET_VERSION}`);
         if (resp.ok) {
           const data = await resp.json();
           pageCache.set(pageId, data);
@@ -414,7 +426,7 @@
 
     return new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = `pages/${encodeURIComponent(pageId)}.js`;
+      script.src = `pages/${encodeURIComponent(pageId)}.js?v=${ASSET_VERSION}`;
       window.__WIKI_PAGE_CALLBACK__ = (data) => {
         delete window.__WIKI_PAGE_CALLBACK__;
         script.remove();
@@ -633,10 +645,11 @@
         const isOrdered = /^\s*\d+\.\s+/.test(line);
         const tag = isOrdered ? "ol" : "ul";
         const listItems = [];
-        while (i < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
-          let itemText = lines[i].replace(/^\s*([-*+]|\d+\.)\s+/, "");
+        while (i < lines.length && (isOrdered ? /^\s*\d+\.\s+/.test(lines[i]) : /^[-*+]\s+/.test(lines[i]))) {
+          let itemText = lines[i].trim().replace(isOrdered ? /^\d+\.\s+/ : /^[-*+]\s+/, "");
+          const subBullets = [];
           i++;
-          // Continuation lines
+          // Continuation lines (plain text before any indented sub-bullets)
           while (
             i < lines.length &&
             lines[i].trim() !== "" &&
@@ -646,13 +659,26 @@
             itemText += " " + lines[i].trim();
             i++;
           }
+          // Indented sub-bullets (including across blank lines)
+          while (
+            i < lines.length &&
+            (/^\s{2,}[-*+]\s+/.test(lines[i]) || (!lines[i].trim() && i + 1 < lines.length && /^\s{2,}[-*+]\s+/.test(lines[i + 1])))
+          ) {
+            if (lines[i].trim()) {
+              subBullets.push(lines[i].trim().replace(/^[-*+]\s+/, ""));
+            }
+            i++;
+          }
+          const nested = subBullets.length
+            ? `<div class="sub-items">${subBullets.map((sb) => `<div class="sub-item">${renderInline(sb, pagePath)}</div>`).join("")}</div>`
+            : "";
           // Task list checkbox
           const taskMatch = itemText.match(/^\[([ xX])\]\s+([\s\S]+)$/);
           if (taskMatch) {
             const checked = taskMatch[1].toLowerCase() === "x" ? "checked" : "";
-            listItems.push(`<li><input type="checkbox" disabled ${checked}> ${renderInline(taskMatch[2], pagePath)}</li>`);
+            listItems.push(`<li><input type="checkbox" disabled ${checked}> ${renderInline(taskMatch[2], pagePath)}${nested}</li>`);
           } else {
-            listItems.push(`<li>${renderInline(itemText, pagePath)}</li>`);
+            listItems.push(`<li>${renderInline(itemText, pagePath)}${nested}</li>`);
           }
         }
         out.push(`<${tag}>${listItems.join("")}</${tag}>`);
@@ -1294,25 +1320,35 @@
         },
         themeVariables: isDark
           ? {
-              background: "#18181d",
-              primaryColor: "#24242c",
-              primaryTextColor: "#f5f5f7",
-              primaryBorderColor: "#5b5b6e",
-              lineColor: "#9696a6",
-              secondaryColor: "#202028",
-              tertiaryColor: "#2a2a35",
-              fontFamily: "Inter, system-ui, sans-serif",
+              darkMode: true,
+              background: "#1a202c",
+              primaryColor: "#1a2e4c",
+              primaryTextColor: "#dbeafe",
+              primaryBorderColor: "#60a5fa",
+              clusterBkg: "#151922",
+              clusterBorder: "#3b465b",
+              titleColor: "#e2e8f0",
+              lineColor: "#94a3b8",
+              edgeLabelBackground: "#1a202c",
+              secondaryColor: "#242b38",
+              tertiaryColor: "#1d2330",
+              fontFamily: "Inter, -apple-system, sans-serif",
               fontSize: "14px",
             }
           : {
+              darkMode: false,
               background: "#ffffff",
-              primaryColor: "#f4f5f7",
-              primaryTextColor: "#16161a",
-              primaryBorderColor: "#9ca3af",
-              lineColor: "#4b5563",
-              secondaryColor: "#eef0f4",
-              tertiaryColor: "#e5e7eb",
-              fontFamily: "Inter, system-ui, sans-serif",
+              primaryColor: "#dbeafe",
+              primaryTextColor: "#1e3a8a",
+              primaryBorderColor: "#2563eb",
+              clusterBkg: "#f8fafc",
+              clusterBorder: "#cbd5e1",
+              titleColor: "#0f172a",
+              lineColor: "#475569",
+              edgeLabelBackground: "#ffffff",
+              secondaryColor: "#f0f3f8",
+              tertiaryColor: "#eef2f7",
+              fontFamily: "Inter, -apple-system, sans-serif",
               fontSize: "14px",
             },
       });

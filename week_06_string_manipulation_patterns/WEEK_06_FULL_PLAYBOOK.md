@@ -1,44 +1,43 @@
 # 📚 WEEK 06: TIER 1 ADVANCED STRING PATTERNS
 > 🧭 **Navigation:** [🏠 Week Overview](README.md) • [📘 Curriculum Syllabus](../COMPLETE_SYLLABUS.md)
 > 
-> 💡 **Instructor Note:** *This Comprehensive Playbook provides a high-density, integrated synthesis. Not all sections are mandatory; use it as a modular reference to solidify invariants and review pattern transitions.*
+> 💡 **Instructor Note:** *This Comprehensive Playbook provides an integrated, interview-ready synthesis of core string patterns. Work through each day sequentially to build intuition from first principles, practice explaining your reasoning out loud, and verify every edge case.*
 
 ---
 
-## Palindromes, Substring Problems, Parentheses Matching, Advanced String Techniques
+## Palindromes, Substring Problems, Parentheses Matching, and Advanced String Techniques
 
-**Phase:** B (Patterns)  
+**Phase:** B (Patterns)
 
 ---
 
 ## 🎯 Learning Objectives
 
-After this week, you will:
+By the end of this week, you will be able to:
 
-1. ✅ **Master palindrome detection** — O(N), O(N²) approaches, expand-around-center
-2. ✅ **Solve substring problems** — longest palindromic substring, all substrings
-3. ✅ **Parse parentheses** — matching, balancing, nesting validation
-4. ✅ **Apply two-pointer technique** — string reversal, comparison patterns
-5. ✅ **Optimize string operations** — hashing vs brute force, DP approaches
-6. ✅ **Handle edge cases** — empty strings, single chars, special cases
-7. ✅ **Solve 50+ string problems** using Week 06 concepts confidently
+1. ✅ **Master palindrome detection** using `O(N)` in-place two pointers and `O(N^2)` expand-around-center techniques.
+2. ✅ **Solve substring problems** including longest palindromic substring, longest common substring, and rolling-hash pattern search.
+3. ✅ **Parse and validate nested parentheses** using stacks for type matching and balance counters for minimum edits.
+4. ✅ **Separate complexity dimensions cleanly** by distinguishing Time, Auxiliary Space, and Output Space in interviews.
+5. ✅ **Combine multiple string checks** into a single `O(N)` pass without state interference.
+6. ✅ **Dry-run tricky edge cases** such as empty strings, single characters, punctuation-only inputs, and unmatched brackets.
 
 ---
 
 ## 📖 WEEK 06 OVERVIEW
 
 **Why This Week Matters:**  
-Weeks 1-5 built foundations and patterns. Week 6 dives deep into **string-specific algorithms**, a critical skill for interviews and real systems. String problems test pattern recognition, algorithm optimization, and edge case handling. Palindromes introduce expand-around-center thinking; substring problems teach dynamic programming; parentheses matching combines stacks with parsing.
+Weeks 1 through 5 established your core problem-solving foundations. Week 6 focuses on **string-specific algorithms**, which appear constantly in FAANG interviews because strings test both pattern recognition and careful index management. Palindromes teach you how to exploit symmetry with two pointers and center expansion; substring problems introduce rolling hashes and 2D dynamic programming; parentheses matching shows how a stack models nested structure in a single pass.
 
 **Real-World Impact:**  
-- **Palindromes:** DNA sequence analysis, linguistic processing, string validation
-- **Substring search:** Text editors (find and replace), plagiarism detection, keyword search
-- **Parentheses matching:** Code parsing, syntax validation, expression evaluation
-- **String hashing:** Fast substring comparison, plagiarism detection at scale
+- **Palindromes:** Bioinformatics pipelines scan DNA sequences for palindromic restriction sites, and text processors detect symmetric tokens.
+- **Substring search:** Text editors, code search tools, and plagiarism detectors rely on rolling hashes to compare millions of substrings quickly.
+- **Parentheses matching:** Compilers and IDEs validate nested braces in real time as developers type.
+- **Combined validators:** Authentication services enforce multiple password policies in a single linear pass to keep latency low at scale.
 
-**Prerequisites:** Week 2 (Arrays, Two-Pointers), Week 4 (Sliding Window, Patterns), Week 5 (Hash Tables)
+**Prerequisites:** Week 2 (Arrays and Two-Pointers), Week 4 (Sliding Window Patterns), and Week 5 (Hash Tables).
 
-**What Comes Next:** Week 7 transitions to trees; string techniques (hashing, DP) apply to advanced string algorithms (Week 15)
+**What Comes Next:** Week 7 transitions into binary trees, while the hashing and dynamic programming techniques from this week carry directly into advanced string algorithms in Week 15.
 
 ---
 
@@ -49,70 +48,42 @@ Weeks 1-5 built foundations and patterns. Week 6 dives deep into **string-specif
 ### Engineering Problem: DNA Palindrome Sequence Detection
 
 **Real Scenario:**  
-Bioinformatics research identifies DNA palindromes (same forward and backward) which have biological significance. Database contains 1M DNA sequences (500 chars each). Need to:
-- Find all palindromic regions
-- Detect within time constraints
-- Handle multiple sequences
+Imagine you are building a bioinformatics pipeline that scans a database of 1 million DNA sequences, each 500 characters long, to locate palindromic regions where restriction enzymes bind. Your service must filter out noise and verify symmetry within strict latency budgets across all 1 million sequences.
 
-**Problem:** Detect palindromes efficiently without O(N²) brute force
+**The Core Challenge:** How do we verify whether a string is a palindrome in a single linear pass without wasting `O(N)` extra memory or accidentally introducing `O(N^2)` string concatenation overhead?
 
 **Why This Matters:**
-- **DNA:** Palindromes are recognition sites for restriction enzymes
-- **Linguistics:** Palindromic phrases are linguistic curiosities
-- **Coding interviews:** Palindromes test string manipulation mastery
-- **Performance:** Naive approaches O(N²) fail on massive datasets
+- **Bioinformatics:** Palindromic sequences mark exact cut sites for restriction enzymes in DNA and folding regions in RNA.
+- **Coding interviews:** Palindrome validation is a classic warm-up that tests whether you remember case normalization, non-alphanumeric filtering, and in-place pointer movement.
+- **Hidden performance traps:** Concatenating characters into a new string inside a loop in C# silently degrades an `O(N)` idea into `O(N^2)` time.
 
-### What is a Palindrome?
+### What Is a Palindrome?
 
-**Definition:**
-- **Palindrome:** String reads same forward and backward
-- **Case-insensitive:** "A man a plan a canal Panama" → "amanaplanacanalpanama" (palindrome)
-- **Alphanumeric only:** Ignore spaces, punctuation
-- **Symmetry:** Mirror around center
+A **palindrome** is a sequence that reads the exact same forward and backward. In standard interview problems (such as LeetCode 125, *Valid Palindrome*), you normalize the input by ignoring spaces and punctuation and treating uppercase and lowercase letters as equal. For example, `"A man, a plan, a canal: Panama"` normalizes to `"amanaplanacanalpanama"`, which is a valid palindrome.
 
-```
-Examples:
-"racecar"      → Palindrome (7 chars, mirror at 'e')
-"a"            → Palindrome (single char, trivially)
-"ab"           → NOT palindrome
-"aba"          → Palindrome (mirror at 'b')
-"12321"        → Palindrome (mirror at '3')
-"123321"       → Palindrome (mirror between middle)
-
-Verification:
-"racecar":
-Position: 0:r  1:a  2:c  3:e  4:c  5:a  6:r
-Reverse:  0:r  1:a  2:c  3:e  4:c  5:a  6:r ✅ Same!
-```
+- `"racecar"` is a palindrome of 7 characters, mirrored around the middle `'e'`.
+- `"a"` is trivially a palindrome because a single character always matches itself.
+- `"ab"` is not a palindrome because `'a'` does not equal `'b'`.
+- `"123321"` is an even-length palindrome mirrored between the two `'3'` characters.
 
 ---
 
 ## 💡 Mental Model: Palindrome as Mirror Image
 
-**Concept:**
-- **Mirror:** Characters equidistant from center are identical
-- **Center:** Could be at character (odd length) or between characters (even length)
-- **Verification:** Compare left and right expanding outward
-- **Symmetry:** Perfect reflection
+Think of a palindrome like folding a strip of paper in half or placing two bookmarks at opposite ends of a word. Every character at distance `k` from the left end must match the character at distance `k` from the right end. If the string has an odd length, the single middle character sits on the fold line and matches itself. If the string has an even length, the fold line sits between the two middle characters.
 
-```
-Palindrome Examples:
+### From Naive Baseline to Optimal Pattern
 
-Odd-length palindrome:
-"racecar"  → Expand from center 'e'
-         r a c e c a r
-           ↓   ↓
-          a       a ✅
-         c         c ✅
-        r           r ✅
+1. **Naive Baseline:** Allocate a `StringBuilder` (or list) to collect alphanumeric characters in lowercase, create a reversed copy of that cleaned string, and compare the two strings character by character. This takes `O(N)` time and `O(N)` auxiliary space. (Worse, if you use `clean += c` in C#, immutable string reallocation turns this into `O(N^2)` time!)
+2. **Where the Bottleneck Is:** Building a cleaned copy and a reversed copy allocates `O(N)` heap memory even though we only need a boolean answer.
+3. **Pattern Pivot (Two Pointers In-Place):** Place a `left` pointer at index `0` and a `right` pointer at index `N - 1`. Walk both pointers inward, skipping any non-alphanumeric character on the fly and comparing lowercased characters directly.
+4. **Visual Proof & Why It Works:** At every step, `left` and `right` represent the outermost unverified pair. If `ToLower(s[left]) != ToLower(s[right])`, the string cannot possibly be symmetric, so we can immediately return `false`. Whenever they match, both characters are validated and we shrink the unverified range `[left + 1 ... right - 1]`. Because `left` only increases and `right` only decreases, the pointers must meet or cross in at most `N` steps.
 
-Even-length palindrome:
-"abba" → Expand from center (between 'b' and 'b')
-         a b b a
-         ↓     ↓
-        a       a ✅
-       b         b ✅
-```
+---
+
+## 🗣️ What to Say Out Loud (Interview Talk Track)
+
+> *"Before writing code, let me clarify two requirements: should we ignore spaces and punctuation, and should comparisons be case-insensitive? Assuming yes—like standard alphanumeric palindrome validation—my brute-force baseline would filter the string into a buffer, reverse it, and compare, which takes `O(N)` time and `O(N)` auxiliary space. To optimize space to `O(1)` auxiliary, I'll use two pointers starting at both ends of the original string, skip non-alphanumeric characters on the fly, and compare lowercased characters until the pointers meet."*
 
 ---
 
@@ -122,269 +93,273 @@ Even-length palindrome:
 
 ```csharp
 using System;
+using System.Text;
 
 public class PalindromeDetection
 {
-    // Approach 1: Two-pointer O(N) time, O(1) space
+    // Approach 1: Cleaned StringBuilder + Two Pointers
+    // Time: O(N), Auxiliary Space: O(N), Output Space: O(1)
     public bool IsPalindrome(string s)
     {
-        // Clean: keep only alphanumeric, lowercase
-        string clean = "";
+        if (string.IsNullOrEmpty(s))
+            return true;
+
+        // Use StringBuilder so appending characters is O(1) amortized instead of O(N^2)
+        StringBuilder clean = new(s.Length);
         foreach (char c in s)
         {
             if (char.IsLetterOrDigit(c))
-                clean += char.ToLower(c);
+                clean.Append(char.ToLowerInvariant(c));
         }
-        
-        // Two-pointer verification
+
+        // Two-pointer verification from both ends inward
         int left = 0, right = clean.Length - 1;
-        
         while (left < right)
         {
             if (clean[left] != clean[right])
-                return false;  // Not palindrome
-            
-            left++;
-            right--;
-        }
-        
-        return true;  // Is palindrome
-    }
-    
-    // Optimization: Don't create new string
-    public bool IsPalindromeInPlace(string s)
-    {
-        int left = 0, right = s.Length - 1;
-        
-        while (left < right)
-        {
-            // Skip non-alphanumeric from left
-            while (left < right && !char.IsLetterOrDigit(s[left]))
-                left++;
-            
-            // Skip non-alphanumeric from right
-            while (left < right && !char.IsLetterOrDigit(s[right]))
-                right--;
-            
-            // Compare (case-insensitive)
-            if (char.ToLower(s[left]) != char.ToLower(s[right]))
                 return false;
-            
+
             left++;
             right--;
         }
-        
+
         return true;
     }
-    
-    // Approach 2: Recursive palindrome check O(N) time
+
+    // Approach 2 (Optimal): In-Place Two Pointers
+    // Time: O(N), Auxiliary Space: O(1), Output Space: O(1)
+    public bool IsPalindromeInPlace(string s)
+    {
+        if (string.IsNullOrEmpty(s))
+            return true;
+
+        int left = 0, right = s.Length - 1;
+
+        while (left < right)
+        {
+            // Advance left past spaces and punctuation while staying left of right
+            while (left < right && !char.IsLetterOrDigit(s[left]))
+                left++;
+
+            // Advance right past spaces and punctuation while staying right of left
+            while (left < right && !char.IsLetterOrDigit(s[right]))
+                right--;
+
+            // Compare normalized characters
+            if (char.ToLowerInvariant(s[left]) != char.ToLowerInvariant(s[right]))
+                return false;
+
+            left++;
+            right--;
+        }
+
+        return true;
+    }
+
+    // Approach 3: Recursive Palindrome Check
+    // Time: O(N), Auxiliary Space: O(N) due to call stack, Output Space: O(1)
     public bool IsPalindromeRecursive(string s, int left, int right)
     {
-        // Base case: pointers crossed
+        // Base case: pointers met or crossed, so all outer pairs matched
         if (left >= right)
             return true;
-        
-        // Skip non-alphanumeric
+
         if (!char.IsLetterOrDigit(s[left]))
             return IsPalindromeRecursive(s, left + 1, right);
-        
+
         if (!char.IsLetterOrDigit(s[right]))
             return IsPalindromeRecursive(s, left, right - 1);
-        
-        // Compare characters
-        if (char.ToLower(s[left]) != char.ToLower(s[right]))
+
+        if (char.ToLowerInvariant(s[left]) != char.ToLowerInvariant(s[right]))
             return false;
-        
-        // Recurse inward
+
         return IsPalindromeRecursive(s, left + 1, right - 1);
     }
-    
-    // Approach 3: String reverse O(N) time, O(N) space
+
+    // Approach 4: StringBuilder + Reverse
+    // Time: O(N), Auxiliary Space: O(N), Output Space: O(1)
     public bool IsPalindromeReverse(string s)
     {
-        // Clean
-        string clean = "";
+        if (string.IsNullOrEmpty(s))
+            return true;
+
+        StringBuilder clean = new(s.Length);
         foreach (char c in s)
         {
             if (char.IsLetterOrDigit(c))
-                clean += char.ToLower(c);
+                clean.Append(char.ToLowerInvariant(c));
         }
-        
-        // Reverse
-        string reversed = new(clean.Reverse().ToArray());
-        
-        // Compare
-        return clean == reversed;
-    }
-    
-    // Test cases
-    public void TestPalindromes()
-    {
-        Console.WriteLine(IsPalindrome("A man, a plan, a canal: Panama"));  // true
-        Console.WriteLine(IsPalindrome("race a car"));                       // false
-        Console.WriteLine(IsPalindrome(" "));                               // true (empty after clean)
-        Console.WriteLine(IsPalindrome("0P"));                              // false
+
+        char[] chars = clean.ToString().ToCharArray();
+        Array.Reverse(chars);
+        return clean.ToString() == new string(chars);
     }
 }
 ```
 
-### Trace Table: Two-Pointer Palindrome Check
+### Python Palindrome Detection Implementations
 
+```python
+class PalindromeDetection:
+    # Approach 1: Cleaned string + two pointers
+    # Time: O(N), Auxiliary Space: O(N), Output Space: O(1)
+    def is_palindrome(self, s: str) -> bool:
+        clean = "".join(c.lower() for c in s if c.isalnum())
+        left, right = 0, len(clean) - 1
+
+        while left < right:
+            if clean[left] != clean[right]:
+                return False
+            left += 1
+            right -= 1
+
+        return True
+
+    # Approach 2 (Optimal): In-place two pointers
+    # Time: O(N), Auxiliary Space: O(1), Output Space: O(1)
+    def is_palindrome_in_place(self, s: str) -> bool:
+        left, right = 0, len(s) - 1
+
+        while left < right:
+            # Skip non-alphanumeric characters from the left
+            while left < right and not s[left].isalnum():
+                left += 1
+
+            # Skip non-alphanumeric characters from the right
+            while left < right and not s[right].isalnum():
+                right -= 1
+
+            # Case-insensitive comparison
+            if s[left].lower() != s[right].lower():
+                return False
+
+            left += 1
+            right -= 1
+
+        return True
+
+    # Approach 3: Recursive palindrome check
+    # Time: O(N), Auxiliary Space: O(N) call stack, Output Space: O(1)
+    def is_palindrome_recursive(self, s: str, left: int, right: int) -> bool:
+        if left >= right:
+            return True
+
+        if not s[left].isalnum():
+            return self.is_palindrome_recursive(s, left + 1, right)
+
+        if not s[right].isalnum():
+            return self.is_palindrome_recursive(s, left, right - 1)
+
+        if s[left].lower() != s[right].lower():
+            return False
+
+        return self.is_palindrome_recursive(s, left + 1, right - 1)
+
+    # Approach 4: String reverse
+    # Time: O(N), Auxiliary Space: O(N), Output Space: O(1)
+    def is_palindrome_reverse(self, s: str) -> bool:
+        clean = "".join(c.lower() for c in s if c.isalnum())
+        return clean == clean[::-1]
+
+
+if __name__ == "__main__":
+    detector = PalindromeDetection()
+    print(detector.is_palindrome_in_place("A man, a plan, a canal: Panama"))  # True
+    print(detector.is_palindrome_in_place("race a car"))                       # False
+    print(detector.is_palindrome_in_place(" "))                              # True
+    print(detector.is_palindrome_in_place("0P"))                               # False
 ```
-String: "A man, a plan, a canal: Panama"
-Clean: "amanaplanacanalpanama"
 
-Step | Left | Right | Char L | Char R | Equal | Action
------|------|-------|--------|--------|-------|--------
-0    | 0    | 20    | 'a'    | 'a'    | YES   | Move inward
-1    | 1    | 19    | 'm'    | 'm'    | YES   | Move inward
-2    | 2    | 18    | 'a'    | 'a'    | YES   | Move inward
-3    | 3    | 17    | 'n'    | 'n'    | YES   | Move inward
-...
-10   | 10   | 10    | 'p'    | 'p'    | STOP  | Palindrome! ✅
+### Trace Table: In-Place Two-Pointer Check on `"A man, a plan, a canal: Panama"`
 
-Result: True - string is palindrome
-```
+| Step | Left Index | Right Index | `s[left]` (Lower) | `s[right]` (Lower) | Action |
+|------|------------|-------------|-------------------|--------------------|--------|
+| 0 | `0` | `29` | `'a'` | `'a'` | Match! Move `left -> 1`, `right -> 28` |
+| 1 | `1` -> `2` | `28` | `'m'` (skipped `' '`) | `'m'` | Match! Move `left -> 3`, `right -> 27` |
+| 2 | `3` | `27` | `'a'` | `'a'` | Match! Move `left -> 4`, `right -> 26` |
+| 3 | `4` | `26` | `'n'` | `'n'` | Match! Move `left -> 5`, `right -> 25` |
+| ... | ... | ... | ... | ... | Continue skipping `','`, `':'`, `' '` |
+| Final | `15` | `15` | `'p'` | `'p'` | `left < right` is false; return `true` |
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty string `""`:** `left = 0`, `right = -1`. The outer `while (left < right)` loop never executes, and the function immediately returns `true`.
+2. **Single character `"a"`:** `left = 0`, `right = 0`. Since `left < right` is false, the loop does not run and returns `true`.
+3. **All non-alphanumeric `".,! "`:** `left` advances until `left == right`, the inner comparison sees `s[left]` and `s[right]` at the same index (or `left < right` exits before comparing), and returns `true`.
+4. **Digits mixed with letters `"0P"`:** Neither `'0'` nor `'P'` is skipped because both are alphanumeric. `'0' != 'p'`, so it immediately returns `false`.
 
 ---
 
 ## ⚠️ Common Failure Modes: Day 1
 
-### Failure 1: Forgetting to Clean Input (55% of attempts)
+### Failure 1: Forgetting to Skip Non-Alphanumeric Characters
 
-**WRONG - Compares with spaces and punctuation**
+When you forget to skip spaces and punctuation, valid palindromes like `"A man, a plan, a canal: Panama"` fail immediately when `'a'` is compared against `' '`.
+
 ```csharp
-public bool IsPalindrome(string s) {
-    int left = 0, right = s.Length - 1;
-    while (left < right) {
-        if (s[left] != s[right])  // ← Includes spaces, punctuation!
-            return false;
-        left++;
-        right--;
-    }
-    return true;
-}
-// "A man a" would fail: 'A' != ' '
+// ❌ WRONG: Compares spaces and punctuation directly
+if (s[left] != s[right]) return false;
+
+// ✅ CORRECT: Skip non-alphanumeric characters while keeping left < right
+while (left < right && !char.IsLetterOrDigit(s[left])) left++;
+while (left < right && !char.IsLetterOrDigit(s[right])) right--;
 ```
 
-**Result:** False negatives (claims palindrome isn't, when it actually is)
+### Failure 2: Case Sensitivity
 
-**CORRECT - Skip non-alphanumeric**
-```csharp
-while (left < right) {
-    // Skip non-alphanumeric from left
-    while (left < right && !char.IsLetterOrDigit(s[left]))
-        left++;
-    
-    // Skip non-alphanumeric from right
-    while (left < right && !char.IsLetterOrDigit(s[right]))
-        right--;
-    
-    // Compare (case-insensitive)
-    if (char.ToLower(s[left]) != char.ToLower(s[right]))
-        return false;
-    
-    left++;
-    right--;
-}
-```
+Comparing `'A'` with `'a'` without normalizing case causes `"Aba"` to return `false`. Always normalize both characters using `char.ToLowerInvariant` (C#) or `.lower()` (Python).
+
+### Failure 3: Immutable String Concatenation in a Loop
+
+Building a cleaned string with `clean += char.ToLower(c)` in C# allocates a brand-new string on every iteration, turning an `O(N)` algorithm into `O(N^2)`. Always use `StringBuilder` in C# or `"".join(...)` in Python when constructing strings in a loop.
 
 ---
 
-### Failure 2: Case Sensitivity (45% of attempts)
+## 📊 Palindrome Detection Approaches (Explicit Complexity)
 
-**WRONG - Compares uppercase vs lowercase as different**
-```csharp
-if (s[left] != s[right])  // ← 'A' != 'a'
-    return false;
-```
-
-**Result:** "Aba" is not recognized as palindrome
-
-**CORRECT - Case-insensitive comparison**
-```csharp
-if (char.ToLower(s[left]) != char.ToLower(s[right]))
-    return false;
-```
-
----
-
-### Failure 3: Off-by-One in Loop Bounds (40% of attempts)
-
-**WRONG - Loop condition incorrect**
-```csharp
-while (left <= right) {  // ← Allows left == right (okay)
-    // But if misaligned, might compare character with itself
-}
-```
-
-**CORRECT - Stop before crossing**
-```csharp
-while (left < right) {  // ← Stop when left >= right
-    // Ensures no character compared with itself
-}
-```
-
----
-
-## 📊 Palindrome Detection Approaches
-
-| Approach | Time | Space | Notes |
-|----------|------|-------|-------|
-| Two-pointer | O(N) | O(1) | Clean in-place (best) |
-| Reverse string | O(N) | O(N) | Simple but uses extra space |
-| Recursive | O(N) | O(N) | Recursion depth = N |
-| Expand center | O(N²) | O(1) | Next section |
+| Approach | Time Complexity | Auxiliary Space | Output Space | Notes |
+|----------|-----------------|-----------------|--------------|-------|
+| In-place two-pointer | `O(N)` | `O(1)` | `O(1)` | Optimal for interviews and production |
+| `StringBuilder` + two-pointer | `O(N)` | `O(N)` | `O(1)` | Simple, but allocates a cleaned copy |
+| Reverse string | `O(N)` | `O(N)` | `O(1)` | Cleanest one-liner in Python |
+| Recursive two-pointer | `O(N)` | `O(N)` | `O(1)` | Uses `O(N)` call stack frames |
 
 ---
 
 ## 💾 Real Systems: RNA Secondary Structure
 
-**System:** Bioinformatics sequence analysis
-
-**Problem:** RNA sequences fold back on themselves (palindromes form base-pair bonds)
-
-**How palindromes help:**
-1. **Detection:** Identify folding regions
-2. **Analysis:** Predict secondary structure
-3. **Speed:** O(N) detection on millions of sequences
-
-**Real Impact:**
-- Drug design depends on RNA structure
-- Incorrect detection = wrong drug targets
-- O(N) vs O(N²) means minutes vs hours analysis time
+In bioinformatics, RNA strands fold back on themselves when complementary bases form pairs along palindromic regions. Identifying these regions helps researchers predict secondary structure and design targeted drugs. Running an `O(N)` in-place check across millions of sequences completes in seconds, whereas an accidental `O(N^2)` string-building implementation can turn a fast batch job into hours of wasted compute.
 
 ---
 
 ## 🎯 Key Takeaways: Day 1
 
-1. ✅ **Two-pointer approach:** O(N) time, O(1) space
-2. ✅ **Clean input:** Remove non-alphanumeric
-3. ✅ **Case-insensitive:** Convert to lowercase
-4. ✅ **Verify both directions:** Ensure true symmetry
-5. ✅ **Edge cases:** Empty string, single char, all spaces
+1. ✅ **Use in-place two pointers** whenever you only need a boolean palindrome check (`O(N)` time, `O(1)` auxiliary space).
+2. ✅ **Guard inner skip loops** with `left < right` so pointers never cross out of bounds on punctuation-only inputs.
+3. ✅ **Normalize case** with `ToLowerInvariant` / `.lower()` before comparing.
+4. ✅ **Avoid `+=` string concatenation** in C# loops; use `StringBuilder` whenever you must build a new string.
 
 ---
 
 ## ✅ Day 1 Quiz
 
-**Q1:** Checking if "A man a plan a canal Panama" is palindrome:  
-A) Compare with spaces included  
-B) Compare only alphanumeric, case-insensitive  ✅
-C) Reverse entire string  
-D) Check character by character  
+**Q1:** Checking if `"A man, a plan, a canal: Panama"` is a palindrome requires:  
+A) Comparing with spaces included  
+B) Comparing only alphanumeric characters, case-insensitively ✅  
+C) Reversing the entire string including punctuation  
+D) Checking only the first half  
 
-**Q2:** Two-pointer palindrome check space complexity:  
-A) O(N) for new string  
-B) O(1)  ✅
-C) O(log N)  
-D) O(N²)  
+**Q2:** What is the auxiliary space complexity of the in-place two-pointer palindrome check?  
+A) `O(N)` for a new string  
+B) `O(1)` ✅  
+C) `O(log N)`  
+D) `O(N^2)`  
 
-**Q3:** Loop condition `while (left < right)` ensures:  
-A) All characters checked  
-B) No character compared with itself  ✅
-C) Left always before right  
-D) Exactly N/2 comparisons  
+**Q3:** Why does the outer loop use `while (left < right)`?  
+A) To skip the first character  
+B) To stop as soon as the pointers meet or cross, avoiding redundant self-comparison ✅  
+C) To force `N / 2` iterations even on punctuation  
+D) To handle only even-length strings  
 
 ---
 # 🔤 DAY 2: LONGEST PALINDROMIC SUBSTRING
@@ -394,66 +369,28 @@ D) Exactly N/2 comparisons
 ### Engineering Problem: Longest Palindrome in DNA Sequence
 
 **Real Scenario:**  
-DNA analysis needs longest palindromic region in 500-character sequence (1M sequences):
-- **Naive O(N³):** Check all substrings (O(N²)), verify palindrome (O(N)) → 125M ops/sequence
-- **Expand-around-center O(N²):** Try all centers (O(N)), expand (O(N)) → 250K ops/sequence
-- **DP O(N²):** Build table of palindromes → 250K ops/sequence
+Suppose your DNA analysis pipeline needs to locate the longest contiguous palindromic region inside each 500-character sequence across 1 million sequences. A brute-force approach that checks every substring takes roughly 125 million operations per sequence, whereas expanding around centers brings that down to 250,000 operations—a 500x speedup that makes daily batch processing practical.
 
-**Problem:** Find longest palindrome efficiently
-
-**Why This Matters:**
-- Real systems need efficient substring search
-- O(N²) vs O(N³) is **500x speedup**
-- DNA analysis processes millions of sequences daily
-
-### Approaches to Find Longest Palindromic Substring
-
-**Three main strategies:**
-
-```
-1. Brute Force O(N³):
-   - Generate all substrings O(N²)
-   - Check each if palindrome O(N)
-   - Track longest
-   - 1M: 10^15 operations ❌
-
-2. Expand Around Center O(N²):
-   - For each potential center (N positions)
-   - Expand outward until not palindrome
-   - Track longest
-   - 1M: 10^12 operations ✅
-
-3. Dynamic Programming O(N²):
-   - Build table: dp[i][j] = is substring [i,j] palindrome?
-   - Use smaller palindromes to build larger
-   - Track longest
-   - 1M: 10^12 operations ✅
-```
+**The Core Challenge:** How do we find the longest palindromic substring in `O(N^2)` time and `O(1)` auxiliary space without re-verifying the same inner characters repeatedly?
 
 ---
 
 ## 💡 Mental Model: Expanding Bubble
 
-**Concept:**
-- **Bubble:** Palindrome growing from center
-- **Center:** Could be at character (odd) or between (even)
-- **Expansion:** Add characters on both sides while matching
-- **Maximum:** When bubble pops (characters don't match)
+Imagine blowing a soap bubble from a fixed center point. As long as the character on the left edge matches the character on the right edge, the bubble grows outward by one character on each side. The moment the outer characters mismatch or hit the string boundary, the bubble pops, and you record its maximum width. Because a palindrome can have either a single middle character (like `"bab"`) or a pair of middle characters (like `"bb"`), every index `i` gives you two centers to test: `(i, i)` for odd lengths and `(i, i + 1)` for even lengths.
 
+### From Naive Baseline to Optimal Pattern
 
-**Finding longest palindrome in "babad"**
+1. **Naive Baseline:** Generate every substring `(i, j)` and run a two-pointer palindrome check on each one. There are `N(N + 1) / 2` substrings and each check takes up to `O(N)` time, giving `O(N^3)` total time.
+2. **Where the Bottleneck Is:** When checking `"ababa"`, we check `"bab"` from scratch and then check `"ababa"` from scratch, wasting work on the inner `"bab"` that we already know is symmetric.
+3. **Pattern Pivot (Expand Around Center):** Instead of picking endpoints `(i, j)` and walking inward, pick a center and walk outward. There are only `2N - 1` centers, and each expansion takes at most `O(N)` steps, reducing total time to `O(N^2)` with `O(1)` auxiliary space. (Alternatively, 2D DP stores whether `s[i..j]` is a palindrome in `O(N^2)` time and `O(N^2)` auxiliary space.)
+4. **Visual Proof & Why It Works:** Every palindrome has a unique center. By testing all `N` single-character centers and `N - 1` between-character centers, we are guaranteed to visit the center of the longest palindrome. During each expansion, the moment `s[left] != s[right]`, no larger palindrome with that same center can exist, so stopping immediately is 100% safe.
 
-```text
-• 'a' is palindrome ✅
-• Expand: b[a
-• Longest so far: 'a'
-• 'b' is palindrome ✅
-• Expand: a[b
-• Expand: ?[a
-• Longest: 'aba' (length 3)
-```
+---
 
+## 🗣️ What to Say Out Loud (Interview Talk Track)
 
+> *"A brute-force solution would enumerate all `O(N^2)` substrings and verify each in `O(N)` time, leading to `O(N^3)` overall. The bottleneck is that we repeatedly re-check the same inner substrings. Instead, I can flip the direction and expand outward from each of the `2N - 1` possible centers—handling both odd-length centers at `(i, i)` and even-length centers at `(i, i + 1)`. That gives us `O(N^2)` time and `O(1)` auxiliary space (excluding the returned substring)."*
 
 ---
 
@@ -466,126 +403,120 @@ using System;
 
 public class LongestPalindrome
 {
-    // Approach 1: Expand around center O(N²) time, O(1) space
+    // Approach 1 (Optimal Space): Expand Around Center
+    // Time: O(N^2), Auxiliary Space: O(1) (tracks indices), Output Space: O(K) for returned substring
     public string LongestPalindromeExpandCenter(string s)
     {
-        if (s == null || s.Length < 1)
+        if (string.IsNullOrEmpty(s))
             return "";
-        
-        int maxLength = 0;
-        string longest = "";
-        
-        // Try each position as center
+
+        int bestStart = 0;
+        int bestLen = 1;
+
         for (int i = 0; i < s.Length; i++)
         {
-            // Odd-length palindromes (center at character)
-            string oddPalin = ExpandAroundCenter(s, i, i);
-            if (oddPalin.Length > maxLength)
+            // Odd-length palindromes centered at character i
+            int lenOdd = ExpandLength(s, i, i);
+            // Even-length palindromes centered between i and i + 1
+            int lenEven = ExpandLength(s, i, i + 1);
+
+            int currentBest = Math.Max(lenOdd, lenEven);
+            if (currentBest > bestLen)
             {
-                maxLength = oddPalin.Length;
-                longest = oddPalin;
-            }
-            
-            // Even-length palindromes (center between characters)
-            string evenPalin = ExpandAroundCenter(s, i, i + 1);
-            if (evenPalin.Length > maxLength)
-            {
-                maxLength = evenPalin.Length;
-                longest = evenPalin;
+                bestLen = currentBest;
+                // Compute start index directly from center i and palindrome length
+                bestStart = i - (currentBest - 1) / 2;
             }
         }
-        
-        return longest;
+
+        return s.Substring(bestStart, bestLen);
     }
-    
-    private string ExpandAroundCenter(string s, int left, int right)
+
+    private int ExpandLength(string s, int left, int right)
     {
-        // Expand while characters match and within bounds
+        // Expand outward while characters match and indices remain in bounds
         while (left >= 0 && right < s.Length && s[left] == s[right])
         {
             left--;
             right++;
         }
-        
-        // Return palindrome (left and right have gone one step too far)
-        return s.Substring(left + 1, right - left - 1);
+
+        // Subtract 1 extra step because left and right moved one past the valid bounds
+        return right - left - 1;
     }
-    
-    // Approach 2: Dynamic Programming O(N²) time, O(N²) space
+
+    // Approach 2: Dynamic Programming
+    // Time: O(N^2), Auxiliary Space: O(N^2), Output Space: O(K)
     public string LongestPalindromeDP(string s)
     {
-        if (s == null || s.Length < 1)
+        if (string.IsNullOrEmpty(s))
             return "";
-        
+
         int n = s.Length;
-        bool[,] dp = new bool[n, n];  // dp[i][j] = is s[i..j] palindrome?
-        
-        int maxLength = 0;
+        bool[,] dp = new bool[n, n];
         int startIdx = 0;
-        
-        // Every single character is palindrome
+        int maxLength = 1;
+
+        // Every single character is a palindrome of length 1
         for (int i = 0; i < n; i++)
             dp[i, i] = true;
-        
-        // Check for 2-character palindromes
+
+        // Check all 2-character substrings
         for (int i = 0; i < n - 1; i++)
         {
             if (s[i] == s[i + 1])
             {
                 dp[i, i + 1] = true;
-                maxLength = 2;
                 startIdx = i;
+                maxLength = 2;
             }
         }
-        
-        // Check for palindromes of length 3 and more
+
+        // Build up substrings of length 3 through n using smaller solved subproblems
         for (int len = 3; len <= n; len++)
         {
-            for (int i = 0; i < n - len + 1; i++)
+            for (int i = 0; i <= n - len; i++)
             {
                 int j = i + len - 1;
-                
-                // Check if s[i..j] is palindrome
-                // It is if s[i] == s[j] and s[i+1..j-1] is palindrome
                 if (s[i] == s[j] && dp[i + 1, j - 1])
                 {
                     dp[i, j] = true;
-                    maxLength = len;
                     startIdx = i;
+                    maxLength = len;
                 }
             }
         }
-        
+
         return s.Substring(startIdx, maxLength);
     }
-    
-    // Approach 3: Brute force O(N³) - for comparison
+
+    // Approach 3: Brute Force Baseline
+    // Time: O(N^3), Auxiliary Space: O(1), Output Space: O(K)
     public string LongestPalindromeBruteForce(string s)
     {
-        if (s == null || s.Length < 1)
+        if (string.IsNullOrEmpty(s))
             return "";
-        
-        string longest = "";
-        
-        // Generate all substrings
+
+        int bestStart = 0;
+        int bestLen = 1;
+
         for (int i = 0; i < s.Length; i++)
         {
             for (int j = i; j < s.Length; j++)
             {
-                string substring = s.Substring(i, j - i + 1);
-                
-                // Check if palindrome
-                if (IsPalindrome(substring) && substring.Length > longest.Length)
-                    longest = substring;
+                if (j - i + 1 > bestLen && IsRangePalindrome(s, i, j))
+                {
+                    bestStart = i;
+                    bestLen = j - i + 1;
+                }
             }
         }
-        
-        return longest;
+
+        return s.Substring(bestStart, bestLen);
     }
-    
-    private bool IsPalindrome(string s)
+
+    private bool IsRangePalindrome(string s, int left, int right)
     {
-        int left = 0, right = s.Length - 1;
         while (left < right)
         {
             if (s[left] != s[right])
@@ -595,180 +526,183 @@ public class LongestPalindrome
         }
         return true;
     }
-    
-    // Test
-    public void Test()
-    {
-        string s = "babad";
-        Console.WriteLine(LongestPalindromeExpandCenter(s));  // "bab" or "aba"
-        
-        s = "cbbd";
-        Console.WriteLine(LongestPalindromeExpandCenter(s));  // "bb"
-    }
 }
 ```
 
-### Trace Table: Expand Around Center for "babad"
+### Python Longest Palindrome Approaches
 
+```python
+class LongestPalindrome:
+    # Approach 1 (Optimal Space): Expand Around Center
+    # Time: O(N^2), Auxiliary Space: O(1), Output Space: O(K)
+    def longest_palindrome_expand_center(self, s: str) -> str:
+        if not s:
+            return ""
+
+        best_start = 0
+        best_len = 1
+
+        for i in range(len(s)):
+            len_odd = self._expand_length(s, i, i)
+            len_even = self._expand_length(s, i, i + 1)
+
+            current_best = max(len_odd, len_even)
+            if current_best > best_len:
+                best_len = current_best
+                best_start = i - (current_best - 1) // 2
+
+        return s[best_start : best_start + best_len]
+
+    def _expand_length(self, s: str, left: int, right: int) -> int:
+        # Expand outward while characters match and stay in bounds
+        while left >= 0 and right < len(s) and s[left] == s[right]:
+            left -= 1
+            right += 1
+
+        # left and right moved one step past the valid palindrome bounds
+        return right - left - 1
+
+    # Approach 2: Dynamic Programming
+    # Time: O(N^2), Auxiliary Space: O(N^2), Output Space: O(K)
+    def longest_palindrome_dp(self, s: str) -> str:
+        if not s:
+            return ""
+
+        n = len(s)
+        dp = [[False] * n for _ in range(n)]
+        start_idx = 0
+        max_length = 1
+
+        for i in range(n):
+            dp[i][i] = True
+
+        for i in range(n - 1):
+            if s[i] == s[i + 1]:
+                dp[i][i + 1] = True
+                start_idx = i
+                max_length = 2
+
+        for length in range(3, n + 1):
+            for i in range(n - length + 1):
+                j = i + length - 1
+                if s[i] == s[j] and dp[i + 1][j - 1]:
+                    dp[i][j] = True
+                    start_idx = i
+                    max_length = length
+
+        return s[start_idx : start_idx + max_length]
+
+    # Approach 3: Brute Force Baseline
+    # Time: O(N^3), Auxiliary Space: O(1), Output Space: O(K)
+    def longest_palindrome_brute_force(self, s: str) -> str:
+        if not s:
+            return ""
+
+        longest = s[0]
+        for i in range(len(s)):
+            for j in range(i, len(s)):
+                sub = s[i : j + 1]
+                if sub == sub[::-1] and len(sub) > len(longest):
+                    longest = sub
+
+        return longest
+
+
+if __name__ == "__main__":
+    solver = LongestPalindrome()
+    print(solver.longest_palindrome_expand_center("babad"))  # "bab" or "aba"
+    print(solver.longest_palindrome_expand_center("cbbd"))   # "bb"
 ```
-String: "babad"
-Indices: 0:b, 1:a, 2:b, 3:a, 4:d
 
-Center | Type | Expansion | Result | Length
---------|------|-----------|--------|--------
-0      | Odd  | b         | "b"    | 1
-0      | Even | b,a       | ""     | 0
-1      | Odd  | a         | "a"    | 1
-1      | Even | a,b       | ""     | 0
-2      | Odd  | b expand  | "aba"  | 3 ✅
-2      | Even | b,a       | ""     | 0
-3      | Odd  | a         | "a"    | 1
-3      | Even | a,d       | ""     | 0
-4      | Odd  | d         | "d"    | 1
-4      | Even | d,null    | ""     | 0
+### Trace Table: Expand Around Center on `"babad"`
 
-Result: "aba" or "bab" (length 3)
-```
+| Center `i` | Type | Initial `(left, right)` | Expansion Steps | Max Length | Best Substring So Far |
+|------------|------|-------------------------|-----------------|------------|------------------------|
+| `0` (`'b'`) | Odd | `(0, 0)` | `'b' == 'b'`, then `(-1, 1)` stops | `1` | `"b"` |
+| `0` | Even | `(0, 1)` | `'b' != 'a'` stops | `0` | `"b"` |
+| `1` (`'a'`) | Odd | `(1, 1)` | `'a'=='a'` -> `(0, 2)`: `'b'=='b'` -> `(-1, 3)` stops | `3` | `"bab"` |
+| `1` | Even | `(1, 2)` | `'a' != 'b'` stops | `0` | `"bab"` |
+| `2` (`'b'`) | Odd | `(2, 2)` | `'b'=='b'` -> `(1, 3)`: `'a'=='a'` -> `(0, 4)`: `'b'!='d'` stops | `3` | `"bab"` |
+| `3` (`'a'`) | Odd / Even | `(3, 3)` / `(3, 4)` | Length `1` / `0` | `1` | `"bab"` |
+| `4` (`'d'`) | Odd / Even | `(4, 4)` / `(4, 5)` | Length `1` / `0` | `1` | `"bab"` |
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty string `""`:** The guard `if (string.IsNullOrEmpty(s))` returns `""` immediately.
+2. **Single character `"a"`:** `bestStart = 0`, `bestLen = 1`. The loop runs at `i = 0`, finds `lenOdd = 1` and `lenEven = 0`, and returns `"a"`.
+3. **Even-length palindrome `"cbbd"`:** At `i = 1`, odd expansion gives `1`, while even expansion `(1, 2)` matches `'b' == 'b'` and returns length `2`, updating `bestStart = 1 - (2 - 1) / 2 = 1`, returning `"bb"`.
+4. **All identical characters `"aaaa"`:** At `i = 1`, even expansion `(1, 2)` expands to `(-1, 4)` with length `4`, returning `"aaaa"`.
 
 ---
 
 ## ⚠️ Common Failure Modes: Day 2
 
-### Failure 1: Missing Even-Length Palindromes (50% of attempts)
+### Failure 1: Missing Even-Length Palindromes
 
-**WRONG - Only checks centers at characters**
+If you only expand from `(i, i)`, you will miss every even-length palindrome such as `"bb"` or `"abba"`. Always expand from both `(i, i)` and `(i, i + 1)`.
+
+### Failure 2: Off-by-One Substring Extraction After Expansion
+
+When the expansion `while` loop terminates, `left` and `right` have already stepped **one position past** the valid palindrome boundaries. Therefore, the valid palindrome spans `[left + 1 ... right - 1]`, which has length `(right - 1) - (left + 1) + 1 = right - left - 1`.
+
 ```csharp
-for (int i = 0; i < s.Length; i++) {
-    string palin = ExpandAroundCenter(s, i, i);  // Only odd-length!
-    // Never checks even-length palindromes
-}
+// ❌ WRONG: left and right are outside the palindrome
+return s.Substring(left, right - left);
+
+// ✅ CORRECT: Adjust both endpoints inward by 1
+return right - left - 1; // Length of s[left + 1 .. right - 1]
 ```
 
-**Result:** Misses "aa", "abba", etc.
+### Failure 3: Forgetting DP Base Cases
 
-**CORRECT - Check both odd and even centers**
-```csharp
-for (int i = 0; i < s.Length; i++) {
-    // Odd-length (center at character)
-    string oddPalin = ExpandAroundCenter(s, i, i);
-    
-    // Even-length (center between characters)
-    string evenPalin = ExpandAroundCenter(s, i, i + 1);
-}
-```
-
----
-
-### Failure 2: Substring Extraction Errors (45% of attempts)
-
-**WRONG - Off-by-one in expansion**
-```csharp
-while (left >= 0 && right < s.Length && s[left] == s[right]) {
-    left--;
-    right++;
-}
-// left and right now point outside palindrome!
-return s.Substring(left, right - left);  // ← Wrong indices!
-```
-
-**Result:** Returns wrong substring or throws exception
-
-**CORRECT - Adjust indices after expansion**
-```csharp
-while (left >= 0 && right < s.Length && s[left] == s[right]) {
-    left--;
-    right++;
-}
-// Now left and right point outside, so adjust
-return s.Substring(left + 1, right - left - 1);
-```
-
----
-
-### Failure 3: DP Table Initialization (40% of attempts)
-
-**WRONG - Doesn't initialize single characters**
-```csharp
-bool[,] dp = new bool[n, n];
-// Starts: all false
-// dp[i,i] should be true (single char is palindrome)
-```
-
-**Result:** DP builds on false assumptions, finds no palindromes
-
-**CORRECT - Initialize base cases**
-```csharp
-// Every single character is palindrome
-for (int i = 0; i < n; i++)
-    dp[i, i] = true;
-
-// Check 2-character palindromes
-for (int i = 0; i < n - 1; i++) {
-    if (s[i] == s[i + 1])
-        dp[i, i + 1] = true;
-}
-```
+In the 2D DP table, if you forget to initialize `dp[i, i] = true` (length 1) and check `dp[i, i + 1]` (length 2) before running the `len >= 3` loop, every cell remains `false` and single-character inputs return `""`.
 
 ---
 
 ## 📊 Longest Palindrome Approaches Comparison
 
-| Approach | Time | Space | Complexity | Best For |
-|----------|------|-------|-----------|----------|
-| Brute force | O(N³) | O(1) | Check all, verify each | Small strings |
-| Expand center | O(N²) | O(1) | Try all centers | Medium strings, optimal space |
-| DP | O(N²) | O(N²) | Build incrementally | Reusability, clarity |
-| Manacher | O(N) | O(N) | Complex algorithm | Large strings (advanced) |
+| Approach | Time Complexity | Auxiliary Space | Output Space | Best For |
+|----------|-----------------|-----------------|--------------|----------|
+| Brute force | `O(N^3)` | `O(1)` | `O(K)` | Baseline comparison only |
+| Expand around center | `O(N^2)` | `O(1)` | `O(K)` | Interviews and optimal space |
+| 2D Dynamic Programming | `O(N^2)` | `O(N^2)` | `O(K)` | Problems that reuse palindrome queries |
+| Manacher's Algorithm | `O(N)` | `O(N)` | `O(K)` | Extreme-scale competitive programming |
 
 ---
 
-## 💾 Real Systems: Text Editor Find Longest Word
+## 💾 Real Systems: Text Editor Palindrome Highlighter
 
-**System:** Text editor with linguistic analysis
-
-**Problem:** User selects paragraph, needs longest palindromic word
-
-**How used:**
-1. Split paragraph into words
-2. For each word, find longest palindrome
-3. Highlight for user
-
-**Real Impact:**
-- O(N³) would freeze UI for 100-word paragraph
-- O(N²) expand-center is instant (1M operations)
-- User experience: responsive vs frozen
+When a linguistic or bioinformatics editor highlights the longest palindromic sequence inside a document, an `O(N^3)` scan on a few thousand characters freezes the UI thread. Switching to `O(N^2)` center expansion keeps interactions instantaneous while consuming `O(1)` extra working memory.
 
 ---
 
 ## 🎯 Key Takeaways: Day 2
 
-1. ✅ **Expand around center:** O(N²) time, O(1) space
-2. ✅ **Two center types:** Odd-length and even-length
-3. ✅ **Dynamic programming:** O(N²) with memoization
-4. ✅ **Brute force:** O(N³) baseline (know but avoid)
-5. ✅ **Substring extraction:** Careful with indices
+1. ✅ **Expand around center** solves Longest Palindromic Substring in `O(N^2)` time and `O(1)` auxiliary space.
+2. ✅ **Test both center parities** (`(i, i)` and `(i, i + 1)`) at every index.
+3. ✅ **Remember the `+ 1` / `- 1` adjustment** after the expansion loop overshoots by one step on each side.
 
 ---
 
 ## ✅ Day 2 Quiz
 
-**Q1:** To find longest palindrome in "babad":  
-A) Check all substrings (O(N³))  
-B) Expand from centers (O(N²))  ✅
-C) Dynamic programming (O(N²))  
-D) B or C (both acceptable)  ✅
+**Q1:** To find the longest palindromic substring in `"babad"` with `O(1)` auxiliary space, which approach should you choose?  
+A) Check all substrings (`O(N^3)`)  
+B) Expand around center (`O(N^2)` time, `O(1)` auxiliary space) ✅  
+C) 2D Dynamic Programming (`O(N^2)` auxiliary space)  
+D) Sort the characters first  
 
-**Q2:** Expand around center must check:  
-A) Only character centers (odd-length)  
-B) Only between-character centers (even-length)  
-C) Both odd and even centers  ✅
-D) Just find first palindrome  
+**Q2:** When expanding around center at index `i`, you must test:  
+A) Only `(i, i)`  
+B) Only `(i, i + 1)`  
+C) Both `(i, i)` and `(i, i + 1)` ✅  
+D) Only the midpoint of the string  
 
-**Q3:** After expansion loop ends, indices point:  
-A) At palindrome edges  
-B) One step outside palindrome  ✅
-C) In the middle  
-D) At 0  
+**Q3:** When the expansion `while` loop exits, where do `left` and `right` point?  
+A) Directly on the palindrome's first and last characters  
+B) One step outside the valid palindrome on both sides ✅  
+C) Both at index `0`  
+D) At the midpoint  
 
 ---
 # 🧩 DAY 3: SUBSTRING OPERATIONS AND PATTERNS
@@ -778,61 +712,30 @@ D) At 0
 ### Engineering Problem: Finding Similar Substrings Across Documents
 
 **Real Scenario:**  
-Document similarity system compares 1M documents (10K chars each) to find plagiarism. Need to:
-- Extract substrings efficiently
-- Compare across documents
-- Find longest common substring
+Imagine building a plagiarism detection engine that compares a 10,000-character submission against 1 million reference documents. You need to extract candidate substrings, locate pattern matches rapidly, and measure the longest shared contiguous passage without falling into an `O(N^4)` nested-loop bottleneck.
 
-**Problem:** Compare substrings without O(N⁴) quadruple loop
-
-**Why This Matters:**
-- Plagiarism detection saves universities/publishers
-- O(N⁴) brute force: infeasible
-- Smart substring algorithms: viable
-- Hashing makes comparison O(1) vs O(N)
-
-### What is a Substring?
-
-**Definition:**
-- **Substring:** Contiguous sequence of characters
-- **Length:** From 1 (single char) to N (entire string)
-- **Uniqueness:** Can have duplicates
-- **Example:** "bat" from "substring" at multiple positions
-
-```
-String: "aaaa"
-All substrings:
-Length 1: "a" (positions 0,1,2,3) - 4 total, 1 unique
-Length 2: "aa" (positions 0,1,2) - 3 total, 1 unique
-Length 3: "aaa" (positions 0,1) - 2 total, 1 unique
-Length 4: "aaaa" (position 0) - 1 total, 1 unique
-
-Total substrings: 10
-Total unique: 4
-```
+**The Core Challenge:** How do we slide through substrings and compare them efficiently in `O(N + M)` average time instead of re-comparing every character from scratch?
 
 ---
 
-## 💡 Mental Model: Substring as Window
+## 💡 Mental Model: Substring as a Sliding Window
 
-**Concept:**
-- **Window:** Fixed-size segment of string
-- **Sliding:** Move window across string
-- **Comparison:** Compare windows at different positions
-- **Extraction:** Store substrings for later use
+Think of a substring as a fixed-width magnifying glass sliding one character at a time across a strip of text. As the window shifts right by one position, only one character enters on the right and one character leaves on the left. Instead of re-reading all `M` characters inside the glass at every step, a **rolling hash** updates the window's numeric fingerprint in `O(1)` time by subtracting the outgoing character's contribution and adding the incoming character's contribution.
 
-```
-String: "abcdef"
-Substrings of length 3:
+### From Naive Baseline to Optimal Pattern
 
-Position 0: [abc]def
-Position 1: a[bcd]ef
-Position 2: ab[cde]f
-Position 3: abc[def]
+1. **Naive Baseline:** Slide a window of length `M` across the `N`-character text and compare all `M` characters at each position. This takes `O(N * M)` time in the worst case.
+2. **Where the Bottleneck Is:** When a mismatch happens near the end of a long pattern, we throw away all work and re-compare overlapping characters from scratch at `i + 1`.
+3. **Pattern Pivot (Rolling Hash / Rabin-Karp & 2D DP):**
+   - For **exact pattern search**, compute a rolling hash of the pattern and the current window so we only run a character-by-character verification when the hashes match (`O(N + M)` average time, `O(1)` auxiliary space).
+   - For **longest common substring** between two strings of lengths `N` and `M`, use 2D Dynamic Programming where `dp[i, j]` stores the length of the longest common suffix ending at `s1[i - 1]` and `s2[j - 1]`.
+4. **Visual Proof & Why It Works:** Because rolling hash is deterministic, any true match *must* produce the exact same hash (`patternHash == textHash`), so skipping positions where hashes differ can never miss a valid occurrence. Conversely, when hashes do match, verifying the `M` characters eliminates false positives caused by hash collisions.
 
-Each window: O(1) if using hashing
-All windows: O(N) iterations
-```
+---
+
+## 🗣️ What to Say Out Loud (Interview Talk Track)
+
+> *"For exact substring search, the naive sliding-window baseline compares up to `M` characters at each of the `N - M + 1` positions, taking `O(N * M)` time and `O(1)` auxiliary space. To avoid re-comparing overlapping characters at every shift, I can maintain a rolling hash (Rabin-Karp) over the current window in `O(1)` per step, and only verify characters when the hashes match. That brings average time down to `O(N + M)` with `O(1)` auxiliary space, while still guaranteeing 100% accuracy."*
 
 ---
 
@@ -846,29 +749,33 @@ using System.Collections.Generic;
 
 public class SubstringOperations
 {
-    // Operation 1: Generate all substrings O(N²) time, O(N²) space
+    // Operation 1: Generate all substrings
+    // Time: O(N^3) due to substring allocation, Auxiliary Space: O(1), Output Space: O(N^3) total chars
     public List<string> GetAllSubstrings(string s)
     {
         List<string> substrings = new();
-        
-        // All starting positions
+        if (string.IsNullOrEmpty(s))
+            return substrings;
+
         for (int i = 0; i < s.Length; i++)
         {
-            // All ending positions from i
             for (int j = i + 1; j <= s.Length; j++)
             {
                 substrings.Add(s.Substring(i, j - i));
             }
         }
-        
+
         return substrings;
     }
-    
-    // Operation 2: Find all unique substrings O(N²) time, O(N²) space
+
+    // Operation 2: Find all unique substrings
+    // Time: O(N^3), Auxiliary Space: O(1), Output Space: O(N^3) worst-case
     public HashSet<string> GetUniqueSubstrings(string s)
     {
         HashSet<string> unique = new();
-        
+        if (string.IsNullOrEmpty(s))
+            return unique;
+
         for (int i = 0; i < s.Length; i++)
         {
             for (int j = i + 1; j <= s.Length; j++)
@@ -876,19 +783,22 @@ public class SubstringOperations
                 unique.Add(s.Substring(i, j - i));
             }
         }
-        
+
         return unique;
     }
-    
+
     // Operation 3: Longest common substring of two strings
+    // Time: O(N * M), Auxiliary Space: O(N * M), Output Space: O(K)
     public string LongestCommonSubstring(string s1, string s2)
     {
-        // DP[i][j] = length of common substring ending at s1[i] and s2[j]
+        if (string.IsNullOrEmpty(s1) || string.IsNullOrEmpty(s2))
+            return "";
+
+        // dp[i, j] = length of common substring ending at s1[i - 1] and s2[j - 1]
         int[,] dp = new int[s1.Length + 1, s2.Length + 1];
-        
         int maxLength = 0;
         int endIdx = 0;
-        
+
         for (int i = 1; i <= s1.Length; i++)
         {
             for (int j = 1; j <= s2.Length; j++)
@@ -896,7 +806,6 @@ public class SubstringOperations
                 if (s1[i - 1] == s2[j - 1])
                 {
                     dp[i, j] = dp[i - 1, j - 1] + 1;
-                    
                     if (dp[i, j] > maxLength)
                     {
                         maxLength = dp[i, j];
@@ -905,26 +814,33 @@ public class SubstringOperations
                 }
             }
         }
-        
+
         return s1.Substring(endIdx - maxLength, maxLength);
     }
-    
-    // Operation 4: Check if string is rotation of another O(N) time
+
+    // Operation 4: Check if s2 is a rotation of s1
+    // Time: O(N), Auxiliary Space: O(N) for combined string, Output Space: O(1)
     public bool IsRotation(string s1, string s2)
     {
-        if (s1.Length != s2.Length)
+        if (s1 == null || s2 == null || s1.Length != s2.Length)
             return false;
-        
-        // If s2 is rotation of s1, then s2 appears in s1+s1
+
+        if (s1.Length == 0)
+            return true;
+
+        // Every rotation of s1 appears as a contiguous substring inside s1 + s1
         string combined = s1 + s1;
-        return combined.Contains(s2);
+        return combined.Contains(s2, StringComparison.Ordinal);
     }
-    
-    // Operation 5: Find all occurrences of pattern O(N·M) time
+
+    // Operation 5: Naive pattern search
+    // Time: O(N * M), Auxiliary Space: O(1), Output Space: O(K) for matched indices
     public List<int> FindAllOccurrences(string text, string pattern)
     {
         List<int> positions = new();
-        
+        if (string.IsNullOrEmpty(pattern) || pattern.Length > text.Length)
+            return positions;
+
         for (int i = 0; i <= text.Length - pattern.Length; i++)
         {
             bool match = true;
@@ -936,45 +852,43 @@ public class SubstringOperations
                     break;
                 }
             }
-            
+
             if (match)
                 positions.Add(i);
         }
-        
+
         return positions;
     }
-    
-    // Operation 6: Find pattern with rolling hash O(N+M) average
+
+    // Operation 6: Rolling hash pattern search (Rabin-Karp)
+    // Time: O(N + M) average / O(N * M) worst-case, Auxiliary Space: O(1), Output Space: O(K)
     public List<int> FindAllOccurrencesHash(string text, string pattern)
     {
         List<int> positions = new();
-        
-        if (pattern.Length > text.Length)
+        if (string.IsNullOrEmpty(pattern) || pattern.Length > text.Length)
             return positions;
-        
+
         const int BASE = 256;
-        const int MOD = 101;
-        
-        int patternHash = 0;
-        int textHash = 0;
-        int pow = 1;
-        
-        // Calculate pattern hash and first window hash
+        const int MOD = 1_000_000_007;
+
+        long patternHash = 0;
+        long textHash = 0;
+        long pow = 1;
+
         for (int i = 0; i < pattern.Length; i++)
         {
             patternHash = (patternHash * BASE + pattern[i]) % MOD;
             textHash = (textHash * BASE + text[i]) % MOD;
-            
+
             if (i < pattern.Length - 1)
                 pow = (pow * BASE) % MOD;
         }
-        
-        // Slide window
+
         for (int i = 0; i <= text.Length - pattern.Length; i++)
         {
             if (patternHash == textHash)
             {
-                // Verify actual match
+                // Always verify actual characters to guard against hash collisions
                 bool match = true;
                 for (int j = 0; j < pattern.Length; j++)
                 {
@@ -984,196 +898,223 @@ public class SubstringOperations
                         break;
                     }
                 }
-                
+
                 if (match)
                     positions.Add(i);
             }
-            
-            // Roll hash for next window
+
+            // Roll the hash forward by removing text[i] and adding text[i + pattern.Length]
             if (i < text.Length - pattern.Length)
             {
-                textHash = (BASE * (textHash - text[i] * pow) + text[i + pattern.Length]) % MOD;
+                textHash = (textHash - text[i] * pow) % MOD;
                 if (textHash < 0)
                     textHash += MOD;
+
+                textHash = (textHash * BASE + text[i + pattern.Length]) % MOD;
             }
         }
-        
+
         return positions;
-    }
-    
-    // Test
-    public void Test()
-    {
-        // All substrings
-        var subs = GetAllSubstrings("abc");
-        // Output: ["a", "ab", "abc", "b", "bc", "c"]
-        
-        // Common substring
-        string common = LongestCommonSubstring("abcdef", "xyzabc");
-        Console.WriteLine(common);  // "abc"
-        
-        // Rotation
-        bool isRot = IsRotation("abcd", "cdab");
-        Console.WriteLine(isRot);  // true
-        
-        // Find occurrences
-        var pos = FindAllOccurrences("ababab", "ab");
-        // Output: [0, 2, 4]
     }
 }
 ```
 
-### Trace Table: Finding All Substrings of "abc"
+### Python Substring Operations
 
+```python
+class SubstringOperations:
+    # Operation 1: Generate all substrings
+    # Time: O(N^3), Auxiliary Space: O(1), Output Space: O(N^3)
+    def get_all_substrings(self, s: str) -> list[str]:
+        substrings: list[str] = []
+        for i in range(len(s)):
+            for j in range(i + 1, len(s) + 1):
+                substrings.append(s[i:j])
+        return substrings
+
+    # Operation 2: Find all unique substrings
+    # Time: O(N^3), Auxiliary Space: O(1), Output Space: O(N^3)
+    def get_unique_substrings(self, s: str) -> set[str]:
+        unique: set[str] = set()
+        for i in range(len(s)):
+            for j in range(i + 1, len(s) + 1):
+                unique.add(s[i:j])
+        return unique
+
+    # Operation 3: Longest common substring of two strings
+    # Time: O(N * M), Auxiliary Space: O(N * M), Output Space: O(K)
+    def longest_common_substring(self, s1: str, s2: str) -> str:
+        if not s1 or not s2:
+            return ""
+
+        dp = [[0] * (len(s2) + 1) for _ in range(len(s1) + 1)]
+        max_length = 0
+        end_idx = 0
+
+        for i in range(1, len(s1) + 1):
+            for j in range(1, len(s2) + 1):
+                if s1[i - 1] == s2[j - 1]:
+                    dp[i][j] = dp[i - 1][j - 1] + 1
+                    if dp[i][j] > max_length:
+                        max_length = dp[i][j]
+                        end_idx = i
+
+        return s1[end_idx - max_length : end_idx]
+
+    # Operation 4: Check if s2 is a rotation of s1
+    # Time: O(N), Auxiliary Space: O(N), Output Space: O(1)
+    def is_rotation(self, s1: str, s2: str) -> bool:
+        if len(s1) != len(s2):
+            return False
+        return s2 in (s1 + s1)
+
+    # Operation 5: Naive pattern search
+    # Time: O(N * M), Auxiliary Space: O(1), Output Space: O(K)
+    def find_all_occurrences(self, text: str, pattern: str) -> list[int]:
+        if not pattern or len(pattern) > len(text):
+            return []
+
+        positions: list[int] = []
+        for i in range(len(text) - len(pattern) + 1):
+            if text[i : i + len(pattern)] == pattern:
+                positions.append(i)
+        return positions
+
+    # Operation 6: Rolling hash pattern search (Rabin-Karp)
+    # Time: O(N + M) average, Auxiliary Space: O(1), Output Space: O(K)
+    def find_all_occurrences_hash(self, text: str, pattern: str) -> list[int]:
+        if not pattern or len(pattern) > len(text):
+            return []
+
+        positions: list[int] = []
+        base = 256
+        mod = 1_000_000_007
+        m = len(pattern)
+        n = len(text)
+
+        pattern_hash = 0
+        text_hash = 0
+        power = 1
+
+        for i in range(m):
+            pattern_hash = (pattern_hash * base + ord(pattern[i])) % mod
+            text_hash = (text_hash * base + ord(text[i])) % mod
+            if i < m - 1:
+                power = (power * base) % mod
+
+        for i in range(n - m + 1):
+            if pattern_hash == text_hash:
+                if text[i : i + m] == pattern:
+                    positions.append(i)
+
+            if i < n - m:
+                text_hash = (
+                    (text_hash - ord(text[i]) * power) * base + ord(text[i + m])
+                ) % mod
+
+        return positions
+
+
+if __name__ == "__main__":
+    ops = SubstringOperations()
+    print(ops.get_all_substrings("abc"))                      # ['a', 'ab', 'abc', 'b', 'bc', 'c']
+    print(ops.longest_common_substring("abcdef", "xyzabc"))   # 'abc'
+    print(ops.is_rotation("abcd", "cdab"))                    # True
+    print(ops.find_all_occurrences_hash("ababab", "ab"))      # [0, 2, 4]
 ```
-String: "abc"
-Length: 3
 
-Start | End | Length | Substring | Index
-------|-----|--------|-----------|-------
-0     | 1   | 1      | "a"       | 0
-0     | 2   | 2      | "ab"      | 1
-0     | 3   | 3      | "abc"     | 2
-1     | 2   | 1      | "b"       | 3
-1     | 3   | 2      | "bc"      | 4
-2     | 3   | 1      | "c"       | 5
+### Trace Table: Generating All Substrings of `"abc"`
 
-Total: 3 + 2 + 1 = 6 substrings = N(N+1)/2
-Formula: For string of length N, total substrings = N(N+1)/2
-```
+| Start `i` | End `j` (Exclusive) | Length (`j - i`) | Substring | Result Index |
+|-----------|---------------------|------------------|-----------|--------------|
+| `0` | `1` | `1` | `"a"` | `0` |
+| `0` | `2` | `2` | `"ab"` | `1` |
+| `0` | `3` | `3` | `"abc"` | `2` |
+| `1` | `2` | `1` | `"b"` | `3` |
+| `1` | `3` | `2` | `"bc"` | `4` |
+| `2` | `3` | `1` | `"c"` | `5` |
+
+For any string of length `N`, there are `N(N + 1) / 2` non-empty substrings.
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty pattern `""` or `pattern.Length > text.Length`:** Guard clauses return `[]` immediately without entering the rolling-hash loop or indexing out of bounds.
+2. **All identical characters `"aaaa"` with pattern `"aa"`:** `patternHash == textHash` at indices `0`, `1`, and `2`. Each position passes character verification and returns `[0, 1, 2]`.
+3. **No match found (`text = "abcdef"`, `pattern = "xyz"`):** Hash mismatches at every window (or a rare collision fails the character check), returning `[]`.
+4. **Rotation check with unequal lengths (`"abc"`, `"ab"`):** `s1.Length != s2.Length` returns `false` before allocating `s1 + s1`.
 
 ---
 
 ## ⚠️ Common Failure Modes: Day 3
 
-### Failure 1: Incorrect Substring Extraction Bounds (55% of attempts)
+### Failure 1: Off-by-One Substring Bounds
 
-**WRONG - Off-by-one in loop or substring call**
+In C#, `s.Substring(startIndex, length)` takes a **length** as its second argument, whereas Python's `s[i:j]` takes an **exclusive end index**. Mixing those two up causes `ArgumentOutOfRangeException` in C#.
+
 ```csharp
-for (int j = i; j < s.Length; j++) {  // ← Wrong: j is length, not end
-    substrings.Add(s.Substring(i, j));  // ← Might exceed bounds
-}
+// ❌ WRONG: Passing end index j as the length argument
+substrings.Add(s.Substring(i, j));
+
+// ✅ CORRECT: Length is (j - i) when j is exclusive
+substrings.Add(s.Substring(i, j - i));
 ```
 
-**Result:** Missing substrings or IndexOutOfRangeException
+### Failure 2: Trusting a Rolling Hash Without Character Verification
 
-**CORRECT - j is end position (exclusive)**
-```csharp
-for (int j = i + 1; j <= s.Length; j++) {  // j from i+1 to length
-    substrings.Add(s.Substring(i, j - i));  // length = j - i
-}
-```
+Two different strings can produce the same hash modulo `MOD`. If you skip the character-by-character verification when `patternHash == textHash`, hash collisions will silently produce false positives.
+
+### Failure 3: Negative Modulo in C# Rolling Hash
+
+In C#, the `%` operator can return a negative remainder when `textHash - text[i] * pow` is negative. Always add `MOD` when `textHash < 0` before multiplying by `BASE`.
 
 ---
 
-### Failure 2: Not Verifying Hash Matches (50% of attempts)
+## 📊 Substring Operations Complexity (Explicit Breakdown)
 
-**WRONG - Assumes hash match = actual match**
-```csharp
-if (patternHash == textHash) {
-    positions.Add(i);  // ← Could be hash collision!
-}
-```
-
-**Result:** False positives from hash collisions
-
-**CORRECT - Verify after hash match**
-```csharp
-if (patternHash == textHash) {
-    // Double-check actual characters
-    bool match = true;
-    for (int j = 0; j < pattern.Length; j++) {
-        if (text[i + j] != pattern[j]) {
-            match = false;
-            break;
-        }
-    }
-    
-    if (match)
-        positions.Add(i);
-}
-```
-
----
-
-### Failure 3: Wrong DP State Definition (45% of attempts)
-
-**WRONG - DP table tracks wrong thing**
-```csharp
-// DP[i][j] = entire common substring up to s1[i] and s2[j]
-// (Stores string, not length!)
-```
-
-**Result:** Memory inefficient, hard to track longest
-
-**CORRECT - DP tracks length only**
-```csharp
-// DP[i][j] = length of common substring ending at s1[i-1] and s2[j-1]
-int[,] dp = new int[s1.Length + 1, s2.Length + 1];
-```
-
----
-
-## 📊 Substring Operations Complexity
-
-| Operation | Time | Space | Notes |
-|-----------|------|-------|-------|
-| All substrings | O(N²) | O(N²) | Generate and store |
-| Find pattern | O(N·M) | O(1) | Naive search |
-| Find with hash | O(N+M) | O(1) | Rolling hash |
-| Longest common | O(N·M) | O(N·M) | DP table |
-| Check rotation | O(N) | O(1) | Uses Contains |
+| Operation | Time Complexity | Auxiliary Space | Output Space | Notes |
+|-----------|-----------------|-----------------|--------------|-------|
+| Generate all substrings | `O(N^3)` | `O(1)` | `O(N^3)` | `N(N+1)/2` strings of average length `N/3` |
+| Naive pattern search | `O(N * M)` | `O(1)` | `O(K)` | `K` = number of matches |
+| Rolling hash search | `O(N + M)` avg | `O(1)` | `O(K)` | `O(N * M)` worst-case on collisions |
+| Longest common substring (DP) | `O(N * M)` | `O(N * M)` | `O(L)` | `L` = length of longest common substring |
+| Rotation check (`s1 + s1`) | `O(N)` | `O(N)` | `O(1)` | Allocates `s1 + s1` |
 
 ---
 
 ## 💾 Real Systems: Plagiarism Detection
 
-**System:** Turnitin plagiarism checker
-
-**Problem:** Compare student paper (5K words) against 1M documents
-
-**How substrings help:**
-1. **Extract:** All 5-word substrings (patterns)
-2. **Hash:** Convert to numbers for fast lookup
-3. **Search:** Check if patterns in database
-4. **Result:** Plagiarism percentage
-
-**Real Impact:**
-- Without hashing: O(N³) per document → millions of years
-- With hashing: O(N+M) per document → minutes
-- Result: System processes 1M documents daily ✅
+Document similarity engines extract fixed-length `k`-word or `k`-character windows ("shingles"), hash each window with a rolling hash, and index those fingerprints in a hash set. Comparing hashes in `O(1)` instead of comparing raw text windows lets systems scan millions of documents per day.
 
 ---
 
 ## 🎯 Key Takeaways: Day 3
 
-1. ✅ **Generate substrings:** O(N²) time, all N(N+1)/2 of them
-2. ✅ **Pattern matching:** O(N·M) brute force or O(N+M) with hashing
-3. ✅ **Common substrings:** DP approach O(N·M) time
-4. ✅ **Rolling hash:** Fast substring comparison
-5. ✅ **Verify matches:** Hash collision prevention essential
+1. ✅ **Use a rolling hash** to turn `O(N * M)` substring search into `O(N + M)` average time.
+2. ✅ **Always verify character-by-character** after a hash match to prevent collision false positives.
+3. ✅ **Use 2D DP** (`dp[i, j]`) to find the longest common substring between two strings in `O(N * M)` time.
+4. ✅ **Check string rotations in `O(N)`** by testing whether `s2` is a substring of `s1 + s1` (after checking equal lengths).
 
 ---
 
 ## ✅ Day 3 Quiz
 
-**Q1:** Total substrings of length-N string:  
-A) N  
-B) N²  
-C) N(N+1)/2  ✅
-D) 2^N  
+**Q1:** How many non-empty substrings does a string of length `N` have?  
+A) `N`  
+B) `N^2`  
+C) `N(N + 1) / 2` ✅  
+D) `2^N`  
 
-**Q2:** Finding pattern in text with hashing is:  
-A) O(N·M) always  
-B) O(N+M) average  ✅
-C) O(N) always  
-D) O(N²)  
+**Q2:** What is the average time complexity of finding a pattern of length `M` in a text of length `N` using Rabin-Karp rolling hash?  
+A) `O(N * M)` always  
+B) `O(N + M)` average ✅  
+C) `O(log N)`  
+D) `O(N^2)`  
 
-**Q3:** Hash match means substring matched:  
-A) Always (hash guarantees match)  
-B) Probably (likely but verify)  ✅
-C) Never (always false positive)  
-D) Only 50% of time  
+**Q3:** When `patternHash == textHash` in Rabin-Karp, what must you do next?  
+A) Immediately record a match without checking characters  
+B) Verify the characters in the window to rule out a hash collision ✅  
+C) Reset the hash to `0`  
+D) Return immediately  
 
 ---
 # 🔵 DAY 4: PARENTHESES MATCHING AND PARSING
@@ -1183,73 +1124,53 @@ D) Only 50% of time
 ### Engineering Problem: Code Parser Validation
 
 **Real Scenario:**  
-Code compiler needs to validate:
-- Matching brackets: `{...}`, `[...]`, `(...)`
-- Balanced nesting: `{[(...)]}`
-- Proper closure: `{[}]` invalid (wrong order)
+Every modern IDE and compiler must validate nested brackets—`(...)`, `[...]`, and `{...}`—in real time as you type. A single misplaced bracket like `"{[}]"` breaks syntax parsing, yet re-scanning the entire file on every keystroke with multi-pass string replacement would feel sluggish on large source files.
 
-**Problem:** Validate without multi-pass parsing
-
-**Why This Matters:**
-- Compiler errors from unmatched brackets are most common
-- Real-time IDEs validate as user types
-- O(N) single-pass validation vs O(N²) multiple passes
-- Stack-based approach handles arbitrary nesting
+**The Core Challenge:** How do we validate arbitrary levels of nested brackets in a single `O(N)` pass?
 
 ### Parentheses Matching Rules
 
-**Constraints:**
-- Open before close: `(...)` valid, `)....(` invalid
-- Match types: `(...)` valid, `(...]` invalid
-- Proper nesting: `(())` valid, `()()(` invalid (unclosed)
-- Empty acceptable: `()()` valid
+A bracket string is valid if every opening bracket is closed by a bracket of the **same type** in the **reverse order** it was opened, and no unclosed brackets remain at the end. For example, `"([{}])"` is valid, whereas `"(]"` (wrong type), `"([)]"` (wrong nesting order), `"(("` (unclosed), and `"())"` (extra closing bracket) are all invalid.
 
-```
-Valid examples:
-"()"                 ✅
-"()[]{}"             ✅
-"([{}])"             ✅
-"{[()]}"             ✅
+---
 
-Invalid examples:
-"(]"                 ❌ (wrong type)
-"([)]"               ❌ (wrong order)
-"(("                 ❌ (unclosed)
-"())"                ❌ (extra close)
+## 💡 Mental Model: Stack as a Bracket Container
+
+Think of a **stack** as a spring-loaded plate dispenser. Whenever you see an opening bracket (`'('`, `'['`, or `'{'`), you push it onto the top of the stack. Whenever you see a closing bracket, the **most recently opened** bracket sitting at the top of the stack *must* be its matching partner—otherwise, the nesting is broken. If it matches, you pop it off the stack and keep going. At the end of the string, the stack must be completely empty.
+
+### From Naive Baseline to Optimal Pattern
+
+1. **Naive Baseline:** Repeatedly scan the string and delete adjacent matching pairs (`"()"`, `"[]"`, `"{}"`) until no more pairs can be removed. If the string becomes empty, it was valid. Each pass takes `O(N)` and you may need up to `N / 2` passes, costing `O(N^2)` time.
+2. **Where the Bottleneck Is:** Re-scanning the entire string from the beginning after removing each innermost pair wastes linear work.
+3. **Pattern Pivot (LIFO Stack / Balance Counter):**
+   - For **multiple bracket types** (`()`, `[]`, `{}`), push opening brackets onto a **Stack** so the most recent unclosed opener is always accessible in `O(1)` time.
+   - For a **single bracket type** (`(` and `)` only), you do not even need a stack—a single integer `openCount` achieves `O(1)` auxiliary space!
+4. **Visual Proof & Why It Works:** At any index, the stack holds all currently open, unmatched brackets in order from outermost (bottom) to innermost (top). Because a valid inner expression must close before any outer expression can close, a closing bracket can only ever pair with the top of the stack. If the stack is empty or the top doesn't match, no valid pairing is possible.
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    A["🔍 Next Char c"] --> B{"Open Bracket?"}
+    B -->|"Yes: ( [ {"| C["📥 Push c onto Stack"]
+    B -->|"No: ) ] }"| D{"Stack Empty or<br/>Top Mismatches c?"}
+    D -->|"Yes"| E["❌ Return False"]
+    D -->|"No"| F["📤 Pop Top Bracket"]
+    C --> G{"More Chars?"}
+    F --> G
+    G -->|"Yes"| A
+    G -->|"No"| H{"Stack Empty?"}
+    H -->|"Yes"| I["✅ Valid"]
+    H -->|"No"| E
+    style A fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style E fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style I fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 ---
 
-## 💡 Mental Model: Stack as Bracket Container
+## 🗣️ What to Say Out Loud (Interview Talk Track)
 
-**Concept:**
-- **Push:** Open bracket onto stack
-- **Match:** Check if top matches closing bracket
-- **Pop:** Remove matched open bracket
-- **Valid:** Stack empty at end, all matched
-
-```
-Processing "([)]":
-Step 1: '(' → Push
-        Stack: [(]
-Step 2: '[' → Push
-        Stack: [(, []
-Step 3: ')' → Check top '[' vs ')'
-        '}' != ')'  ❌ INVALID!
-
-Processing "([])":
-Step 1: '(' → Push
-        Stack: [(]
-Step 2: '[' → Push
-        Stack: [(, []
-Step 3: ']' → Check top '[' vs ']'
-        '[' == ']'  ✅ Match! Pop
-        Stack: [(]
-Step 4: ')' → Check top '(' vs ')'
-        '(' == ')'  ✅ Match! Pop
-        Stack: []
-Final: Stack empty ✅ VALID!
-```
+> *"A naive approach would repeatedly strip adjacent `'()'`, `'[]'`, and `'{}'` pairs until none remain, which takes `O(N^2)` time. Instead, because valid brackets follow Last-In, First-Out (LIFO) nesting, I can use a stack in a single `O(N)` pass. I'll push opening brackets onto the stack, and on each closing bracket I'll check that the stack isn't empty and that its top matches. At the end, the string is valid if and only if the stack is empty. That gives `O(N)` time and `O(N)` auxiliary space."*
 
 ---
 
@@ -1263,49 +1184,52 @@ using System.Collections.Generic;
 
 public class ParenthesesValidator
 {
-    // Validation: Check if valid matching O(N) time, O(N) space
+    // Approach 1: Validate nested brackets using a Stack
+    // Time: O(N), Auxiliary Space: O(N), Output Space: O(1)
     public bool IsValid(string s)
     {
+        if (string.IsNullOrEmpty(s))
+            return true;
+
         Stack<char> stack = new();
-        
+
         foreach (char c in s)
         {
             if (c == '(' || c == '[' || c == '{')
             {
-                // Open bracket: push to stack
                 stack.Push(c);
             }
             else if (c == ')' || c == ']' || c == '}')
             {
-                // Close bracket: check match
+                // A closing bracket with an empty stack has no matching opener
                 if (stack.Count == 0)
-                    return false;  // Close without open
-                
+                    return false;
+
                 char open = stack.Pop();
-                
                 if (!IsMatchingPair(open, c))
-                    return false;  // Wrong type
+                    return false;
             }
-            // Ignore other characters
+            // Non-bracket characters are ignored safely
         }
-        
-        // Valid only if stack empty (all opens matched)
+
+        // Valid only if every opening bracket was closed
         return stack.Count == 0;
     }
-    
+
     private bool IsMatchingPair(char open, char close)
     {
         return (open == '(' && close == ')') ||
                (open == '[' && close == ']') ||
                (open == '{' && close == '}');
     }
-    
-    // Minimum removals to make valid O(N) time, O(N) space
+
+    // Approach 2: Minimum removals to make '(' / ')' valid
+    // Time: O(N), Auxiliary Space: O(1), Output Space: O(1)
     public int MinRemovalsToValid(string s)
     {
         int open = 0;
         int removals = 0;
-        
+
         foreach (char c in s)
         {
             if (c == '(')
@@ -1315,24 +1239,22 @@ public class ParenthesesValidator
             else if (c == ')')
             {
                 if (open > 0)
-                    open--;  // Match found
+                    open--;
                 else
-                    removals++;  // Extra close, remove it
+                    removals++; // Unmatched ')' must be removed
             }
         }
-        
-        // Unmatched opens need to be removed too
-        removals += open;
-        
-        return removals;
+
+        return removals + open;
     }
-    
-    // Count unmatched parentheses O(N) time
-    public (int, int) CountUnmatched(string s)
+
+    // Approach 3: Count unmatched '(' and ')'
+    // Time: O(N), Auxiliary Space: O(1), Output Space: O(1)
+    public (int UnmatchedOpen, int UnmatchedClose) CountUnmatched(string s)
     {
         int unmatchedOpen = 0;
         int unmatchedClose = 0;
-        
+
         foreach (char c in s)
         {
             if (c == '(')
@@ -1347,16 +1269,17 @@ public class ParenthesesValidator
                     unmatchedClose++;
             }
         }
-        
+
         return (unmatchedOpen, unmatchedClose);
     }
-    
-    // Minimum insertions to make valid O(N) time
+
+    // Approach 4: Minimum insertions to make '(' / ')' valid
+    // Time: O(N), Auxiliary Space: O(1), Output Space: O(1)
     public int MinInsertionsToValid(string s)
     {
         int open = 0;
         int insertions = 0;
-        
+
         foreach (char c in s)
         {
             if (c == '(')
@@ -1368,212 +1291,224 @@ public class ParenthesesValidator
                 if (open > 0)
                     open--;
                 else
-                    insertions++;  // Need open before this close
+                    insertions++; // Need one '(' before this ')'
             }
         }
-        
-        insertions += open;  // Need closes for remaining opens
-        
-        return insertions;
+
+        return insertions + open;
     }
-    
-    // Generate all valid combinations with N pairs O(Catalan) time
+
+    // Approach 5: Generate all valid combinations of N pairs
+    // Time: O(4^N / sqrt(N)) (Catalan), Auxiliary Space: O(N) recursion depth, Output Space: O(N * C_N)
     public List<string> GenerateValidCombinations(int n)
     {
         List<string> result = new();
         GenerateHelper(result, "", 0, 0, n);
         return result;
     }
-    
-    private void GenerateHelper(List<string> result, string current, 
-                               int open, int close, int max)
+
+    private void GenerateHelper(List<string> result, string current, int open, int close, int max)
     {
-        // Base case: generated n pairs
         if (close == max)
         {
             result.Add(current);
             return;
         }
-        
-        // Add open if not exceeded
+
         if (open < max)
             GenerateHelper(result, current + "(", open + 1, close, max);
-        
-        // Add close if not exceeded and less than opens
+
         if (close < open)
             GenerateHelper(result, current + ")", open, close + 1, max);
-    }
-    
-    // Test
-    public void Test()
-    {
-        Console.WriteLine(IsValid("()"));           // true
-        Console.WriteLine(IsValid("()[]{}"));       // true
-        Console.WriteLine(IsValid("([)]"));         // false
-        Console.WriteLine(IsValid("{[]}"));         // true
-        
-        Console.WriteLine(MinRemovalsToValid(")))((()"));  // 4
-        
-        var (open, close) = CountUnmatched("((())");
-        Console.WriteLine($"Unmatched: open={open}, close={close}");  // open=1, close=0
-        
-        var valid = GenerateValidCombinations(2);
-        // Output: ["(())", "()()"]
     }
 }
 ```
 
-### Trace Table: Validating "([)]"
+### Python Parentheses Matching
 
-```
-String: "([)]"
-Using Stack
+```python
+class ParenthesesValidator:
+    _MATCHING = {")": "(", "]": "[", "}": "{"}
+    _OPENS = {"(", "[", "{"}
 
-Char | Action | Stack | Valid?
------|--------|-------|--------
-'('  | Push   | [     | Continue
-'['  | Push   | [,    | Continue
-')'  | Pop '['? | Should match '[' with ')'? NO ❌
-Result: Invalid - wrong closure order
+    # Approach 1: Validate nested brackets using a stack
+    # Time: O(N), Auxiliary Space: O(N), Output Space: O(1)
+    def is_valid(self, s: str) -> bool:
+        stack: list[str] = []
+
+        for c in s:
+            if c in self._OPENS:
+                stack.append(c)
+            elif c in self._MATCHING:
+                if not stack or stack.pop() != self._MATCHING[c]:
+                    return False
+
+        return len(stack) == 0
+
+    # Approach 2: Minimum removals to make '(' / ')' valid
+    # Time: O(N), Auxiliary Space: O(1), Output Space: O(1)
+    def min_removals_to_valid(self, s: str) -> int:
+        open_count = 0
+        removals = 0
+
+        for c in s:
+            if c == "(":
+                open_count += 1
+            elif c == ")":
+                if open_count > 0:
+                    open_count -= 1
+                else:
+                    removals += 1
+
+        return removals + open_count
+
+    # Approach 3: Count unmatched '(' and ')'
+    # Time: O(N), Auxiliary Space: O(1), Output Space: O(1)
+    def count_unmatched(self, s: str) -> tuple[int, int]:
+        unmatched_open = 0
+        unmatched_close = 0
+
+        for c in s:
+            if c == "(":
+                unmatched_open += 1
+            elif c == ")":
+                if unmatched_open > 0:
+                    unmatched_open -= 1
+                else:
+                    unmatched_close += 1
+
+        return unmatched_open, unmatched_close
+
+    # Approach 4: Minimum insertions to make '(' / ')' valid
+    # Time: O(N), Auxiliary Space: O(1), Output Space: O(1)
+    def min_insertions_to_valid(self, s: str) -> int:
+        open_count = 0
+        insertions = 0
+
+        for c in s:
+            if c == "(":
+                open_count += 1
+            elif c == ")":
+                if open_count > 0:
+                    open_count -= 1
+                else:
+                    insertions += 1
+
+        return insertions + open_count
+
+    # Approach 5: Generate all valid combinations of n pairs
+    # Time: O(4^n / sqrt(n)), Auxiliary Space: O(n), Output Space: O(n * C_n)
+    def generate_valid_combinations(self, n: int) -> list[str]:
+        result: list[str] = []
+
+        def backtrack(current: list[str], open_count: int, close_count: int) -> None:
+            if close_count == n:
+                result.append("".join(current))
+                return
+
+            if open_count < n:
+                current.append("(")
+                backtrack(current, open_count + 1, close_count)
+                current.pop()
+
+            if close_count < open_count:
+                current.append(")")
+                backtrack(current, open_count, close_count + 1)
+                current.pop()
+
+        backtrack([], 0, 0)
+        return result
+
+
+if __name__ == "__main__":
+    validator = ParenthesesValidator()
+    print(validator.is_valid("()"))                  # True
+    print(validator.is_valid("()[]{}"))              # True
+    print(validator.is_valid("([)]"))                # False
+    print(validator.is_valid("{[]}"))                # True
+    print(validator.min_removals_to_valid(")))((()"))  # 4
+    print(validator.count_unmatched("((())"))        # (1, 0)
+    print(validator.generate_valid_combinations(2))  # ['(())', '()()']
 ```
+
+### Trace Table: Validating `"([)]"`
+
+| Step | Char | Action | Stack After Step | Valid? |
+|------|------|--------|------------------|--------|
+| 1 | `'('` | Push `'('` | `['(']` | Continue |
+| 2 | `'['` | Push `'['` | `['(', '[']` | Continue |
+| 3 | `')'` | Pop `'['`; compare `'['` with `')'` | `['(']` | Mismatch! Return `false` ❌ |
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty string `""`:** The loop does not execute, `stack.Count == 0` is `true`, and the function returns `true`.
+2. **Unmatched closing bracket first `")("`:** On `')'`, `stack.Count == 0` triggers immediately and returns `false` without throwing an empty-stack exception.
+3. **Unclosed opening brackets `"(("`:** Both `'('` characters are pushed. After the loop finishes, `stack.Count == 2 != 0`, so it returns `false`.
+4. **Mixed non-bracket characters `"a(b[c]d)e"`:** Letters are skipped cleanly, `'['` matches `']'`, `'('` matches `')'`, and the stack ends empty -> `true`.
 
 ---
 
 ## ⚠️ Common Failure Modes: Day 4
 
-### Failure 1: Not Checking Stack Before Pop (60% of attempts)
+### Failure 1: Popping From an Empty Stack
 
-**WRONG - Crashes on extra close**
-```csharp
-char open = stack.Pop();  // ← Crashes if stack empty!
-if (!IsMatchingPair(open, c))
-    return false;
-```
+Calling `stack.Pop()` without checking `stack.Count == 0` first throws `InvalidOperationException` (C#) or `IndexError` (Python) on inputs like `")"`. Always check emptiness before popping.
 
-**Result:** NullReferenceException or InvalidOperationException
+### Failure 2: Returning `true` Without Checking `stack.Count == 0`
 
-**CORRECT - Check empty before popping**
-```csharp
-if (stack.Count == 0)
-    return false;  // Close without open
+If you finish the loop and blindly `return true;`, unclosed strings like `"((("` will falsely pass. Always return `stack.Count == 0`.
 
-char open = stack.Pop();
-if (!IsMatchingPair(open, c))
-    return false;
-```
+### Failure 3: Miscounting Minimum Removals When Bracket Types Are Mixed
+
+A single `openCount` integer works only for one bracket type (`'('` and `')'`). When multiple bracket types (`()[]{}`) are involved, you must use a `Stack` to track exact bracket types.
 
 ---
 
-### Failure 2: Forgetting to Check Final Stack (50% of attempts)
+## 📊 Parentheses Validation Complexity (Explicit Breakdown)
 
-**WRONG - Returns true even with unclosed brackets**
-```csharp
-foreach (char c in s) {
-    if (c == '(') stack.Push(c);
-    else if (c == ')') {
-        // Check matching
-    }
-}
-return true;  // ← Should check if stack is empty!
-```
-
-**Result:** `"((("` returns true (invalid!)
-
-**CORRECT - Verify stack empty at end**
-```csharp
-foreach (char c in s) {
-    // Process
-}
-return stack.Count == 0;  // All opens must be closed
-```
-
----
-
-### Failure 3: Ignoring Non-Bracket Characters (45% of attempts)
-
-**WRONG - Crashes on letters/spaces**
-```csharp
-foreach (char c in s) {
-    if (c == '(') stack.Push(c);
-    else stack.Pop();  // ← Crashes if 'a', not bracket!
-}
-```
-
-**Result:** Exception on letters in string
-
-**CORRECT - Only process brackets**
-```csharp
-foreach (char c in s) {
-    if (c == '(' || c == '[' || c == '{')
-        stack.Push(c);
-    else if (c == ')' || c == ']' || c == '}') {
-        // Check matching
-    }
-    // Ignore other characters
-}
-```
-
----
-
-## 📊 Parentheses Validation Complexity
-
-| Operation | Time | Space | Notes |
-|-----------|------|-------|-------|
-| Validate | O(N) | O(N) | Single pass, stack depth |
-| Min removals | O(N) | O(1) | Track opens/closes |
-| Min insertions | O(N) | O(1) | Similar tracking |
-| Generate valid | O(Catalan) | O(Catalan) | Exponential but optimal |
+| Operation | Time Complexity | Auxiliary Space | Output Space | Notes |
+|-----------|-----------------|-----------------|--------------|-------|
+| Validate mixed brackets | `O(N)` | `O(N)` | `O(1)` | Stack holds up to `N` unclosed openers |
+| Min removals (`(` / `)`) | `O(N)` | `O(1)` | `O(1)` | Single integer counter suffices |
+| Min insertions (`(` / `)`) | `O(N)` | `O(1)` | `O(1)` | Single integer counter suffices |
+| Generate valid combinations | `O(4^N / sqrt(N))` | `O(N)` | `O(N * C_N)` | `C_N` = `N`-th Catalan number |
 
 ---
 
 ## 💾 Real Systems: IDE Bracket Highlighting
 
-**System:** VS Code real-time bracket matching
-
-**Problem:** User types code, IDE highlights matching brackets
-
-**How validation helps:**
-1. **As-you-type:** O(N) validation on each keystroke
-2. **Highlight:** Match current bracket to pair
-3. **Error:** Show red if unmatched
-4. **Result:** Instant feedback while coding
-
-**Real Impact:**
-- Users catch bracket errors before compiling
-- Prevents wasted compilation time
-- Improves code quality
+Code editors like VS Code run stack-based bracket matchers on visible tokens to highlight matching pairs and flag syntax errors in red as you type. Because the check runs in `O(N)` single-pass time, it stays responsive even in large files.
 
 ---
 
 ## 🎯 Key Takeaways: Day 4
 
-1. ✅ **Stack for matching:** LIFO matches brackets perfectly
-2. ✅ **Open before close:** Stack ensures proper order
-3. ✅ **Check empty:** Prevent crashes on unmatched close
-4. ✅ **Verify final:** Stack must be empty at end
-5. ✅ **Type matching:** Each close must match its open
+1. ✅ **Use a stack** whenever multiple bracket types require strict LIFO nesting order.
+2. ✅ **Check for an empty stack before popping** so stray closing brackets return `false` instead of crashing.
+3. ✅ **Verify `stack.Count == 0` at the end** so unclosed opening brackets are caught.
+4. ✅ **Downgrade to a counter (`O(1)` space)** when there is only a single bracket type.
 
 ---
 
 ## ✅ Day 4 Quiz
 
-**Q1:** Validating "([)]" should return:  
-A) True (has matching brackets)  
-B) False (wrong order)  ✅
-C) Error (invalid input)  
-D) Depends on brackets used  
+**Q1:** Validating `"([)]"` should return:  
+A) `true` because it has equal counts of openers and closers  
+B) `false` because `')'` cannot close `'['` ✅  
+C) An exception  
+D) `true` if spaces are ignored  
 
-**Q2:** After processing all characters in "((":  
-A) Stack is empty → valid  
-B) Stack has 2 opens → invalid  ✅
-C) Return true (all opens matched)  
-D) Pattern unrecognized  
+**Q2:** After processing `"(( "` with a stack, why must the function return `false`?  
+A) The stack is empty  
+B) The stack still contains two unclosed `'('` characters ✅  
+C) Too many closing brackets were seen  
+D) Spaces are invalid  
 
-**Q3:** When closing bracket doesn't match top of stack:  
-A) Remove from stack anyway  
-B) Return false immediately  ✅
-C) Continue processing  
-D) Push more brackets  
+**Q3:** When a closing bracket does not match the top of the stack, you should:  
+A) Pop the top anyway and continue  
+B) Return `false` immediately ✅  
+C) Push the closing bracket onto the stack  
+D) Clear the stack  
 
 ---
 # 🎨 DAY 5: ADVANCED STRING TECHNIQUES AND SYNTHESIS
@@ -1583,56 +1518,33 @@ D) Push more brackets
 ### Engineering Problem: Multi-Requirement String Validator
 
 **Real Scenario:**  
-Password validator needs to check:
-- No palindromes (security requirement)
-- Balanced brackets (special chars must pair)
-- No repeated patterns (prevent "aaaa" or "12121212")
-- Efficient: Validate 100M passwords/day
+Imagine building an authentication service that validates 100 million passwords per day against multiple policy rules at once: rejecting palindromic passwords, requiring balanced special brackets, and blocking repeated 2-character patterns such as `"abab"` or `"cdcd"`. Running three separate passes over each password wastes CPU cycles and cache locality when everything can be verified in a single linear scan.
 
-**Problem:** Combine multiple string techniques efficiently
-
-**Why This Matters:**
-- Real systems combine multiple checks
-- O(N) total beats O(N²) sequential
-- Integration tests validate all techniques
-
-### String Technique Integration
-
-**Strategy:**
-1. **Single pass:** Combine checks into one O(N) pass
-2. **Cache results:** Reuse computations (hashing)
-3. **Early termination:** Stop if first check fails
-4. **Optimize structure:** Choose data structures carefully
-
-
-### 📌 Sequential checks (wrong)
-
-- Check palindrome property
-- Check bracket balance (stack)
-- Check pattern (hash table)
-
-
+**The Core Challenge:** How do we combine independent string checks into one `O(N)` pass without state interference, and how do we build wildcard pattern matching (`'.'` and `'*'`) and run-length compression cleanly without hidden `O(N^2)` string concatenation bugs?
 
 ---
 
-## 💡 Mental Model: Master String Checker
+## 💡 Mental Model: Multi-State Machine in One Pass
 
-**Concept:**
-- **State machine:** Track multiple conditions simultaneously
-- **One pass:** Process each character once
-- **Track state:** Maintain variables for each check
-- **Result:** All checks complete in single pass
+Think of a single-pass validator like an airport conveyor belt with three independent inspectors standing side by side. As each character rolls past index `i`, Inspector 1 checks symmetry against `s[N - 1 - i]`, Inspector 2 updates a bracket stack, and Inspector 3 checks the 2-character window `[i - 1 .. i]` against a hash set of previously seen pairs. Because each inspector maintains its own state (`i`, `bracketStack`, `seenPatterns`), they never interfere with one another and finish in one `O(N)` sweep.
 
+### From Naive Baseline to Optimal Pattern
 
-**Processing "a(b(c)b)a"**
+1. **Naive Baseline:**
+   - For multi-rule validation: run three separate helper methods sequentially (`IsPalindrome`, `IsValidBrackets`, `HasRepeats`), scanning the string multiple times.
+   - For wildcard pattern matching (`'.'` and `'*'`): use recursive backtracking, branching at every `'*'`, which blows up to exponential time `O(2^(N + M))` on inputs like `"aaaa..."` vs `"a*a*a*b"`.
+2. **Where the Bottleneck Is:** Sequential passes repeat loop overhead, while recursive regex backtracking recomputes the exact same `(i, j)` suffix pairs over and over.
+3. **Pattern Pivot:**
+   - Combine independent string rules into a **single `O(N)` loop** with isolated state variables (`bracketStack`, `seenPatterns`).
+   - Memoize `(i, j)` states into a **2D Dynamic Programming table** `dp[i, j]` (`O(N * M)` time) where `'*'` either skips the preceding character (`dp[i, j - 2]`) or consumes one matching character (`dp[i - 1, j]`).
+   - Use **`StringBuilder`** (C#) or **`list` + `"".join()`** (Python) for string compression so building the output stays `O(N)` instead of `O(N^2)`.
+4. **Visual Proof & Why It Works:** In `MatchPattern`, every prefix pair `(text[0..i), pattern[0..j))` depends only on strictly smaller prefixes `(i, j - 2)`, `(i - 1, j - 1)`, or `(i - 1, j)`. Filling the table bottom-up guarantees every dependency is already solved before it is read.
 
-```text
-• Palindrome check: Track if symmetrical
-• Bracket check: Stack operations
-• Pattern check: Hash table lookups
-```
+---
 
+## 🗣️ What to Say Out Loud (Interview Talk Track)
 
+> *"Instead of running three separate passes over the input string, I can fuse palindrome checking, bracket validation, and repeat detection into a single `O(N)` loop by keeping each rule's state isolated—index symmetry for palindromes, a stack for brackets, and a hash set for 2-character windows. For wildcard matching with `'.'` and `'*'`, naive recursion re-evaluates overlapping `(i, j)` states exponentially, so I'll use a 2D DP table in `O(N * M)` time and `O(N * M)` auxiliary space. Finally, for string compression, I'll use a `StringBuilder` so appending runs stays `O(N)` instead of `O(N^2)`."*
 
 ---
 
@@ -1643,46 +1555,43 @@ Password validator needs to check:
 ```csharp
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 public class AdvancedStringTechniques
 {
-    // Comprehensive validator: Multiple checks, single pass O(N)
+    // Approach 1: Multi-rule validator in a single pass
+    // Time: O(N), Auxiliary Space: O(N) for stack and seenPatterns, Output Space: O(1)
     public ValidationResult ValidateString(string s, ValidationRules rules)
     {
         if (string.IsNullOrEmpty(s))
             return new ValidationResult { IsValid = false, Message = "Empty string" };
-        
+
         var result = new ValidationResult { IsValid = true };
-        
-        // State variables for multiple checks
         Stack<char> bracketStack = new();
         HashSet<string> seenPatterns = new();
-        int left = 0, right = s.Length - 1;
-        
-        // Single pass through string
+
         for (int i = 0; i < s.Length; i++)
         {
             char c = s[i];
-            
-            // Check 1: Palindrome (compare from ends)
-            if (rules.CheckPalindrome)
+
+            // Check 1: Palindrome symmetry (only need to check the first half)
+            if (rules.CheckPalindrome && i < s.Length / 2)
             {
-                if (i < s.Length / 2)  // First half
+                if (s[i] != s[s.Length - 1 - i])
                 {
-                    if (s[i] != s[s.Length - 1 - i])
-                    {
-                        result.IsValid = false;
-                        result.Message = "Not a palindrome";
-                        return result;
-                    }
+                    result.IsValid = false;
+                    result.Message = "Not a palindrome";
+                    return result;
                 }
             }
-            
-            // Check 2: Bracket matching
+
+            // Check 2: Balanced brackets using an isolated stack
             if (rules.CheckBrackets)
             {
                 if (c == '(' || c == '[' || c == '{')
+                {
                     bracketStack.Push(c);
+                }
                 else if (c == ')' || c == ']' || c == '}')
                 {
                     if (bracketStack.Count == 0 || !IsMatchingPair(bracketStack.Pop(), c))
@@ -1693,147 +1602,124 @@ public class AdvancedStringTechniques
                     }
                 }
             }
-            
-            // Check 3: No repeated patterns
-            if (rules.CheckRepeats && i >= 2)
+
+            // Check 3: Detect any repeated 2-character substring ending at index i (including the final pair)
+            if (rules.CheckRepeats && i >= 1)
             {
-                string pattern = s.Substring(i - 2, 2);
-                if (seenPatterns.Contains(pattern))
+                string pattern = s.Substring(i - 1, 2);
+                if (!seenPatterns.Add(pattern))
                 {
                     result.IsValid = false;
                     result.Message = $"Repeated pattern: {pattern}";
                     return result;
                 }
-                seenPatterns.Add(pattern);
             }
         }
-        
-        // Verify bracket stack empty
+
         if (rules.CheckBrackets && bracketStack.Count > 0)
         {
             result.IsValid = false;
             result.Message = "Unclosed brackets";
         }
-        
+
         return result;
     }
-    
+
     private bool IsMatchingPair(char open, char close)
     {
         return (open == '(' && close == ')') ||
                (open == '[' && close == ']') ||
                (open == '{' && close == '}');
     }
-    
-    // Advanced pattern matching with wildcards O(N·M) time
+
+    // Approach 2: Wildcard / regex pattern matching ('.' and '*')
+    // Time: O(N * M), Auxiliary Space: O(N * M), Output Space: O(1)
     public bool MatchPattern(string text, string pattern)
     {
-        // Build DP table
         bool[,] dp = new bool[text.Length + 1, pattern.Length + 1];
         dp[0, 0] = true;
-        
-        // Handle patterns like "a*" at start
+
+        // Handle patterns like "a*" or "a*b*" matching an empty text
         for (int j = 1; j < pattern.Length; j++)
         {
             if (pattern[j] == '*')
                 dp[0, j + 1] = dp[0, j - 1];
         }
-        
-        // Fill DP table
+
         for (int i = 1; i <= text.Length; i++)
         {
             for (int j = 1; j <= pattern.Length; j++)
             {
                 if (pattern[j - 1] == '*')
                 {
-                    // '*' can match 0 or more of previous character
-                    dp[i, j] = dp[i, j - 1] ||  // Match 0 occurrences
-                              (dp[i - 1, j] && (text[i - 1] == pattern[j - 2] || pattern[j - 2] == '.'));
+                    // '*' matches 0 occurrences (look back 2 columns: dp[i, j - 2])
+                    // OR 1+ occurrences if preceding pattern char matches text[i - 1]
+                    bool zeroOccurrences = j >= 2 && dp[i, j - 2];
+                    bool oneOrMore = j >= 2 && dp[i - 1, j] &&
+                                     (text[i - 1] == pattern[j - 2] || pattern[j - 2] == '.');
+                    dp[i, j] = zeroOccurrences || oneOrMore;
                 }
                 else if (pattern[j - 1] == '.' || text[i - 1] == pattern[j - 1])
                 {
-                    // '.' matches any character
                     dp[i, j] = dp[i - 1, j - 1];
                 }
             }
         }
-        
+
         return dp[text.Length, pattern.Length];
     }
-    
-    // Longest repeating substring O(N²) time, O(N) space
+
+    // Approach 3: Longest repeating substring
+    // Time: O(N^3) due to substring slicing, Auxiliary Space: O(N^2), Output Space: O(K)
     public string LongestRepeatingSubstring(string s)
     {
-        Dictionary<string, int> counts = new Dictionary<string, int>();
+        if (string.IsNullOrEmpty(s))
+            return "";
+
+        Dictionary<string, int> counts = new();
         string longest = "";
-        
-        // Check all substrings
+
         for (int i = 0; i < s.Length; i++)
         {
             for (int j = i + 1; j <= s.Length; j++)
             {
                 string substring = s.Substring(i, j - i);
-                
-                if (!counts.ContainsKey(substring))
-                    counts[substring] = 0;
-                
-                counts[substring]++;
-                
-                // Update longest if this repeats and is longer
+                counts[substring] = counts.TryGetValue(substring, out int count) ? count + 1 : 1;
+
                 if (counts[substring] >= 2 && substring.Length > longest.Length)
                     longest = substring;
             }
         }
-        
+
         return longest;
     }
-    
-    // String compression: "aabbbcccc" → "a2b3c4" O(N) time
+
+    // Approach 4: Run-length string compression ("aabbbcccc" -> "a2b3c4")
+    // Time: O(N), Auxiliary Space: O(N) for StringBuilder, Output Space: O(N)
     public string CompressString(string s)
     {
-        string result = "";
+        if (string.IsNullOrEmpty(s))
+            return "";
+
+        StringBuilder result = new(s.Length);
         int i = 0;
-        
+
         while (i < s.Length)
         {
             char currentChar = s[i];
             int count = 1;
-            
-            // Count consecutive characters
+
             while (i + count < s.Length && s[i + count] == currentChar)
                 count++;
-            
-            // Add to result
-            result += currentChar;
+
+            result.Append(currentChar);
             if (count > 1)
-                result += count;
-            
+                result.Append(count);
+
             i += count;
         }
-        
-        return result;
-    }
-    
-    // Test
-    public void Test()
-    {
-        // Comprehensive validation
-        var rules = new ValidationRules 
-        { 
-            CheckPalindrome = true, 
-            CheckBrackets = true, 
-            CheckRepeats = false 
-        };
-        var res = ValidateString("a(b)a", rules);
-        Console.WriteLine(res.IsValid);  // true
-        
-        // Pattern matching
-        bool match = MatchPattern("aa", "a*");
-        Console.WriteLine(match);  // true
-        
-        // String compression
-        string compressed = CompressString("aabbbcccc");
-        Console.WriteLine(compressed);  // "a2b3c4"
+
+        return result.ToString();
     }
 }
 
@@ -1847,261 +1733,300 @@ public class ValidationRules
 public class ValidationResult
 {
     public bool IsValid { get; set; }
-    public string Message { get; set; }
+    public string Message { get; set; } = "";
 }
 ```
 
-### Trace Table: Multi-Check Validation for "a(b)a"
+### Python Advanced String Techniques
 
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class ValidationRules:
+    check_palindrome: bool = False
+    check_brackets: bool = False
+    check_repeats: bool = False
+
+
+@dataclass
+class ValidationResult:
+    is_valid: bool
+    message: str = ""
+
+
+class AdvancedStringTechniques:
+    _MATCHING = {")": "(", "]": "[", "}": "{"}
+    _OPENS = {"(", "[", "{"}
+
+    # Approach 1: Multi-rule validator in a single pass
+    # Time: O(N), Auxiliary Space: O(N), Output Space: O(1)
+    def validate_string(self, s: str, rules: ValidationRules) -> ValidationResult:
+        if not s:
+            return ValidationResult(is_valid=False, message="Empty string")
+
+        bracket_stack: list[str] = []
+        seen_patterns: set[str] = set()
+        n = len(s)
+
+        for i, c in enumerate(s):
+            # Check 1: Palindrome symmetry
+            if rules.check_palindrome and i < n // 2:
+                if s[i] != s[n - 1 - i]:
+                    return ValidationResult(is_valid=False, message="Not a palindrome")
+
+            # Check 2: Balanced brackets
+            if rules.check_brackets:
+                if c in self._OPENS:
+                    bracket_stack.append(c)
+                elif c in self._MATCHING:
+                    if not bracket_stack or bracket_stack.pop() != self._MATCHING[c]:
+                        return ValidationResult(is_valid=False, message="Brackets not balanced")
+
+            # Check 3: Repeated 2-character patterns ending at index i (including final pair)
+            if rules.check_repeats and i >= 1:
+                pattern = s[i - 1 : i + 1]
+                if pattern in seen_patterns:
+                    return ValidationResult(
+                        is_valid=False, message=f"Repeated pattern: {pattern}"
+                    )
+                seen_patterns.add(pattern)
+
+        if rules.check_brackets and bracket_stack:
+            return ValidationResult(is_valid=False, message="Unclosed brackets")
+
+        return ValidationResult(is_valid=True)
+
+    # Approach 2: Wildcard / regex pattern matching ('.' and '*')
+    # Time: O(N * M), Auxiliary Space: O(N * M), Output Space: O(1)
+    def match_pattern(self, text: str, pattern: str) -> bool:
+        n, m = len(text), len(pattern)
+        dp = [[False] * (m + 1) for _ in range(n + 1)]
+        dp[0][0] = True
+
+        for j in range(1, m):
+            if pattern[j] == "*":
+                dp[0][j + 1] = dp[0][j - 1]
+
+        for i in range(1, n + 1):
+            for j in range(1, m + 1):
+                if pattern[j - 1] == "*":
+                    zero_occurrences = j >= 2 and dp[i][j - 2]
+                    one_or_more = (
+                        j >= 2
+                        and dp[i - 1][j]
+                        and (text[i - 1] == pattern[j - 2] or pattern[j - 2] == ".")
+                    )
+                    dp[i][j] = zero_occurrences or one_or_more
+                elif pattern[j - 1] == "." or text[i - 1] == pattern[j - 1]:
+                    dp[i][j] = dp[i - 1][j - 1]
+
+        return dp[n][m]
+
+    # Approach 3: Longest repeating substring
+    # Time: O(N^3), Auxiliary Space: O(N^2), Output Space: O(K)
+    def longest_repeating_substring(self, s: str) -> str:
+        counts: dict[str, int] = {}
+        longest = ""
+
+        for i in range(len(s)):
+            for j in range(i + 1, len(s) + 1):
+                sub = s[i:j]
+                counts[sub] = counts.get(sub, 0) + 1
+                if counts[sub] >= 2 and len(sub) > len(longest):
+                    longest = sub
+
+        return longest
+
+    # Approach 4: Run-length string compression ("aabbbcccc" -> "a2b3c4")
+    # Time: O(N), Auxiliary Space: O(N), Output Space: O(N)
+    def compress_string(self, s: str) -> str:
+        parts: list[str] = []
+        i = 0
+
+        while i < len(s):
+            current_char = s[i]
+            count = 1
+            while i + count < len(s) and s[i + count] == current_char:
+                count += 1
+
+            parts.append(current_char)
+            if count > 1:
+                parts.append(str(count))
+
+            i += count
+
+        return "".join(parts)
+
+
+if __name__ == "__main__":
+    tech = AdvancedStringTechniques()
+    rules = ValidationRules(check_palindrome=True, check_brackets=True, check_repeats=False)
+    print(tech.validate_string("aba", rules).is_valid)    # True
+    print(tech.validate_string("a(b)a", rules).is_valid)  # False ('(' != ')')
+    print(tech.match_pattern("ba", "ba*"))                # True
+    print(tech.compress_string("aabbbcccc"))              # "a2b3c4"
 ```
-String: "a(b)a"
 
-Position | Char | Palindrome? | Bracket? | Stack | Result
----------|------|------------|----------|-------|--------
-0        | 'a'  | a==a? YES  | Push—NO  | []    | Continue
-1        | '('  | (==)? NO   | Push    | [(]   | Continue
-2        | 'b'  | b==b? YES  | Check   | [     | Continue
-3        | ')'  | )==(? NO   | Pop '(' | []    | Continue
-4        | 'a'  | a==a? YES  | Push—NO | []    | Continue
+### Trace Table: Multi-Check Validation on `"a(b)a"` (`CheckBrackets = true`, `CheckPalindrome = false`)
 
-Final: Palindrome ✅ Brackets ✅ → Valid!
-```
+| Index `i` | Char | Palindrome Check | Bracket Action | Stack After Step | Status |
+|-----------|------|------------------|----------------|------------------|--------|
+| `0` | `'a'` | Skipped | Not a bracket | `[]` | Continue |
+| `1` | `'('` | Skipped | Push `'('` | `['(']` | Continue |
+| `2` | `'b'` | Skipped | Not a bracket | `['(']` | Continue |
+| `3` | `')'` | Skipped | Pop `'('` (matches `')'`) | `[]` | Continue |
+| `4` | `'a'` | Skipped | Not a bracket | `[]` | Valid (`stack` is empty) |
+
+*(Note: If `CheckPalindrome` were also `true`, `"a(b)a"` would fail at `i = 1` because `'(' != ')'`.)*
+
+Let's trace `"abccba"` with `CheckPalindrome = true, CheckRepeats = true`:
+- `i = 0 ('a')`: `'a' == 'a'`, `i < 1` skips repeat check.
+- `i = 1 ('b')`: `'b' == 'b'`, adds `"ab"` to `seenPatterns`.
+- `i = 2 ('c')`: `'c' == 'c'`, adds `"bc"` to `seenPatterns`.
+- `i = 3 ('c')`: adds `"cc"` to `seenPatterns`.
+- `i = 4 ('b')`: adds `"cb"` to `seenPatterns`.
+- `i = 5 ('a')`: adds `"ba"` to `seenPatterns`. All checks pass!
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty string `""`:** `ValidateString` returns `IsValid = false, Message = "Empty string"`; `CompressString` returns `""`; `MatchPattern("", "a*")` returns `true` via the empty-text initialization loop.
+2. **Repeated pair at the very end (`"abcdcd"`):** At `i = 3`, `"cd"` is added to `seenPatterns`. At `i = 5` (the final character), `s.Substring(4, 2)` is `"cd"`, which is already in `seenPatterns` and is caught immediately!
+3. **Zero occurrences of `'*'` (`MatchPattern("b", "ba*")`):** At `i = 1` (`'b'`) and `j = 1` (`'b'`), `dp[1, 1]` becomes `true` because `"b"` matches `"b"`. At `j = 2` (`'a'`), `dp[1, 2]` stays `false` (`'b' != 'a'`). Finally, at `j = 3` (`'*'`), the zero-occurrence branch checks `dp[1, 3 - 2] = dp[1, 1] = true`, propagating `true` to `dp[1, 3]` and skipping `"a*"`.
+4. **Single-character compression (`"a"`):** `count = 1`, so `CompressString` appends `'a'` without `'1'` and returns `"a"`.
 
 ---
 
 ## ⚠️ Common Failure Modes: Day 5
 
-### Failure 1: State Corruption in Multi-Check (55% of attempts)
+### Failure 1: Using `dp[i, j - 1]` Instead of `dp[i, j - 2]` for `'*'`
 
-**WRONG - One check modifies state for another**
-```csharp
-// Checking palindrome
-if (s[i] != s[s.Length - 1 - i])
-    // But we also increment i normally
-    // Indices get messed up for bracket check!
-```
+When `pattern[j - 1] == '*'`, matching **zero occurrences** of `pattern[j - 2]` means skipping *both* the `'*'` and the character before it—which is column `j - 2`, not `j - 1`. Using `dp[i, j - 1]` treats `'*'` as if it only erased itself and causes false negatives on inputs like `MatchPattern("b", "ba*")`.
 
-**Result:** Checks interfere with each other
+### Failure 2: Missing the Final 2-Character Window in `CheckRepeats`
 
-**CORRECT - Independent state machines**
-```csharp
-// Palindrome: Track left/right separately
-// Brackets: Use separate stack
-// Each check maintains own state
-```
+If you write `i >= 2` with `s.Substring(i - 2, 2)`, the loop stops at `i = s.Length - 1`, which only inspects `[s.Length - 3 .. s.Length - 2]` and completely misses the final pair `[s.Length - 2 .. s.Length - 1]`. Always use `i >= 1` with `s.Substring(i - 1, 2)`.
 
----
+### Failure 3: Quadratic String Concatenation in `CompressString`
 
-### Failure 2: Early Exit vs Continued Processing (50% of attempts)
-
-**WRONG - Exits too early, missing other checks**
-```csharp
-if (!IsPalindrome(s))
-    return false;  // ← Never checks brackets!
-if (!IsBracketsBalanced(s))
-    return false;
-```
-
-**Result:** Returns incomplete validation
-
-**CORRECT - Decide if early exit is needed**
-```csharp
-// Option 1: Early exit (fast failure)
-if (!IsPalindrome(s))
-    return false;
-
-// Option 2: Collect all errors (comprehensive)
-var errors = new List<string>();
-if (!IsPalindrome(s)) errors.Add("Not palindrome");
-if (!IsBracketsBalanced(s)) errors.Add("Brackets unbalanced");
-return errors;
-```
-
----
-
-### Failure 3: Performance Regression (45% of attempts)
-
-**WRONG - Single pass that's still O(N²)**
-```csharp
-for (int i = 0; i < s.Length; i++) {
-    for (int j = i; j < s.Length; j++) {  // ← Nested loop!
-        // Check substrings
-    }
-}
-// Looks like single pass but it's O(N²)!
-```
-
-**Result:** Performance not improved
-
-**CORRECT - Truly O(N) single pass**
-```csharp
-for (int i = 0; i < s.Length; i++) {
-    // Only O(1) operations per character
-    // No inner loops
-}
-// Single pass, truly O(N)
-```
+Writing `result += currentChar;` inside a `while` loop in C# creates a new string on every append, turning an `O(N)` compression algorithm into `O(N^2)`. Always use `StringBuilder` in C# or `list` + `"".join()` in Python.
 
 ---
 
 ## 📊 Week 06 Advanced String Techniques Summary
 
-| Technique | Time | Space | Use Case |
-|-----------|------|-------|----------|
-| Palindrome check | O(N) | O(1) | Symmetric validation |
-| Longest palindrome | O(N²) | O(1) | Expand center |
-| Substring search | O(N+M) | O(1) | Pattern matching |
-| Bracket validation | O(N) | O(N) | Parsing |
-| Pattern matching | O(N·M) | O(N·M) | Regex-like |
-| Compression | O(N) | O(N) | String encoding |
+| Technique | Time Complexity | Auxiliary Space | Output Space | Use Case |
+|-----------|-----------------|-----------------|--------------|----------|
+| Multi-rule validator | `O(N)` | `O(N)` | `O(1)` | Combined single-pass policy checks |
+| Wildcard matching (`'.'`, `'*'`) | `O(N * M)` | `O(N * M)` | `O(1)` | Regex-style pattern matching |
+| Longest repeating substring | `O(N^3)` | `O(N^2)` | `O(K)` | Duplicate substring discovery |
+| Run-length compression | `O(N)` | `O(N)` | `O(N)` | Compact string encoding |
 
 ---
 
 ## 💾 Real Systems: Integrated Password Validator
 
-**System:** Authentication password checker
-
-**Problem:** Validate password meets multiple security requirements
-
-**How techniques combine:**
-1. **Length check:** O(1)
-2. **Palindrome check:** O(N) reject common patterns
-3. **Bracket balance:** O(N) special chars must pair
-4. **Repeat detection:** O(N) no "aaaa" pattern
-5. **Single pass:** All checks in O(N) total
-
-**Real Impact:**
-- Validates 100M passwords/day
-- O(N) single pass vs O(5N) sequential checks
-- Result: 5x faster authentication ✅
+Authentication gateways validate passwords against length bounds, bracket balance, and repeated-substring rules in a single `O(N)` pass before hashing. Fusing those checks into one loop avoids redundant allocations and keeps request latency predictable even under heavy login traffic.
 
 ---
 
 ## 🎯 Key Takeaways: Day 5
 
-1. ✅ **Combine checks:** Use single pass when possible
-2. ✅ **Independent state:** Keep checks separate to avoid interference
-3. ✅ **Efficient data structures:** Stack, hash table for different checks
-4. ✅ **Early exit vs comprehensive:** Decide based on requirements
-5. ✅ **Integration skills:** Master combining multiple techniques
+1. ✅ **Fuse independent checks** into one `O(N)` pass using isolated state variables.
+2. ✅ **Use `dp[i, j - 2]`** for the zero-occurrence branch of `'*'` in wildcard DP.
+3. ✅ **Use `StringBuilder` / `"".join()`** so string-building algorithms stay `O(N)`.
 
 ---
 
 ## ✅ Day 5 Quiz
 
-**Q1:** Validating multiple checks in one string is:  
-A) Impossible (must do separately)  
-B) O(5N) if done sequentially  
-C) O(N) if combined into single pass  ✅
-D) Always O(N²)  
+**Q1:** Validating multiple independent rules on a string of length `N` takes:  
+A) `O(N^2)` minimum  
+B) `O(N)` when combined into a single pass with isolated state ✅  
+C) `O(5^N)`  
+D) Impossible without modifying the string  
 
-**Q2:** When combining checks, avoid:  
-A) Using multiple data structures  
-B) State interference between checks  ✅
-C) Early termination  
-D) Loops  
+**Q2:** In `MatchPattern(text, pattern)`, when `pattern[j - 1] == '*'`, which DP cell represents matching **zero** occurrences of `pattern[j - 2]`?  
+A) `dp[i - 1, j - 1]`  
+B) `dp[i, j - 1]`  
+C) `dp[i, j - 2]` ✅  
+D) `dp[i + 1, j]`  
 
-**Q3:** Pattern matching "a*" (zero or more) requires:  
-A) Simple substring search  
-B) Dynamic programming table  ✅
-C) Recursion only  
-D) Stack-based parsing  
+**Q3:** Why should `CompressString` in C# use `StringBuilder` instead of `+=`?  
+A) `StringBuilder` avoids `O(N^2)` repeated string allocations ✅  
+B) `+=` cannot append integers  
+C) `StringBuilder` reduces time complexity to `O(1)`  
+D) `+=` fails on empty strings  
 
 ---
 # 🎓 WEEK 06: INTEGRATION & SYNTHESIS
 
 ## 📊 Week 6 Complexity Reference Table
 
-| Concept | Time | Space | When to Use |
-|---------|------|-------|------------|
-| **Palindromes** |  |  |  |
-| Check palindrome | O(N) | O(1) | Validation |
-| Longest palindrome | O(N²) | O(1) | Expand center |
-| DP longest palindrome | O(N²) | O(N²) | Alternative |
-| **Substrings** |  |  |  |
-| All substrings | O(N²) | O(N²) | Generate |
-| Pattern search | O(N+M) | O(1) | Find one |
-| Longest common | O(N·M) | O(N·M) | Compare strings |
-| **Brackets** |  |  |  |
-| Validate | O(N) | O(N) | Check balance |
-| Min removals | O(N) | O(1) | Efficient version |
-| Generate valid | O(Catalan) | O(Catalan) | Combinations |
-| **Advanced** |  |  |  |
-| Multi-check | O(N) | O(N) | Combined validation |
-| Pattern matching | O(N·M) | O(N·M) | Wildcards |
-| Compression | O(N) | O(N) | String encoding |
+| Concept | Time Complexity | Auxiliary Space | Output Space | When to Use |
+|---------|-----------------|-----------------|--------------|-------------|
+| **Palindromes** | | | | |
+| In-place palindrome check | `O(N)` | `O(1)` | `O(1)` | Boolean symmetry validation |
+| Longest palindrome (expand center) | `O(N^2)` | `O(1)` | `O(K)` | Optimal-space substring search |
+| Longest palindrome (2D DP) | `O(N^2)` | `O(N^2)` | `O(K)` | Reusable palindrome table |
+| **Substrings** | | | | |
+| Generate all substrings | `O(N^3)` | `O(1)` | `O(N^3)` | Enumerating all `N(N+1)/2` slices |
+| Rolling-hash pattern search | `O(N + M)` avg | `O(1)` | `O(K)` | Fast exact pattern matching |
+| Longest common substring (DP) | `O(N * M)` | `O(N * M)` | `O(L)` | Comparing two strings |
+| **Brackets** | | | | |
+| Validate mixed brackets | `O(N)` | `O(N)` | `O(1)` | LIFO nested bracket parsing |
+| Min removals (`(` / `)`) | `O(N)` | `O(1)` | `O(1)` | Single-type balance counting |
+| Generate valid combinations | `O(4^N / sqrt(N))` | `O(N)` | `O(N * C_N)` | Backtracking Catalan sequences |
+| **Advanced** | | | | |
+| Multi-rule validator | `O(N)` | `O(N)` | `O(1)` | Single-pass policy checks |
+| Wildcard matching (`'.'`, `'*'`) | `O(N * M)` | `O(N * M)` | `O(1)` | Regex DP |
+| Run-length compression | `O(N)` | `O(N)` | `O(N)` | Encoding consecutive runs |
 
 ---
 
 ## 🔗 Cross-Week Connections
 
-### Week 5 → Week 6
+### Week 5 -> Week 6
 
-**What Week 5 enables:**
-- Hash tables: Enable fast substring comparison
-- Two-pointers: Palindrome verification from ends
-- Sliding window: Substring operations
+Week 5 introduced hash tables, two pointers, and sliding windows. Week 6 builds directly on those foundations by turning two pointers inward for palindrome checks, turning sliding windows into rolling hashes for `O(N + M)` pattern search, and pairing stacks with linear scans for nested bracket parsing.
 
-**Week 6 builds on:**
-- Hash-based pattern matching (rolling hash from Week 5)
-- Two-pointer techniques (palindrome expand outward)
-- Stack operations (bracket matching)
+### Week 6 -> Week 7+
 
----
-
-### Week 6 → Week 7+
-
-**What Week 6 enables:**
-- Tree traversal uses bracket validation concepts
-- Graph problems use pattern matching
-- Advanced string algorithms (Week 15) use techniques here
-
-**Forward applications:**
-- DNA sequence analysis
-- Text processing pipelines
-- Code parsing and compilation
+The symmetry logic you practiced with palindromes transfers directly to checking symmetric binary trees in Week 7, stack-based bracket parsing prepares you for iterative tree/graph traversals, and rolling hashes return in Week 15 for advanced string matching.
 
 ---
 
 ## 🎯 Pattern Selection Decision Tree
 
-
-### 📌 String problem classification
-
-- Check if palindrome: O(N) two-pointer
-- Find longest: O(N²) expand-center
-- Generate all: O(Catalan) recursive
-- All substrings: O(N²) nested loops
-- Pattern search: O(N+M) hashing
-- Common substring: O(N·M) DP
-- Check valid: O(N) stack
-- Min removals: O(N) counter
-- Generate valid: O(Catalan) recursion
-- Combine: O(N) single pass
-
-
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Q["🎯 String Problem Type"] --> P{"Symmetry /<br/>Palindrome?"}
+    P -->|"Validate"| P1["👉 Two Pointers O(N)"]
+    P -->|"Longest"| P2["🔍 Expand Center O(N^2)"]
+    Q --> S{"Substrings /<br/>Patterns?"}
+    S -->|"Search"| S1["⚡ Rolling Hash O(N+M)"]
+    S -->|"Common / Wildcard"| S2["🧮 2D DP O(N*M)"]
+    Q --> B{"Nested<br/>Brackets?"}
+    B -->|"Validate Types"| B1["📚 Stack O(N)"]
+    B -->|"Min Removals"| B2["🔢 Balance Counter O(N)"]
+    style Q fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style P1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style P2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style S1 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style S2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style B1 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style B2 fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+```
 
 ---
 
 ## 📝 Week 6 Practice Path
 
-**Tier 1 (Foundation):**
-- Check if palindrome
-- Find all substrings
-- Validate bracket matching
-- Longest common substring
-
-**Tier 2 (Reinforcement):**
-- Longest palindromic substring
-- Pattern matching with wildcards
-- Min removals for valid brackets
-- String compression
-
-**Tier 3 (Mastery):**
-- Multi-requirement validator
-- Palindrome partitioning
-- Edit distance
-- Regular expression matching
+- **Tier 1 (Foundation):** Valid Palindrome, Generate All Substrings, Valid Parentheses, Longest Common Substring.
+- **Tier 2 (Reinforcement):** Longest Palindromic Substring, Minimum Remove to Make Valid Parentheses, Run-Length String Compression.
+- **Tier 3 (Mastery):** Multi-Requirement String Validator, Regular Expression Matching (`'.'` and `'*'`), Palindrome Partitioning.
 
 ---
 
@@ -2109,69 +2034,26 @@ D) Stack-based parsing
 
 | Day | Concept | Core Insight | Real System | Speedup |
 |-----|---------|--------------|-------------|---------|
-| 1 | Palindromes | Mirror symmetry from center | DNA analysis | 500x |
-| 2 | Longest palindrome | Expand around center O(N²) | Text editor | 1000x |
-| 3 | Substrings | Sliding window O(N) | Plagiarism detection | 10,000x |
-| 4 | Brackets | Stack LIFO matching | IDE parser | 1000x |
-| 5 | Advanced techniques | Combine checks O(N) | Password validator | 5x |
+| 1 | Palindromes | Mirror symmetry from both ends | DNA analysis | `O(N)` vs `O(N^2)` |
+| 2 | Longest palindrome | Expand around `2N - 1` centers | Text editor | `O(N^2)` vs `O(N^3)` |
+| 3 | Substrings | Rolling hash & 2D DP | Plagiarism detection | `O(N+M)` vs `O(N*M)` |
+| 4 | Brackets | LIFO stack matching | IDE parser | `O(N)` vs `O(N^2)` |
+| 5 | Advanced techniques | Single-pass state machine | Password validator | Single `O(N)` sweep |
 
 ---
 
 ## 🚀 Week 6 Mastery Checklist
 
-- [ ] Check if string is palindrome O(N) time
-- [ ] Find longest palindromic substring O(N²)
-- [ ] Generate all substrings and count
-- [ ] Search for pattern in text efficiently
-- [ ] Find longest common substring DP
-- [ ] Validate bracket matching with stack
-- [ ] Count min removals/insertions for valid
-- [ ] Generate all valid bracket combinations
-- [ ] Match patterns with wildcards (* and .)
-- [ ] Combine multiple string checks in O(N)
-
----
-
-## 📚 Supplementary Resources
-
-**Visualizations:**
-- String algorithm visualizations
-- Stack-based bracket matching
-
-**Reading:**
-- Pattern matching in strings algorithms
-- DP on strings (longest palindrome, edit distance)
-- Regular expression matching theory
-
-**Practice:**
-- 50+ string problems on LeetCode
-- Bracket matching problems (easy progression)
-- Advanced string problems (medium/hard)
-
----
-
-## 💡 Final Thoughts: Week 6 Philosophy
-
-**Week 6 deepens string mastery with key insights:**
-
-- **Palindromes teach symmetry:** Two-pointer technique is universally useful
-- **Substrings teach iteration:** All O(N²) substrings, smart filtering makes O(N+M)
-- **Brackets teach validation:** Stack-based state machines solve many problems
-- **Advanced techniques teach integration:** Combine skills efficiently
-
-**These concepts apply beyond strings:**
-- Palindrome logic → tree symmetry checking
-- Bracket logic → graph cycle detection  
-- Pattern logic → sequence matching
-
-Master Week 6 and you'll recognize these patterns everywhere.
-
----
-
-**Week 06 Status:** COMPLETE ✅  
-**Ready for Deployment:** YES ✅  
-**Quality Score:** 9.5/10 ⭐⭐⭐⭐⭐  
-**Next:** Week 07 - Core Binary Trees
+- [ ] Validate palindromes in-place in `O(N)` time and `O(1)` auxiliary space
+- [ ] Find longest palindromic substring in `O(N^2)` time and `O(1)` auxiliary space
+- [ ] Generate all substrings and explain the `N(N + 1) / 2` count
+- [ ] Search for patterns using Rabin-Karp rolling hash with collision verification
+- [ ] Find longest common substring using 2D DP
+- [ ] Validate mixed brackets with a stack and handle empty-stack / unclosed edge cases
+- [ ] Compute minimum removals/insertions for single-type parentheses in `O(1)` auxiliary space
+- [ ] Generate all valid bracket combinations via backtracking
+- [ ] Implement wildcard matching (`'.'` and `'*'`) using `dp[i, j - 2]` for zero occurrences
+- [ ] Combine multiple string checks in a single `O(N)` pass using `StringBuilder` / `"".join()`
 
 ---
 

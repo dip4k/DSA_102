@@ -201,14 +201,47 @@ flowchart TD
 
 - **Output Order:** `[5, 3, 1, 4, 7, 8]`
 
-**Pseudocode:**
+**C# & Python Implementations:**
 ```csharp
-void PreOrder(Node node) {
-    if (node == null) return;
-    Print(node.value);        // Parent first
-    PreOrder(node.left);      // Left subtree
-    PreOrder(node.right);     // Right subtree
+public class TreeNode {
+    public int Val;
+    public TreeNode? Left;
+    public TreeNode? Right;
+    public TreeNode(int val = 0, TreeNode? left = null, TreeNode? right = null) {
+        Val = val;
+        Left = left;
+        Right = right;
+    }
 }
+
+void PreOrder(TreeNode? node) {
+    if (node == null) return;       // Base case: empty subtree
+    Console.WriteLine(node.Val);    // Process parent before children
+    PreOrder(node.Left);            // Explore entire left subtree
+    PreOrder(node.Right);           // Explore entire right subtree
+}
+```
+
+```python
+from typing import Optional
+
+class TreeNode:
+    def __init__(
+        self,
+        val: int = 0,
+        left: Optional["TreeNode"] = None,
+        right: Optional["TreeNode"] = None,
+    ) -> None:
+        self.val = val
+        self.left = left
+        self.right = right
+
+def preorder(node: Optional[TreeNode]) -> None:
+    if node is None:
+        return  # Base case: empty subtree
+    print(node.val)        # Process parent before children
+    preorder(node.left)    # Explore entire left subtree
+    preorder(node.right)   # Explore entire right subtree
 ```
 
 **Why it matters:** If you reconstruct a tree from preorder + structure info, you can rebuild it uniquely. Parent comes first, so you know the root immediately.
@@ -242,14 +275,23 @@ flowchart TD
 
 - **Output Order:** `[1, 3, 4, 5, 7, 8]` *(Monotonically ascending sorted order!)*
 
-**Pseudocode:**
+**C# & Python Implementations:**
 ```csharp
-void InOrder(Node node) {
+void InOrder(TreeNode? node) {
     if (node == null) return;
-    InOrder(node.left);       // Left subtree
-    Print(node.value);        // Parent in middle
-    InOrder(node.right);      // Right subtree
+    InOrder(node.Left);           // Visit all smaller nodes first (in a BST)
+    Console.WriteLine(node.Val);  // Process parent in the middle
+    InOrder(node.Right);          // Visit all larger nodes last (in a BST)
 }
+```
+
+```python
+def inorder(node: Optional[TreeNode]) -> None:
+    if node is None:
+        return
+    inorder(node.left)   # Visit all smaller nodes first (in a BST)
+    print(node.val)      # Process parent in the middle
+    inorder(node.right)  # Visit all larger nodes last (in a BST)
 ```
 
 **Why BSTs produce sorted output:** For a valid BST, all left descendants `< parent <` all right descendants. Inorder respects this exact projection onto a 1D number line.
@@ -283,14 +325,23 @@ flowchart TD
 
 - **Output Order:** `[1, 4, 3, 8, 7, 5]`
 
-**Pseudocode:**
+**C# & Python Implementations:**
 ```csharp
-void PostOrder(Node node) {
+void PostOrder(TreeNode? node) {
     if (node == null) return;
-    PostOrder(node.left);     // Left subtree
-    PostOrder(node.right);    // Right subtree
-    Print(node.value);        // Parent last
+    PostOrder(node.Left);         // Resolve left subtree first
+    PostOrder(node.Right);        // Resolve right subtree second
+    Console.WriteLine(node.Val);  // Process parent only after both children finish
 }
+```
+
+```python
+def postorder(node: Optional[TreeNode]) -> None:
+    if node is None:
+        return
+    postorder(node.left)   # Resolve left subtree first
+    postorder(node.right)  # Resolve right subtree second
+    print(node.val)        # Process parent only after both children finish
 ```
 
 **Why it matters:** When deleting, you must delete children before parent (can't delete parent and still access children). In dynamic programming, you compute subtree properties from bottom-up.
@@ -328,19 +379,43 @@ flowchart TD
 
 - **Output Order:** `[5, 3, 7, 1, 4, 8]`
 
-**Pseudocode:**
+**C# & Python Implementations:**
 ```csharp
-void LevelOrder(Node root) {
-    var queue = new Queue<Node>();
+void LevelOrder(TreeNode? root) {
+    if (root == null) return;  // Guard against empty tree
+    var queue = new Queue<TreeNode>();
     queue.Enqueue(root);
-    
+
     while (queue.Count > 0) {
-        Node node = queue.Dequeue();
-        Print(node.value);
-        if (node.left != null) queue.Enqueue(node.left);
-        if (node.right != null) queue.Enqueue(node.right);
+        TreeNode node = queue.Dequeue();
+        Console.WriteLine(node.Val);
+        // Enqueue children left-to-right so each depth finishes before the next
+        if (node.Left != null) queue.Enqueue(node.Left);
+        if (node.Right != null) queue.Enqueue(node.Right);
     }
 }
+```
+
+```python
+from collections import deque
+
+def level_order(root: Optional[TreeNode]) -> list[int]:
+    if root is None:
+        return []  # Guard against empty tree
+
+    result: list[int] = []
+    queue = deque([root])
+
+    while queue:
+        node = queue.popleft()
+        result.append(node.val)
+        # Enqueue children left-to-right so each depth finishes before the next
+        if node.left is not None:
+            queue.append(node.left)
+        if node.right is not None:
+            queue.append(node.right)
+
+    return result
 ```
 
 ---
@@ -371,39 +446,62 @@ Recursive traversals are intuitive but use call stack. **Iterative traversals** 
 **Mental model:** "Keep burrowing left; when you hit a dead end, back up, process the node, then go right."
 
 ```csharp
-void InOrderIterative(Node root) {
-    var stack = new Stack<Node>();
-    Node current = root;
-    
+void InOrderIterative(TreeNode? root) {
+    var stack = new Stack<TreeNode>();
+    TreeNode? current = root;
+
     while (current != null || stack.Count > 0) {
-        // Go left as far as possible
+        // Burrow left as far as possible, saving ancestors to revisit later
         while (current != null) {
             stack.Push(current);
-            current = current.left;
+            current = current.Left;
         }
-        
-        // current is null, so pop
+
+        // Left subtree is exhausted; pop and process the parent
         current = stack.Pop();
-        Print(current.value);  // Process
-        
-        // Go right
-        current = current.right;
+        Console.WriteLine(current.Val);
+
+        // Shift to the right subtree
+        current = current.Right;
     }
 }
 ```
 
-**Trace (tree with root 2, left 1, right 3):**
+```python
+def inorder_iterative(root: Optional[TreeNode]) -> list[int]:
+    result: list[int] = []
+    stack: list[TreeNode] = []
+    current = root
 
+    while current is not None or stack:
+        # Burrow left as far as possible, saving ancestors to revisit later
+        while current is not None:
+            stack.append(current)
+            current = current.left
+
+        # Left subtree is exhausted; pop and process the parent
+        current = stack.pop()
+        result.append(current.val)
+
+        # Shift to the right subtree
+        current = current.right
+
+    return result
 ```
-Step 0: current = 2, stack = []
-Step 1: push 2, current = 1
-Step 2: push 1, current = null (left of 1 is null)
-Step 3: pop 1, print 1, current = 1.right = null
-Step 4: pop 2, print 2, current = 2.right = 3
-Step 5: push 3, current = null (left of 3 is null)
-Step 6: pop 3, print 3, current = 3.right = null
-Result: 1, 2, 3  ✓ Correct inorder for BST!
-```
+
+**Trace (tree with root `2`, left `1`, right `3`):**
+
+| Step | Action | `current` | `stack` | Output |
+|------|--------|-----------|---------|--------|
+| **Step 0** | Start at root | `2` | `[]` | — |
+| **Step 1** | Push `2`, move left | `1` | `[2]` | — |
+| **Step 2** | Push `1`, move left (`null`) | `null` | `[2, 1]` | — |
+| **Step 3** | Pop `1`, print `1`, move to `1.right` (`null`) | `null` | `[2]` | `1` |
+| **Step 4** | Pop `2`, print `2`, move to `2.right` (`3`) | `3` | `[]` | `1, 2` |
+| **Step 5** | Push `3`, move left (`null`) | `null` | `[3]` | `1, 2` |
+| **Step 6** | Pop `3`, print `3`, move to `3.right` (`null`) | `null` | `[]` | `1, 2, 3` |
+
+Result: `1, 2, 3` — valid sorted inorder sequence for this BST.
 
 ---
 
@@ -417,28 +515,51 @@ Result: 1, 2, 3  ✓ Correct inorder for BST!
 **Solution:** Track the **previous (last processed) node**. If previous is my child, I'm returning from that child. If previous is my parent, I'm visiting for the first time.
 
 ```csharp
-void PostOrderIterative(Node root) {
-    var stack = new Stack<Node>();
-    Node current = root;
-    Node previous = null;
-    
+void PostOrderIterative(TreeNode? root) {
+    var stack = new Stack<TreeNode>();
+    TreeNode? current = root;
+    TreeNode? previous = null;
+
     while (stack.Count > 0 || current != null) {
         if (current != null) {
             stack.Push(current);
-            current = current.left;
+            current = current.Left;
         } else {
-            Node peek = stack.Peek();
-            
-            // If right child exists and hasn't been processed yet
-            if (peek.right != null && peek.right != previous) {
-                current = peek.right;  // Go right
+            TreeNode peek = stack.Peek();
+
+            // If right child exists and hasn't been processed yet, explore it first
+            if (peek.Right != null && peek.Right != previous) {
+                current = peek.Right;
             } else {
-                Print(peek.value);     // Process (both children done)
+                Console.WriteLine(peek.Val);  // Both subtrees done; process parent
                 previous = stack.Pop();
             }
         }
     }
 }
+```
+
+```python
+def postorder_iterative(root: Optional[TreeNode]) -> list[int]:
+    result: list[int] = []
+    stack: list[TreeNode] = []
+    current = root
+    previous: Optional[TreeNode] = None
+
+    while stack or current is not None:
+        if current is not None:
+            stack.append(current)
+            current = current.left
+        else:
+            peek = stack[-1]
+            # If right child exists and hasn't been processed yet, explore it first
+            if peek.right is not None and peek.right is not previous:
+                current = peek.right
+            else:
+                result.append(peek.val)  # Both subtrees done; process parent
+                previous = stack.pop()
+
+    return result
 ```
 
 ---
@@ -516,32 +637,39 @@ flowchart TD
 
 **Idea:** Compare target with current node. If smaller, go left. If larger, go right. Stop when found or reached null.
 
-**Pseudocode:**
+**C# & Python Implementations:**
 
 ```csharp
-Node Search(Node root, int target) {
-    if (root == null) return null;      // Not found
-    
-    if (root.value == target) {
-        return root;                     // Found!
-    } else if (target < root.value) {
-        return Search(root.left, target);  // Go left
+TreeNode? Search(TreeNode? root, int target) {
+    if (root == null) return null;  // Base case: target not in tree
+
+    if (root.Val == target) {
+        return root;                          // Found!
+    } else if (target < root.Val) {
+        return Search(root.Left, target);     // Target must be in left subtree
     } else {
-        return Search(root.right, target); // Go right
+        return Search(root.Right, target);    // Target must be in right subtree
     }
 }
 ```
 
-**Trace (search for 4 in example tree):**
+```python
+def search(root: Optional[TreeNode], target: int) -> Optional[TreeNode]:
+    if root is None:
+        return None  # Base case: target not in tree
 
+    if root.val == target:
+        return root
+    if target < root.val:
+        return search(root.left, target)   # Target must be in left subtree
+    return search(root.right, target)      # Target must be in right subtree
 ```
-Call Search(5, 4)
-  4 < 5, go left
-  Call Search(3, 4)
-    4 > 3, go right
-    Call Search(4, 4)
-      4 == 4, found! Return node 4
-```
+
+**Trace (search for `4` in example tree):**
+
+1. **Step 1:** Call `Search(5, 4)` -> `4 < 5`, so recurse left to node `3`.
+2. **Step 2:** Call `Search(3, 4)` -> `4 > 3`, so recurse right to node `4`.
+3. **Step 3:** Call `Search(4, 4)` -> `4 == 4`, target found! Return node `4`.
 
 **Complexity:**
 - **Best/Average:** `O(log N)` for balanced tree (`height ≈ log N`)  
@@ -553,37 +681,45 @@ Call Search(5, 4)
 
 **Idea:** Search for the correct position (where it should be if it existed), then create a new node there.
 
-**Pseudocode:**
+**C# & Python Implementations:**
 
 ```csharp
-Node Insert(Node root, int value) {
+TreeNode Insert(TreeNode? root, int value) {
     if (root == null) {
-        return new Node(value);           // Found position, create node
+        return new TreeNode(value);  // Found insertion slot; create new leaf
     }
-    
-    if (value < root.value) {
-        root.left = Insert(root.left, value);   // Recurse left
-    } else if (value > root.value) {
-        root.right = Insert(root.right, value); // Recurse right
+
+    if (value < root.Val) {
+        root.Left = Insert(root.Left, value);
+    } else if (value > root.Val) {
+        root.Right = Insert(root.Right, value);
     }
-    // If value == root.value, skip (handle duplicates as needed)
-    
+    // Duplicate values are ignored here to keep keys unique
+
     return root;
 }
 ```
 
-**Trace (insert 2 into example tree):**
+```python
+def insert(root: Optional[TreeNode], value: int) -> TreeNode:
+    if root is None:
+        return TreeNode(value)  # Found insertion slot; create new leaf
 
+    if value < root.val:
+        root.left = insert(root.left, value)
+    elif value > root.val:
+        root.right = insert(root.right, value)
+    # Duplicate values are ignored here to keep keys unique
+
+    return root
 ```
-Call Insert(5, 2)
-  2 < 5, recurse left
-  Call Insert(3, 2)
-    2 < 3, recurse left
-    Call Insert(1, 2)
-      2 > 1, recurse right
-      Call Insert(null, 2) -> returns new Node(2)
-      Set node1.right = Node(2)
-```
+
+**Trace (insert `2` into example tree):**
+
+1. **Step 1:** Call `Insert(5, 2)` -> `2 < 5`, recurse left to node `3`.
+2. **Step 2:** Call `Insert(3, 2)` -> `2 < 3`, recurse left to node `1`.
+3. **Step 3:** Call `Insert(1, 2)` -> `2 > 1`, recurse right to `null`.
+4. **Step 4:** Call `Insert(null, 2)` -> base case creates and returns `Node(2)`, which attaches as `node1.right = Node(2)`.
 
 **Resulting Structure:**
 
@@ -696,39 +832,67 @@ flowchart TD
     classDef default fill:#1e293b,stroke:#3b82f6,stroke-width:2px,color:#ffffff
 ```
 
-**Pseudocode (Case 3):**
+**C# & Python Implementations (All 3 Cases):**
 
 ```csharp
-Node Delete(Node root, int value) {
+TreeNode? Delete(TreeNode? root, int value) {
     if (root == null) return null;
-    
-    if (value < root.value) {
-        root.left = Delete(root.left, value);
-    } else if (value > root.value) {
-        root.right = Delete(root.right, value);
+
+    if (value < root.Val) {
+        root.Left = Delete(root.Left, value);
+    } else if (value > root.Val) {
+        root.Right = Delete(root.Right, value);
     } else {
         // Found node to delete
-        if (root.left == null) {
-            return root.right;  // Case 1 or 2 (no left child)
-        } else if (root.right == null) {
-            return root.left;   // Case 2 (no right child)
+        if (root.Left == null) {
+            return root.Right;  // Case 1 (leaf) or Case 2 (only right child)
+        } else if (root.Right == null) {
+            return root.Left;   // Case 2 (only left child)
         } else {
-            // Case 3: Two children
-            // Find inorder successor (left-most in right subtree)
-            Node successor = FindMin(root.right);
-            root.value = successor.value;
-            root.right = Delete(root.right, successor.value);
+            // Case 3: Two children -> replace with smallest node in right subtree
+            TreeNode successor = FindMin(root.Right);
+            root.Val = successor.Val;
+            root.Right = Delete(root.Right, successor.Val);
         }
     }
     return root;
 }
 
-Node FindMin(Node node) {
-    while (node.left != null) {
-        node = node.left;
+TreeNode FindMin(TreeNode node) {
+    while (node.Left != null) {
+        node = node.Left;
     }
     return node;
 }
+```
+
+```python
+def find_min(node: TreeNode) -> TreeNode:
+    while node.left is not None:
+        node = node.left
+    return node
+
+def delete(root: Optional[TreeNode], value: int) -> Optional[TreeNode]:
+    if root is None:
+        return None
+
+    if value < root.val:
+        root.left = delete(root.left, value)
+    elif value > root.val:
+        root.right = delete(root.right, value)
+    else:
+        # Found node to delete
+        if root.left is None:
+            return root.right  # Case 1 (leaf) or Case 2 (only right child)
+        if root.right is None:
+            return root.left   # Case 2 (only left child)
+
+        # Case 3: Two children -> replace with inorder successor
+        successor = find_min(root.right)
+        root.val = successor.val
+        root.right = delete(root.right, successor.val)
+
+    return root
 ```
 
 ---
@@ -828,15 +992,41 @@ flowchart TD
 - After: `1 < 3 < 5` (strictly preserved)
 - Height: Reduced from 2 to 1!
 
-**Implementation:** Pure pointer reassignments:
+**Implementation:** Pure pointer reassignments in `O(1)` time:
 ```csharp
-Node RotateRight(Node root) {
-    Node newRoot = root.left;
-    root.left = newRoot.right;
-    newRoot.right = root;
-    // Update heights...
+TreeNode RotateRight(TreeNode root) {
+    TreeNode newRoot = root.Left!;
+    root.Left = newRoot.Right;  // Preserve middle subtree (newRoot.Right < root)
+    newRoot.Right = root;
+    // Update heights bottom-up: root first, then newRoot
     return newRoot;
 }
+
+TreeNode RotateLeft(TreeNode root) {
+    TreeNode newRoot = root.Right!;
+    root.Right = newRoot.Left;  // Preserve middle subtree (root < newRoot.Left)
+    newRoot.Left = root;
+    // Update heights bottom-up: root first, then newRoot
+    return newRoot;
+}
+```
+
+```python
+def rotate_right(root: TreeNode) -> TreeNode:
+    new_root = root.left
+    assert new_root is not None
+    root.left = new_root.right  # Preserve middle subtree (new_root.right < root)
+    new_root.right = root
+    # Update heights bottom-up: root first, then new_root
+    return new_root
+
+def rotate_left(root: TreeNode) -> TreeNode:
+    new_root = root.right
+    assert new_root is not None
+    root.right = new_root.left  # Preserve middle subtree (root < new_root.left)
+    new_root.left = root
+    # Update heights bottom-up: root first, then new_root
+    return new_root
 ```
 
 ##### Left Rotation (Fixes Right-Heavy Trees)
@@ -910,85 +1100,86 @@ Instead of strict balance, use **colors** and **5 rules**:
 **Advantage:** Fewer rebalancing operations (relaxed balance).  
 **Trade-off:** Slightly deeper worst-case (but still O(log n)).
 
-```
-Production systems use red-black because:
-- Fewer rotations = better performance for frequent updates
-- Still O(log n) guaranteed
-- Java TreeMap, C++ std::map, Linux kernel scheduler all use it
-```
-
----
-
-### 3.3 Traversals: Recursive Implementation
-
-#### Preorder
-
-```csharp
-void PreOrder(Node node) {
-    if (node == null) return;
-    Console.WriteLine(node.value);
-    PreOrder(node.left);
-    PreOrder(node.right);
-}
-```
-
-#### Inorder
-
-```csharp
-void InOrder(Node node) {
-    if (node == null) return;
-    InOrder(node.left);
-    Console.WriteLine(node.value);
-    InOrder(node.right);
-}
-```
-
-#### Postorder
-
-```csharp
-void PostOrder(Node node) {
-    if (node == null) return;
-    PostOrder(node.left);
-    PostOrder(node.right);
-    Console.WriteLine(node.value);
-}
-```
+**Why production systems prefer Red-Black trees:**
+- **Fewer rotations on writes:** Relaxed height bounds mean insertions and deletions trigger fewer structural rotations, improving throughput under frequent updates.
+- **Guaranteed `O(log N)` bounds:** Worst-case height stays within `2 * log2(N + 1)`, so lookups, inserts, and deletes remain logarithmic.
+- **Battle-tested in standard libraries:** Java `TreeMap`, C++ `std::map`, and the Linux kernel CFS scheduler all rely on Red-Black trees.
 
 ---
 
 ## 📊 CHAPTER 4: TREE PATTERNS – CORE ALGORITHMS
 
-### 4.1 Path Sum – Root-to-Leaf Paths
+### 4.1 Path Sum – Root-to-Leaf Paths (LeetCode 113)
 
-**Problem:** Given a tree and target sum, find all root-to-leaf paths that sum to target.
+**Problem:** Given a binary tree and a target sum, return all root-to-leaf paths whose node values sum to `targetSum`.
 
-**Mental Model:** DFS with **backtracking**. Maintain current path, check at leaves, undo choice to explore other paths.
+**Naive-to-Optimal Progression:**
+1. **Naive Baseline:** Pass a brand-new copied list (`new List<int>(path)`) into every recursive call down the tree. On a skewed or deep tree with `N` nodes, copying partial prefixes at every step costs `O(N^2)` time and `O(N^2)` temporary heap allocations—even for branches that never match `targetSum`.
+2. **Bottleneck:** Eagerly allocating and copying the prefix list at internal nodes wastes both CPU and memory on dead-end paths.
+3. **Pattern Pivot (DFS + Backtracking):** Maintain a *single* shared `path` list as you walk down the tree. Push the current node on entry, copy `path` *only* when you reach a true leaf with `remainingSum == 0`, and `pop` the node on exit so sibling branches reuse the same buffer cleanly.
+
+> [!TIP]
+> **What to Say Out Loud (Interview Talk Track):**
+> "Since I need every valid root-to-leaf path, I will run a top-down DFS with backtracking. Instead of cloning the path list at every recursive step, I will mutate a single shared `path` buffer—appending on entry, snapshotting only at a matching leaf, and popping on the way back up. That keeps our working memory to `O(H)` for the active branch instead of `O(N^2)`."
 
 ```csharp
-void PathSum(Node root, int targetSum, List<int> path, 
+void PathSum(TreeNode? root, int remainingSum, List<int> path,
              List<List<int>> allPaths) {
     if (root == null) return;
-    
-    // Add current node to path
-    path.Add(root.value);
-    
-    // Check if it's a leaf and sum matches
-    if (root.left == null && root.right == null) {
-        if (path.Sum() == targetSum) {
-            allPaths.Add(new List<int>(path));
+
+    // Choose: include current node in the active root-to-leaf path
+    path.Add(root.Val);
+    remainingSum -= root.Val;
+
+    // Leaf check: only record when we hit a true leaf with zero remaining sum
+    if (root.Left == null && root.Right == null) {
+        if (remainingSum == 0) {
+            allPaths.Add(new List<int>(path));  // Copy snapshot because path mutates
         }
     } else {
-        // Recurse
-        PathSum(root.left, targetSum, path, allPaths);
-        PathSum(root.right, targetSum, path, allPaths);
+        PathSum(root.Left, remainingSum, path, allPaths);
+        PathSum(root.Right, remainingSum, path, allPaths);
     }
-    
-    // Backtrack: remove current node
+
+    // Backtrack: undo choice before returning to parent
     path.RemoveAt(path.Count - 1);
 }
 ```
 
-**Why backtrack?** After exploring the left subtree, the `path` list still has nodes from that branch. Remove them to explore right subtree with clean state.
+```python
+def path_sum(root: Optional[TreeNode], target_sum: int) -> list[list[int]]:
+    all_paths: list[list[int]] = []
+    path: list[int] = []
+
+    def dfs(node: Optional[TreeNode], remaining: int) -> None:
+        if node is None:
+            return
+
+        # Choose: include current node in the active root-to-leaf path
+        path.append(node.val)
+        remaining -= node.val
+
+        # Leaf check: only record when we hit a true leaf with zero remaining sum
+        if node.left is None and node.right is None:
+            if remaining == 0:
+                all_paths.append(list(path))  # Copy snapshot because path mutates
+        else:
+            dfs(node.left, remaining)
+            dfs(node.right, remaining)
+
+        # Backtrack: undo choice before returning to parent
+        path.pop()
+
+    dfs(root, target_sum)
+    return all_paths
+```
+
+**Why backtrack?** After exploring the left subtree, the `path` list still holds nodes from that branch. Removing the current node on exit restores `path` to its exact parent state before exploring the right subtree.
+
+**Complexity Breakdown:**
+- **Time Complexity:** `O(N^2)` worst-case (when `O(N)` leaves match and copying each `O(H)` path takes `O(N)` time, e.g., a complete tree where all leaves sum to target); `O(N)` when few paths match.
+- **Auxiliary Space:** `O(H)` for the recursion call stack and active `path` list (`O(log N)` balanced, `O(N)` skewed).
+- **Output Space:** `O(K * H)` where `K` is the number of valid paths and `H` is tree height (`O(N^2)` worst-case).
 
 **Example:**
 
@@ -1016,34 +1207,64 @@ flowchart TD
    - **Backtrack:** Pop `3` from `path` (restores `path` to `[1]`).
 4. Backtrack from root: Pop `1`. Returns empty result list.
 
+**Edge-Case Dry Runs:**
+- **Empty tree (`root == null`):** Guard `if (root == null) return;` exits immediately and returns `[]`.
+- **Single-node tree (`[5], targetSum = 5`):** Appends `5`, `remainingSum = 0`, both children are `null` -> snapshots `[5]`, pops `5`, returns `[[5]]`.
+- **Non-leaf prefix equals `targetSum`:** Suppose root `5` has child `0` (and `targetSum = 5`). At node `5`, `remainingSum` is `0`, but `root.Left != null`, so it does *not* record `[5]` early; it continues to the leaf `0` and records `[5, 0]`.
+- **Skewed tree with negative values:** Do *not* prune early when `remainingSum < 0`, because a deeper negative node could bring the sum back up to `0`.
+
 ---
 
-### 4.2 Tree Diameter – Longest Path
+### 4.2 Tree Diameter – Longest Path (LeetCode 543)
 
-**Problem:** Find the longest path between ANY two nodes (not necessarily passing through the root).
+**Problem:** Find the length (in edges) of the longest path between *any* two nodes in a binary tree (the path does not need to pass through the root).
 
-**Mental Model:** At each node, the diameter is determined by:
-- Longest path contained entirely in left subtree
-- Longest path contained entirely in right subtree
-- Longest path passing through current node (`height(left) + height(right)`)
+**Naive-to-Optimal Progression:**
+1. **Naive Baseline:** At each node, call a separate `GetHeight(node.Left)` and `GetHeight(node.Right)` helper to compute the longest path turning at that node (`leftH + rightH`), then recursively compute the diameter of `node.Left` and `node.Right`.
+2. **Bottleneck:** Recomputing subtree heights top-down from scratch at every node repeats work on lower subtrees, degrading to `O(N^2)` time on a skewed tree.
+3. **Pattern Pivot (Bottom-Up Postorder Tuple):** Compute `(height, maxDiameter)` in a **single postorder pass**. Each node receives its children's heights directly in the return tuple, computes `leftH + rightH` in `O(1)`, and bubbles up both its own height and the best diameter seen so far.
 
-**Key insight:** Return both `(height, maxDiameter)` from DFS so the parent can compute both values in a single bottom-up pass.
+> [!TIP]
+> **What to Say Out Loud (Interview Talk Track):**
+> "The naive approach recomputes subtree heights at every node, which takes `O(N^2)` on a skewed tree. Instead, I can solve this in a single `O(N)` bottom-up postorder DFS: each recursive call returns a tuple of `(height, maxDiameter)` so a parent can compute the path turning through itself (`leftH + rightH`) in `O(1)` without ever re-visiting child nodes."
 
 ```csharp
-(int height, int maxDiameter) DFS(Node node) {
+(int height, int maxDiameter) DFS(TreeNode? node) {
     if (node == null) return (0, 0);
-    
-    var (leftH, leftD) = DFS(node.left);
-    var (rightH, rightD) = DFS(node.right);
-    
+
+    var (leftH, leftD) = DFS(node.Left);
+    var (rightH, rightD) = DFS(node.Right);
+
     int height = 1 + Math.Max(leftH, rightH);
-    int diameterThroughNode = leftH + rightH;  // Path through this node
-    int maxDiameter = Math.Max(diameterThroughNode, 
-                               Math.Max(leftD, rightD));
-    
+    int diameterThroughNode = leftH + rightH;  // Longest path turning at this node
+    int maxDiameter = Math.Max(diameterThroughNode, Math.Max(leftD, rightD));
+
     return (height, maxDiameter);
 }
 ```
+
+```python
+def diameter_of_binary_tree(root: Optional[TreeNode]) -> int:
+    def dfs(node: Optional[TreeNode]) -> tuple[int, int]:
+        if node is None:
+            return (0, 0)  # (height, max_diameter)
+
+        left_h, left_d = dfs(node.left)
+        right_h, right_d = dfs(node.right)
+
+        height = 1 + max(left_h, right_h)
+        diameter_through_node = left_h + right_h  # Longest path turning at this node
+        max_diameter = max(diameter_through_node, left_d, right_d)
+        return (height, max_diameter)
+
+    _, best = dfs(root)
+    return best
+```
+
+**Complexity Breakdown:**
+- **Time Complexity:** `O(N)` — every node is visited once in postorder.
+- **Auxiliary Space:** `O(H)` for the recursion call stack (`O(log N)` balanced, `O(N)` skewed).
+- **Output Space:** `O(1)` — returns a single integer.
 
 **Example:**
 
@@ -1069,80 +1290,172 @@ flowchart TD
 - At node `3`: `(height=1, diameter=0)`
 - At node `1`: `(height=3, diameter=3)` (path through node: `2 + 1 = 3`, longest path is `4 -> 2 -> 1 -> 3`)
 
+**Edge-Case Dry Runs:**
+- **Empty tree (`root == null`):** Base case returns `(0, 0)` -> diameter is `0`.
+- **Single-node tree:** `left = (0, 0)`, `right = (0, 0)` -> `height = 1`, `diameterThroughNode = 0`, returns `(1, 0)` -> diameter is `0` edges.
+- **Skewed chain (`1 -> 2 -> 3 -> 4`):** Each node has one `0`-height child, so `diameterThroughNode` at root is `3 + 0 = 3`, and stack depth is `O(N)`.
+- **Longest path does not pass through root:** Suppose root `1` has a tiny right child `null` and a huge balanced left subtree `2` with `leftH = 4, rightH = 4`. Node `2` produces `diameter = 8`, which beats `1`'s `diameterThroughNode = 5` via `Math.Max(..., leftD)`.
+
 ---
 
-### 4.3 Lowest Common Ancestor (LCA) – Binary Lifting
+### 4.3 Lowest Common Ancestor (LCA) – 3-Case DFS (LeetCode 236)
 
-**Problem:** Find the deepest node that is an ancestor of both `p` and `q`.
+**Problem:** Given a binary tree and two nodes `p` and `q`, find the deepest node that is an ancestor of both `p` and `q` (a node is allowed to be a descendant of itself).
 
-**Approach (For BST):** If you know tree is a BST, LCA is the first node where `value` is between `p` and `q`.
+**Naive-to-Optimal Progression:**
+1. **Naive Baseline:** Run two separate root-to-node DFS searches to store the full ancestor path to `p` and the full ancestor path to `q`, then walk both lists in parallel until the last matching node diverges (`O(N)` time, two passes, plus `O(H)` explicit path lists).
+2. **Bottleneck:** Materializing full ancestor paths and scanning the tree multiple times is unnecessary when a single postorder traversal can propagate match signals upward.
+3. **Pattern Pivot (3-Case Bottom-Up DFS):** Walk down in one pass:
+   - If `root == null`, return `null`.
+   - If `root == p || root == q`, return `root` immediately (if the other target sits below `root`, `root` itself is the LCA; if it sits in another branch, `root` bubbles up as a match signal).
+   - Recurse left and right: if **both** sides return non-null, `p` and `q` live in opposite subtrees, so `root` is their split point (LCA). Otherwise, bubble up whichever side is non-null.
+   - *(BST Special Case: If the tree is guaranteed to be a BST, we can prune one branch at every step in `O(H)` time and `O(1)` iterative space by checking whether both `p` and `q` are smaller or larger than `root`.)*
 
-**Approach (General Tree):** Use **3-case DFS:**
-- Both `p` and `q` in left subtree → LCA is in left  
-- Both in right subtree → LCA is in right  
-- One in left, one in right → LCA is current node  
+> [!TIP]
+> **What to Say Out Loud (Interview Talk Track):**
+> "Instead of recording two separate root-to-node paths and comparing them, I can find the LCA in one bottom-up DFS pass. Each subtree returns `null` if it contains neither target, or a non-null node if it found `p`, `q`, or their already-resolved LCA. The first node whose left and right recursive calls both return non-null is the split point—the Lowest Common Ancestor."
 
 ```csharp
-Node LCA(Node root, Node p, Node q) {
+TreeNode? LCA(TreeNode? root, TreeNode p, TreeNode q) {
     if (root == null) return null;
-    if (root == p || root == q) return root;  // One of them is the LCA
-    
-    Node leftLCA = LCA(root.left, p, q);
-    Node rightLCA = LCA(root.right, p, q);
-    
+    if (root == p || root == q) return root;  // Found p or q; bubble up
+
+    TreeNode? leftLCA = LCA(root.Left, p, q);
+    TreeNode? rightLCA = LCA(root.Right, p, q);
+
     if (leftLCA != null && rightLCA != null) {
-        // Both in different subtrees
+        // p and q live in opposite subtrees, so current node is their split point
         return root;
     }
-    
-    return leftLCA != null ? leftLCA : rightLCA;
+
+    return leftLCA ?? rightLCA;
 }
 ```
 
+```python
+def lowest_common_ancestor(
+    root: Optional[TreeNode], p: TreeNode, q: TreeNode
+) -> Optional[TreeNode]:
+    if root is None:
+        return None
+    if root is p or root is q:
+        return root  # Found p or q; bubble up
+
+    left_lca = lowest_common_ancestor(root.left, p, q)
+    right_lca = lowest_common_ancestor(root.right, p, q)
+
+    if left_lca is not None and right_lca is not None:
+        # p and q live in opposite subtrees, so current node is their split point
+        return root
+
+    return left_lca if left_lca is not None else right_lca
+```
+
+**Complexity Breakdown:**
+- **Time Complexity:** `O(N)` — visits each node at most once.
+- **Auxiliary Space:** `O(H)` for the recursion call stack (`O(log N)` balanced, `O(N)` skewed).
+- **Output Space:** `O(1)` — returns a reference to an existing `TreeNode`.
+
+**Edge-Case Dry Runs:**
+- **Empty tree (`root == null`):** Returns `null` immediately.
+- **One target is an ancestor of the other (`p` is above `q`):** When DFS hits `p`, it returns `p` right away without descending into `p`'s subtrees. The sibling branch returns `null`, so `p` bubbles all the way up as the LCA.
+- **Single-node / skewed tree:** If `p == root` and `q` is at depth `N - 1`, `LCA` returns `root` in `O(1)` without even traversing the skewed chain; if both are at the bottom, recursion stack reaches `O(N)`.
+
 ---
 
-### 4.4 Serialization & Deserialization
+### 4.4 Serialization & Deserialization (LeetCode 297)
 
-**Problem:** Convert tree to a string (serialization), then rebuild from string (deserialization).
+**Problem:** Convert a binary tree into a compact string (`Serialize`) and rebuild the exact original tree structure from that string (`Deserialize`).
 
-**Idea:** Use **preorder + null markers**.
+**Naive-to-Optimal Progression:**
+1. **Naive Baseline:** Record both a `Preorder` and an `Inorder` traversal (omitting `null` children) and reconstruct the tree from the two arrays.
+2. **Bottleneck:** Storing two full traversals doubles output size, requires `O(N)` extra index-lookup work during reconstruction, and **breaks completely if the tree contains duplicate values** (because you cannot tell which duplicate in `Inorder` is the root).
+3. **Pattern Pivot (Preorder + Explicit Null Markers):** Emit `"null"` whenever you hit an empty child during a single preorder DFS. During deserialization, consume tokens left-to-right from a queue: every `"null"` immediately terminates a branch, uniquely determining the exact tree shape even with duplicate values.
+
+> [!TIP]
+> **What to Say Out Loud (Interview Talk Track):**
+> "A single traversal without null markers is ambiguous, and storing Preorder plus Inorder breaks if the tree has duplicate values. By emitting explicit `"null"` markers in a single preorder pass, every node's left and right boundaries are self-describing. On deserialization, I consume tokens from a queue in the exact same preorder sequence in `O(N)` time."
 
 ```csharp
-// Serialization
-string Serialize(Node root) {
+using System.Text;
+
+string Serialize(TreeNode? root) {
     var result = new StringBuilder();
     SerializeDFS(root, result);
     return result.ToString();
 }
 
-void SerializeDFS(Node node, StringBuilder sb) {
+void SerializeDFS(TreeNode? node, StringBuilder sb) {
     if (node == null) {
-        sb.Append("null,");
+        sb.Append("null,");  // Explicit null marker preserves exact tree shape
         return;
     }
-    
-    sb.Append(node.value).Append(",");
-    SerializeDFS(node.left, sb);
-    SerializeDFS(node.right, sb);
+
+    sb.Append(node.Val).Append(',');
+    SerializeDFS(node.Left, sb);
+    SerializeDFS(node.Right, sb);
 }
 
-// Deserialization
-Node Deserialize(string data) {
-    var values = data.Split(',').ToList();
-    var queue = new Queue<string>(values);
+TreeNode? Deserialize(string data) {
+    var queue = new Queue<string>(
+        data.Split(',', StringSplitOptions.RemoveEmptyEntries)
+    );
     return DeserializeDFS(queue);
 }
 
-Node DeserializeDFS(Queue<string> queue) {
+TreeNode? DeserializeDFS(Queue<string> queue) {
+    if (queue.Count == 0) return null;
     string val = queue.Dequeue();
     if (val == "null") return null;
-    
-    Node node = new Node(int.Parse(val));
-    node.left = DeserializeDFS(queue);
-    node.right = DeserializeDFS(queue);
+
+    var node = new TreeNode(int.Parse(val));
+    node.Left = DeserializeDFS(queue);
+    node.Right = DeserializeDFS(queue);
     return node;
 }
 ```
+
+```python
+from collections import deque
+
+def serialize(root: Optional[TreeNode]) -> str:
+    tokens: list[str] = []
+
+    def dfs(node: Optional[TreeNode]) -> None:
+        if node is None:
+            tokens.append("null")  # Explicit null marker preserves exact tree shape
+            return
+        tokens.append(str(node.val))
+        dfs(node.left)
+        dfs(node.right)
+
+    dfs(root)
+    return ",".join(tokens)
+
+def deserialize(data: str) -> Optional[TreeNode]:
+    if not data:
+        return None
+    queue = deque(data.split(","))
+
+    def dfs() -> Optional[TreeNode]:
+        if not queue:
+            return None
+        token = queue.popleft()
+        if token == "null":
+            return None
+
+        node = TreeNode(int(token))
+        node.left = dfs()
+        node.right = dfs()
+        return node
+
+    return dfs()
+```
+
+**Complexity Breakdown:**
+- **Time Complexity:** `O(N)` for both `Serialize` and `Deserialize` — each of the `N` nodes and `N + 1` null slots is processed once.
+- **Auxiliary Space:** `O(N)` for the token queue in `Deserialize` plus `O(H)` recursion call stack (`O(log N)` balanced, `O(N)` skewed).
+- **Output Space:** `O(N)` — the serialized string stores `2N + 1` comma-separated tokens (`N` values + `N + 1` `"null"` markers).
 
 **Example:**
 
@@ -1169,6 +1482,12 @@ flowchart TD
   - Dequeue `3` -> Attach as `Node(1).right`
   - Dequeue `null`, `null` -> Children of `3` are null
 - **Result:** Exact identical binary tree reconstructed in `O(N)` time.
+
+**Edge-Case Dry Runs:**
+- **Empty tree (`root == null`):** `Serialize` outputs `"null,"` (or `"null"` in Python). `Deserialize` dequeues `"null"` and returns `null`.
+- **Single-node tree (`[42]`):** `Serialize` outputs `"42,null,null,"`. `Deserialize` creates `Node(42)` and sets both `Left` and `Right` to `null`.
+- **Duplicate values & negative numbers:** Suppose root is `-1` with left child `-1`. `Serialize` emits `"-1,-1,null,null,null"`; because structure is encoded positionally via `"null"` markers, `Deserialize` rebuilds the exact shape without value collisions.
+- **Skewed tree:** Stack depth in both `SerializeDFS` and `DeserializeDFS` reaches `O(N)`.
 
 ---
 
@@ -1291,21 +1610,62 @@ flowchart TD
 **With size augmentation:** Binary search down the tree in `O(height) = O(log N)` time.
 
 ```csharp
-Node KthSmallest(Node root, int k) {
-    if (root == null) return null;
-    int leftSize = (root.left != null) ? root.left.size : 0;
-    
+public class AugmentedNode {
+    public int Val;
+    public int Size;
+    public AugmentedNode? Left;
+    public AugmentedNode? Right;
+    public AugmentedNode(int val, int size = 1) {
+        Val = val;
+        Size = size;
+    }
+}
+
+AugmentedNode? KthSmallest(AugmentedNode? root, int k) {
+    if (root == null || k <= 0 || k > root.Size) return null;  // Bounds guard
+    int leftSize = root.Left?.Size ?? 0;
+
     if (leftSize >= k) {
         // k-th smallest lies entirely in left subtree
-        return KthSmallest(root.left, k);
+        return KthSmallest(root.Left, k);
     } else if (leftSize + 1 == k) {
         // Current node is the exact k-th smallest element
         return root;
     } else {
-        // k-th smallest lies in right subtree (subtract leftSize + 1)
-        return KthSmallest(root.right, k - leftSize - 1);
+        // Skip leftSize + 1 nodes and search in right subtree
+        return KthSmallest(root.Right, k - leftSize - 1);
     }
 }
+```
+
+```python
+class AugmentedNode:
+    def __init__(
+        self,
+        val: int,
+        size: int = 1,
+        left: Optional["AugmentedNode"] = None,
+        right: Optional["AugmentedNode"] = None,
+    ) -> None:
+        self.val = val
+        self.size = size
+        self.left = left
+        self.right = right
+
+def kth_smallest(root: Optional[AugmentedNode], k: int) -> Optional[AugmentedNode]:
+    if root is None or k <= 0 or k > root.size:
+        return None  # Bounds guard
+
+    left_size = root.left.size if root.left is not None else 0
+
+    if left_size >= k:
+        # k-th smallest lies entirely in left subtree
+        return kth_smallest(root.left, k)
+    if left_size + 1 == k:
+        # Current node is the exact k-th smallest element
+        return root
+    # Skip left_size + 1 nodes and search in right subtree
+    return kth_smallest(root.right, k - left_size - 1)
 ```
 
 **Step-by-Step Search Traces on Inorder Sequence `[1, 2, 3, 4, 5, 6]`:**
@@ -1336,21 +1696,38 @@ Node KthSmallest(Node root, int k) {
 When you insert or delete, you must update `size` values bottom-up.
 
 ```csharp
-Node Insert(Node root, int value) {
+AugmentedNode InsertAugmented(AugmentedNode? root, int value) {
     if (root == null) {
-        return new Node(value, size: 1);
+        return new AugmentedNode(value, size: 1);
     }
-    
-    if (value < root.value) {
-        root.left = Insert(root.left, value);
-    } else {
-        root.right = Insert(root.right, value);
+
+    if (value < root.Val) {
+        root.Left = InsertAugmented(root.Left, value);
+    } else if (value > root.Val) {
+        root.Right = InsertAugmented(root.Right, value);
     }
-    
-    // Update size
-    root.size = 1 + (root.left?.size ?? 0) + (root.right?.size ?? 0);
+
+    // Recompute subtree size bottom-up on the recursion unwind
+    root.Size = 1 + (root.Left?.Size ?? 0) + (root.Right?.Size ?? 0);
     return root;
 }
+```
+
+```python
+def insert_augmented(root: Optional[AugmentedNode], value: int) -> AugmentedNode:
+    if root is None:
+        return AugmentedNode(value, size=1)
+
+    if value < root.val:
+        root.left = insert_augmented(root.left, value)
+    elif value > root.val:
+        root.right = insert_augmented(root.right, value)
+
+    # Recompute subtree size bottom-up on the recursion unwind
+    left_size = root.left.size if root.left is not None else 0
+    right_size = root.right.size if root.right is not None else 0
+    root.size = 1 + left_size + right_size
+    return root
 ```
 
 **Cost:** O(log n) per insertion (update all ancestors on path).
@@ -1618,7 +1995,7 @@ After this week, you're ready to:
 
 **Find a specific topic:**  
 - Binary Search Tree operations: Go to **Chapter 3.1**  
-- Traversals: Go to **Chapter 2.2** (recursive) or **Chapter 3.3** (iterative)  
+- Traversals: Go to **Chapter 2.2** (recursive) or **Chapter 2.3** (iterative)  
 - Tree patterns: Go to **Chapter 4**  
 - Balancing: Go to **Chapter 3.2**  
 - Interview scenarios: Go to **Chapter 5**

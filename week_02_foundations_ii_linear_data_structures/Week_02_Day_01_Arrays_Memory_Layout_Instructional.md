@@ -21,14 +21,10 @@ The reason an array is the undisputed king of data structures—the foundational
 
 It is because arrays have **mechanical sympathy with the CPU cache hierarchy**.
 
-```text
-Theoretical Computer Science (Abstract RAM):    Physical Silicon Reality (Hardware Cache):
-┌──────────────────────────────────────────┐    ┌───────────────────────────────────────────────┐
-│ "Every memory address access costs O(1)" │ vs │ L1 Cache Hit:    ~1 ns  (Contiguous Array)    │
-│ "Memory is uniform and flat"             │    │ Main DRAM Fetch: ~100 ns (Heap Pointer Hop)   │
-└──────────────────────────────────────────┘    │ 💥 100x Hardware Latency Cliff!               │
-                                                └───────────────────────────────────────────────┘
-```
+| Theoretical Computer Science (Abstract RAM) | Physical Silicon Reality (Hardware Cache) |
+| :--- | :--- |
+| "Every memory address access costs `O(1)`" | **L1 Cache Hit:** ~1 ns (Contiguous Array) |
+| "Memory is uniform and flat" | **Main DRAM Fetch:** ~100 ns (Heap Pointer Hop) — **100x Hardware Latency Cliff!** |
 
 ---
 
@@ -36,16 +32,12 @@ Theoretical Computer Science (Abstract RAM):    Physical Silicon Reality (Hardwa
 
 Imagine walking into a school hallway with a single, unbroken row of lockers numbered `0` to `99`:
 
-```text
-Vault Wall Entrance (Base Address: 0x2000)
-    │
-    ▼
-┌──────────────┬──────────────┬──────────────┬──────────────┬──────────────┐
-│  Locker [0]  │  Locker [1]  │  Locker [2]  │  Locker [3]  │  Locker [4]  │
-│ Width: 4 in  │ Width: 4 in  │ Width: 4 in  │ Width: 4 in  │ Width: 4 in  │
-└──────────────┴──────────────┴──────────────┴──────────────┴──────────────┘
-|<--- 4 in --->|<--- 4 in --->|<--- 4 in --->|<--- 4 in --->|
-```
+**Vault Wall Entrance (`Base Address: 0x2000`):**
+
+| Locker Index | `Locker [0]` | `Locker [1]` | `Locker [2]` | `Locker [3]` | `Locker [4]` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Width** | 4 in | 4 in | 4 in | 4 in | 4 in |
+| **Distance from Door** | +0 in | +4 in | +8 in | +12 in | +16 in |
 
 1. **Deterministic Index Arithmetic (No Searching):**  
    Every locker is manufactured to be **exactly 4 inches wide**. The locker row begins at the vault door (`Base Address = 0x2000`). If your coach tells you your gear is in **Locker #5**, do you walk down the hall opening lockers `0, 1, 2, 3, 4` to find yours?  
@@ -84,14 +76,17 @@ Vault Wall Entrance (Base Address: 0x2000)
 
 Let's construct your understanding step-by-step, starting from a 4-element napkin sketch and leveling up to production memory architecture.
 
-```text
-       [ Level 4: Production Slicing & Cache Optimization ] <-- Span<T>, memoryview, false sharing
-                      ▲
-       [ Level 3: 2D Matrix Row-Major vs Column-Major ]    <-- Stride math & cache line thrashing
-                      ▲
-       [ Level 2: Element Shifting Invariants ]             <-- InsertAt backward, RemoveAt forward
-                      ▲
-       [ Level 1: The 4-Element Toy Napkin Trace ]          <-- Base address, stride, byte offsets
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart BT
+    L1["1️⃣ Level 1: 4-Element Toy Napkin Trace<br/>Base address, stride, byte offsets"] --> L2["2️⃣ Level 2: Element Shifting Invariants<br/>InsertAt backward, RemoveAt forward"]
+    L2 --> L3["3️⃣ Level 3: 2D Matrix Row-Major vs Column-Major<br/>Stride math & cache line thrashing"]
+    L3 --> L4["4️⃣ Level 4: Production Slicing & Cache Optimization<br/>Span&lt;T&gt;, memoryview, false sharing"]
+
+    style L1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style L2 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style L3 fill:#fff9c4,stroke:#fbc02d,color:#f57f17
+    style L4 fill:#ede7f6,stroke:#7e57c2,color:#311b92
 ```
 
 ---
@@ -107,17 +102,15 @@ int[] numbers = new int[4] { 10, 20, 30, 40 };
 Assume the memory allocator places the array payload starting at physical heap address `0x2000`.  
 Because each 32-bit integer (`int`) occupies exactly **4 bytes** (`sizeof(int) = 4`), the **stride** is 4 bytes.
 
-```text
-Physical Memory (RAM):
-Address:        0x2000         0x2004         0x2008         0x200C         0x2010
-            ┌──────────────┬──────────────┬──────────────┬──────────────┐
-Element:    │  numbers[0]  │  numbers[1]  │  numbers[2]  │  numbers[3]  │ (Next Object)
-Value:      │      10      │      20      │      30      │      40      │
-            └──────────────┴──────────────┴──────────────┴──────────────┘
-Index:             0              1              2              3
-Byte Offset:     +0 B           +4 B           +8 B          +12 B
-Stride:     |<---4 B------>|
-```
+**Physical Memory (RAM) Layout (`Stride = 4 bytes`):**
+
+| Index | Element | Value | Physical Address | Byte Offset |
+| :--- | :--- | :--- | :--- | :--- |
+| `0` | `numbers[0]` | `10` | `0x2000` | `+0 B` |
+| `1` | `numbers[1]` | `20` | `0x2004` | `+4 B` |
+| `2` | `numbers[2]` | `30` | `0x2008` | `+8 B` |
+| `3` | `numbers[3]` | `40` | `0x200C` | `+12 B` |
+| — | *(Next Object)* | — | `0x2010` | `+16 B` |
 
 #### Deterministic Address Calculation Formula:
 ```text
@@ -173,22 +166,13 @@ There is no loop, no traversal, and no pointer-following. It is an immediate har
 
 CPUs never communicate with RAM one byte or one integer at a time. The physical memory bus transfers data in standardized **64-byte blocks called Cache Lines**:
 
-```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                                     64-BYTE CPU L1 CACHE LINE                                     │
-│                                  (Fetched in a single DRAM burst)                                 │
-├────────┬────────┬────────┬────────┬────────┬────────┬────────┬────────┬────────┬────────┬ ... ┬─────┤
-│ arr[0] │ arr[1] │ arr[2] │ arr[3] │ arr[4] │ arr[5] │ arr[6] │ arr[7] │ arr[8] │ arr[9] │ ... │arr15│
-│ 4 Byte │ 4 Byte │ 4 Byte │ 4 Byte │ 4 Byte │ 4 Byte │ 4 Byte │ 4 Byte │ 4 Byte │ 4 Byte │ ... │ 4 B │
-├────────┴────────┴────────┴────────┴────────┴────────┴────────┴────────┴────────┴────────┴ ... ┴─────┤
-0x2000   0x2004   0x2008   0x200C   0x2010   0x2014   0x2018   0x201C   0x2020   0x2024         0x203C
-  ▲
-  │── CPU requests arr[0] -> Cache Miss (~100 CPU cycles to fetch 64 bytes from DRAM)
-      CPU requests arr[1] -> Cache HIT  (~1-4 CPU cycles, already in L1!)
-      CPU requests arr[2] -> Cache HIT  (~1-4 CPU cycles, already in L1!)
-      ...
-      CPU requests arr[15]-> Cache HIT  (~1-4 CPU cycles, already in L1!)
-```
+**64-Byte CPU L1 Cache Line (Fetched in a single DRAM burst):**
+
+| Slot | `arr[0]` | `arr[1]` | `arr[2]` | `arr[3]` | ... | `arr[15]` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Size** | 4 Bytes | 4 Bytes | 4 Bytes | 4 Bytes | ... | 4 Bytes |
+| **Address** | `0x2000` | `0x2004` | `0x2008` | `0x200C` | ... | `0x203C` |
+| **Access Result** | **Cache Miss** (~100 cycles from DRAM) | **Cache Hit** (~1–4 cycles, in L1!) | **Cache Hit** (~1–4 cycles, in L1!) | **Cache Hit** (~1–4 cycles, in L1!) | ... | **Cache Hit** (~1–4 cycles, in L1!) |
 
 > [!TIP]
 > **Spatial Locality & Hardware Prefetching:**  
@@ -200,19 +184,20 @@ CPUs never communicate with RAM one byte or one integer at a time. The physical 
 
 A 2D matrix is conceptually a grid, but physical RAM is strictly a 1D linear tape of byte addresses:
 
-```text
-Conceptual 2D Grid (3 Rows x 4 Columns):
-              Col 0     Col 1     Col 2     Col 3
-Row 0:     [   10,       20,       30,       40   ]
-Row 1:     [   50,       60,       70,       80   ]
-Row 2:     [   90,      100,      110,      120   ]
+**Conceptual 2D Grid (`3 Rows x 4 Columns`):**
 
-Physical RAM Layout in Row-Major Order (C#, C, C++, Python NumPy, Java):
-┌────┬────┬────┬────┬────┬────┬────┬────┬────┬─────┬─────┬─────┐
-│ 10 │ 20 │ 30 │ 40 │ 50 │ 60 │ 70 │ 80 │ 90 │ 100 │ 110 │ 120 │
-└────┴────┴────┴────┴────┴────┴────┴────┴────┴─────┴─────┴─────┘
-|<───── Row 0 ─────>|<───── Row 1 ─────>|<───── Row 2 ─────>|
-```
+| | Col 0 | Col 1 | Col 2 | Col 3 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Row 0** | `10` | `20` | `30` | `40` |
+| **Row 1** | `50` | `60` | `70` | `80` |
+| **Row 2** | `90` | `100` | `110` | `120` |
+
+**Physical RAM Layout in Row-Major Order (C#, C, C++, Python NumPy, Java):**
+
+| Flat Index | `0` | `1` | `2` | `3` | `4` | `5` | `6` | `7` | `8` | `9` | `10` | `11` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Value** | `10` | `20` | `30` | `40` | `50` | `60` | `70` | `80` | `90` | `100` | `110` | `120` |
+| **Row Group** | Row 0 | Row 0 | Row 0 | Row 0 | Row 1 | Row 1 | Row 1 | Row 1 | Row 2 | Row 2 | Row 2 | Row 2 |
 
 #### 2D Row-Major Offset Formula:
 ```text
@@ -233,16 +218,16 @@ When designing an algorithm or answering an interview question, use this decisio
 flowchart TD
     Start["🎯 Array Operation Requested"] --> OpType{"What type of operation<br/>do you need to perform?"}
     
-    OpType -->|Known Index| ReadWrite{"Read or Overwrite<br/>at specific index i?"}
-    ReadWrite -->|Yes| DirectIndex["⚡ Direct Index Access<br/><b>O(1) Time</b> | O(1) Space<br/><code>Base + i * Stride</code><br/><i>Instant register arithmetic</i>"]
+    OpType -->|"Known Index"| ReadWrite{"Read or Overwrite<br/>at specific index i?"}
+    ReadWrite -->|"Yes"| DirectIndex["⚡ Direct Index Access<br/>&lt;b&gt;O(1) Time&lt;/b&gt; | O(1) Space<br/>&lt;code&gt;Base + i * Stride&lt;/code&gt;<br/>&lt;i&gt;Instant register arithmetic&lt;/i&gt;"]
     
-    OpType -->|Find Value| Sorted{"Is the array sorted<br/>by key?"}
-    Sorted -->|Yes| BinSearch["🔍 Binary Search<br/><b>O(log N) Time</b> | O(1) Space<br/><i>Divide and conquer search</i>"]
-    Sorted -->|No| LinearSearch["🚶 Linear Search<br/><b>O(N) Time</b> | O(1) Space<br/><i>Scan sequentially from index 0</i>"]
+    OpType -->|"Find Value"| Sorted{"Is the array sorted<br/>by key?"}
+    Sorted -->|"Yes"| BinSearch["🔍 Binary Search<br/>&lt;b&gt;O(log N) Time&lt;/b&gt; | O(1) Space<br/>&lt;i&gt;Divide and conquer search&lt;/i&gt;"]
+    Sorted -->|"No"| LinearSearch["🚶 Linear Search<br/>&lt;b&gt;O(N) Time&lt;/b&gt; | O(1) Space<br/>&lt;i&gt;Scan sequentially from index 0&lt;/i&gt;"]
     
-    OpType -->|Modify Size / Position| Position{"Where is the insertion<br/>or deletion occurring?"}
-    Position -->|End with spare capacity| AppendBack["⚡ Append / Pop Back<br/><b>O(1) Time</b> | O(1) Space<br/><i>No elements need shifting</i>"]
-    Position -->|Front or Middle| ShiftReq["🚚 Shift Remaining Elements<br/><b>O(N) Time</b> | O(1) Space<br/><i>Requires copying N - index items</i>"]
+    OpType -->|"Modify Size / Position"| Position{"Where is the insertion<br/>or deletion occurring?"}
+    Position -->|"End with spare capacity"| AppendBack["⚡ Append / Pop Back<br/>&lt;b&gt;O(1) Time&lt;/b&gt; | O(1) Space<br/>&lt;i&gt;No elements need shifting&lt;/i&gt;"]
+    Position -->|"Front or Middle"| ShiftReq["🚚 Shift Remaining Elements<br/>&lt;b&gt;O(N) Time&lt;/b&gt; | O(1) Space<br/>&lt;i&gt;Requires copying N - index items&lt;/i&gt;"]
     
     style Start fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style OpType fill:#fff9c4,stroke:#fbc02d,color:#f57f17
@@ -269,28 +254,13 @@ Inserting an element into the middle of an array requires shifting all subsequen
 #### Step-by-Step Shifting Trace:
 Initial State: `Capacity = 6`, `Count = 4`. Insert value `99` at `index = 2`.
 
-```text
-Initial Buffer:
-Index:     0      1      2      3      4      5
-Value:  [ 10  |  20  |  30  |  40  |  __  |  __  ]
-Count = 4
-
-Step 1: Shift rightmost element (index 3 -> 4)
-Value:  [ 10  |  20  |  30  |  40  |  40  |  __  ]
-                                ▲──────┘
-
-Step 2: Shift element at index 2 -> 3
-Value:  [ 10  |  20  |  30  |  30  |  40  |  __  ]
-                         ▲──────┘
-
-Step 3: Vacated slot at index 2 is overwritten with 99
-Value:  [ 10  |  20  |  99  |  30  |  40  |  __  ]
-                         ▲
-                       Write 99
-
-Step 4: Increment Count to 5
-Result: [ 10, 20, 99, 30, 40 ] (Count = 5, Capacity = 6)
-```
+| Step | Action | Buffer State (`[0..5]`) | `Count` |
+| :--- | :--- | :--- | :--- |
+| **Initial** | Starting buffer (`Capacity = 6`) | `[ 10, 20, 30, 40, __, __ ]` | `4` |
+| **Step 1** | Shift rightmost element (`index 3 -> 4`) | `[ 10, 20, 30, 40, 40, __ ]` | `4` |
+| **Step 2** | Shift element at `index 2 -> 3` | `[ 10, 20, 30, 30, 40, __ ]` | `4` |
+| **Step 3** | Overwrite vacated slot at `index 2` with `99` | `[ 10, 20, 99, 30, 40, __ ]` | `4` |
+| **Step 4** | Increment `Count` to `5` | `[ 10, 20, 99, 30, 40, __ ]` | `5` |
 
 > [!IMPORTANT]
 > **The Backward Shifting Invariant:**  
@@ -311,29 +281,13 @@ Deleting an element requires shifting all downstream elements leftward by one sl
 #### Step-by-Step Shifting Trace:
 Initial State: `Capacity = 6`, `Count = 5`. Remove element at `index = 2` (value `99`).
 
-```text
-Initial Buffer:
-Index:     0      1      2      3      4      5
-Value:  [ 10  |  20  |  99  |  30  |  40  |  __  ]
-Count = 5                ▲
-                       Remove
-
-Step 1: Shift element from index 3 -> 2
-Value:  [ 10  |  20  |  30  |  30  |  40  |  __  ]
-                         └──────►▲
-
-Step 2: Shift element from index 4 -> 3
-Value:  [ 10  |  20  |  30  |  40  |  40  |  __  ]
-                                 └──────►▲
-
-Step 3: Clear stale duplicate reference at old tail (index 4) & Decrement Count
-Value:  [ 10  |  20  |  30  |  40  |  __  |  __  ]
-                                         ▲
-                                    Set to default!
-
-Step 4: Count becomes 4
-Result: [ 10, 20, 30, 40 ] (Count = 4, Capacity = 6)
-```
+| Step | Action | Buffer State (`[0..5]`) | `Count` |
+| :--- | :--- | :--- | :--- |
+| **Initial** | Starting buffer (`Capacity = 6`, removing `index = 2`) | `[ 10, 20, 99, 30, 40, __ ]` | `5` |
+| **Step 1** | Shift element from `index 3 -> 2` | `[ 10, 20, 30, 30, 40, __ ]` | `5` |
+| **Step 2** | Shift element from `index 4 -> 3` | `[ 10, 20, 30, 40, 40, __ ]` | `5` |
+| **Step 3** | Clear stale duplicate reference at old tail (`index 4`) | `[ 10, 20, 30, 40, __, __ ]` | `5` |
+| **Step 4** | Decrement `Count` to `4` | `[ 10, 20, 30, 40, __, __ ]` | `4` |
 
 > [!WARNING]
 > **Loitering References & Managed Garbage Collection:**  

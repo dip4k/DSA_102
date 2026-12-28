@@ -31,45 +31,22 @@ How do top-tier engineers collapse that quadratic grind into a single, lightning
 
 They exploit a fundamental physical truth: **Line of Sight**.
 
+Imagine you are standing on a coastal highway looking eastward down a straight line of buildings of various heights: `heights = [2, 1, 2, 4, 3]` at indices `0, 1, 2, 3, 4`.
+
+```mermaid
+xychart-beta
+    title "Skyline Heights: Line of Sight on the Beachfront Boulevard"
+    x-axis ["Idx 0", "Idx 1", "Idx 2", "Idx 3", "Idx 4"]
+    y-axis "Height" 0 --> 5
+    bar [2, 1, 2, 4, 3]
 ```
-================================================================================
-           THE SKYLINE METAPHOR: LINE OF SIGHT ON THE BEACHFRONT BOULEVARD
-================================================================================
 
-Imagine you are standing on a coastal highway looking eastward down a straight line
-of buildings of various heights:
+1. **Look at Building 1 (Height 1):** When you look rightward down the street, Building 2 (Height 2) immediately blocks your view. For Building 1, the Next Greater Element is Building 2.
+2. **Watch Skyscraper 3 (Height 4) arrive:** Skyscraper 4 is so tall that it towers over both Building 2 (Height 2) and Building 0 (Height 2), completely eclipsing them.
+3. **Ask yourself:** Can Building 1 or Building 2 *ever* be the Next Greater Element for anyone standing further to the left? **Never.** Skyscraper 4 blocks everything behind it, so those shorter buildings are eclipsed forever.
 
-  Heights:   [ 2,       1,       2,       4,       3 ]
-  Indices:     0        1        2        3        4
-
-             │                          [4] 
-             │                         ┌───┐
-             │        [2]      [2]     │   │     [3]
-             │       ┌───┐    ┌───┐    │   │    ┌───┐
-             │       │   │[1] │   │    │   │    │   │
-             │       │   ┌───┐│   │    │   │    │   │
-             └───────┴───┴───┴───┴────┴───┴────┴───┴──► Distance
-              Idx:     0   1    2        3        4
-
-Now, look at Building 1 (Height 1):
-  - You look rightward down the street.
-  - Building 2 (Height 2) IMMEDIATELY blocks your view! 
-  - For Building 1, the Next Greater Element is Building 2.
-
-Now, watch what happens when the skyscraper at Index 3 (Height 4) arrives:
-  - Skyscraper 4 is so overwhelmingly tall that it towers over Building 2 (Height 2)
-    AND Building 0 (Height 2).
-  - Skyscraper 4 completely ECLIPSES them!
-  - Ask yourself: Can Building 1 or Building 2 EVER be the "Next Greater Element" 
-    for anyone standing further to the left?
-  - NEVER! Skyscraper 4 blocks everything behind it. Those shorter buildings are
-    eclipsed forever.
-
-The Core Secret:
-Once an element is eclipsed by a taller newcomer, it can NEVER serve as the next
-greater element for future candidates. We can retire (POP) it permanently!
-================================================================================
-```
+> [!TIP]
+> **The Core Secret:** Once an element is eclipsed by a taller newcomer, it can never serve as the next greater element for future candidates. We can retire (pop) it permanently.
 
 ### The Core Speedup: Why Testing Every Pair Is `O(N^2)`, But Monotonic Stack Is Strictly `O(N)`
 
@@ -99,38 +76,29 @@ The single most confusing hurdle for candidates is: *"Should my stack be increas
 
 Here is the immutable physical rule:
 
-```
-================================================================================
-                    DECREASING STACK vs. INCREASING STACK
-================================================================================
+#### 1. Monotonic Decreasing Stack (Top is Smallest, Bottom is Largest)
+- **Invariant:** Elements waiting on the stack are in strictly descending order.
+- **Purpose:** Looking for the **Next Greater** element.
+- **Mechanism:** An incoming tall element violates the decreasing order, so it bullies and pops all smaller elements off the top.
+- **Canonical Use:** Daily Temperatures (LC 739), Next Greater Element (LC 496 / 503).
 
-1. MONOTONIC DECREASING STACK (Top is Smallest, Bottom is Largest):
-   - Invariant: Elements waiting on the stack are in strictly descending order.
-   - Purpose: Looking for the NEXT GREATER element.
-   - Mechanism: Incoming tall element violates the decreasing order. It bullies
-     and pops all smaller elements off the top!
-   - Canonical Use: Daily Temperatures (LC 739), Next Greater Element (LC 496/503).
+| Step | Stack State (Bottom to Top) | Incoming | Action |
+| :--- | :--- | :--- | :--- |
+| 1 | `[75, 71, 69]` | `72` | `72 > 69` -> **Pop `69`** (`72` is the Next Greater for `69`) |
+| 2 | `[75, 71]` | `72` | `72 > 71` -> **Pop `71`** (`72` is the Next Greater for `71`) |
+| 3 | `[75]` | `72` | `72 < 75` -> Stop popping and **Push `72`**. Stack: `[75, 72]` |
 
-   Visual Stack:  [ Bottom: 75 | 71 | Top: 69 ] <── Incoming: 72
-                  72 > 69 -> POP 69! (72 is the Next Greater for 69)
-                  72 > 71 -> POP 71! (72 is the Next Greater for 71)
-                  72 < 75 -> STOP. Push 72. Stack: [ 75 | 72 ]
+#### 2. Monotonic Increasing Stack (Top is Largest, Bottom is Smallest)
+- **Invariant:** Elements waiting on the stack are in strictly ascending order.
+- **Purpose:** Looking for the **Next Smaller** element or boundary limit.
+- **Mechanism:** An incoming short element violates the increasing order, popping all taller elements off the top because their horizontal span is cut off.
+- **Canonical Use:** Largest Rectangle in Histogram (LC 84), Stock Span valley.
 
---------------------------------------------------------------------------------
-
-2. MONOTONIC INCREASING STACK (Top is Largest, Bottom is Smallest):
-   - Invariant: Elements waiting on the stack are in strictly ascending order.
-   - Purpose: Looking for the NEXT SMALLER element or boundary limit.
-   - Mechanism: Incoming short element violates the increasing order. It pops
-     all taller elements off the top because their horizontal span is cut off!
-   - Canonical Use: Largest Rectangle in Histogram (LC 84), Stock Span valley.
-
-   Visual Stack:  [ Bottom: 1 | 5 | Top: 6 ] <── Incoming: 2
-                  2 < 6 -> POP 6! (Right boundary for bar 6 is reached)
-                  2 < 5 -> POP 5! (Right boundary for bar 5 is reached)
-                  2 > 1 -> STOP. Push 2. Stack: [ 1 | 2 ]
-================================================================================
-```
+| Step | Stack State (Bottom to Top) | Incoming | Action |
+| :--- | :--- | :--- | :--- |
+| 1 | `[1, 5, 6]` | `2` | `2 < 6` -> **Pop `6`** (right boundary for bar `6` is reached) |
+| 2 | `[1, 5]` | `2` | `2 < 5` -> **Pop `5`** (right boundary for bar `5` is reached) |
+| 3 | `[1]` | `2` | `2 > 1` -> Stop popping and **Push `2`**. Stack: `[1, 2]` |
 
 ### The Monotonic Stack Strategy Engine
 
@@ -174,66 +142,18 @@ Problem: For each element in `nums = [2, 1, 2, 4, 3]`, find the value of the nex
 
 We maintain a **Monotonic Decreasing Stack** storing **indices**. We initialize `result = [-1, -1, -1, -1, -1]`.
 
-```
-================================================================================
-            STEP-BY-STEP NAPKIN TRACE: nums = [ 2, 1, 2, 4, 3 ]
-================================================================================
+**Initial State:** `Stack = []`, `Result = [-1, -1, -1, -1, -1]`
 
-Initial State: Stack = [], Result = [ -1, -1, -1, -1, -1 ]
+| Step (`i`) | `current` | Stack Top Check | Action | Stack (`idx(val)`) | `Result` Snapshot |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `0` | `2` | Stack is empty | Push `0` | `[0(2)]` | `[-1, -1, -1, -1, -1]` |
+| `1` | `1` | `1 > 2`? False (order preserved) | Push `1` | `[0(2), 1(1)]` | `[-1, -1, -1, -1, -1]` |
+| `2` | `2` | `2 > 1`? True; `2 > 2`? False | Pop `1` -> `result[1] = 2`; Push `2` | `[0(2), 2(2)]` | `[-1, 2, -1, -1, -1]` |
+| `3` | `4` | `4 > 2`? True; `4 > 2`? True | Pop `2` -> `result[2] = 4`; Pop `0` -> `result[0] = 4`; Push `3` | `[3(4)]` | `[4, 2, 4, -1, -1]` |
+| `4` | `3` | `3 > 4`? False | Push `4` | `[3(4), 4(3)]` | `[4, 2, 4, -1, -1]` |
 
---------------------------------------------------------------------------------
-Step 0: i = 0, current = nums[0] = 2
-  - Stack is empty.
-  - Action: Push index 0.
-  - Stack: [ 0(val:2) ]
-  - Result: [ -1, -1, -1, -1, -1 ]
-
---------------------------------------------------------------------------------
-Step 1: i = 1, current = nums[1] = 1
-  - Compare with stack top: current (1) > nums[0] (2)? FALSE.
-  - Monotonic decreasing order preserved!
-  - Action: Push index 1.
-  - Stack: [ 0(val:2), 1(val:1) ]
-  - Result: [ -1, -1, -1, -1, -1 ]
-
---------------------------------------------------------------------------------
-Step 2: i = 2, current = nums[2] = 2
-  - Compare with stack top: current (2) > nums[1] (1)? TRUE!
-    -> POP index 1!
-    -> Result for index 1 resolved: result[1] = current = 2.
-  - Compare with new top: current (2) > nums[0] (2)? FALSE (not strictly greater).
-  - Stop popping.
-  - Action: Push index 2.
-  - Stack: [ 0(val:2), 2(val:2) ]
-  - Result: [ -1,  2, -1, -1, -1 ]
-
---------------------------------------------------------------------------------
-Step 3: i = 3, current = nums[3] = 4
-  - Compare with stack top: current (4) > nums[2] (2)? TRUE!
-    -> POP index 2!
-    -> Result for index 2 resolved: result[2] = current = 4.
-  - Compare with new top: current (4) > nums[0] (2)? TRUE!
-    -> POP index 0!
-    -> Result for index 0 resolved: result[0] = current = 4.
-  - Stack is now empty.
-  - Action: Push index 3.
-  - Stack: [ 3(val:4) ]
-  - Result: [  4,  2,  4, -1, -1 ]
-
---------------------------------------------------------------------------------
-Step 4: i = 4, current = nums[4] = 3
-  - Compare with stack top: current (3) > nums[3] (4)? FALSE.
-  - Action: Push index 4.
-  - Stack: [ 3(val:4), 4(val:3) ]
-  - Result: [  4,  2,  4, -1, -1 ]
-
---------------------------------------------------------------------------------
-End of Array:
-  - Indices remaining on stack: [ 3, 4 ].
-  - No future elements exist to beat them. Their values remain -1.
-  - Final Output: [ 4, 2, 4, -1, -1 ]
-================================================================================
-```
+**End of Array:** Indices `[3, 4]` remain on the stack because no future elements exist to beat them; their values remain `-1`.  
+**Final Output:** `[4, 2, 4, -1, -1]`
 
 ---
 
@@ -272,48 +192,19 @@ Indices:   0  1  2  3  4  5
 We maintain a **Monotonic Increasing Stack** storing indices.
 When an incoming bar is shorter than the stack top, the bar at the top has found its right boundary!
 
-```
-================================================================================
-       NAPKIN TRACE: Largest Rectangle on heights = [ 2, 1, 5, 6, 2, 3 ]
-================================================================================
+We append a virtual **Sentinel** bar of height `0` at index `6` (`i = 6`). This guarantees every bar left in the stack is cleanly flushed.
 
-We append a virtual Sentinel bar of height 0 at index 6 (i = 6).
-This guarantees every bar left in the stack is cleanly flushed!
+| Step (`i`) | `h` | Action & Boundary Calculation | Stack (`idx(h)`) | `MaxArea` |
+| :--- | :--- | :--- | :--- | :--- |
+| `0` | `2` | Stack empty -> Push `0` | `[0(2)]` | `0` |
+| `1` | `1` | `1 < 2` -> Pop `0(h=2)`. Stack empty, `width = 1`, `area = 2 * 1 = 2`. Push `1` | `[1(1)]` | `2` |
+| `2` | `5` | `5 > 1` -> Push `2` | `[1(1), 2(5)]` | `2` |
+| `3` | `6` | `6 > 5` -> Push `3` | `[1(1), 2(5), 3(6)]` | `2` |
+| `4` | `2` | `2 < 6` -> Pop `3(h=6)`, `width = 4 - 2 - 1 = 1`, `area = 6`.<br>`2 < 5` -> Pop `2(h=5)`, `width = 4 - 1 - 1 = 2`, `area = 10` (Peak Rectangle!).<br>`2 > 1` -> Stop. Push `4` | `[1(1), 4(2)]` | **`10`** |
+| `5` | `3` | `3 > 2` -> Push `5` | `[1(1), 4(2), 5(3)]` | `10` |
+| `6` (Sentinel) | `0` | `0 < 3` -> Pop `5(h=3)`, `width = 6 - 4 - 1 = 1`, `area = 3`.<br>`0 < 2` -> Pop `4(h=2)`, `width = 6 - 1 - 1 = 4`, `area = 8`.<br>`0 < 1` -> Pop `1(h=1)`, stack empty, `width = 6`, `area = 6`. Push `6` | `[6(0)]` | **`10`** |
 
-Step 0 (i = 0, h = 2): Stack empty -> Push 0. Stack: [ 0(h:2) ]
-
-Step 1 (i = 1, h = 1): 1 < 2 -> POP index 0 (height = 2)!
-  - Right boundary is i = 1.
-  - Left boundary: Stack is empty -> left boundary is 0.
-  - Width = i = 1.
-  - Area = height * width = 2 * 1 = 2. MaxArea = 2.
-  - Push 1. Stack: [ 1(h:1) ]
-
-Step 2 (i = 2, h = 5): 5 > 1 -> Push 2. Stack: [ 1(h:1), 2(h:5) ]
-Step 3 (i = 3, h = 6): 6 > 5 -> Push 3. Stack: [ 1(h:1), 2(h:5), 3(h:6) ]
-
-Step 4 (i = 4, h = 2):
-  - 2 < 6 -> POP index 3 (height = 6)!
-    - Right boundary = 4. Left boundary = stack.Peek() = 2.
-    - Width = right - left - 1 = 4 - 2 - 1 = 1.
-    - Area = 6 * 1 = 6. MaxArea = max(2, 6) = 6.
-  - 2 < 5 -> POP index 2 (height = 5)!
-    - Right boundary = 4. Left boundary = stack.Peek() = 1.
-    - Width = 4 - 1 - 1 = 2. (Spans bars at indices 2 and 3!)
-    - Area = 5 * 2 = 10. MaxArea = max(6, 10) = 10!  <── PEAK RECTANGLE!
-  - 2 > 1 -> Stop popping.
-  - Push 4. Stack: [ 1(h:1), 4(h:2) ]
-
-Step 5 (i = 5, h = 3): 3 > 2 -> Push 5. Stack: [ 1(h:1), 4(h:2), 5(h:3) ]
-
-Step 6 (i = 6, h = 0 SENTINEL):
-  - 0 < 3 -> POP 5 (h = 3): width = 6 - 4 - 1 = 1 -> Area = 3 * 1 = 3.
-  - 0 < 2 -> POP 4 (h = 2): width = 6 - 1 - 1 = 4 -> Area = 2 * 4 = 8.
-  - 0 < 1 -> POP 1 (h = 1): stack empty -> width = 6 -> Area = 1 * 6 = 6.
-
-Final Maximum Area = 10!
-================================================================================
-```
+**Final Maximum Area:** `10`
 
 ---
 

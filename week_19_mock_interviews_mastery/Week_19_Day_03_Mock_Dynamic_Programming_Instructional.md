@@ -136,14 +136,14 @@ Let `dp[i][j]` indicate whether `s[0 ... i-1]` matches `p[0 ... j-1]`.
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Cell["Evaluate dp(i)(j)<br/>s(i - 1) vs p(j - 1)"] --> CheckStar{"Is p(j - 1) == '*'?"}
-    CheckStar -->|No: Direct Match| Direct{"Does s(i - 1) match p(j - 1)<br/>(or p(j - 1) == '.')?"}
-    Direct -->|Yes| DTrue["dp(i)(j) = dp(i - 1)(j - 1)"]
-    Direct -->|No| DFalse["dp(i)(j) = false"]
+    CheckStar -->|"No: Direct Match"| Direct{"Does s(i - 1) match p(j - 1)<br/>(or p(j - 1) == '.')?"}
+    Direct -->|"Yes"| DTrue["dp(i)(j) = dp(i - 1)(j - 1)"]
+    Direct -->|"No"| DFalse["dp(i)(j) = false"]
 
-    CheckStar -->|Yes: Asterisk Wildcard| ZeroOcc["1. Zero Occurrences Branch:<br/>dp(i)(j) = dp(i)(j - 2)"]
+    CheckStar -->|"Yes: Asterisk Wildcard"| ZeroOcc["1. Zero Occurrences Branch:<br/>dp(i)(j) = dp(i)(j - 2)"]
     ZeroOcc --> CheckPre{"Does s(i - 1) match p(j - 2)<br/>(or p(j - 2) == '.')?"}
-    CheckPre -->|Yes| OneOcc["2. One or More Occurrences:<br/>dp(i)(j) = dp(i)(j) || dp(i - 1)(j)"]
-    CheckPre -->|No| Done["Retain Zero Occurrences Result"]
+    CheckPre -->|"Yes"| OneOcc["2. One or More Occurrences:<br/>dp(i)(j) = dp(i)(j) || dp(i - 1)(j)"]
+    CheckPre -->|"No"| Done["Retain Zero Occurrences Result"]
     OneOcc --> Done
 
     style Cell fill:#e1f5fe,stroke:#0288d1,color:#01579b

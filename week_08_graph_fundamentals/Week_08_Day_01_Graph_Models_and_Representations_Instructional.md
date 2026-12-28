@@ -275,14 +275,14 @@ Use this decision logic during an interview to pick the correct representation i
 flowchart TD
     Start["❓ What is the problem domain?"] --> Grid{"2D Grid / Maze / Board?"}
     
-    Grid -->|Yes| Implicit["⚡ Implicit Graph<br/>(Directional deltas: dr, dc)<br/>Space: O(1)"]
-    Grid -->|No| EdgeCentric{"Need to sort edges<br/>globally by weight?"}
+    Grid -->|"Yes"| Implicit["⚡ Implicit Graph<br/>(Directional deltas: dr, dc)<br/>Space: O(1)"]
+    Grid -->|"No"| EdgeCentric{"Need to sort edges<br/>globally by weight?"}
     
-    EdgeCentric -->|Yes (Kruskal / Bellman-Ford)| EdgeList["📦 Edge List<br/>(Array of Tuples/Structs)<br/>Space: O(E)"]
-    EdgeCentric -->|No| Density{"Graph Density?<br/>(V vs E)"}
+    EdgeCentric -->|"Yes (Kruskal / Bellman-Ford)"| EdgeList["📦 Edge List<br/>(Array of Tuples/Structs)<br/>Space: O(E)"]
+    EdgeCentric -->|"No"| Density{"Graph Density?<br/>(V vs E)"}
     
-    Density -->|Dense: E ≈ V^2 OR V &le; 1,000| AdjMat["📊 Adjacency Matrix<br/>(2D Array bool / int)<br/>O(1) Edge Lookup<br/>Space: O(V^2)"]
-    Density -->|Sparse: E &lt;&lt; V^2 (Standard)| AdjList["🔗 Adjacency List<br/>(Array of Lists: List&lt;int&gt;())<br/>O(deg(u)) Neighbor Scan<br/>Space: O(V + E)"]
+    Density -->|"Dense: E ≈ V^2 OR V &le; 1,000"| AdjMat["📊 Adjacency Matrix<br/>(2D Array bool / int)<br/>O(1) Edge Lookup<br/>Space: O(V^2)"]
+    Density -->|"Sparse: E &lt;&lt; V^2 (Standard)"| AdjList["🔗 Adjacency List<br/>(Array of Lists: List&lt;int&gt;())<br/>O(deg(u)) Neighbor Scan<br/>Space: O(V + E)"]
 
     style Start fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
     style Implicit fill:#e8f5e9,stroke:#388e3c,color:#1b5e20

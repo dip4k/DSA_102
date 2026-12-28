@@ -60,41 +60,36 @@ Imagine a velvet-roped VIP club where the manager has a fixed capacity of seats.
 - An array or singly linked list can maintain order, but removing an arbitrary element in the middle requires an O(N) linear scan to find the preceding node and splice pointers, or O(N) memory shifts in an array.
 - Standard libraries often provide `LinkedList<T>`, but calling `.Remove(value)` on a standard linked list requires an O(N) search unless you already hold the direct `LinkedListNode<T>` handle. Storing the node handle directly in a hash map bridges this exact gap.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Dual Data Structure Synergy:**
-  - **Associative Mapping:** Key -> Node Handle (Hash Map).
-  - **Temporal Ordering:** Head <-> Node_1 <-> Node_2 <-> ... <-> Node_k <-> Tail (Doubly Linked List).
-- **The O(1) Splicing Invariant:** A doubly linked node stores both `prev` and `next`. Detaching any node x requires exactly four pointer mutations regardless of its position:
-  x.prev.next = x.next
-  x.next.prev = x.prev
-- **Sentinel Boundary Invariant:** By allocating dummy `head` and `tail` nodes that are never evicted:
-  - `head.next` always points to the Most Recently Used (MRU) node.
-  - `tail.prev` always points to the Least Recently Used (LRU) node.
-  - No `null` checks are ever needed for edge cases (empty list, singleton list).
+#### 3.3 The Breakthrough Insight & Why It Works
+- **Pairing Two Structures:** Neither a hash map nor a linked list can do this job alone, so we pair them together:
+  - **Fast Key Lookup:** A hash map maps each `Key` directly to its `DNode` handle in `O(1)` time.
+  - **Recency Order:** A doubly linked list keeps items ordered from most recently used (`Head.next`) to least recently used (`Tail.prev`).
+- **Why Unlinking Takes `O(1)` Time:** Because every doubly linked node stores both `prev` and `next`, detaching any node `x` takes four pointer updates regardless of where it sits:
+  `x.prev.next = x.next` and `x.next.prev = x.prev`.
+- **Dummy Sentinels Eliminate Null Checks:** By keeping permanent dummy `head` and `tail` nodes that are never evicted, `head.next` always points to the Most Recently Used (MRU) node and `tail.prev` always points to the Least Recently Used (LRU) node—even when the cache is empty or holds just one item.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Look for a requirement to support **both `O(1)` key lookup and `O(1)` eviction or reordering by recency** (such as "move to front on access" or "evict oldest unused item"). Whenever a problem asks for `O(1)` lookup plus `O(1)` arbitrary deletion or promotion, pair a hash map (pointing to node handles) with a doubly linked list.
 
-```text
-[ Hash Map: Key -> DNode ]
-  │           │           │
-  ▼           ▼           ▼
-┌────────┐  ┌────────┐  ┌────────┐
-│ Key: 1 │  │ Key: 2 │  │ Key: 3 │
-└───┬────┘  └───┬────┘  └───┬────┘
-    │           │           │
-    ▼           ▼           ▼
-┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐
-│ DUMMY HEAD   │<──>│ NODE (MRU)   │<──>│ NODE         │<──>│ NODE (LRU)   │<──>│ DUMMY TAIL   │
-│ [Key:0,Val:0]│    │ [Key:3,Val:C]│    │ [Key:1,Val:A]│    │ [Key:2,Val:B]│    │ [Key:0,Val:0]│
-└──────────────┘    └──────────────┘    └──────────────┘    └──────────────┘    └──────────────┘
-       ▲                                                           ▲                   ▲
-       │                                                           │                   │
-   Always MRU                                                Target for Eviction  Boundary Guard
+#### 3.4 Visual Architecture & How the Pieces Fit Together
+
+```mermaid
+flowchart LR
+    Map["🗺️ Hash Map<br/>Key -&gt; DNode"] -->|"O(1) Lookup"| MRU["⚡ MRU Node<br/>(Key:3, Val:C)"]
+    Head["🛡️ Dummy Head"] <--> MRU
+    MRU <--> Mid["📦 Node<br/>(Key:1, Val:A)"]
+    Mid <--> LRU["🐢 LRU Node<br/>(Key:2, Val:B)"]
+    LRU <--> Tail["🚪 Dummy Tail"]
+
+    style Head fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style MRU fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style LRU fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style Tail fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
-- **Invariant 1:** `_nodeMap.Count == DLL.NodeCount`.
-- **Invariant 2:** For every node u in DLL between `_head` and `_tail`, `_nodeMap[u.Key] == u`.
-- **Invariant 3:** When capacity is exceeded, the node evicted is strictly `_tail.prev`.
+- **Rule 1:** The number of entries in `_nodeMap` always equals the number of real nodes between `_head` and `_tail`.
+- **Rule 2:** Every node `u` in the doubly linked list is directly reachable via `_nodeMap[u.Key] == u`.
+- **Rule 3:** When capacity is full, the node evicted is always `_tail.prev`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **`Get(key)` Decision Gate:**
@@ -131,29 +126,34 @@ Operations: `Put(1, 10)`, `Put(2, 20)`, `Get(1)`, `Put(3, 30)`, `Get(2)`, `Put(4
 | 5 | `Get(2)` | `{1: [1, 10], 3: [3, 30]}` | `[3] <-> [1]` | None | `-1` |
 | 6 | `Put(4, 40)` | Capacity full (2); evict LRU `[1]`. `{3: [3, 30], 4: [4, 40]}` | `[4] <-> [3]` | `1` | — |
 
+**Edge-Case Dry Run (`capacity = 1`, updating an existing key at full capacity):**
+Trace operations: `Put(1, 10)`, `Put(1, 99)`, `Put(2, 20)`, `Get(1)`
+
+| Step | Operation | Map State | DLL Order (`Head.next` -> `Tail.prev`) | Evicted Key | Output |
+| :---: | :--- | :--- | :--- | :---: | :---: |
+| 1 | `Put(1, 10)` | `{1: [1, 10]}` | `[1]` | None | — |
+| 2 | `Put(1, 99)` | Key `1` already exists! Update value in place to `99` and move to head—do **not** evict. | `[1]` | None | — |
+| 3 | `Put(2, 20)` | Capacity full (1); evict `_tail.prev` (`[1]`), insert `[2]`. `{2: [2, 20]}` | `[2]` | `1` | — |
+| 4 | `Get(1)` | Key `1` was evicted. `{2: [2, 20]}` | `[2]` | None | `-1` |
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1: Custom Doubly Linked List + Dictionary (Gold Standard):**
-  - Uses explicit raw node references (`DNode`).
-  - Guarantees true zero-allocation promotions (`MoveToHead` reassigns 4 pointers without allocating or boxing).
-  - Strictly O(1) worst-case pointer manipulations.
-- **Approach 2: .NET `LinkedList<T>` + Dictionary<int, LinkedListNode<T>>:**
-  - Uses standard library collections. Functional and clean, but carries slight overhead due to internal validity checks and allocation overhead on `LinkedListNode<T>`.
-- **Approach 3: C# `OrderedDictionary` / Java `LinkedHashMap`:**
-  - Language-provided abstraction. In interviews, senior candidates are expected to demonstrate knowledge of raw pointer manipulation and sentinel invariants rather than deferring to a built-in black box.
+- **Approach 1: Custom Doubly Linked List + Dictionary (Gold Standard):** We build a minimal `DNode` class and manage the `prev`/`next` pointers directly. This gives us zero-allocation promotions (`MoveToHead` simply rewires four pointers without allocating or boxing) and guaranteed `O(1)` worst-case eviction.
+- **Approach 2: .NET `LinkedList<T>` + `Dictionary<int, LinkedListNode<T>>`:** Using the built-in doubly linked list works cleanly and avoids writing pointer-splicing helpers, though it adds slight allocation overhead for `LinkedListNode<T>` wrappers and internal list-ownership checks.
+- **Approach 3: C# `OrderedDictionary` / Java `LinkedHashMap`:** Language-provided ordered maps solve this in a few lines, but in a senior FAANG interview you are expected to demonstrate that you can implement the raw pointer manipulation and sentinel boundaries yourself rather than relying on a black-box collection.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. **Step 1: Define the Node Primitive:** Class `DNode` with fields `Key`, `Value`, `Prev`, `Next`.
-2. **Step 2: Sentinel Setup:** In constructor, link `_head.Next = _tail` and `_tail.Prev = _head`.
-3. **Step 3: Atomic Primitives:** Write `RemoveNode(DNode)` and `AddToHead(DNode)` first. Compose `MoveToHead(DNode)` as `RemoveNode` then `AddToHead`.
-4. **Step 4: Connect Map to List:** Implement `Get` and `Put` exclusively through these primitives.
+1. **Step 1: Define the Node Primitive:** Create a `DNode` class holding `Key`, `Value`, `Prev`, and `Next` so each node can remove itself from both the list and the dictionary.
+2. **Step 2: Set Up Dummy Sentinels:** In the constructor, link `_head.Next = _tail` and `_tail.Prev = _head` so we never have to write `null` checks for empty or single-element lists.
+3. **Step 3: Write Atomic List Helpers:** Implement `RemoveNode(DNode)` and `AddToHead(DNode)` first, then compose `MoveToHead(DNode)` cleanly from those two building blocks.
+4. **Step 4: Connect Map to List:** Implement `Get` and `Put` exclusively through these helpers, always checking whether a key already exists before checking capacity limits.
 
 #### 4.3 Alternative Approaches Analysis
-- **Timestamps + PriorityQueue (O(log N)):** Store entry with last access timestamp in a min-heap. Eviction is O(log N), and updating recency requires decrease-key or lazy deletion, which bloats heap size to O(Operations).
-- **Singly Linked List (O(N)):** Cannot delete a node in O(1) without a reference to the preceding node.
+- **Timestamps + PriorityQueue (`O(log N)`):** Storing each entry with its last-access timestamp in a min-heap makes eviction `O(log N)`, and updating recency requires either an indexed heap or lazy deletion, which bloats the heap size to `O(Operations)`.
+- **Singly Linked List (`O(N)`):** Without a `Prev` pointer on each node, you cannot unlink an arbitrary node in `O(1)` time because you would have to scan from the head to find its predecessor.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -167,6 +167,11 @@ Operations: `Put(1, 10)`, `Put(2, 20)`, `Get(1)`, `Put(3, 30)`, `Get(2)`, `Put(4
 | **Streaming Suitability** | Optimal (strictly bounded O(1)) | Degrades (lazy deletion bloat) | Unusable for high-rate streams |
 
 ^**Assuming negligible hash collision degradation.*
+
+#### 4.5 What to Say Out Loud (Live Interview Talk Track)
+- **Clarify & Frame (1 min):** *"I want to confirm that `Get` and `Put` both count as recent accesses, and that updating an existing key should not evict anything even if we're at capacity. Since both operations must run in `O(1)` time, no single standard structure gives us both `O(1)` key lookup and `O(1)` recency reordering."*
+- **Bridge to Optimal Design (2 min):** *"I'll pair a hash map with a doubly linked list. The map gives `O(1)` access to any node, and the doubly linked list lets us unlink and move a node to the front in `O(1)` using four pointer updates. I'll add dummy `head` and `tail` sentinels so `capacity = 1` and empty states need zero `null` checks, and I'll store `Key` inside each node so we can delete the evicted tail from the map in `O(1)`."*
+- **Narrate Edge Cases While Coding:** *"On `Put`, I'll check `_nodeMap.TryGetValue` before checking `_capacity` so updating an existing key never triggers a false eviction."*
 
 ---
 
@@ -323,6 +328,85 @@ public class LRUCache
 }
 ```
 
+#### Python 3.11+ Implementation
+
+```python
+class _DNode:
+    """Doubly linked list node storing both key and value for O(1) eviction cleanup."""
+
+    __slots__ = ("key", "value", "prev", "next")
+
+    def __init__(self, key: int = 0, value: int = 0) -> None:
+        self.key = key
+        self.value = value
+        self.prev: _DNode | None = None
+        self.next: _DNode | None = None
+
+
+class LRUCache:
+    """O(1) LRU Cache using a dictionary and a sentinel-bounded doubly linked list."""
+
+    def __init__(self, capacity: int) -> None:
+        if capacity <= 0:
+            raise ValueError("Capacity must be strictly positive.")
+        self._capacity = capacity
+        self._node_map: dict[int, _DNode] = {}
+
+        # Dummy head (MRU side) and dummy tail (LRU side) eliminate null boundary checks.
+        self._head = _DNode()
+        self._tail = _DNode()
+        self._head.next = self._tail
+        self._tail.prev = self._head
+
+    def get(self, key: int) -> int:
+        node = self._node_map.get(key)
+        if node is None:
+            return -1
+        # Accessing a key promotes it to the Most Recently Used (head) position.
+        self._move_to_head(node)
+        return node.value
+
+    def put(self, key: int, value: int) -> None:
+        existing = self._node_map.get(key)
+        if existing is not None:
+            # Update in place and promote; do not check capacity on existing keys.
+            existing.value = value
+            self._move_to_head(existing)
+            return
+
+        if len(self._node_map) >= self._capacity:
+            # Evict the Least Recently Used node sitting right before dummy tail.
+            lru = self._pop_tail()
+            del self._node_map[lru.key]
+
+        new_node = _DNode(key, value)
+        self._node_map[key] = new_node
+        self._add_to_head(new_node)
+
+    def _add_to_head(self, node: _DNode) -> None:
+        node.prev = self._head
+        node.next = self._head.next
+        assert self._head.next is not None
+        self._head.next.prev = node
+        self._head.next = node
+
+    @staticmethod
+    def _remove_node(node: _DNode) -> None:
+        assert node.prev is not None and node.next is not None
+        node.prev.next = node.next
+        node.next.prev = node.prev
+
+    def _move_to_head(self, node: _DNode) -> None:
+        self._remove_node(node)
+        self._add_to_head(node)
+
+    def _pop_tail(self) -> _DNode:
+        assert self._tail.prev is not None
+        lru = self._tail.prev
+        self._remove_node(lru)
+        return lru
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -395,37 +479,27 @@ The solution: Take the person sitting in the very last seat (N - 1), move them i
 - **Hash Set Alone:** A standard hash table does not support O(1) random access. Because hash table buckets are sparse and contain empty slots, picking an element requires either generating random keys repeatedly (high collision loop) or converting buckets to an array (O(N)).
 - **Dynamic Array Alone:** While `list[Random.Next(n)]` is O(1), searching for `val` to remove takes O(N), and calling `list.RemoveAt(index)` shifts subsequent elements, costing O(N) time.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Relaxation of Ordering:** A set does not require ordered elements. We can freely reorder array elements during deletions.
-- **The Swap-and-Pop Invariant:**
-  To remove `val` residing at index `idx` in array `A` of length L:
-  1. Let `lastVal = A[L - 1]`.
+#### 3.3 The Breakthrough Insight & Why It Works
+- **Relaxing Order:** A set does not need to keep elements in insertion or sorted order, so we are free to rearrange elements in the backing array during deletions.
+- **How Swap-and-Pop Works:**
+  To remove `val` residing at index `idx` in array `A` of length `L`:
+  1. Read `lastVal = A[L - 1]`.
   2. Overwrite `A[idx] = lastVal`.
-  3. Update map: `valToIndex[lastVal] = idx`.
-  4. Truncate array: `A.RemoveAt(L - 1)`.
-  5. Evict deleted key: `valToIndex.Remove(val)`.
-- **Uniform Density Invariant:** The array size is always exactly equal to `valToIndex.Count`, with elements occupying continuous indices [0 ... N - 1]. Thus, every integer r in [0, N - 1] maps to a valid, distinct element with probability P = (1) / (N).
+  3. Update the map: `valToIndex[lastVal] = idx`.
+  4. Truncate the array tail: `A.RemoveAt(L - 1)`.
+  5. Delete the target key: `valToIndex.Remove(val)`.
+- **Why Uniform Randomness Holds:** Because we always fill the gap with the last element, the array size always equals `valToIndex.Count`, and elements occupy contiguous indices `[0 ... N - 1]`. Every integer `r` in `[0, N - 1]` maps to a valid, distinct element with exact probability `1 / N`.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Look for any design problem asking for **`O(1)` insert, `O(1)` delete, AND `O(1)` uniform random access** (or `GetRandom` without replacement). Whenever a hash set alone fails because you cannot index into sparse buckets uniformly, pair a dense array (`List<T>`) with a value-to-index map and use **Swap-and-Pop** on deletion.
 
-```text
-SWAP-AND-POP DELETION PATTERN (Removing val = 10, located at idx = 1):
+#### 3.4 Visual Architecture & How the Pieces Fit Together
 
-Step 0: Initial State
-  Index:        0       1       2       3 (Last)
-  Array:     [ 42  ,   10  ,   99  ,   77   ]
-  Dict:      { 42:0,  10:1 ,  99:2 ,  77:3  }
+**Swap-and-Pop Deletion Pattern (Removing `val = 10` at `idx = 1`):**
 
-Step 1: Move last element (77) into target index (1)
-  Index:        0       1       2       3 (Last)
-  Array:     [ 42  ,   77  ,   99  ,   77   ]
-  Dict:      Update 77:1. Remove 10.
-
-Step 2: Truncate / Pop Tail (O(1))
-  Index:        0       1       2
-  Array:     [ 42  ,   77  ,   99  ]
-  Dict:      { 42:0,  77:1 ,  99:2 }
-```
+1. **Step 0 (Initial State):** Array is `[42, 10, 99, 77]` and map is `{42: 0, 10: 1, 99: 2, 77: 3}`.
+2. **Step 1 (Overwrite Target with Tail):** Copy the last element `77` into `idx = 1`, giving `[42, 77, 99, 77]`, and update map entry `77: 1`.
+3. **Step 2 (Pop Tail & Evict Key):** Truncate the last slot in O(1) to `[42, 77, 99]` and remove `10` from the map, leaving `{42: 0, 77: 1, 99: 2}`.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **`Insert(val)` Gate:**
@@ -453,27 +527,32 @@ Trace operations: `Insert(10)`, `Insert(20)`, `Insert(30)`, `Remove(20)`, `GetRa
 | 4 | `Remove(20)` | 20 | `1` | `lastIdx=2, val=30` | `[10, 30]` | `{10: 0, 30: 1}` | `true` |
 | 5 | `GetRandom()` | — | — | — | `[10, 30]` | `{10: 0, 30: 1}` | `10` or `30` |
 
+**Edge-Case Dry Run (Removing the last element / single-element set):**
+Trace operations: `Insert(10)`, `Insert(20)`, `Remove(20)`, `Remove(10)`
+
+| Step | Operation | Target Val | Found Index | Last Index / Val | Array State After Step | Map State After Step | Result |
+| :---: | :--- | :---: | :---: | :---: | :--- | :--- | :---: |
+| 1 | `Insert(10)` | 10 | — | — | `[10]` | `{10: 0}` | `true` |
+| 2 | `Insert(20)` | 20 | — | — | `[10, 20]` | `{10: 0, 20: 1}` | `true` |
+| 3 | `Remove(20)` | 20 | `1` | `lastIdx=1, val=20` | `[10]` (self-overwrite at idx 1, then pop) | `{10: 0}` (`20` updated to 1, then removed!) | `true` |
+| 4 | `Remove(10)` | 10 | `0` | `lastIdx=0, val=10` | `[]` | `{}` (empty cleanly) | `true` |
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1: List + Dictionary + Swap-and-Pop (Optimal & Canonical):**
-  - Guaranteed amortized O(1) for `Insert` and `Remove`.
-  - Guaranteed strict O(1) for `GetRandom`.
-  - Contiguous memory layout provides exceptional CPU cache hits during `GetRandom`.
+- **Approach 1: List + Dictionary + Swap-and-Pop (Optimal & Canonical):** Pairing a dense `List<int>` with a `Dictionary<int, int>` gives us amortized `O(1)` for `Insert` and `Remove`, and strict `O(1)` for `GetRandom`. Because elements sit in contiguous memory, CPU cache locality during random sampling is also excellent.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. **Initialize Collections:** A `List<int>` for storage and a `Dictionary<int, int>` for tracking `{value -> listIndex}`.
-2. **Safe Insert:** Check dictionary first. Append to list and store index.
-3. **Defensive Remove:** If element exists, fetch its index. Read the last element of the list. Copy last element to target index, update dictionary for the swapped element, pop tail, and remove deleted value from dictionary.
-4. **Uniform Random:** Use thread-safe modern PRNG `Random.Shared.Next(_values.Count)`.
+1. **Initialize Collections:** Start with a `List<int>` for dense storage and a `Dictionary<int, int>` that maps each value to its current list index.
+2. **Safe Insert:** Check whether the value already exists in the dictionary; if not, append it to the end of the list and record its new index.
+3. **Defensive Remove (Swap-and-Pop):** Look up the target's index, copy the list's last element into that slot, update the swapped element's index in the dictionary, pop the tail of the list, and finally remove the deleted value from the dictionary.
+4. **Uniform Random Sampling:** Generate a uniform random index with `Random.Shared.Next(_values.Count)` so every active element has an exact `1 / N` chance of being chosen.
 
 #### 4.3 Alternative Approaches Analysis
-- **SkipList or Balanced BST (Order Statistic Tree):**
-  - Supports search, insertion, and rank-based random access in O(log N) time. While theoretically interesting, O(log N) fails the problem's strict O(1) contract.
-- **Hash Table with Linked Buckets:**
-  - Can track elements, but random sampling cannot be done in O(1) without a dense indexing array.
+- **SkipList or Balanced BST (Order Statistic Tree):** A rank-augmented balanced tree supports search, insertion, deletion, and `k`-th element random access in `O(log N)` time, which is clean for ordered sets but fails this problem's `O(1)` requirement.
+- **Hash Table with Linked Buckets:** A standard hash set tracks membership in `O(1)` time, but because its internal bucket array is sparse, you cannot pick a uniformly random element in `O(1)` without a separate dense array.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -486,6 +565,11 @@ Trace operations: `Insert(10)`, `Insert(20)`, `Insert(30)`, `Remove(20)`, `GetRa
 | **Output Space** | O(1) | O(1) | O(1) |
 | **Cache Locality** | Optimal (dense array) | Poor (pointer chasing) | Optimal |
 | **Random Quality** | Strictly Uniform (1/N) | Strictly Uniform (1/N) | Strictly Uniform (1/N) |
+
+#### 4.5 What to Say Out Loud (Live Interview Talk Track)
+- **Clarify & Frame (1 min):** *"I'll confirm that duplicates are not allowed and `GetRandom` is only called when at least one element exists. A hash set gives `O(1)` insert and remove, but it can't pick a random element in `O(1)` because hash buckets are sparse. Conversely, an array gives `O(1)` random indexing, but removing from the middle takes `O(N)` shifts."*
+- **Bridge to Optimal Design (2 min):** *"Since set order doesn't matter, I'll combine a dense `List<int>` with a `Dictionary<int, int>` mapping each value to its array index. To delete in `O(1)`, I'll swap the target element with the last element in the array, update that moved element's index in the map, and pop the tail."*
+- **Narrate Edge Cases While Coding:** *"Notice the order in `Remove`: I update `_valToIndex[lastVal] = indexToRemove` before calling `_valToIndex.Remove(val)`. That way, if we're removing the last element itself, `Remove(val)` cleanly deletes it instead of accidentally resurrecting it in the map."*
 
 ---
 
@@ -586,6 +670,47 @@ public class RandomizedSet
 }
 ```
 
+#### Python 3.11+ Implementation
+
+```python
+import random
+
+
+class RandomizedSet:
+    """O(1) Insert, Remove (Swap-and-Pop), and uniform GetRandom."""
+
+    def __init__(self) -> None:
+        self._values: list[int] = []
+        self._val_to_index: dict[int, int] = {}
+
+    def insert(self, val: int) -> bool:
+        if val in self._val_to_index:
+            return False
+        self._val_to_index[val] = len(self._values)
+        self._values.append(val)
+        return True
+
+    def remove(self, val: int) -> bool:
+        idx_to_remove = self._val_to_index.get(val)
+        if idx_to_remove is None:
+            return False
+
+        last_val = self._values[-1]
+        # Overwrite the target slot with the last element before popping.
+        # Updating last_val's index before deleting val safely handles self-removal.
+        self._values[idx_to_remove] = last_val
+        self._val_to_index[last_val] = idx_to_remove
+
+        self._values.pop()
+        del self._val_to_index[val]
+        return True
+
+    def get_random(self) -> int:
+        if not self._values:
+            raise IndexError("Cannot sample from an empty RandomizedSet.")
+        return random.choice(self._values)
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -661,34 +786,33 @@ When funding runs out and someone must be expelled, the dean doesn't search the 
 - A Min-Heap of `(frequency, timestamp)` requires O(log N) on every `Get` and `Put`. For 2 x 10^5 operations, this costs tens of millions of heap comparator swaps and fails the strict O(1) requirement.
 - Scanning nodes linearly to find min(freq) costs O(N) time per eviction.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Discrete Step Invariant:** Frequencies only ever increment by exactly +1 upon access! They never jump by +2 or arbitrary values.
-- Because a node only ever moves from bucket F to bucket F + 1, we can detach it from DLL F and attach it to DLL F + 1 in guaranteed O(1) time.
-- **The `minFrequency` Tracking Invariant:**
-  1. When a brand-new key is inserted, its frequency is always 1. Therefore, `minFrequency` is guaranteed to become 1.
-  2. When an existing key is accessed, its frequency increases from F to F + 1. If F == minFrequency and DLL F has become completely empty after this node's departure, then no nodes exist in the cache with frequency F anymore. Thus, `minFrequency` must advance: minFrequency = F + 1.
+#### 3.3 The Breakthrough Insight & Why It Works
+- **Frequencies Only Grow by +1:** Whenever a key is accessed, its frequency increases by exactly `+1`—never by `+2` or an arbitrary jump. Because a node only ever moves from bucket `F` to bucket `F + 1`, we can detach it from list `F` and attach it to the head of list `F + 1` in guaranteed `O(1)` time.
+- **How `minFrequency` Stays Accurate in `O(1)`:**
+  1. When a brand-new key is inserted, its frequency is always `1`, so `minFrequency` immediately resets to `1`.
+  2. When an existing key's frequency increases from `F` to `F + 1`, if `F == minFrequency` and list `F` becomes completely empty after removing that node, no keys remain at frequency `F`, so `minFrequency` advances to `F + 1`.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Look for a system that requires **`O(1)` eviction by a discrete counter or priority that changes by `+1` / `-1`** (such as LFU cache, All `O(1)` Data Structure, or frequency-ranked stacks) *plus* tie-breaking by recency. Whenever priorities increment by `1`, replace an `O(log N)` heap with a **hash map of doubly linked list buckets** and a `minPriority` cursor.
 
-```text
-[ _keyToNode Map ]
-  Key: 1 ──> Node A (Freq: 2)
-  Key: 2 ──> Node B (Freq: 1)
-  Key: 3 ──> Node C (Freq: 2)
+#### 3.4 Visual Architecture & How the Pieces Fit Together
 
-[ _freqToList Map ]
-  Freq 1:  [Head] <──> [ Node B (LRU & MRU) ] <──> [Tail]
-                          ▲
-                          └── minFrequency points here!
+```mermaid
+flowchart LR
+    Min["🎯 minFrequency = 1"] --> F1["📦 Freq 1 Bucket<br/>Head &lt;-&gt; Node B &lt;-&gt; Tail"]
+    Keys["🗺️ _keyToNode Map"] -->|"Key 2"| F1
+    Keys -->|"Key 3 (MRU)"| F2["📦 Freq 2 Bucket<br/>Head &lt;-&gt; Node C &lt;-&gt; Node A &lt;-&gt; Tail"]
+    Keys -->|"Key 1 (LRU)"| F2
 
-  Freq 2:  [Head] <──> [ Node C (MRU) ] <──> [ Node A (LRU) ] <──> [Tail]
-                          ▲                     ▲
-                       Most Recent           Oldest in Freq 2
+    style Min fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style F1 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style F2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Keys fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
 ```
 
-- **Invariant 1:** Every node resides in exactly one DLL inside `_freqToList[node.Frequency]`.
-- **Invariant 2:** Inside any DLL, the node closest to `head` is the most recently accessed of that frequency; the node closest to `tail` is the least recently accessed.
-- **Invariant 3:** `minFrequency` strictly matches the lowest key in `_freqToList` containing a non-empty DLL.
+- **Rule 1:** Every cached node lives in exactly one doubly linked list inside `_freqToList[node.Frequency]`.
+- **Rule 2:** Inside each frequency bucket, the node closest to `head` is the most recently used at that frequency, and the node closest to `tail` is the least recently used.
+- **Rule 3:** `_minFrequency` always equals the smallest frequency key in `_freqToList` that has a non-empty list.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **`IncrementFrequency(node)`:**
@@ -726,30 +850,26 @@ Operations: `Put(1, 10)`, `Put(2, 20)`, `Get(1)`, `Put(3, 30)`
 | 3 | `Get(1)` | 1 | Promote node 1 from Freq 1 to Freq 2 | 1 | `[2]` | `[1]` | — |
 | 4 | `Put(3, 30)` | 3 / 30 | Full! Evict from `minFreq` (1) -> evicts 2. Reset `minFreq=1`, add 3. | 1 | `[3]` | `[1]` | `2` |
 
+**Edge-Case Dry Run (`capacity = 0` guard, plus `minFreq` advancing when sole node is promoted):**
+1. **`capacity = 0`:** Calling `Put(1, 10)` returns immediately at the `if (_capacity <= 0)` guard without touching `_freqToList`, and `Get(1)` returns `-1`.
+2. **`minFreq` advancement (`capacity = 2`):** Starting from `Put(1, 10)` (`minFreq = 1`, Freq 1: `[1]`), calling `Get(1)` removes `1` from Freq 1. Because `oldFreq == _minFrequency (1)` and Freq 1 is now empty, `_minFrequency` advances to `2`, and `1` is placed at the head of Freq 2 (`[1]`).
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1: Frequency Buckets (Hash Map of Doubly Linked Lists):**
-  - Only design capable of meeting the strict O(1) amortized/worst-case constraint.
-  - Zero search penalty; pointer unlinking is exact O(1).
-- **Approach 2: Min-Heap / Balanced Tree with Compound Key `(Frequency, GlobalTick)`:**
-  - Conceptually straightforward, but runs in O(log N) per operation. Fails interviews when strict O(1) is required.
+- **Approach 1: Frequency Buckets (Hash Map of Doubly Linked Lists):** This is the only design that meets the strict `O(1)` time requirement for both `Get` and `Put`. Because every frequency bucket is its own doubly linked list, promoting a node or evicting the LRU tie-breaker requires zero searching.
+- **Approach 2: Min-Heap / Balanced Tree with Compound Key `(Frequency, GlobalTick)`:** While conceptually straightforward to write using a priority queue, heap operations cost `O(log N)` per `Get` and `Put`, which violates the `O(1)` interview contract.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. **Define `LFUNode`:** Holds `Key`, `Value`, `Frequency`, `Prev`, `Next`.
-2. **Define `DoublyLinkedList`:** Encapsulates `Head` and `Tail` sentinels, `Count`, `AddToHead(node)`, `RemoveNode(node)`, and `PopTail()`.
-3. **Cache State Setup:**
-   - `_keyToNode`: `Dictionary<int, LFUNode>`
-   - `_freqToList`: `Dictionary<int, DoublyLinkedList>`
-   - `_minFrequency`: integer tracking minimum frequency.
-4. **Promotion Routine:** Implement `IncrementFrequency(node)` cleanly to handle list migration and `minFrequency` auto-increment.
+1. **Define `LFUNode`:** Create a node class holding `Key`, `Value`, `Frequency` (initialized to `1`), `Prev`, and `Next`.
+2. **Define `DoublyLinkedList`:** Encapsulate `Head` and `Tail` sentinels, `Count`, `AddToHead(node)`, `RemoveNode(node)`, and `PopTail()` so each frequency bucket manages its own LRU order cleanly.
+3. **Cache State Setup:** Maintain `_keyToNode` for `O(1)` key lookup, `_freqToList` for `O(1)` bucket access, and `_minFrequency` to know which bucket to evict from without scanning.
+4. **Promotion Routine:** Implement `IncrementFrequency(node)` to unlink the node from `oldFreq`, advance `_minFrequency` if that bucket was `_minFrequency` and is now empty, and insert the node at the head of `oldFreq + 1`.
 
 #### 4.3 Alternative Approaches Analysis
-- **Balanced Binary Search Tree (`SortedSet<LFUNode>`):**
-  - Requires defining a custom comparer sorting by `(Frequency, AccessTime)`.
-  - Updating frequency requires removing from set, incrementing, and re-inserting => O(log N) time.
+- **Balanced Binary Search Tree (`SortedSet<LFUNode>`):** You can define a custom comparer sorting by `(Frequency, AccessTime)`, but updating a node's frequency requires removing it from the tree, incrementing its counter, and re-inserting it, which takes `O(log N)` time per access.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -761,6 +881,11 @@ Operations: `Put(1, 10)`, `Put(2, 20)`, `Get(1)`, `Put(3, 30)`
 | **Output Space** | O(1) | O(1) | O(1) |
 | **Cache Locality** | Moderate (multiple pointer links) | Optimal (array-backed binary heap) | Moderate (tree node pointers) |
 | **Implementation Complexity**| High (requires nested linked list math) | Moderate | Moderate |
+
+#### 4.5 What to Say Out Loud (Live Interview Talk Track)
+- **Clarify & Frame (1 min):** *"Let's confirm that `capacity` can be `0`, that both `Get` and `Put` updates increment a key's frequency by `1`, and that ties in frequency break by LRU. A min-heap on `(freq, timestamp)` would cost `O(log N)` per operation, so we need a bucketed structure to hit `O(1)`."*
+- **Bridge to Optimal Design (2 min):** *"Because frequencies only ever increase by `1`, I'll keep a `_keyToNode` map plus a `_freqToList` map where each frequency maps to its own doubly linked list for LRU tie-breaking. Tracking a single `_minFrequency` integer lets us jump straight to the eviction victim in `O(1)`."*
+- **Narrate Edge Cases While Coding:** *"Two critical guards: first, if `capacity <= 0`, `Put` must return immediately before trying to evict. Second, on a brand-new insert, `_minFrequency` always resets to `1`; on a frequency bump, `_minFrequency` only increments if the old bucket equals `_minFrequency` and just became empty."*
 
 ---
 
@@ -939,6 +1064,110 @@ public class LFUCache
 }
 ```
 
+#### Python 3.11+ Implementation
+
+```python
+class _LFUNode:
+    """Node tracking key, value, and access frequency inside a frequency bucket."""
+
+    __slots__ = ("key", "value", "freq", "prev", "next")
+
+    def __init__(self, key: int = 0, value: int = 0) -> None:
+        self.key = key
+        self.value = value
+        self.freq = 1
+        self.prev: _LFUNode | None = None
+        self.next: _LFUNode | None = None
+
+
+class _DoublyLinkedList:
+    """Sentinel-bounded doubly linked list maintaining LRU order within one frequency."""
+
+    def __init__(self) -> None:
+        self._head = _LFUNode()
+        self._tail = _LFUNode()
+        self._head.next = self._tail
+        self._tail.prev = self._head
+        self.count = 0
+
+    def add_to_head(self, node: _LFUNode) -> None:
+        node.prev = self._head
+        node.next = self._head.next
+        assert self._head.next is not None
+        self._head.next.prev = node
+        self._head.next = node
+        self.count += 1
+
+    def remove_node(self, node: _LFUNode) -> None:
+        assert node.prev is not None and node.next is not None
+        node.prev.next = node.next
+        node.next.prev = node.prev
+        node.prev = None
+        node.next = None
+        self.count -= 1
+
+    def pop_tail(self) -> _LFUNode:
+        if self.count == 0:
+            raise IndexError("Cannot pop from an empty frequency bucket.")
+        assert self._tail.prev is not None
+        lru = self._tail.prev
+        self.remove_node(lru)
+        return lru
+
+
+class LFUCache:
+    """O(1) LFU Cache with LRU tie-breaking via frequency-partitioned doubly linked lists."""
+
+    def __init__(self, capacity: int) -> None:
+        self._capacity = capacity
+        self._min_freq = 0
+        self._key_to_node: dict[int, _LFUNode] = {}
+        self._freq_to_list: dict[int, _DoublyLinkedList] = {}
+
+    def get(self, key: int) -> int:
+        if self._capacity <= 0:
+            return -1
+        node = self._key_to_node.get(key)
+        if node is None:
+            return -1
+        self._increment_frequency(node)
+        return node.value
+
+    def put(self, key: int, value: int) -> None:
+        if self._capacity <= 0:
+            return
+
+        existing = self._key_to_node.get(key)
+        if existing is not None:
+            existing.value = value
+            self._increment_frequency(existing)
+            return
+
+        if len(self._key_to_node) >= self._capacity:
+            # Evict the LRU node from the lowest non-empty frequency bucket.
+            evicted = self._freq_to_list[self._min_freq].pop_tail()
+            del self._key_to_node[evicted.key]
+
+        new_node = _LFUNode(key, value)
+        self._key_to_node[key] = new_node
+        self._min_freq = 1
+        bucket = self._freq_to_list.setdefault(1, _DoublyLinkedList())
+        bucket.add_to_head(new_node)
+
+    def _increment_frequency(self, node: _LFUNode) -> None:
+        old_freq = node.freq
+        old_list = self._freq_to_list[old_freq]
+        old_list.remove_node(node)
+
+        # Advance min_freq only when the vacated bucket was min_freq and is now empty.
+        if old_freq == self._min_freq and old_list.count == 0:
+            self._min_freq += 1
+
+        node.freq += 1
+        new_list = self._freq_to_list.setdefault(node.freq, _DoublyLinkedList())
+        new_list.add_to_head(node)
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1018,32 +1247,34 @@ public bool ShouldPrintMessage(int timestamp, string message) {
 ```
 - **The Fatal Production Flaw:** Auxiliary space is O(U) where U is the number of *distinct* messages seen since service startup. In production logging microservices processing billions of unique log events (containing request IDs, customer IDs, stack traces), memory leaks linearly over time.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Monotonic Timestamp Exploitation:** Because incoming timestamps t_k are non-decreasing (t_k >= t_k-1), messages that expired (t_msg <= t_curr - 10) will **never** be relevant again.
-- **Sliding Window Expiration Invariant:**
-  Maintain a FIFO queue of `(timestamp, message)` tuples paired with a `HashSet<string>` or a bounded dictionary.
-  Whenever a new message arrives at t_curr:
-  While Queue.Peek().Timestamp <= t_curr - 10 => Dequeue and remove from set
-  The auxiliary space is strictly bounded to the throughput of distinct messages arriving within any moving 10-second interval:
-  Space = O(MaxDistinctMessagesIn10SecWindow) << O(TotalLifetimeMessages)
+#### 3.3 The Breakthrough Insight & Why It Works
+- **Taking Advantage of Monotonic Timestamps:** Because incoming timestamps `t_k` never go backward (`t_k >= t_{k-1}`), any message older than `t_curr - 10` has already expired and will **never** block a future message again.
+- **Bounded Sliding Window Expiration:**
+  Maintain a FIFO queue of `(timestamp, message)` tuples paired with an active dictionary `_activeWindowMessages`.
+  Whenever a new message arrives at `t_curr`, pop expired entries from the front of the queue while `Queue.Peek().Timestamp <= t_curr - 10` and remove them from the active map (only if no newer timestamp overwrote them).
+  This keeps auxiliary space strictly bounded by the peak number of distinct messages within any 10-second window: `O(MaxDistinctMessagesIn10SecWindow)`, instead of growing forever over the lifetime of the service.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Look for a **monotonic timestamp stream** paired with a **fixed time-window deduplication or rate-limiting rule** (such as "at most once every K seconds" or "count hits in the last 300 seconds"). Whenever timestamps are non-decreasing and old events expire after a fixed TTL, pair a **FIFO queue** (to evict expired entries in order) with a **hash map/set** (for `O(1)` lookup).
 
-```text
-SLIDING TTL EVICTION ARCHITECTURE:
-Current Timestamp: t = 15. Window threshold: t - 10 = 5.
+#### 3.4 Visual Architecture & How the Pieces Fit Together
 
-Queue:
-[ Front: (t=1, "alpha") ] ──> [ (t=4, "beta") ] ──> [ (t=11, "gamma") ] ──> [ Back: (t=14, "delta") ]
-           │                         │
-     Expired! (1 <= 5)         Expired! (4 <= 5)
-           ▼                         ▼
-   EVICT FROM QUEUE          EVICT FROM QUEUE
-  & REMOVE FROM SET         & REMOVE FROM SET
+```mermaid
+flowchart LR
+    Q1["🗑️ Expired<br/>(t=1, alpha) &lt;= 5"] --> Q2["🗑️ Expired<br/>(t=4, beta) &lt;= 5"]
+    Q2 --> Q3["✅ Active<br/>(t=11, gamma)"]
+    Q3 --> Q4["✅ Active<br/>(t=14, delta)"]
+    Q1 -.->|"Evict from Queue & Map"| Trash["🧹 Freed Memory"]
+    Q2 -.->|"Evict from Queue & Map"| Trash
 
-Active Set after eviction: { "gamma", "delta" }
-Space is strictly bounded by active messages within the last 10 seconds!
+    style Q1 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style Q2 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style Q3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Q4 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Trash fill:#f5f5f5,stroke:#616161,color:#212121
 ```
+
+At `t = 15` (expiry threshold `t - 10 = 5`), expired entries are evicted from the front of the queue and removed from the active map, keeping space strictly bounded by active messages within the last 10 seconds.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. **Eviction Phase:**
@@ -1068,28 +1299,31 @@ Trace with sliding queue approach:
 | 4 | `(11, "A")`| 1 | Pop `(1, "A")` | `{"B"}` | "A" not in set => Add | `true` |
 | 5 | `(12, "B")`| 2 | Pop `(2, "B")` | `{"A"}` | "B" not in set => Add | `true` |
 
+**Edge-Case Dry Run (Exact boundary `t + 10` and stale queue-entry guard):**
+Trace calls: `(1, "foo")`, `(10, "foo")`, `(11, "foo")`, `(12, "foo")`
+
+| Step | Call `(t, msg)` | Expiry Threshold (`t - 10`) | Dequeued Items | Active Map (`_activeWindowMessages`) | Decision & Guard Check | Return |
+| :---: | :--- | :---: | :--- | :--- | :--- | :---: |
+| 1 | `(1, "foo")` | `-9` | None | `{"foo": 1}` | Not in map => Add | `true` |
+| 2 | `(10, "foo")` | `0` | None (`1 <= 0` is false) | `{"foo": 1}` | `10 - 1 = 9 < 10` (still active!) => Reject | `false` |
+| 3 | `(11, "foo")` | `1` | Pop `(1, "foo")` (`1 <= 1` is true) | `{}` then `{"foo": 11}` | Exact boundary `t + 10`: expired cleanly => Add | `true` |
+| 4 | `(12, "foo")` | `2` | None (`11 <= 2` is false) | `{"foo": 11}` | Blocked until `t = 21` => Reject | `false` |
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1: Standard Unbounded Hash Map (Interview Baseline):**
-  - Instant O(1) lookup and write.
-  - Suitable only when total lifetime requests are small (< 10^4).
-- **Approach 2: Sliding Queue + HashSet (Production Grade):**
-  - Guarantees bounded memory footprint.
-  - Amortized O(1) time per message (each message enqueued and dequeued exactly once).
+- **Approach 1: Standard Unbounded Hash Map (Interview Baseline):** Storing `{message -> lastTimestamp}` in a single dictionary gives instant `O(1)` lookup and update, which is ideal when total lifetime requests are small (under `10^4`).
+- **Approach 2: Sliding Queue + Active Dictionary (Production Grade):** Pairing a FIFO eviction queue with an active map guarantees a strictly bounded memory footprint in long-running services while preserving `O(1)` amortized time per message (since each message is enqueued and dequeued at most once).
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. **Step 1:** Demonstrate standard map solution to interviewer in 2 minutes.
-2. **Step 2:** Explicitly call out the production memory leak: *"In a service handling 50k logs/sec, this will trigger an OOM within hours."*
-3. **Step 3:** Implement the bounded sliding window eviction queue.
+1. **Step 1:** Present the clean hash map baseline in two minutes so the interviewer sees you can solve the core problem immediately.
+2. **Step 2:** Explicitly call out the production memory leak: in a service handling 50,000 unique log lines per second, an unbounded dictionary will trigger an `OutOfMemoryException` within hours.
+3. **Step 3:** Upgrade the design to a bounded sliding-window eviction queue that purges entries older than `timestamp - 10` before checking membership.
 
 #### 4.3 Alternative Approaches Analysis
-- **Two-Bucket Rotating Time Windows:**
-  - Maintain `currentBucket` (current 10-second block) and `previousBucket`.
-  - When timestamp enters a new 10-second block, discard `previousBucket`, promote `currentBucket`, and allocate a new empty set.
-  - Space is bounded by 2 * max distinct messages per 10s block; zero queue eviction overhead.
+- **Two-Bucket Rotating Time Windows:** Instead of a per-message queue, you can maintain a `currentBucket` for the active 10-second block and a `previousBucket` for the prior block. Whenever `timestamp` crosses into a new 10-second window, you discard `previousBucket`, promote `currentBucket`, and start a fresh set—keeping space bounded to `2 * W` with zero per-item queue overhead.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -1097,8 +1331,14 @@ Trace with sliding queue approach:
 | :--- | :--- | :--- | :--- |
 | **Time Complexity** | O(1) strict | O(1) amortized | O(1) strict |
 | **Auxiliary Space** | O(N) lifetime unbounded (**Leak!**) | O(W) strictly bounded (W <= 10s) | O(W) strictly bounded |
+| **Output Space** | O(1) | O(1) | O(1) |
 | **GC Pressure** | High long-term fragmentation | Low (short-lived tuples) | Minimal (periodic bucket drop) |
 | **Concurrency Readiness** | Low | High | Optimal |
+
+#### 4.5 What to Say Out Loud (Live Interview Talk Track)
+- **Clarify & Frame (1 min):** *"I'll confirm that timestamps arrive in non-decreasing order and that a message printed at `t` can print again at `t + 10` inclusive. A simple `Dictionary<string, int>` solves this in `O(1)` time, but in a real service it leaks memory unboundedly as unique messages accumulate."*
+- **Bridge to Optimal Design (2 min):** *"Because timestamps are monotonic, any record older than `timestamp - 10` can never affect future decisions. I'll pair a FIFO queue of `(timestamp, message)` with an active map so we evict expired records on each call, bounding memory to only the distinct messages seen in the last 10 seconds."*
+- **Narrate Edge Cases While Coding:** *"When evicting from the queue, I check `recordedTime == expired.Timestamp` before deleting from the map so an older queued entry never accidentally erases a newer timestamp for the same message."*
 
 ---
 
@@ -1203,6 +1443,54 @@ public class ProductionTtlLogger
 }
 ```
 
+#### Python 3.11+ Implementation
+
+```python
+from collections import deque
+
+
+class Logger:
+    """Canonical baseline logger using a dictionary (O(U) lifetime memory)."""
+
+    def __init__(self) -> None:
+        self._last_printed: dict[str, int] = {}
+
+    def should_print_message(self, timestamp: int, message: str) -> bool:
+        last_time = self._last_printed.get(message)
+        if last_time is not None and timestamp - last_time < 10:
+            return False
+        self._last_printed[message] = timestamp
+        return True
+
+
+class ProductionTtlLogger:
+    """Memory-bounded logger that evicts expired messages via a sliding TTL queue."""
+
+    WINDOW_SECONDS = 10
+
+    def __init__(self) -> None:
+        self._sliding_queue: deque[tuple[int, str]] = deque()
+        self._active_window: dict[str, int] = {}
+
+    def should_print_message(self, timestamp: int, message: str) -> bool:
+        # Phase 1: Evict all records older than the active 10-second window.
+        cutoff = timestamp - self.WINDOW_SECONDS
+        while self._sliding_queue and self._sliding_queue[0][0] <= cutoff:
+            old_time, old_msg = self._sliding_queue.popleft()
+            # Only remove from the active map if no newer timestamp overwrote it.
+            if self._active_window.get(old_msg) == old_time:
+                del self._active_window[old_msg]
+
+        # Phase 2: Deduplication check.
+        if message in self._active_window:
+            return False
+
+        # Phase 3: Record new message in both queue and active map.
+        self._sliding_queue.append((timestamp, message))
+        self._active_window[message] = timestamp
+        return True
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1287,31 +1575,31 @@ A lazy master opens only the outer doll. If it contains a sub-doll, they place t
   - **Violates Iterator Contract:** If `nestedList` represents an infinite stream or a massive 10GB dataset, the constructor blocks forever and throws `OutOfMemoryException`.
   - If the consumer only requests the first 3 elements via `Take(3)`, eager precomputation wastes O(N) time and space processing millions of unwanted downstream nodes.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Stack of Enumerators:** Maintain a `Stack<IEnumerator<NestedInteger>>`.
-- **The Invariant of `HasNext()`:**
-  Upon completion of `HasNext()`, if it returns `true`, the top of the stack is **guaranteed** to be positioned on a `NestedInteger` where `IsInteger() == true`.
-- **Idempotence Invariant:**
-  Calling `HasNext()` when the stack top is already prepared at a valid integer does zero work and leaves the cursor intact.
+#### 3.3 The Breakthrough Insight & Why It Works
+- **Stack of Enumerators (Only Open What You Need):** Instead of unpacking every nested list upfront, we keep a `Stack<IEnumerator<NestedInteger>>` that remembers our exact position at each nesting level.
+- **What `HasNext()` Guarantees:** When `HasNext()` finishes and returns `true`, we have already unpacked any empty or nested sub-lists and cached the next concrete integer in `_preparedItem`.
+- **Why Repeated `HasNext()` Calls Are Safe:** Because we check `if (_preparedItem != null) return true;` at the very top of `HasNext()`, calling `HasNext()` ten times in a row before calling `Next()` does zero extra work and never skips a value.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Look for **lazy iteration over a recursive or tree-like structure** (such as nested lists, BST iterators, or multi-level directory/JSON walkers) where `HasNext()` and `Next()` must be `O(1)` amortized without precomputing the whole output. Whenever you need to pause and resume a DFS traversal on demand, replace recursion with an **explicit stack of iterators/frames** plus a single-item peek cache.
 
-```text
-CALL STACK ARCHITECTURE:
-Input: [ [1, 2], [3] ]
+#### 3.4 Visual Architecture & How the Pieces Fit Together
 
-Stack State Evolution:
-┌───────────────────────────────────────┐
-│ Stack Top: Enumerator on [1, 2]       │ ──> Current item is '1' (Integer!)
-├───────────────────────────────────────┤
-│ Frame 0  : Enumerator on Outer List   │ ──> Waiting at index 0 ([1, 2])
-└───────────────────────────────────────┘
+```mermaid
+flowchart TD
+    Top["🔝 Stack Top: Enumerator on [1, 2]"] -->|"Yields Integer 1"| Out["🎯 Prepared Item: 1"]
+    Top -->|"Exhausted -&gt; Pop"| Base["📚 Frame 0: Enumerator on [[1, 2], [3]]"]
+    Base -->|"Advances to [3] -&gt; Push"| Next["📦 New Frame: Enumerator on [3]"]
 
-When [1, 2] is exhausted:
-  1. Pop Enumerator on [1, 2]
-  2. Frame 0 advances to [3]
-  3. Push Enumerator on [3]
+    style Top fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Base fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Out fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style Next fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
 ```
+
+For input `[[1, 2], [3]]`:
+1. **Step 1:** Frame 0 points to `[1, 2]`, so `HasNext()` pushes an enumerator for `[1, 2]` onto the stack and caches `1`.
+2. **Step 2:** When `[1, 2]` is exhausted, its enumerator is popped and disposed, Frame 0 advances to `[3]`, and a new enumerator for `[3]` is pushed.
 
 #### 3.5 State Transition Triggers & Decision Gates
 Inside `HasNext()`:
@@ -1343,25 +1631,17 @@ Trace with `[ [], [3] ]`:
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1: Lazy Stack of Enumerators (Senior Gold Standard):**
-  - Strictly adheres to true iterator semantics.
-  - O(D) auxiliary space where D is maximum nesting depth.
-  - O(1) amortized time per `Next()` call.
-- **Approach 2: C# Compiler-Generated Generator (`yield return`):**
-  - Beautiful, idiomatic, declarative C#. Internally, the Roslyn compiler builds the exact finite state machine stack for you!
+- **Approach 1: Lazy Stack of Enumerators (Senior Gold Standard):** Pushing `IEnumerator<NestedInteger>` frames onto a stack strictly honors lazy iterator semantics. Auxiliary memory stays `O(D)` (where `D` is the maximum nesting depth), and each `Next()` call runs in `O(1)` amortized time.
+- **Approach 2: C# Compiler-Generated Generator (`yield return`):** Writing a recursive `yield return` helper is clean and idiomatic C#, because the Roslyn compiler generates the exact finite-state-machine stack for you under the hood.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. Stack initial list enumerator in constructor.
-2. Maintain `_peeked` field to make `HasNext()` strictly idempotent.
-3. Keep drilling down inside `HasNext()` until an integer is reached or stack empties.
+1. **Seed the Stack in `O(1)`:** Push the root list's enumerator onto the stack in the constructor without reading any elements upfront.
+2. **Cache the Peeked Integer:** Keep a `_preparedItem` field so repeated consecutive calls to `HasNext()` are idempotent and never advance past an unconsumed integer.
+3. **Unfold Lazily Inside `HasNext()`:** Pop exhausted enumerators, push sub-list enumerators as soon as you encounter them, and stop the moment you hit a concrete integer.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2 (Eager Recursive Flattening):**
-  - Traverses the entire tree of lists in constructor and saves all integers into `List<int>`.
-  - While simple (O(1) `Next` and `HasNext`), it destroys iterator semantics, allocating O(N) upfront memory even if the caller only needs the first element, and completely fails for infinite data streams.
-- **Approach 3 (Compiler-Generated `IEnumerable` with `yield return`):**
-  - Utilizes C#'s iterator state-machine transformation.
-  - While elegant and streaming-compliant, implementing the LeetCode custom `NestedIterator` class interface directly requires wrapping the resulting `IEnumerator<int>`, which carries minor overhead.
+- **Approach 2 (Eager Recursive Flattening):** Traversing the entire nested structure in the constructor and copying every integer into a flat `List<int>` makes `Next()` and `HasNext()` trivial `O(1)` lookups, but it breaks lazy iterator semantics, allocates `O(N)` memory upfront even if the caller only reads one item, and fails on huge or infinite streams.
+- **Approach 3 (Compiler-Generated `IEnumerable` with `yield return`):** While `yield return` is streaming-compliant and concise, adapting it to LeetCode's `NestedIterator` class contract requires wrapping the resulting `IEnumerator<int>` and still incurs per-level iterator state-machine allocations.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -1370,8 +1650,14 @@ Trace with `[ [], [3] ]`:
 | **Constructor Time** | O(1) | O(N) (Blocks caller) | O(1) |
 | **Time: HasNext / Next** | O(1) amortized | O(1) | O(1) amortized |
 | **Auxiliary Space** | O(D) (Depth of nesting) | O(N) (Stores all integers) | O(D) |
+| **Output Space** | O(1) | O(1) | O(1) |
 | **Streaming Suitability** | Optimal (infinite stream safe)| Zero (crashes on large streams)| Optimal |
 | **Memory Locality** | Stack frames on heap | Contiguous array | Generated state machine |
+
+#### 4.5 What to Say Out Loud (Live Interview Talk Track)
+- **Clarify & Frame (1 min):** *"I'll confirm that `NestedList` can contain arbitrarily nested empty lists like `[[]]`, and that `HasNext()` may be called multiple times before `Next()`. Eagerly flattening everything in the constructor works for small inputs, but it violates lazy iterator semantics and wastes `O(N)` memory if the caller stops early."*
+- **Bridge to Optimal Design (2 min):** *"Instead, I'll simulate the DFS call stack lazily using a `Stack<IEnumerator<NestedInteger>>`, which keeps space at `O(D)` where `D` is nesting depth. I'll also cache a single `_preparedItem` so `HasNext()` is idempotent."*
+- **Narrate Edge Cases While Coding:** *"Inside `HasNext()`, if `topEnumerator.MoveNext()` is `false`, I dispose and pop that frame and continue the loop—this naturally skips over any number of empty nested lists like `[[], [[]]]` until we hit a real integer or exhaust the stack."*
 
 ---
 
@@ -1478,6 +1764,57 @@ public class NestedIterator
 }
 ```
 
+#### Python 3.11+ Implementation
+
+```python
+from typing import Iterator, Protocol
+
+
+class NestedInteger(Protocol):
+    def isInteger(self) -> bool: ...
+    def getInteger(self) -> int: ...
+    def getList(self) -> list["NestedInteger"]: ...
+
+
+class NestedIterator:
+    """Lazy DFS iterator over nested lists using an explicit stack of iterators."""
+
+    def __init__(self, nested_list: list[NestedInteger]) -> None:
+        self._stack: list[Iterator[NestedInteger]] = [iter(nested_list)]
+        self._prepared_value: int | None = None
+
+    def next(self) -> int:
+        if not self.hasNext():
+            raise StopIteration("Sequence contains no more elements.")
+        assert self._prepared_value is not None
+        val = self._prepared_value
+        self._prepared_value = None  # Consume cached value
+        return val
+
+    def hasNext(self) -> bool:
+        # Idempotence guard: repeated hasNext() calls do not advance the iterator.
+        if self._prepared_value is not None:
+            return True
+
+        while self._stack:
+            top_iter = self._stack[-1]
+            try:
+                current = next(top_iter)
+            except StopIteration:
+                # Current nested list exhausted; pop and resume parent iterator.
+                self._stack.pop()
+                continue
+
+            if current.isInteger():
+                self._prepared_value = current.getInteger()
+                return True
+
+            # Sub-list encountered; push its iterator onto the stack.
+            self._stack.append(iter(current.getList()))
+
+        return False
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1544,31 +1881,23 @@ Imagine an encyclopedia index. Instead of reading through the entire 1,000-page 
   Total Ops = 5000 x 30,000 = 1.5 x 10^8 operations
   This causes severe timeout in high-concurrency search engines.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Inverted Index Invariant:** During a single O(N) preprocessing pass, build `Dictionary<string, List<int>>`. Because indices are appended in sequential traversal order, every postings list is **naturally strictly sorted in ascending order**!
-- **Monotonic Two-Pointer Convergence:**
-  Given two sorted index lists L_1 and L_2 with pointers p_1 and p_2:
-  - If L_1[p_1] < L_2[p_2]: The distance is L_2[p_2] - L_1[p_1]. Incrementing p_2 would only *increase* the difference because L_2 is ascending! The *only* way to decrease the distance is to advance p_1 <- p_1 + 1.
-  - Symmetrically, if L_1[p_1] > L_2[p_2], advance p_2 <- p_2 + 1.
-  - Runs in O(|L_1| + |L_2|) time!
+#### 3.3 The Breakthrough Insight & Why It Works
+- **Pre-Sorted Postings Lists for Free:** During a single `O(N)` pass in the constructor, we build `Dictionary<string, List<int>>`. Because we append indices from `0` to `N - 1` in order, every word's index list is **already sorted in ascending order**—no sorting step needed.
+- **Why Two Pointers Find the Closest Pair:**
+  Given two sorted index lists `L_1` and `L_2` with pointers `p_1` and `p_2`:
+  - If `L_1[p_1] < L_2[p_2]`, the current gap is `L_2[p_2] - L_1[p_1]`. Advancing `p_2` can only make `L_2[p_2]` larger and widen the gap, so the *only* way to potentially find a closer pair is to advance `p_1 <- p_1 + 1`.
+  - Symmetrically, if `L_1[p_1] > L_2[p_2]`, we advance `p_2 <- p_2 + 1`.
+  - This single linear sweep runs in `O(|L_1| + |L_2|)` time.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Look for **repeated distance, range, or intersection queries over an immutable corpus** (such as "initialize once with `wordsDict`, then answer thousands of `Shortest(w1, w2)` queries"). Whenever a naive `O(N)` scan per query is too slow, pre-index positions into an **inverted index** (`value -> sorted list of indices`) and merge/sweep with **two pointers** (or binary search when one list is much shorter).
 
-```text
-POSTINGS LIST TWO-POINTER SWEEP:
-word1 ("makes")  indices: [ 1, 4 ]
-word2 ("coding") indices: [ 3 ]
+#### 3.4 Visual Architecture & How the Pieces Fit Together
 
-Step 1: p1 -> idx 1,  p2 -> idx 3
-        Diff = |1 - 3| = 2.  minDist = 2.
-        Since 1 < 3, advance p1!
+**Postings List Two-Pointer Sweep (`word1 = "makes"` at `[1, 4]`, `word2 = "coding"` at `[3]`):**
 
-Step 2: p1 -> idx 4,  p2 -> idx 3
-        Diff = |4 - 3| = 1.  minDist = min(2, 1) = 1.
-        Since 4 > 3, advance p2!
-
-Step 3: p2 reaches end. Terminate. Result = 1.
-```
+1. **Step 1:** `p1 -> 1`, `p2 -> 3`. Diff `|1 - 3| = 2`, so `minDist = 2`. Since `1 < 3`, advance `p1`.
+2. **Step 2:** `p1 -> 4`, `p2 -> 3`. Diff `|4 - 3| = 1`, so `minDist = 1`. Early-exit immediately since `1` is the minimum possible distance between distinct words.
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. Fetch L_1 = \_postings[word1] and L_2 = \_postings[word2].
@@ -1593,31 +1922,33 @@ Trace for `L1 = [2, 8, 15]`, `L2 = [5, 12]`:
 
 Minimum distance = 3.
 
+**Edge-Case Dry Run (Extreme asymmetric frequencies + `minDist == 1` early exit):**
+Trace with alternating / skewed lists: `L1 = [0]`, `L2 = [1, 5, 9, 14]` (e.g., `word1` appears once at index `0`, `word2` appears many times):
+
+| Step | `p_1` (Value) | `p_2` (Value) | Current Diff | `minDist` | Decision Gate | Pointer Update |
+| :---: | :---: | :---: | :---: | :---: | :--- | :---: |
+| 1 | `0 (0)` | `0 (1)` | `\|0 - 1\| = 1` | `1` | `minDist == 1`! Theoretical minimum for distinct words reached => **Early exit immediately!** | Return `1` |
+
+*Note:* Even if `L2` had 10,000 elements, advancing `p_1` when `0 < 1` immediately exits the loop after step 1 (`p_1 == 1 == L1.Count`), finishing in `O(1)` steps rather than scanning all of `L2`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1: Two Pointers over Postings Lists (Optimal for Similar Frequencies):**
-  - Time: O(K_1 + K_2) where K_1 = |L_1|, K_2 = |L_2|.
-- **Approach 2: Binary Search over Longer List (Optimal for Skewed Frequencies):**
-  - If K_1 << K_2 (e.g., K_1 = 1, K_2 = 10,000), binary searching L_1's single index in L_2 takes O(K_1 log K_2) = 14 operations, versus 10,000 operations with two pointers!
-- **Approach 3: Query Result Memoization Cache:**
-  - High-traffic search engines memoize `(word1, word2)` query results in a cache for O(1) repeat queries.
+- **Approach 1: Two Pointers over Postings Lists (Optimal for Similar Frequencies):** Walking both sorted postings lists in lockstep takes `O(K_1 + K_2)` time (where `K_1 = |L_1|` and `K_2 = |L_2|`) with sequential memory access and zero extra allocations.
+- **Approach 2: Binary Search over the Longer List (Optimal for Skewed Frequencies):** When `K_1 << K_2` (for example, `K_1 = 1` and `K_2 = 10,000`), binary searching `L_1`'s single index inside `L_2` finishes in `O(K_1 log K_2)` (~14 comparisons) instead of scanning all 10,000 elements.
+- **Approach 3: Query Result Memoization Cache:** In high-traffic search APIs, caching `(word1, word2)` results in a dictionary turns repeated identical queries into `O(1)` lookups.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. **Index Ingestion:** In constructor, perform a single linear scan i = 0 ... N - 1 over `wordsDict`. Append index i to `_postings[wordsDict[i]]`. Because i increases monotonically, lists are guaranteed sorted.
-2. **Query Initialization:** Fetch postings lists for `word1` and `word2`. Initialize two cursors p_1 = 0, p_2 = 0, and `minDistance = int.MaxValue`.
-3. **Two-Pointer Convergence:** While both cursors are in bounds, compute |L_1[p_1] - L_2[p_2]|, update `minDistance`, and advance the pointer pointing to the smaller index. Short-circuit immediately if `minDistance == 1`.
-4. **Result Resolution:** Return `minDistance`.
+1. **Build the Inverted Index:** In the constructor, scan `wordsDict` once from `0` to `N - 1` and append each index `i` to `_postings[wordsDict[i]]`; because `i` increases monotonically, every list is automatically sorted.
+2. **Initialize Two Cursors:** On `Shortest(word1, word2)`, retrieve both postings lists and start `p_1 = 0`, `p_2 = 0`, and `minDistance = int.MaxValue`.
+3. **Sweep and Short-Circuit:** While both pointers are in bounds, compute `|L_1[p_1] - L_2[p_2]|`, update `minDistance`, and advance whichever pointer sits on the smaller index—returning `1` immediately if `minDistance == 1`.
+4. **Return the Minimum:** Once either list is exhausted, return the smallest distance recorded.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2 (Binary Search over Longer List):**
-  - If occurrence counts are extremely asymmetric (K_1 << K_2), iterate through each index idx in L_1 and use binary search (`List.BinarySearch`) to find the nearest elements in L_2.
-  - Complexity: O(K_1 log K_2). Outperforms two-pointer scan when ratio K_2 / K_1 >= 32.
-- **Approach 3 (All-Pairs Precomputation / Distance Matrix):**
-  - Compute shortest distance for all unique word pairs upfront and store in a nested dictionary `Dictionary<string, Dictionary<string, int>>`.
-  - Complexity: Query time drops to strict O(1), but constructor blows up to O(U^2 * K) and requires O(U^2) memory where U is distinct words count.
+- **Approach 2 (Binary Search over Longer List):** If one word is rare and the other is ubiquitous (`K_1 << K_2`), iterating over the shorter list `L_1` and using `List.BinarySearch` on `L_2` drops query time to `O(K_1 log K_2)`, which outperforms a linear two-pointer sweep whenever `K_2 / K_1 >= 32`.
+- **Approach 3 (All-Pairs Precomputation / Distance Matrix):** Precomputing the shortest distance for every unique word pair in the constructor gives `O(1)` query time, but it explodes constructor time to `O(U^2 * K)` and memory to `O(U^2)` (where `U` is the number of unique words), making it impractical for large vocabularies.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -1626,8 +1957,14 @@ Minimum distance = 3.
 | **Constructor Time** | O(N) | O(N) | O(1) |
 | **Query Time** | O(K_1 + K_2) | O(min(K_1, K_2) log(max(K_1, K_2))) | O(N) |
 | **Auxiliary Space** | O(N) | O(N) | O(1) |
+| **Output Space** | O(1) | O(1) | O(1) |
 | **Cache Locality** | Optimal (sequential access) | Moderate (binary search jumps) | Optimal |
 | **Best Used When** | K_1 ~ K_2 | K_1 << K_2 or K_2 << K_1 | Single query only |
+
+#### 4.5 What to Say Out Loud (Live Interview Talk Track)
+- **Clarify & Frame (1 min):** *"I'll confirm that `word1` and `word2` are distinct and guaranteed to exist in `wordsDict`, and that `Shortest` will be called many times. Scanning `wordsDict` on every query would cost `O(N)` per call, so we should pay `O(N)` once in the constructor to make queries fast."*
+- **Bridge to Optimal Design (2 min):** *"I'll build an inverted index (`Dictionary<string, List<int>>`) in one pass, which automatically gives us sorted index lists for every word. Then `Shortest` reduces to finding the closest pair between two sorted arrays using two pointers in `O(K_1 + K_2)` time—always advancing the smaller index because advancing the larger one can only widen the gap."*
+- **Narrate Edge Cases While Coding:** *"If `minDistance` ever hits `1`, we can return immediately since two distinct words can't be closer than 1 index apart. And if one word appears once while the other appears thousands of times, we could also binary search the smaller list into the larger one."*
 
 ---
 
@@ -1724,6 +2061,48 @@ public class WordDistance
 }
 ```
 
+#### Python 3.11+ Implementation
+
+```python
+from collections import defaultdict
+
+
+class WordDistance:
+    """Inverted index + two-pointer sweep for O(K1 + K2) word distance queries."""
+
+    def __init__(self, words_dict: list[str]) -> None:
+        self._postings: dict[str, list[int]] = defaultdict(list)
+        # Single O(N) pass guarantees each postings list is already sorted ascending.
+        for idx, word in enumerate(words_dict):
+            self._postings[word].append(idx)
+
+    def shortest(self, word1: str, word2: str) -> int:
+        list1 = self._postings.get(word1)
+        list2 = self._postings.get(word2)
+        if not list1 or not list2:
+            raise ValueError("Both words must exist in the corpus.")
+
+        p1 = 0
+        p2 = 0
+        min_distance = float("inf")
+
+        while p1 < len(list1) and p2 < len(list2):
+            idx1, idx2 = list1[p1], list2[p2]
+            diff = abs(idx1 - idx2)
+            if diff < min_distance:
+                min_distance = diff
+                # Distinct words cannot be closer than 1 index apart.
+                if min_distance == 1:
+                    return 1
+
+            if idx1 < idx2:
+                p1 += 1
+            else:
+                p2 += 1
+
+        return int(min_distance)
+```
+
 ---
 
 ### 6. Senior Pitfalls & Defensive Traps
@@ -1786,31 +2165,25 @@ Imagine a mechanical carousel with 3 seats. When the carousel is full, a new rid
 - Over N calls, total time is O(N * K).
 - Using `Queue<int>` achieves O(1), but enqueuing and dequeuing creates continuous heap allocations and GC pressure in high-throughput audio/telemetry pipelines.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Circular Buffer Array:** Allocate a single flat primitive array `int[] buffer = new int[size]`.
-- **Head Index Wrap-Around Invariant:**
-  head = (head + 1) mod size
-- **Rolling Sum Invariant:**
-  sum_new = sum_old - buffer[head] + val
-- Exactly zero heap allocations during the entire lifetime of the stream!
+#### 3.3 The Breakthrough Insight & Why It Works
+- **Fixed-Size Circular Buffer:** Instead of a dynamically allocating queue, we allocate one flat primitive array `int[] buffer = new int[size]` upfront.
+- **Wrap-Around Cursor:** Whenever we insert a new value, the write cursor wraps around seamlessly using `head = (head + 1) % size`.
+- **Rolling Sum Update:** Before overwriting `buffer[head]` with the new `val`, we subtract the outgoing value and add the incoming one: `sum_new = sum_old - buffer[head] + val`. This keeps every `Next(val)` call at strict `O(1)` time with zero heap allocations after initialization.
 
-#### 3.4 Cursor Semantics & Invariant Partition Architecture
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Look for **fixed-size sliding-window aggregations over a continuous stream** (such as moving average, rolling sum, or sliding min/max over the last `K` items) where memory and latency must stay strictly bounded. Whenever the window size `K` is fixed at construction time, use a **pre-allocated circular ring buffer** instead of a linked queue to eliminate GC pressure.
 
-```text
-CIRCULAR RING BUFFER ARCHITECTURE (size = 3):
+#### 3.4 Visual Architecture & How the Pieces Fit Together
 
-Initial: [ 0, 0, 0 ], head = 0, count = 0, sum = 0
+**Circular Ring Buffer Trace (`size = 3`):**
 
-Next(1):  [ 1, 0, 0 ], head = 1, count = 1, sum = 1   -> Avg = 1 / 1 = 1.0
-Next(10): [ 1, 10, 0 ], head = 2, count = 2, sum = 11  -> Avg = 11 / 2 = 5.5
-Next(3):  [ 1, 10, 3 ], head = 0, count = 3, sum = 14  -> Avg = 14 / 3 = 4.67
-
-Next(5):  head = 0 holds old value '1'.
-          sum = 14 - 1 + 5 = 18
-          buffer[0] = 5
-          head = (0 + 1) % 3 = 1
-          Avg = 18 / 3 = 6.0
-```
+| Call | Buffer After | `head` | `count` | `runningSum` | Returned Average |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| Init | `[0, 0, 0]` | `0` | `0` | `0` | — |
+| `Next(1)` | `[1, 0, 0]` | `1` | `1` | `1` | `1 / 1 = 1.0` |
+| `Next(10)` | `[1, 10, 0]` | `2` | `2` | `11` | `11 / 2 = 5.5` |
+| `Next(3)` | `[1, 10, 3]` | `0` | `3` | `14` | `14 / 3 = 4.67` |
+| `Next(5)` | `[5, 10, 3]` | `1` | `3` | `14 - 1 + 5 = 18` | `18 / 3 = 6.0` |
 
 #### 3.5 State Transition Triggers & Decision Gates
 1. If `_count < _capacity`:
@@ -1827,27 +2200,18 @@ Next(5):  head = 0 holds old value '1'.
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1: Circular Ring Buffer (High-Performance Production Standard):**
-  - Zero heap allocation after constructor.
-  - Perfect CPU cache locality (flat contiguous primitive memory).
-- **Approach 2: Standard `Queue<int>` (Interview Standard):**
-  - Easier to write in 30 seconds, but incurs object allocation overhead.
+- **Approach 1: Circular Ring Buffer (High-Performance Production Standard):** Pre-allocating a fixed `int[]` array eliminates all heap allocations after construction and keeps data in contiguous memory for near-100% CPU cache hits.
+- **Approach 2: Standard `Queue<int>` (Interview Standard):** Using the built-in queue is quick to write in 30 seconds and easy to explain, though repeated enqueue/dequeue operations add slight overhead in high-throughput telemetry pipelines.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. **Initialize Fixed Primitive Buffer:** In constructor, allocate `new int[size]` contiguous array and set `_head = 0, _count = 0, _runningSum = 0`.
-2. **Warm-Up vs Full Window Branching:**
-   - If `_count < _capacity`: increment `_count`. No element is evicted.
-   - Else: subtract the oldest element `_buffer[_head]` from `_runningSum`.
-3. **Ingestion & Pointer Advancement:** Overwrite `_buffer[_head] = val`, add `val` to `_runningSum`, and advance `_head = (_head + 1) % _capacity`.
-4. **Precision Output:** Return `(double)_runningSum / _count`.
+1. **Initialize the Fixed Primitive Buffer:** In the constructor, allocate `new int[size]` once and initialize `_head = 0`, `_count = 0`, and `_runningSum = 0` (as a `long` to prevent overflow).
+2. **Handle Warm-Up vs. Full Window:** While `_count < _capacity`, simply increment `_count` without subtracting anything; once the buffer is full, subtract the oldest value at `_buffer[_head]` from `_runningSum`.
+3. **Overwrite and Advance:** Store the new `val` at `_buffer[_head]`, add `val` to `_runningSum`, and wrap `_head` around via `(_head + 1) % _capacity`.
+4. **Compute the Average:** Cast `_runningSum` to `double` and divide by `_count` (not `_capacity`) so the warm-up phase returns exact averages.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2 (Standard `Queue<int>`):**
-  - Maintains `runningSum` and pushes/pops from `Queue<int>`.
-  - While simple and achieving O(1) amortized time, every `Enqueue` allocates internal queue node structures, creating GC pressure in high-throughput real-time telemetry streams.
-- **Approach 3 (Naive Full Window Summation):**
-  - Stores stream values in dynamic list and sums the last K elements on every call.
-  - Runtime degrades to O(K) per call, which fails under high call volumes (10^4 x 1000 = 10^7 operations).
+- **Approach 2 (Standard `Queue<int>`):** Maintaining a running sum alongside a `Queue<int>` achieves `O(1)` amortized time and is completely acceptable in interviews, though it relies on dynamic queue resizing/backing arrays rather than a fixed zero-allocation ring.
+- **Approach 3 (Naive Full-Window Summation):** Storing every stream value in a list and summing the last `K` elements on each `Next()` call degrades to `O(K)` per call (`10^4 * 1000 = 10^7` operations) and wastes `O(N)` unbounded memory.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -1855,9 +2219,15 @@ Next(5):  head = 0 holds old value '1'.
 | :--- | :--- | :--- | :--- |
 | **Time per Call** | O(1) strict | O(1) amortized | O(K) |
 | **Auxiliary Space** | O(K) fixed array | O(K) node queue | O(K) or O(N) |
+| **Output Space** | O(1) | O(1) | O(1) |
 | **Heap Allocations** | **Zero** after init | Allocations on enqueue | Zero |
 | **Cache Hit Rate** | **100% L1 Cache** | Moderate | High |
 | **Numeric Drift** | Zero (integer math) | Zero | Zero |
+
+#### 4.5 What to Say Out Loud (Live Interview Talk Track)
+- **Clarify & Frame (1 min):** *"I'll confirm that `size >= 1` and that before the window fills up, the average divides by the number of elements seen so far rather than `size`. Re-summing the last `K` elements on every call would take `O(K)` per `Next`, so we want a rolling sum for `O(1)` updates."*
+- **Bridge to Optimal Design (2 min):** *"While a `Queue<int>` works in `O(1)`, a fixed-size circular array of length `size` gives us the exact same `O(1)` time with zero heap allocations after construction. I'll keep a `head` cursor that wraps around with modulo and a `long _runningSum` so we subtract the overwritten slot and add the incoming value in one step."*
+- **Narrate Edge Cases While Coding:** *"Two details I'm guarding against: first, using `long` for `_runningSum` prevents integer overflow and floating-point drift; second, dividing by `_count` instead of `_capacity` handles the initial warm-up calls accurately."*
 
 ---
 
@@ -1933,6 +2303,36 @@ public class MovingAverage
         return (double)_runningSum / _count;
     }
 }
+```
+
+#### Python 3.11+ Implementation
+
+```python
+class MovingAverage:
+    """O(1) fixed-size circular ring buffer for streaming moving averages."""
+
+    def __init__(self, size: int) -> None:
+        if size <= 0:
+            raise ValueError("Window size must be strictly positive.")
+        self._capacity = size
+        self._buffer = [0] * size
+        self._head = 0
+        self._count = 0
+        self._running_sum = 0
+
+    def next(self, val: int) -> float:
+        if self._count < self._capacity:
+            self._count += 1
+        else:
+            # Subtract the oldest value sitting at the head slot before overwriting it.
+            self._running_sum -= self._buffer[self._head]
+
+        self._running_sum += val
+        self._buffer[self._head] = val
+        self._head = (self._head + 1) % self._capacity
+
+        # Divide by _count (not _capacity) during the initial warm-up phase.
+        return self._running_sum / self._count
 ```
 
 ---

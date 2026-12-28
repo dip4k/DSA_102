@@ -41,24 +41,26 @@
 - **3.2 The Naive Bottleneck & Redundant Computation:**
   - In an unsorted array, any interval could potentially overlap with ANY other interval in the entire collection. Finding connected components across all intervals requires an all-pairs intersection graph with O(N^2) edge checks or Disjoint-Set Union (DSU).
   - Sorting by `start` time in O(N log N) time linearizes the timeline: each interval only needs to be compared against the immediate active predecessor, collapsing the search from O(N^2) to a single O(N) pass.
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **Start-Time Monotonicity Invariant:**
-    for all i < j: start_i <= start_j
-  - **Irrevocable Sealing Principle:**
-    If start_j > active.end, then for all future intervals k > j, by transitivity:
-    start_k >= start_j > active.end
-    Therefore, NO future interval can ever overlap with active. It is provably safe to seal active and append it to the settled output.
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  Timeline Sweep State Partition:
-  +--------------------------------+----------------------------+-----------------------------+
-  |    Settled & Sealed Merges     |   Active Expanding Horizon |  Unexplored Future Intervals|
-  |    result.Add(interval)        |   [activeStart, activeEnd] |  [nextStart, nextEnd]       |
-  +--------------------------------+----------------------------+-----------------------------+
-                                   ^
-       If nextStart <= activeEnd  ===> activeEnd = max(activeEnd, nextEnd)
-       If nextStart >  activeEnd  ===> Commit active, active = next
-  ```
+- **3.3 The Breakthrough Insight (Why Sorting Works):**
+  - **Sorted Start Times Guarantee Safety:** Once we sort all intervals by their start time (`start_i <= start_j` for `i < j`), we never have to look backward.
+  - **Safe Sealing Rule:** If the next interval starts *after* our current active interval ends (`start_j > active.end`), then every future interval after `j` will also start after `active.end`. That means no future interval can ever overlap with `active`, so it is 100% safe to lock `active` into our final answer and move on.
+- **3.4 Decision Flow & State Partition:**
+
+```mermaid
+flowchart TD
+    A["📦 Sort Intervals by Start Time"] --> B["🔍 Inspect Next Interval"]
+    B --> C{"next.start &lt;= active.end?"}
+    C -->|"Yes (Overlap)"| D["🔄 Expand active.end = max(active.end, next.end)"]
+    C -->|"No (Disjoint)"| E["✅ Seal active & Set active = next"]
+    D --> B
+    E --> B
+    style A fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style C fill:#fff9c4,stroke:#fbc02d,color:#f57f17
+    style D fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style E fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+```
+
+  As we sweep from left to right, the timeline is always split into three clean regions: **Settled & Sealed Merges** (already in `result`), the **Active Expanding Horizon** (`activeInterval`), and **Unexplored Future Intervals**.
 - **3.5 State Transition Triggers & Decision Gates:**
   - Overlap Condition Gate: `if (candidate[0] <= active[1])`
     - Action: `active[1] = Math.Max(active[1], candidate[1]);`
@@ -94,8 +96,9 @@
 | **In-Place Compaction** | O(N log N) | O(1) | O(N) | Yes (mutates input) | Optimal |
 | **Graph DSU / BFS** | O(N^2) | O(N^2) | O(N) | No | Poor |
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
 
+#### C# (.NET 8/9)
 ```csharp
 // ============================================================================
 // ARCHITECTURE ANCHOR: Merge Intervals
@@ -190,6 +193,36 @@ public class SolutionInPlace
 }
 ```
 
+#### Python (3.11+)
+```python
+from typing import List
+
+
+class Solution:
+    """Merges all overlapping intervals in O(N log N) time."""
+
+    def merge(self, intervals: List[List[int]]) -> List[List[int]]:
+        # Boundary guard: empty or single interval needs no merging
+        if not intervals or len(intervals) <= 1:
+            return intervals
+
+        # Sort by start time so we only ever need to check the latest active interval
+        intervals.sort(key=lambda x: x[0])
+
+        # Copy the first interval to avoid mutating caller's inner list
+        merged: List[List[int]] = [intervals[0][:]]
+
+        for start, end in intervals[1:]:
+            # If the current interval starts on or before the active interval ends, they overlap
+            if start <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                # Disjoint: seal the previous interval and start a new active one
+                merged.append([start, end])
+
+        return merged
+```
+
 ---
 
 ## 61. Insert Interval (LeetCode #57)
@@ -232,21 +265,26 @@ public class SolutionInPlace
 - **3.2 The Naive Bottleneck & Redundant Computation:**
   - Appending `newInterval` to the end of the array and invoking a full `Array.Sort` costs O(N log N) and throws away the valuable precondition that `intervals` was ALREADY sorted and non-overlapping.
   - A 3-zone linear sweep runs in guaranteed O(N) time with zero comparison sorting.
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **Disjoint Partition Invariant:**
-    Zone 1: intervals[i].end < newInterval.start <=> Interval i intersection newInterval = empty set
-    Zone 2: intervals[i].start <= newInterval.end <=> Interval i intersection newInterval != empty set
-    Zone 3: intervals[i].start > newInterval.end <=> All remaining intervals are disjoint and right
-  - Because `intervals` are sorted, once Zone 2 terminates, no subsequent interval can ever overlap with `newInterval`.
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  Timeline Cursor Partition:
-  Zone 1: curr.end < new.start   | Zone 2: curr.start <= new.end | Zone 3: curr.start > new.end
-  +------------------------------+-------------------------------+------------------------------+
-  | [1, 2]                       | [3, 5], [6, 7], [8, 10]       | [12, 16]                     |
-  | Action: result.Add(curr)     | Action: Melt into newInterval | Action: result.Add(curr)     |
-  +------------------------------+-------------------------------+------------------------------+
-  ```
+- **3.3 The Breakthrough Insight (3-Zone Partition):**
+  - **Zone 1 (Strictly Left):** `intervals[i].end < newInterval.start` means the current interval ends completely before `newInterval` begins—no overlap is possible.
+  - **Zone 2 (Overlap & Melt):** `intervals[i].start <= newInterval.end` means the current interval collides with `newInterval`, so we absorb it by expanding `newInterval` to `[min(start), max(end)]`.
+  - **Zone 3 (Strictly Right):** `intervals[i].start > newInterval.end` means we have passed the collision zone. Because the input is already sorted, every remaining interval is guaranteed to be disjoint and to the right.
+- **3.4 Decision Flow & 3-Zone Partition:**
+
+```mermaid
+flowchart TD
+    A["📦 Scan Sorted Intervals"] --> B{"curr.end &lt; new.start?"}
+    B -->|"Yes (Zone 1: Left)"| C["✅ Add curr Directly"]
+    B -->|"No"| D{"curr.start &lt;= new.end?"}
+    D -->|"Yes (Zone 2: Overlap)"| E["🔄 Merge curr into newInterval"]
+    D -->|"No (Zone 3: Right)"| F["🎯 Commit newInterval & Add Remaining"]
+    style A fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style B fill:#fff9c4,stroke:#fbc02d,color:#f57f17
+    style D fill:#fff9c4,stroke:#fbc02d,color:#f57f17
+    style C fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style E fill:#ffe0b2,stroke:#f57c00,color:#e65100
+    style F fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+```
 - **3.5 State Transition Triggers & Decision Gates:**
   - Phase 1 While Gate: `while (i < n && intervals[i][1] < newInterval[0])`
   - Phase 2 While Gate: `while (i < n && intervals[i][0] <= newInterval[1])`
@@ -283,8 +321,9 @@ public class SolutionInPlace
 | **Binary Search + Slice** | O(log N + N) | O(1) extra | O(N) | Full |
 | **Append & Re-Sort** | O(N log N) | O(N) | O(N) | None (Discards sorted guarantee) |
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
 
+#### C# (.NET 8/9)
 ```csharp
 // ============================================================================
 // ARCHITECTURE ANCHOR: Insert Interval
@@ -346,6 +385,41 @@ public class Solution
 }
 ```
 
+#### Python (3.11+)
+```python
+from typing import List
+
+
+class Solution:
+    """Inserts newInterval into sorted non-overlapping intervals in O(N) time."""
+
+    def insert(self, intervals: List[List[int]], newInterval: List[int]) -> List[List[int]]:
+        result: List[List[int]] = []
+        i = 0
+        n = len(intervals)
+        # Work on a local copy so we don't mutate the caller's input list
+        new_start, new_end = newInterval[0], newInterval[1]
+
+        # Zone 1: Add all intervals that end strictly before newInterval starts
+        while i < n and intervals[i][1] < new_start:
+            result.append(intervals[i])
+            i += 1
+
+        # Zone 2: Merge all intervals that overlap with [new_start, new_end]
+        while i < n and intervals[i][0] <= new_end:
+            new_start = min(new_start, intervals[i][0])
+            new_end = max(new_end, intervals[i][1])
+            i += 1
+        result.append([new_start, new_end])
+
+        # Zone 3: Add all remaining intervals strictly to the right
+        while i < n:
+            result.append(intervals[i])
+            i += 1
+
+        return result
+```
+
 ---
 
 ## 62. Non-overlapping Intervals (LeetCode #435)
@@ -384,17 +458,24 @@ public class Solution
   - Exhaustive search (backtracking over 2^N subsets of intervals) takes exponential time O(2^N).
   - Dynamic Programming (LIS-style longest non-overlapping chain) takes O(N^2) time.
   - Greedy choice property allows optimal decisions in a single pass after O(N log N) sorting.
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **Greedy Exchange Argument Proof:**
-    Let S be the interval with the earliest finish time among all available candidates. Suppose an optimal subset OPT does not include S, but instead selects I_1 as its first interval. Because S has the earliest finish time, end_S <= end_I_1. Replacing I_1 with S cannot cause any conflicts with the remaining intervals in OPT, because S finishes before or when I_1 finishes. Hence, OPT' = (OPT \ {I_1}) union {S} is also valid and has identical size |OPT|. By induction, a greedy choice never sacrifices optimality.
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  Earliest Finish Timeline Sweep:
-  Intervals sorted by end time:
-  [ i_1: end=2 ]  --> Accepted! prevEnd = 2
-  [ i_2: [1, 3] ] --> Conflict! start=1 < prevEnd=2 ===> REMOVE (removals++)
-  [ i_3: [2, 3] ] --> Accepted! start=2 >= prevEnd=2 ===> prevEnd = 3
-  ```
+- **3.3 The Breakthrough Insight (Why Earliest Finish Always Wins):**
+  - Imagine two overlapping intervals competing for the same slot. One finishes at `t = 3` and the other finishes at `t = 10`. Keeping the one that finishes at `t = 3` leaves the entire timeline from `3` onward wide open, whereas keeping the one ending at `10` blocks everything between `3` and `10`.
+  - Therefore, sorting by **end time** and greedily keeping the earliest-finishing interval is always optimal—it can never hurt our future choices.
+- **3.4 Decision Flow:**
+
+```mermaid
+flowchart TD
+    A["📦 Sort Intervals by End Time"] --> B["🔍 Inspect Next Interval"]
+    B --> C{"next.start &gt;= prevEnd?"}
+    C -->|"Yes (No Conflict)"| D["✅ Keep Interval & Update prevEnd"]
+    C -->|"No (Overlap)"| E["❌ Remove Interval (removals++)"]
+    D --> B
+    E --> B
+    style A fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style C fill:#fff9c4,stroke:#fbc02d,color:#f57f17
+    style D fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style E fill:#ffebee,stroke:#d32f2f,color:#b71c1c
+```
 - **3.5 State Transition Triggers & Decision Gates:**
   - Non-Conflict Gate: `if (intervals[i][0] >= prevEnd)`
     - Action: Keep interval; update `prevEnd = intervals[i][1]`.
@@ -432,8 +513,9 @@ public class Solution
 | **Greedy Sort by Start Time** | O(N log N) | O(1) or O(log N) sort | Requires `Math.Min` on conflict |
 | **Dynamic Programming (LIS)** | O(N^2) | O(N) | High |
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
 
+#### C# (.NET 8/9)
 ```csharp
 // ============================================================================
 // ARCHITECTURE ANCHOR: Non-overlapping Intervals
@@ -514,6 +596,35 @@ public class SolutionSortByStart
 }
 ```
 
+#### Python (3.11+)
+```python
+from typing import List
+
+
+class Solution:
+    """Finds the minimum number of intervals to remove so the rest are non-overlapping."""
+
+    def eraseOverlapIntervals(self, intervals: List[List[int]]) -> int:
+        if not intervals or len(intervals) <= 1:
+            return 0
+
+        # Sort by end time so we always keep the interval that frees the timeline earliest
+        intervals.sort(key=lambda x: x[1])
+
+        removals = 0
+        prev_end = intervals[0][1]
+
+        for start, end in intervals[1:]:
+            # Non-overlapping: current starts at or after the previous kept interval ends
+            if start >= prev_end:
+                prev_end = end
+            else:
+                # Overlap: discard the current interval (it finishes later than prev_end)
+                removals += 1
+
+        return removals
+```
+
 ---
 
 ## 63. Meeting Rooms II (LeetCode #253)
@@ -552,24 +663,26 @@ public class SolutionSortByStart
 - **3.2 The Naive Bottleneck & Redundant Computation:**
   - Testing all pairs of intervals for concurrency takes O(N^2) time.
   - Sorting starts and ends independently reduces the problem to O(N log N) sorting and an O(N) two-pointer sweep with zero heap allocations.
-- **3.3 The Breakthrough Insight & Mathematical Invariant:**
-  - **Decoupled Identity Invariant:**
-    A room does NOT care *which* specific meeting took place in it previously; it only cares whether *any* meeting has finished before the next one starts!
-    Therefore, pairing between start and end times is completely irrelevant to room allocation:
-    starts = [s_1 <= s_2 <= ... <= s_N], ends = [e_1 <= e_2 <= ... <= e_N]
-    If starts[startPtr] < ends[endPtr], a new meeting begins before the earliest ongoing meeting concludes => allocate a new room (`roomsNeeded++`).
-    Else, an ongoing meeting concludes => advance `endPtr++` (existing room freed and reused).
-- **3.4 Cursor Semantics & Invariant Partition Architecture:**
-  ```text
-  Chronological Sweep-Line Dual Array State:
-  starts: [ 0,  5, 15 ]   <--- Pointer: startPtr
-  ends:   [ 10, 20, 30 ]  <--- Pointer: endPtr
+- **3.3 The Breakthrough Insight (Why Decoupling Start & End Times Works):**
+  - A conference room does not care *which* specific meeting took place in it previously—it only cares whether *any* meeting has finished before the next one starts!
+  - Because of that, we can split the intervals into two separate sorted arrays: `starts = [s_1 <= s_2 <= ... <= s_N]` and `ends = [e_1 <= e_2 <= ... <= e_N]`.
+  - If `starts[startPtr] < ends[endPtr]`, a new meeting begins before the earliest ongoing meeting finishes, so we need a new room (`roomsNeeded++`). Otherwise, an ongoing meeting has ended, so we advance `endPtr++` and reuse that freed room.
+- **3.4 Decision Flow (Chronological Sweep-Line):**
 
-  Compare starts[startPtr] vs ends[endPtr]:
-  s=0  < e=10  ===> Room needed! rooms = 1, startPtr++
-  s=5  < e=10  ===> Room needed! rooms = 2, startPtr++
-  s=15 >= e=10 ===> Room freed! endPtr++ (reuse room without increasing rooms)
-  ```
+```mermaid
+flowchart TD
+    A["📦 Sort startTimes & endTimes"] --> B["🔍 Compare starts["s"] vs ends["e"]"]
+    B --> C{"starts["s"] &lt; ends["e"]?"}
+    C -->|"Yes (No Room Free)"| D["⚡ Allocate New Room (rooms++)"]
+    C -->|"No (Room Freed)"| E["🔄 Reuse Freed Room (e++)"]
+    D --> F["👉 Advance s++"]
+    E --> F
+    style A fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style C fill:#fff9c4,stroke:#fbc02d,color:#f57f17
+    style D fill:#ffe0b2,stroke:#f57c00,color:#e65100
+    style E fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style F fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+```
 - **3.5 State Transition Triggers & Decision Gates:**
   - New Room Gate: `if (startTimes[startPtr] < endTimes[endPtr]) roomsNeeded++;`
   - Reuse Room Gate: `else endPtr++;`
@@ -605,8 +718,9 @@ public class SolutionSortByStart
 | **Min-Heap Allocator** | O(N log N) | O(N) (heap nodes) | Moderate | Yes (streaming) |
 | **Event Map / Prefix Sum** | O(N log N) | O(N) (map entries) | Low | Yes |
 
-### 5. Production C# Implementations
+### 5. Production C# & Python Implementations
 
+#### C# (.NET 8/9)
 ```csharp
 // ============================================================================
 // ARCHITECTURE ANCHOR: Meeting Rooms II
@@ -701,4 +815,54 @@ public class SolutionHeap
         return minHeap.Count;
     }
 }
+```
+
+#### Python (3.11+)
+```python
+import heapq
+from typing import List
+
+
+class Solution:
+    """Computes minimum conference rooms via two-pointer chronological sweep."""
+
+    def minMeetingRooms(self, intervals: List[List[int]]) -> int:
+        if not intervals:
+            return 0
+
+        # Decouple start and end times so we can track events chronologically
+        starts = sorted(interval[0] for interval in intervals)
+        ends = sorted(interval[1] for interval in intervals)
+
+        rooms_needed = 0
+        end_ptr = 0
+
+        for start in starts:
+            # A meeting starts before the earliest ongoing meeting finishes -> need a new room
+            if start < ends[end_ptr]:
+                rooms_needed += 1
+            else:
+                # An earlier meeting has ended -> reuse its room
+                end_ptr += 1
+
+        return rooms_needed
+
+
+class SolutionHeap:
+    """Alternative streaming-friendly solution using a Min-Heap of end times."""
+
+    def minMeetingRooms(self, intervals: List[List[int]]) -> int:
+        if not intervals:
+            return 0
+
+        intervals.sort(key=lambda x: x[0])
+        min_heap: List[int] = []  # Tracks end times of currently occupied rooms
+
+        for start, end in intervals:
+            # If the earliest-finishing room is free by `start`, reuse it
+            if min_heap and start >= min_heap[0]:
+                heapq.heappop(min_heap)
+            heapq.heappush(min_heap, end)
+
+        return len(min_heap)
 ```

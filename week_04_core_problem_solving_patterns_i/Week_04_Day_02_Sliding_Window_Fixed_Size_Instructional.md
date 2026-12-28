@@ -231,13 +231,13 @@ The canonical lifecycle consists of three distinct phases: **Guard Clause**, **S
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 15}}}%%
 flowchart TD
     Start(["🚀 Start: Input Array nums, Window Size K"]) --> Guard{"🛡️ Guard Clause<br/>nums.Length &lt; K || K &le; 0?"}
-    Guard -->|Yes| Empty["🛑 Return Default / Empty<br/>(e.g., 0.0 or empty array)"]
-    Guard -->|No| Seed["🌱 Phase 1: Seed Initial Window<br/>Accumulate first K elements (i = 0 to K - 1)<br/>Record initial state"]
+    Guard -->|"Yes"| Empty["🛑 Return Default / Empty<br/>(e.g., 0.0 or empty array)"]
+    Guard -->|"No"| Seed["🌱 Phase 1: Seed Initial Window<br/>Accumulate first K elements (i = 0 to K - 1)<br/>Record initial state"]
     Seed --> Loop{"🔄 Phase 2: Slide Loop<br/>i = K to nums.Length - 1"}
-    Loop -->|Next Index i| Delta["⚡ O(1) Delta Update<br/>Drop departing: nums(i - K)<br/>Add entering: nums(i)"]
+    Loop -->|"Next Index i"| Delta["⚡ O(1) Delta Update<br/>Drop departing: nums(i - K)<br/>Add entering: nums(i)"]
     Delta --> Evaluate["📊 Update Metric<br/>maxSum = max(maxSum, currentSum)"]
     Evaluate --> Loop
-    Loop -->|Loop Exhausted| Result(["🎯 Return Result<br/>(maxSum / maxAverage)"])
+    Loop -->|"Loop Exhausted"| Result(["🎯 Return Result<br/>(maxSum / maxAverage)"])
 
     classDef default fill:#f8f9fa,stroke:#37474f,stroke-width:1.5px,color:#263238
     classDef startNode fill:#e8eaf6,stroke:#3f51b5,stroke-width:2px,color:#1a237e

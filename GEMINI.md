@@ -93,6 +93,7 @@ This repository is equipped with an autonomous agentic practice system to simula
 - **`interview-practice-coach`:** Unified coaching skill routing between DSA and LLD interview tracks.
 - **`dsa-pedagogy-verifier`:** Audits curriculum files for beginner-accessible clarity and zero academic jargon.
 - **`dsa-material-generation`:** Generates reference guides following the 8-Step Arc.
+- **`repo-quality-orchestrator`:** Independent multi-agent quality verification and refinement pipeline across DSA, LLD, and HLD (separate Validators & Refiners, plus wiki bundle rebuild).
 
 ### ⚡ Test Execution & Automation (`.agents/scripts/practice.ps1`)
 Run all test suites locally:
@@ -147,16 +148,20 @@ Direct CLI commands:
     - **No Tree/Star Sprawl on Linear Steps:** NEVER convert linear step-by-step algorithms, sequential dry-runs, or execution traces into artificial star/tree graphs (e.g. `R --> N1`, `R --> N2`, `R --> N3...`).
     - **No Mind Maps / Tree Outlines in Mermaid:** Do NOT turn outlines, category lists, or bullet points into tree-shaped Mermaid boxes. Use clean Markdown headers and bullet lists instead.
     - **No Tree Graphs for Failure Modes / Tips:** Do NOT create `R["WRONG"] --> Tip1, Tip2, Tip3`. Use clear warning alerts (`> [!WARNING]`), bullet points, and before-and-after code blocks (`❌ WRONG` vs `✅ CORRECT`).
-  - **When to Use ASCII Diagrams:**
-    - Linear arrays with pointer indices and boundary markers (e.g., `[ 2 | 7 | 11 | 15 ]`, `  L          R  `).
-    - Contiguous memory layouts, linked list node chains (`[Val|Next] -> [Val|Next]`), and stack frames (`| Top |` over `| Base |`). Text/ASCII blocks are vastly more compact, instant to parse, and immune to layout clipping.
-  - **When to Use Simple Sequential Steps & Trace Tables:**
-    - Dry-runs and step-by-step execution traces: Use clean numbered steps (`Step 1: ...`, `Step 2: ...`) or structured markdown trace tables (`| Step | Element | Stack / Window | Action |`).
+  - **No Box-Drawing ASCII Art (Use Mermaid, Steps, Flows & Tables Instead):**
+    - NEVER use box-drawing characters (`┌┐└┘├┤┬┴┼│─╔╗╚╝║═`) or multi-line ASCII boxes/flowcharts. Replace all ASCII diagrams with **Mermaid diagrams**, **numbered step-by-step flows**, or **structured Markdown trace tables**.
+    - For dry-runs and execution traces, use clean numbered steps (`Step 1: ...`, `Step 2: ...`) or structured Markdown trace tables (`| Step | Element | Stack / Window | Action |`).
+    - For array/pointer snapshots, use inline backticks or trace tables rather than multi-line ASCII box art.
   - **Mermaid Quality & Styling Standards (When Used):**
     - **Simplified Complexity & Node Depth:** Keep diagrams focused (under 8–10 nodes per visual) and cognitive load light.
     - **Visually Appealing Colors & High Contrast:** Apply modern hex fills with sharp text contrast (e.g., `style Node fill:#e1f5fe,stroke:#0288d1,color:#01579b`).
     - **Overflow Prevention & Safe Text:** Always wrap node labels in double quotes (e.g., `id["Label Text"]`) and keep label lengths concise.
     - **Learner-Friendly Emojis & Icons:** Enhance visual hierarchy with intuitive emojis in node labels (e.g., `📦 Array`, `👉 Left`, `👈 Right`, `🎯 Target`, `⚡ Fast`, `🐢 Slow`, `🛑 Base`, `✅ Valid`, `❌ Pruned`, `🔍 Window`).
+- **Prose Fluency, Long-Term Thinking & Practical Depth:**
+  - Write in fluent, conversational, learner-friendly full sentences (never dry textbook jargon or terse fragments).
+  - Explicitly teach **long-term thinking**: why a pattern works from first principles, how to recognize its trigger in unseen interview problems, and how to evolve from Naive -> Better -> Optimal.
+- **Complete Commented Dual-Language Code (C# & Python):**
+  - Every DSA and LLD guide must include **complete, runnable, well-commented** implementations in **both C# (.NET 8/9) and Python (3.11+)** with inline comments explaining *why* key steps, invariants, and edge-case guards exist.
 - **Remove Non-Learning Metadata & Irrelevant Comparisons:**
   - **Strip External Tool Dumps:** Remove generic lists of external tools (e.g., VisuAlgo, LeetCode Visualizer, Python Tutor, Excalidraw, Mermaid Live Editor, Big-O Cheat Sheet).
   - **Remove Superficial Comparisons:** Remove generic comparison matrices, textbook trivia, or metadata sections that do not directly help in a 45-minute FAANG interview.

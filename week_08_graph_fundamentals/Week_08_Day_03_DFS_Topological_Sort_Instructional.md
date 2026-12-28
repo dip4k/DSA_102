@@ -308,14 +308,14 @@ When should you use Kahn's vs. 3-Color DFS in an actual interview? Follow this b
 flowchart TD
     Start["Directed Graph Problem"] --> Q1{"What is the goal?"}
     
-    Q1 -->|Cycle Detection Only| Q2{"Recursion Stack Risk?<br/>(V &ge; 10^5 or Chain DAG)"}
-    Q1 -->|Topological Ordering| Q3{"Order Constraints?"}
+    Q1 -->|"Cycle Detection Only"| Q2{"Recursion Stack Risk?<br/>(V &ge; 10^5 or Chain DAG)"}
+    Q1 -->|"Topological Ordering"| Q3{"Order Constraints?"}
     
-    Q2 -->|Yes: Stack Overflow Risk| KahnsCycle["⚡ Kahn's In-Degree BFS<br/>(Safe O(V) Heap Queue)"]
-    Q2 -->|No: Standard Tree/Graph| DFSCycle["🔍 3-Color DFS<br/>(White / Gray / Black)"]
+    Q2 -->|"Yes: Stack Overflow Risk"| KahnsCycle["⚡ Kahn's In-Degree BFS<br/>(Safe O(V) Heap Queue)"]
+    Q2 -->|"No: Standard Tree/Graph"| DFSCycle["🔍 3-Color DFS<br/>(White / Gray / Black)"]
     
-    Q3 -->|Lexicographically Smallest Order| KahnsPQ["🏆 Kahn's + Min-Heap<br/>(PriorityQueue / heapq)"]
-    Q3 -->|Any Valid Order| KahnsStandard["⚡ Kahn's BFS or DFS Post-Order<br/>(Kahn's preferred for stack safety)"]
+    Q3 -->|"Lexicographically Smallest Order"| KahnsPQ["🏆 Kahn's + Min-Heap<br/>(PriorityQueue / heapq)"]
+    Q3 -->|"Any Valid Order"| KahnsStandard["⚡ Kahn's BFS or DFS Post-Order<br/>(Kahn's preferred for stack safety)"]
 
     style Start fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style KahnsCycle fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20

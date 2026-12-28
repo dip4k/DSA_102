@@ -143,13 +143,13 @@ The row that experienced the least collision pollution gives the most accurate u
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Prob{"🎯 High-Scale Big Data Query"} --> QType{"What metric do you need?"}
-    QType -->|Set Membership: 'Is X in Set?'| BF{"Are deletions needed?"}
-    BF -->|No| SBF["Standard Bloom Filter<br/>m &approx; 10 bits/item, k = 7<br/>Zero False Negatives"]
-    BF -->|Yes| CBF["Counting Bloom Filter<br/>4-bit counters per slot"]
+    QType -->|"Set Membership: 'Is X in Set?'"| BF{"Are deletions needed?"}
+    BF -->|"No"| SBF["Standard Bloom Filter<br/>m &approx; 10 bits/item, k = 7<br/>Zero False Negatives"]
+    BF -->|"Yes"| CBF["Counting Bloom Filter<br/>4-bit counters per slot"]
 
-    QType -->|Frequency: 'How many times did X occur?'| CMS["Count-Min Sketch<br/>2D Table with d rows<br/>Estimate = min(table(i)(h_i(x)))"]
+    QType -->|"Frequency: 'How many times did X occur?'"| CMS["Count-Min Sketch<br/>2D Table with d rows<br/>Estimate = min(table(i)(h_i(x)))"]
 
-    QType -->|Cardinality: 'How many UNIQUE items?'| HLL["HyperLogLog (HLL)<br/>Tracks leading zeros of hashes<br/>1.5 KB to 12 KB RAM total!"]
+    QType -->|"Cardinality: 'How many UNIQUE items?'"| HLL["HyperLogLog (HLL)<br/>Tracks leading zeros of hashes<br/>1.5 KB to 12 KB RAM total!"]
 
     style Prob fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style QType fill:#fff3e0,stroke:#ef6c00,color:#e65100

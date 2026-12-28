@@ -143,10 +143,10 @@ The total cache misses across all levels is provably:
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     In["Transpose(A, B, r1, r2, c1, c2)"] --> Check{"Rows &le; 16 AND Cols &le; 16?<br/>Fits inside L1 Cache line?"}
-    Check -->|Yes| Base["Direct Block Copy<br/>Vectorized Inner Loops<br/>Zero Cache Evictions"]
-    Check -->|No| Dim{"Rows &ge; Cols?<br/>Split Longest Dimension"}
-    Dim -->|Split Rows| R_Split["midR = r1 + (r2 - r1)/2<br/>Transpose(Top Half)<br/>Transpose(Bottom Half)"]
-    Dim -->|Split Cols| C_Split["midC = c1 + (c2 - c1)/2<br/>Transpose(Left Half)<br/>Transpose(Right Half)"]
+    Check -->|"Yes"| Base["Direct Block Copy<br/>Vectorized Inner Loops<br/>Zero Cache Evictions"]
+    Check -->|"No"| Dim{"Rows &ge; Cols?<br/>Split Longest Dimension"}
+    Dim -->|"Split Rows"| R_Split["midR = r1 + (r2 - r1)/2<br/>Transpose(Top Half)<br/>Transpose(Bottom Half)"]
+    Dim -->|"Split Cols"| C_Split["midC = c1 + (c2 - c1)/2<br/>Transpose(Left Half)<br/>Transpose(Right Half)"]
 
     style In fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style Check fill:#fff3e0,stroke:#ef6c00,color:#e65100

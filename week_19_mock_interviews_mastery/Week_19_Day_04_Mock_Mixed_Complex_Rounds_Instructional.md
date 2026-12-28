@@ -129,16 +129,16 @@ Let `A = [1, 3]` (`M = 2`) and `B = [2]` (`N = 1`).
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Req{"Operation"} -->|Get(Key)| G1{"Key in HashMap?"}
-    G1 -->|No| GFail["Return -1"]
-    G1 -->|Yes| GProm["1. Unlink node from list<br/>2. Splice node directly after Head Sentinel<br/>3. Return node.val"]
+    Req{"Operation"} -->|"Get(Key)"| G1{"Key in HashMap?"}
+    G1 -->|"No"| GFail["Return -1"]
+    G1 -->|"Yes"| GProm["1. Unlink node from list<br/>2. Splice node directly after Head Sentinel<br/>3. Return node.val"]
 
-    Req -->|Put(Key, Val)| P1{"Key already exists?"}
-    P1 -->|Yes| PUpdate["1. Update node.val<br/>2. Promote node to Head Sentinel"]
-    P1 -->|No: New Node| PCap{"Is Count == Capacity?"}
-    PCap -->|Yes: Cache Full| PEvict["1. Target = tail.prev (LRU node)<br/>2. Unlink Target<br/>3. Remove from HashMap<br/>Count--"]
+    Req -->|"Put(Key, Val)"| P1{"Key already exists?"}
+    P1 -->|"Yes"| PUpdate["1. Update node.val<br/>2. Promote node to Head Sentinel"]
+    P1 -->|"No: New Node"| PCap{"Is Count == Capacity?"}
+    PCap -->|"Yes: Cache Full"| PEvict["1. Target = tail.prev (LRU node)<br/>2. Unlink Target<br/>3. Remove from HashMap<br/>Count--"]
     PEvict --> PInsert
-    PCap -->|No| PInsert["1. Create Node(Key, Val)<br/>2. Insert after Head Sentinel<br/>3. Add to HashMap<br/>Count++"]
+    PCap -->|"No"| PInsert["1. Create Node(Key, Val)<br/>2. Insert after Head Sentinel<br/>3. Add to HashMap<br/>Count++"]
 
     style Req fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style G1 fill:#fff3e0,stroke:#ef6c00,color:#e65100

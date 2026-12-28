@@ -63,17 +63,22 @@ for all j_1 < j_2 in deque, nums[j_1] > nums[j_2]
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-MONOTONIC DEQUE WINDOW ARCHITECTURE:
-nums = [ 1 , 3 , -1 , -3 , 5 , 3 , 6 , 7 ],  k = 3
-Active window [i - k + 1 ... i]
-
-Deque state:
-[ Front: Index of Window Max ] > [ Second Max ] > ... > [ Back: Newest Element ]
-
-Front Eviction:  Drop if deque.First <= i - k (Out of window)
-Back Eviction:   Drop while nums[deque.Last] <= nums[i] (Dominated)
-Window Maximum:  nums[deque.First] (O(1) access)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Start["🔍 Scan index i (nums["i"])"] --> Gate1{"1. Front expired?<br/>deque["0"] &lt;= i - k"}
+    Gate1 -->|"Yes"| PopFront["🗑️ Pop Front"]
+    Gate1 -->|"No"| Gate2{"2. Back dominated?<br/>nums["back"] &lt;= nums["i"]"}
+    PopFront --> Gate2
+    Gate2 -->|"Yes"| PopBack["🗑️ Pop Back"]
+    PopBack --> Gate2
+    Gate2 -->|"No"| Push["📥 Push index i to Back"]
+    Push --> Gate3{"3. Full window?<br/>i &gt;= k - 1"}
+    Gate3 -->|"Yes"| Record["✅ Record nums[deque[0]]"]
+    style Start fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Record fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style PopFront fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style PopBack fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
 - `i`: Current array scan cursor advancing from 0 to N - 1.
@@ -81,11 +86,18 @@ Window Maximum:  nums[deque.First] (O(1) access)
 - `result`: Array of size N - k + 1 recording window maxima once i >= k - 1.
 
 #### 3.5 State Transition Triggers & Decision Gates
-For each index i in [0 ... N - 1]:
-1. **Expiry Gate:** If `deque.Count > 0 && deque.First.Value <= i - k`, execute `deque.RemoveFirst()`.
-2. **Obsolescence Gate:** While `deque.Count > 0 && nums[deque.Last.Value] <= nums[i]`, execute `deque.RemoveLast()`.
-3. **Insertion Gate:** `deque.AddLast(i)`.
-4. **Recording Gate:** If i >= k - 1, record `result[i - k + 1] = nums[deque.First.Value]`.
+As our scan cursor `i` moves from `0` to `N - 1`, each element passes through four simple gates in order:
+1. **Expiry Gate:** First, check whether the index at the front of the deque has slid out of the current window `[i - k + 1 ... i]`. If `deque.First.Value <= i - k`, remove it from the front immediately so stale maxima never leak into the answer.
+2. **Obsolescence Gate:** Next, compare `nums[i]` against the values at the back of the deque. While the deque is non-empty and `nums[deque.Last.Value] <= nums[i]`, pop from the back—those older, smaller elements can never beat `nums[i]` in any current or future window.
+3. **Insertion Gate:** Append the current index `i` to the back of the deque, preserving the strictly decreasing order of values from front to back.
+4. **Recording Gate:** Once the first full window of size `k` has formed (`i >= k - 1`), record `nums[deque.First.Value]` into `result[i - k + 1]`.
+
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Reach for a **Monotonic Deque** whenever you see a **fixed-size or constrained sliding window** asking for the **maximum or minimum** (or range `max - min <= limit`) at every step in `O(N)` time. A regular heap leaves expired elements trapped inside unless you lazy-delete; a deque lets you evict both expired elements from the front and dominated elements from the back in `O(1)` amortized time.
+
+> [!NOTE]
+> **What to Say Out Loud (45-Minute Interview Talk Track):**
+> *"A brute-force scan over each window takes `O(N * k)`, and a max-heap still costs `O(N log k)` because removing elements that slide out of the window isn't `O(1)`. Notice that if a newer element entering the window is greater than or equal to an older element already in the window, that older element can never be the maximum again—it's both smaller and expires sooner. So I'll keep a deque of candidate indices in strictly decreasing value order. At each step, I'll drop an expired index from the front if it's `<= i - k`, pop smaller values from the back, push `i`, and read the front as the window max. Every index is pushed and popped at most once, giving `O(N)` time and `O(k)` space."*
 
 #### 3.6 Concrete Step-by-Step State Trace
 Trace input: `nums = [1, 3, -1, -3, 5, 3, 6, 7]`, `k = 3`.
@@ -103,27 +115,26 @@ Trace input: `nums = [1, 3, -1, -3, 5, 3, 6, 7]`, `k = 3`.
 
 Final output: `[3, 3, 5, 5, 6, 7]`.
 
+#### 3.7 Concrete Edge-Case Dry Runs
+- **Edge Case 1 (`k = 1`, `nums = [4, -1, 7]`):** At `i = 0`, deque becomes `[0]`, record `4`. At `i = 1`, index `0 <= 1 - 1` expires from the front, deque becomes `[1]`, record `-1`. At `i = 2`, index `1 <= 2 - 1` expires, deque becomes `[2]`, record `7`. Output is `[4, -1, 7]`—the deque never holds more than 1 index.
+- **Edge Case 2 (Strictly Increasing `nums = [1, 2, 3, 4], k = 3`):** Each new element dominates the previous one, so the back-eviction loop pops the entire deque every step. The deque stays at size 1 (`[0] -> [1] -> [2] -> [3]`), recording `[3, 4]`.
+- **Edge Case 3 (Strictly Decreasing `nums = [9, 7, 5, 3], k = 3`):** No element ever dominates an older one, so the deque grows to size `k = 3` (`[0, 1, 2]`, recording `9`). At `i = 3`, index `0` expires from the front (`0 <= 3 - 3`), leaving `[1, 2, 3]` and recording `7`. Output: `[9, 7]`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Monotonic Deque):** Universal gold standard. O(N) amortized time, O(k) auxiliary space. Handles online streams where numbers arrive sequentially.
-- **Approach 2 (Block Partition Prefix / Suffix Max):** Non-queue linear alternative. Divide array into fixed blocks of size k. Compute prefix-max and suffix-max within each block. Window max is max(suffix[i], prefix[i + k - 1]). Extremely fast cache locality, but requires static offline array access.
+In an interview, you should default to the **Monotonic Deque** approach because it is the universal gold standard: it runs in `O(N)` amortized time using only `O(k)` auxiliary space, and it works seamlessly on streaming data where numbers arrive one at a time. The **Block Partition Prefix/Suffix Max** technique is a strong follow-up if an interviewer asks how to avoid linked-node allocations for better CPU cache locality, though it requires knowing the full array upfront.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Setup & Allocations:** Handle empty array or k <= 0. Allocate `result = new int[n - k + 1]`.
-- **Step 2: Initialize Deque:** Create double-ended queue storing integer indices.
-- **Step 3: Exploration Loop:** Advance i from 0 to N - 1. Apply expiry gate, then obsolescence gate, then push i.
-- **Step 4: Window Output:** If i >= k - 1, write `nums[deque.First.Value]` to result. Return `result`.
+1. **Guard & Allocate:** Check for a null or empty array or `k <= 0`, returning an empty array early; otherwise allocate `result` of length `n - k + 1`.
+2. **Initialize the Deque:** Create a double-ended queue to hold candidate array indices (never raw values, so we can check expiration).
+3. **Slide Across the Array:** For each index `i` from `0` to `N - 1`, evict any expired front index (`<= i - k`), pop any dominated back indices (`nums[back] <= nums[i]`), and push `i`.
+4. **Record & Return:** Once `i >= k - 1`, write `nums[deque.First.Value]` into `result[i - k + 1]`, and return `result` after the loop finishes.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: Block Partitioning (O(N) Time, O(N) Space):**
-  - Partition array into blocks of length k.
-  - Compute `left[i]`: max from block start to i.
-  - Compute `right[i]`: max from block end down to i.
-  - For any window [i ... i + k - 1]: max is max(right[i], left[i + k - 1]).
-  - Zero deque node allocation overhead!
+If you want `O(N)` time with zero deque node allocations, **Block Partitioning** is an elegant static alternative. You split the array into fixed blocks of size `k`, precompute `leftMax[i]` (running max from the start of `i`'s block to `i`) and `rightMax[i]` (running max from the end of `i`'s block down to `i`). Any window `[i ... i + k - 1]` either aligns with a single block or straddles two adjacent blocks, so its maximum is simply `Math.Max(rightMax[i], leftMax[i + k - 1])`. The trade-off is `O(N)` extra array space instead of `O(k)` and no support for online streaming.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -242,6 +253,45 @@ public class SolutionBlockPartition
 }
 ```
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+from collections import deque
+from typing import List
+
+
+class Solution:
+    def maxSlidingWindow(self, nums: List[int], k: int) -> List[int]:
+        """Find the maximum in each sliding window of size k in O(N) time."""
+        # Guard clause for empty inputs or invalid window sizes
+        if not nums or k <= 0:
+            return []
+
+        n = len(nums)
+        result: List[int] = []
+        # Store indices in strictly decreasing order of their values
+        dq: deque[int] = deque()
+
+        for i in range(n):
+            # GATE 1 (Expiry): Drop front index if it has fallen outside [i - k + 1 .. i]
+            if dq and dq[0] <= i - k:
+                dq.popleft()
+
+            # GATE 2 (Obsolescence): Pop smaller/equal elements from the back;
+            # nums[i] is both larger and newer, so they can never be window max
+            while dq and nums[dq[-1]] <= nums[i]:
+                dq.pop()
+
+            # GATE 3: Enqueue current index
+            dq.append(i)
+
+            # GATE 4: Record the front (window maximum) once the first full window forms
+            if i >= k - 1:
+                result.append(nums[dq[0]])
+
+        return result
+```
+
 ---
 
 ## 107. Median of Two Sorted Arrays (LeetCode #4)
@@ -305,23 +355,22 @@ B_right = (j == n) ? +infinity : B[j]
   - If A_left > B_right: Cut i is too far to the right in A. Shift binary search left: `right = i - 1`.
   - If B_left > A_right: Cut i is too far to the left in A. Shift binary search right: `left = i + 1`.
 - **Median Resolution:**
-  - If total elements m + n is odd: Median is max(A_left, B_left).
-  - If total elements m + n is even: Median is frac{max(A_left, B_left) + min(A_right, B_right)}{2.0}.
+  - If total elements m + n is odd: Median is `max(A_left, B_left)`.
+  - If total elements m + n is even: Median is `(max(A_left, B_left) + min(A_right, B_right)) / 2.0`.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-GUILLOTINE PARTITION CUT ARCHITECTURE:
-Array A: [ A[0] ... A[i-1] ] | [ A[i] ... A[m-1] ]
-         └──────┬──────────┘   └───────┬─────────┘
-             A_left                  A_right
-
-Array B: [ B[0] ... B[j-1] ] | [ B[j] ... B[n-1] ]
-         └──────┬──────────┘   └───────┬─────────┘
-             B_left                  B_right
-         <-- Combined Left -->   <-- Combined Right -->
-
-Valid Cut Invariant: A_left <= B_right  AND  B_left <= A_right
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Cut["✂️ Cut i in A, j = half - i in B"] --> Check{"A_left &lt;= B_right AND<br/>B_left &lt;= A_right?"}
+    Check -->|"Yes ✅"| Found["🎯 Valid Cut! Compute Median"]
+    Check -->|"No: A_left &gt; B_right"| MoveL["👈 Shift Left: right = i - 1"]
+    Check -->|"No: B_left &gt; A_right"| MoveR["👉 Shift Right: left = i + 1"]
+    style Cut fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Found fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style MoveL fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style MoveR fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
 - `i`: Partition cut in shorter array A (0 <= i <= m).
@@ -329,13 +378,17 @@ Valid Cut Invariant: A_left <= B_right  AND  B_left <= A_right
 - `A_left, A_right, B_left, B_right`: The four pivotal boundary elements surrounding the cut.
 
 #### 3.5 State Transition Triggers & Decision Gates
-While `left <= right`:
-1. **Compute Cuts:** `i = left + (right - left) / 2`, `j = (m + n + 1) / 2 - i`.
-2. **Sentinel Extraction:** Safely retrieve A_left, A_right, B_left, B_right using `int.MinValue` and `int.MaxValue`.
-3. **Validation Gate:**
-   - If A_left <= B_right AND B_left <= A_right: Valid partition found! Compute and return median.
-   - Else if A_left > B_right: `right = i - 1`.
-   - Else: `left = i + 1`.
+Inside the binary search loop (`while left <= right`), each iteration evaluates one candidate cut:
+1. **Compute Both Cuts:** Pick the midpoint cut `i = left + (right - left) / 2` in the shorter array `A`, which immediately locks in the matching cut `j = (m + n + 1) / 2 - i` in `B`.
+2. **Extract Boundary Values Safely:** Read `A_left`, `A_right`, `B_left`, and `B_right`, substituting `-infinity` (`int.MinValue`) when a cut sits at index `0` and `+infinity` (`int.MaxValue`) when a cut reaches the end of an array.
+3. **Validate or Shift:** If `A_left <= B_right` and `B_left <= A_right`, you have found the exact partition and can compute the median immediately. If `A_left > B_right`, cut `i` includes too many large elements from `A`, so move left (`right = i - 1`); otherwise `B_left > A_right`, meaning cut `i` is too small, so move right (`left = i + 1`).
+
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Whenever you are given **two sorted arrays** and asked for the **median, k-th smallest element, or a target quantile** with an **`O(log(M + N))` or `O(log(min(M, N)))`** time requirement, think **Binary Search on the Partition Cut**. Because both arrays are sorted, searching for where to split the shorter array automatically determines the split in the longer array.
+
+> [!NOTE]
+> **What to Say Out Loud (45-Minute Interview Talk Track):**
+> *"Merging the two arrays with two pointers takes `O(M + N)` time, which violates the `O(log(M + N))` requirement. Instead, finding the median is equivalent to partitioning the combined elements into two halves where the left half has `(M + N + 1) / 2` elements and every element on the left is `<=` every element on the right. If I choose a cut `i` in the shorter array, the cut `j` in the longer array is fixed as `halfLen - i`, and binary searching on the shorter array keeps `j` in bounds and limits the search to `O(log(min(M, N)))` steps with `O(1)` space. Using `-inf` and `+inf` sentinels handles cuts at index `0` or `m` cleanly."*
 
 #### 3.6 Concrete Step-by-Step State Trace
 Trace input: `nums1 = [1, 3]`, `nums2 = [2]`. m = 2, n = 1.
@@ -350,26 +403,25 @@ Search range: `left = 0, right = 1`.
 
 Total is odd => Median = max(A_left, B_left) = max(2, 1) = 2.0.
 
+#### 3.7 Concrete Edge-Case Dry Runs
+- **Edge Case 1 (One Empty Array: `nums1 = [], nums2 = [2, 3]`):** Since `nums1.Length (0) <= nums2.Length (2)`, no swap is needed. Here `m = 0, n = 2, halfLen = (0 + 2 + 1) / 2 = 1`. Search range is `left = 0, right = 0`. In iteration 1, `i = 0, j = 1 - 0 = 1`. Sentinels give `A_left = -inf, A_right = +inf`, while `B_left = nums2[0] = 2, B_right = nums2[1] = 3`. Both `-inf <= 3` and `2 <= +inf` hold! Total length `2` is even, so median = `(max(-inf, 2) + min(+inf, 3)) / 2.0 = (2 + 3) / 2.0 = 2.5`.
+- **Edge Case 2 (Extreme Boundary Cut `i = 0`: `nums1 = [10, 20], nums2 = [1, 2, 3, 4]`):** `m = 2, n = 4, halfLen = 3`. When binary search tests `i = 0, j = 3`, `A_left = -inf, A_right = 10`, `B_left = 3, B_right = 4`. Both `-inf <= 4` and `3 <= 10` pass immediately, yielding `(3 + min(10, 4)) / 2.0 = 3.5`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Binary Search on Shorter Partition Cut):** Strictly optimal. O(log(min(m, n))) runtime, O(1) auxiliary memory. Mandatory in interviews that demand sub-linear O(log(m + n)) complexity.
-- **Approach 2 (K-th Element Selection via Recursive Binary Search):** Generalizes median finding to finding the k-th smallest element in two sorted arrays by discarding k/2 elements per step in O(log(m + n)) time.
+The **Binary Search on the Shorter Partition Cut** is the optimal interview solution because it achieves `O(log(min(m, n)))` runtime and strictly `O(1)` auxiliary space without recursion. An alternative worth knowing is **K-th Element Recursive Discard**, which generalizes median-finding to any `k`-th order statistic in `O(log(m + n))` time by discarding `k / 2` elements per recursive step.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Guarantee Shorter Array:** If nums1.Length > nums2.Length, swap parameters.
-- **Step 2: Binary Search Bounds:** Set `left = 0, right = m`.
-- **Step 3: Mid Calculation & Boundary Extraction:** Compute i and j, extract boundary values with `int.MinValue` and `int.MaxValue`.
-- **Step 4: Convergence & Resolution:** Return median on valid cut; otherwise adjust binary search bounds.
+1. **Enforce Shorter Array First:** If `nums1.Length > nums2.Length`, swap the two arrays so you always binary search the smaller range and `j` stays non-negative.
+2. **Set Search Bounds:** Initialize `left = 0`, `right = m`, and `halfLen = (m + n + 1) / 2`.
+3. **Probe Midpoint & Sentinels:** Compute `i` and `j`, then read the four boundary values using `int.MinValue` and `int.MaxValue` sentinels for out-of-bounds cuts.
+4. **Converge & Compute Median:** Return the median as soon as `aLeft <= bRight && bLeft <= aRight`; otherwise shrink `right` or advance `left` accordingly.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: K-th Element Divide and Conquer:**
-  - Define `FindKth(nums1, i, nums2, j, k)`.
-  - Compare nums1[i + k/2 - 1] with nums2[j + k/2 - 1].
-  - Discard the smaller half (k/2 elements) and recurse with k = k - k/2.
-  - Time is O(log(m + n)).
+If an interviewer asks a follow-up like *"How would you find the k-th smallest element of two sorted arrays?"*, you can pivot to **K-th Element Divide and Conquer**. In `FindKth(nums1, i, nums2, j, k)`, compare `nums1[i + k/2 - 1]` with `nums2[j + k/2 - 1]`, discard the smaller `k / 2` prefix, and recurse with `k - k / 2`. That runs in `O(log(m + n))` time and `O(log(m + n))` call-stack space, whereas the partition-cut method stays iterative in `O(1)` space.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -510,6 +562,48 @@ public class SolutionKthElement
 }
 ```
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+from typing import List
+
+
+class Solution:
+    def findMedianSortedArrays(self, nums1: List[int], nums2: List[int]) -> float:
+        """Find median of two sorted arrays in O(log(min(m, n))) time."""
+        # Always binary search on the shorter array so j stays non-negative and in bounds
+        if len(nums1) > len(nums2):
+            nums1, nums2 = nums2, nums1
+
+        m, n = len(nums1), len(nums2)
+        left, right = 0, m
+        half_len = (m + n + 1) // 2
+
+        while left <= right:
+            i = left + (right - left) // 2
+            j = half_len - i
+
+            # Use +/- infinity sentinels when a cut sits at an extreme boundary
+            a_left = float("-inf") if i == 0 else nums1[i - 1]
+            a_right = float("inf") if i == m else nums1[i]
+            b_left = float("-inf") if j == 0 else nums2[j - 1]
+            b_right = float("inf") if j == n else nums2[j]
+
+            # Valid partition: every element on the left <= every element on the right
+            if a_left <= b_right and b_left <= a_right:
+                if (m + n) % 2 == 1:
+                    return float(max(a_left, b_left))
+                return (max(a_left, b_left) + min(a_right, b_right)) / 2.0
+            elif a_left > b_right:
+                # Cut i is too far right in nums1; move left
+                right = i - 1
+            else:
+                # Cut i is too far left in nums1; move right
+                left = i + 1
+
+        raise ValueError("Input arrays must be sorted.")
+```
+
 ---
 
 ## 108. Largest Rectangle in Histogram (LeetCode #84)
@@ -571,18 +665,17 @@ When an incoming bar heights[i] is shorter than heights[mid] (where mid = stack.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-MONOTONIC INCREASING STACK RESOLUTION:
-heights = [ 2 , 1 , 5 , 6 , 2 , 3 ]
-                      ▲   ▲
-                     mid  i
-Stack before popping: [ -1 , 1 (ht 1) , 2 (ht 5) , 3 (ht 6) ]
-Incoming i = 4 (ht 2) < heights[3] (ht 6):
-Pop mid = 3 (ht 6):
-  Right boundary = i = 4
-  Left boundary  = stack.Peek() = 2 (ht 5)
-  Width          = 4 - 2 - 1 = 1
-  Area           = 6 * 1 = 6
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Scan["📊 Scan bar i (heights["i"])"] --> Check{"Stack top &gt;= heights["i"]?"}
+    Check -->|"Yes"| Pop["📤 Pop mid = stack.pop()"]
+    Pop --> Calc["📐 width = i - stack.peek() - 1<br/>area = heights["mid"] * width"]
+    Calc --> Check
+    Check -->|"No"| Push["📥 Push index i onto stack"]
+    style Scan fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Calc fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Pop fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
 - `i`: Current array scan cursor representing the right boundary of popped bars.
@@ -591,14 +684,17 @@ Pop mid = 3 (ht 6):
 - `maxArea`: Running maximum rectangle area seen so far.
 
 #### 3.5 State Transition Triggers & Decision Gates
-For each index i in [0 ... N - 1]:
-1. **Popping Gate:** While `stack.Peek() != -1 && heights[stack.Peek()] >= heights[i]`:
-   - `mid = stack.Pop()`.
-   - `height = heights[mid]`.
-   - `width = i - stack.Peek() - 1`.
-   - `maxArea = Math.Max(maxArea, height * width)`.
-2. **Push Gate:** `stack.Push(i)`.
-3. **Flush Gate:** After loop, flush remaining indices in stack using N as the right boundary.
+As `i` scans from `0` to `N - 1`, each bar drives two clean transitions:
+1. **Popping Gate:** Whenever the incoming bar `heights[i]` is shorter than or equal to the bar at the top of the stack (`stack.Peek() != -1 && heights[stack.Peek()] >= heights[i]`), pop `mid = stack.Pop()`. Because the stack is strictly increasing, `i` is the first shorter wall on the right and the new `stack.Peek()` is the first shorter wall on the left, so `width = i - stack.Peek() - 1` and we update `maxArea = Math.Max(maxArea, heights[mid] * width)`.
+2. **Push Gate:** Once all taller bars have been resolved and popped, push `i` onto the stack as a candidate for future rectangles.
+3. **Flush Gate:** After the loop finishes, any indices still sitting in the stack extend all the way to the right end of the histogram (`N`), so pop each one using `N - stack.Peek() - 1` as its width.
+
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Reach for a **Monotonic Increasing Stack** whenever you need to find the **nearest smaller element to the left and right** for every index—especially in **max-area rectangle, maximal rectangle in a binary matrix, or subarray-minimum sum** problems. Whenever a shorter bar arrives, it immediately finalizes all taller bars waiting on the stack in `O(1)` amortized time per bar.
+
+> [!NOTE]
+> **What to Say Out Loud (45-Minute Interview Talk Track):**
+> *"For any bar `mid`, the widest rectangle of height `heights[mid]` stretches from the first shorter bar on its left to the first shorter bar on its right. Expanding outward per bar takes `O(N^2)`. Instead, I'll maintain a stack of indices with strictly increasing heights, seeded with a `-1` sentinel. Whenever a shorter bar `i` arrives, it acts as the right boundary for every taller bar on top of the stack—and the index right underneath each popped bar is its left boundary. That resolves both boundaries in one `O(N)` pass with `O(N)` stack space, plus a quick flush at the end using `N` as the right boundary."*
 
 #### 3.6 Concrete Step-by-Step State Trace
 Trace input: `heights = [2, 1, 5, 6, 2, 3]`. Stack initialized with `[-1]`.
@@ -620,27 +716,25 @@ Trace input: `heights = [2, 1, 5, 6, 2, 3]`. Stack initialized with `[-1]`.
 
 Final maximum rectangle area: `10`.
 
+#### 3.7 Concrete Edge-Case Dry Runs
+- **Edge Case 1 (Monotonically Increasing Heights: `heights = [1, 2, 3, 4]`):** During the main loop (`i = 0..3`), every incoming bar is taller than the stack top, so nothing is popped and the stack grows to `[-1, 0, 1, 2, 3]`. In the **Flush Gate** (`N = 4`), we pop `3` (`4 * (4 - 2 - 1) = 4`), pop `2` (`3 * (4 - 1 - 1) = 6`), pop `1` (`2 * (4 - 0 - 1) = 6`), and pop `0` (`1 * (4 - (-1) - 1) = 4`), returning `6`. This proves why the post-loop flush is essential!
+- **Edge Case 2 (Histogram Containing Zeroes: `heights = [2, 0, 2]`):** At `i = 0`, push `0`. At `i = 1` (`height = 0`), `2 >= 0` pops index `0` (`2 * (1 - (-1) - 1) = 2`), then pushes `1`. At `i = 2` (`height = 2`), push `2`. During flush (`N = 3`), pop `2` (`2 * (3 - 1 - 1) = 2`), then pop `1` (`0 * 3 = 0`). The zero-height bar naturally blocks rectangles from bridging across it.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Monotonic Stack with Sentinel):** Industry gold standard. Single pass, O(N) linear time, O(N) stack memory. Computes both left and right boundaries concurrently.
-- **Approach 2 (Three-Pass Array Boundaries):** Precomputes `leftSmaller[i]` and `rightSmaller[i]` arrays using two monotonic passes, then computes areas in a third pass. Conceptually modular, but requires 3* array allocations.
+The **Single-Pass Monotonic Stack with `-1` Sentinel** is the cleanest and fastest interview solution: it runs in `O(N)` time, allocates only one `O(N)` stack, and resolves both left and right boundaries in a single pass. The **Three-Pass Boundary Arrays** approach is easier to reason about if you ever get tangled in stack-width math, at the cost of two extra `int[N]` arrays.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Setup & Sentinel:** Check empty array. Allocate `Stack<int>`, push sentinel `-1`.
-- **Step 2: Exploration Loop:** Advance i from 0 to N - 1.
-- **Step 3: Popping & Area Maximization:** While stack top is taller than current bar, pop, calculate width using `i - stack.Peek() - 1`, maximize area.
-- **Step 4: Stack Flush & Return:** Flush remaining elements with right boundary N. Return `maxArea`.
+1. **Guard & Seed Sentinel:** Return `0` on null or empty input, allocate `Stack<int>`, and push `-1` so rectangles reaching index `0` compute `i - (-1) - 1 = i` cleanly.
+2. **Scan & Pop Taller Bars:** Loop `i` from `0` to `N - 1`; while `stack.Peek() != -1` and `heights[stack.Peek()] >= heights[i]`, pop `mid` and compute `heights[mid] * (i - stack.Peek() - 1)`.
+3. **Push Current Index:** Push `i` onto the stack to preserve the strictly increasing height order.
+4. **Flush & Return:** After the loop, pop every remaining bar using `N` as the right boundary, then return `maxArea`.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: Precomputed Boundary Arrays:**
-  - Allocate `int[] left = new int[N]` and `int[] right = new int[N]`.
-  - Pass 1: Monotonic stack left-to-right to fill `left` smaller boundaries.
-  - Pass 2: Monotonic stack right-to-left to fill `right` smaller boundaries.
-  - Pass 3: Loop i in [0 ... N-1], area = heights[i] * (right[i] - left[i] - 1).
-  - Takes O(N) time and O(N) space with 3 passes.
+If you prefer to separate the left and right boundary searches, **Precomputed Boundary Arrays** makes each step explicit. Pass 1 walks left-to-right with a monotonic stack to fill `left[i]` (nearest smaller bar on the left); Pass 2 walks right-to-left to fill `right[i]` (nearest smaller bar on the right); Pass 3 computes `heights[i] * (right[i] - left[i] - 1)` for every bar. Both approaches share `O(N)` time and `O(N)` space, though the single-pass sentinel stack has better cache locality and fewer allocations.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -772,6 +866,44 @@ public class SolutionThreePass
 }
 ```
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+from typing import List
+
+
+class Solution:
+    def largestRectangleArea(self, heights: List[int]) -> int:
+        """Compute largest rectangle area in a histogram in O(N) time."""
+        if not heights:
+            return 0
+
+        # Sentinel -1 acts as the virtual left wall before index 0
+        stack: List[int] = [-1]
+        max_area = 0
+        n = len(heights)
+
+        for i in range(n):
+            # Current shorter bar serves as the right boundary for taller bars in stack
+            while stack[-1] != -1 and heights[stack[-1]] >= heights[i]:
+                mid = stack.pop()
+                height = heights[mid]
+                # New stack top is the nearest strictly smaller bar on the left
+                width = i - stack[-1] - 1
+                max_area = max(max_area, height * width)
+
+            stack.append(i)
+
+        # Flush remaining bars using n as the virtual right boundary
+        while stack[-1] != -1:
+            mid = stack.pop()
+            height = heights[mid]
+            width = n - stack[-1] - 1
+            max_area = max(max_area, height * width)
+
+        return max_area
+```
+
 ---
 
 ## 109. Trapping Rain Water (LeetCode #42)
@@ -830,36 +962,32 @@ At any point where height[L] <= height[R]:
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-TWO-POINTER HYDRAULIC CONVERGENCE:
-leftMax = 2                                    rightMax = 5
-  ▼                                                 ▼
-[ 0 , 1 , 0 , 2 ]  ... [ Unexplored Basin ] ... [ 2 , 1 , 3 , 5 ]
-              ▲                                   ▲
-           left (ht 2)                        right (ht 5)
-
-Invariant: If height[left] <= height[right]:
-Water at left is bounded by leftMax; advance left++
-Else:
-Water at right is bounded by rightMax; advance right--
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Compare{"height["left"] &lt;= height["right"]?"} -->|"Yes (Left is shorter)"| LeftBranch["💧 Bound by leftMax<br/>Add max(0, leftMax - height["left"])<br/>👉 left++"]
+    Compare -->|"No (Right is shorter)"| RightBranch["💧 Bound by rightMax<br/>Add max(0, rightMax - height["right"])<br/>👈 right--"]
+    style Compare fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style LeftBranch fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style RightBranch fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
 - `left, right`: Opposing cursors converging inward from the array boundaries.
-- `leftMax`: Running supremum height observed from index 0 to `left`.
-- `rightMax`: Running supremum height observed from index N - 1 down to `right`.
+- `leftMax`: Tallest peak seen so far from index `0` up to `left`.
+- `rightMax`: Tallest peak seen so far from index `N - 1` down to `right`.
 - **Invariant:** At every iteration, exactly one boundary element's trapped water is permanently resolved.
 
 #### 3.5 State Transition Triggers & Decision Gates
-While `left < right`:
-1. **Boundary Gate:**
-   - If `height[left] <= height[right]`:
-     - If `height[left] >= leftMax`: update `leftMax = height[left]`.
-     - Else: add `leftMax - height[left]` to `totalWater`.
-     - Advance `left++`.
-   - Else (`height[right] < height[left]`):
-     - If `height[right] >= rightMax`: update `rightMax = height[right]`.
-     - Else: add `rightMax - height[right]` to `totalWater`.
-     - Decrement `right--`.
+While the two pointers have not met (`left < right`), compare the two current bar heights:
+1. **Left Side Is Shorter (`height[left] <= height[right]`):** Because the right wall is at least as tall as `height[left]`, the water level above `left` is guaranteed to be capped by `leftMax`. If `height[left] >= leftMax`, update `leftMax = height[left]` (a new peak holds no water above itself); otherwise add `leftMax - height[left]` to `totalWater`, then step `left++`.
+2. **Right Side Is Shorter (`height[right] < height[left]`):** Symmetrically, the water level above `right` is capped by `rightMax`. Update `rightMax` if `height[right] >= rightMax`, otherwise add `rightMax - height[right]` to `totalWater`, then step `right--`.
+
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Reach for **Converging Two Pointers** when a bar/column's answer depends on `min(best_left, best_right)` (such as trapped water or container capacity) and you want to compress `O(N)` prefix/suffix arrays down to **`O(1)` auxiliary space**. Whenever one end is smaller than the other, you already know the bottleneck for that smaller end without scanning the middle.
+
+> [!NOTE]
+> **What to Say Out Loud (45-Minute Interview Talk Track):**
+> *"Water trapped above any bar `i` is `max(0, min(leftMax[i], rightMax[i]) - height[i])`. Precomputing `leftMax` and `rightMax` arrays gives `O(N)` time and `O(N)` space, but we can drop space to `O(1)` with two pointers `left` and `right`. Whenever `height[left] <= height[right]`, we know the true right wall for `left` is at least `height[right] >= leftMax`—wait, more precisely, `height[right]` guarantees the right side won't be the lower bottleneck relative to `leftMax`, so `leftMax` alone dictates the water above `left`. We resolve `left` and advance `left++`, and symmetrically for `right`."*
 
 #### 3.6 Concrete Step-by-Step State Trace
 Trace input: `height = [4, 2, 0, 3, 2, 5]`.
@@ -874,27 +1002,26 @@ Initial: `left = 0, right = 5, leftMax = 0, rightMax = 0, totalWater = 0`.
 | **5** | 4 (2) | 5 (5) | 2 <= 5 | 4 | 0 | 4 - 2 = 2 | 9 | `left -> 5` |
 | **End**| 5 (5) | 5 (5) | `left == right` | Loop terminates | — | — | **9** | Return 9 |
 
+#### 3.7 Concrete Edge-Case Dry Runs
+- **Edge Case 1 (Length < 3: `height = [4, 2]`):** The guard clause `height.Length < 3` catches this immediately and returns `0`, because you need at least two boundary walls and one basin column between them to hold water.
+- **Edge Case 2 (Strictly Increasing Heights: `height = [1, 2, 3, 4]`):** At every step, `height[left] <= height[right]` and `height[left]` is strictly greater than the previous `leftMax`, so `leftMax` simply updates (`1 -> 2 -> 3`) and `0` water is added as `left` walks to `3`.
+- **Edge Case 3 (Strictly Decreasing Heights: `height = [4, 3, 2, 1]`):** Symmetrically, `height[right] < height[left]` at every step, so `rightMax` updates (`1 -> 2 -> 3`) and `0` water is added as `right` walks down to `0`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Two Pointers):** Production standard. Single pass, O(N) runtime, strictly O(1) auxiliary space.
-- **Approach 2 (Monotonic Stack Horizontal Slab Fill):** Fills water horizontally layer by layer rather than vertically column by column. Useful when understanding contour line problems or physical reservoir draining.
+The **Converging Two-Pointer** solution is the production and interview gold standard because it runs in a single `O(N)` pass using strictly `O(1)` auxiliary space. The **Monotonic Stack (Horizontal Slab Fill)** is a great alternative when you want to process elements strictly left-to-right in a single stream without needing both ends of the array upfront.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Setup & Boundaries:** If height.Length < 3, return 0. Initialize `left = 0, right = N - 1, leftMax = 0, rightMax = 0`.
-- **Step 2: Converging Loop:** While `left < right`, test `height[left] <= height[right]`.
-- **Step 3: Invariant Maintenance:** Update running max or accumulate water difference. Advance active pointer.
-- **Step 4: Resolution & Return:** Return `totalWater`.
+1. **Guard Short Arrays:** If `height == null || height.Length < 3`, return `0` immediately.
+2. **Initialize Pointers & Peaks:** Set `left = 0`, `right = N - 1`, `leftMax = 0`, `rightMax = 0`, and `totalWater = 0`.
+3. **Converge Inward:** While `left < right`, process whichever side has the smaller bar height, updating its running peak or adding `peak - height[ptr]` to `totalWater`, then move that pointer inward.
+4. **Return Total:** Once `left == right`, all columns have been resolved and you return `totalWater`.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: Monotonic Stack (Horizontal Slabs):**
-  - Maintain decreasing stack of indices.
-  - When height[i] > height[stack.Peek()], pop bottom = stack.Pop().
-  - If stack non-empty: boundedHeight = min(height[i], height[stack.Peek()]) - height[bottom].
-  - distance = i - stack.Peek() - 1.
-  - Add distance x boundedHeight to water.
+Instead of summing water vertically column-by-column, the **Monotonic Stack** approach fills water **horizontally layer-by-layer**. You maintain a decreasing stack of bar indices; whenever a taller bar `height[i]` arrives, it forms the right wall of a basin whose floor is `bottom = stack.Pop()` and whose left wall is `stack.Peek()`. The trapped horizontal slab has height `min(height[i], height[leftBoundary]) - height[bottom]` and width `i - leftBoundary - 1`, taking `O(N)` time and `O(N)` stack space.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -1013,6 +1140,42 @@ public class SolutionStack
 }
 ```
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+from typing import List
+
+
+class Solution:
+    def trap(self, height: List[int]) -> int:
+        """Compute trapped rainwater in O(N) time and O(1) auxiliary space."""
+        # Need at least 3 bars (2 walls + 1 basin) to trap water
+        if not height or len(height) < 3:
+            return 0
+
+        left, right = 0, len(height) - 1
+        left_max = 0
+        right_max = 0
+        total_water = 0
+
+        while left < right:
+            # The lower side dictates the water ceiling regardless of the middle
+            if height[left] <= height[right]:
+                if height[left] >= left_max:
+                    left_max = height[left]
+                else:
+                    total_water += left_max - height[left]
+                left += 1
+            else:
+                if height[right] >= right_max:
+                    right_max = height[right]
+                else:
+                    total_water += right_max - height[right]
+                right -= 1
+
+        return total_water
+```
+
 ---
 
 ## 110. Word Ladder (LeetCode #127)
@@ -1076,15 +1239,18 @@ Maintain two active frontier sets: `beginSet` and `endSet`.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-BIDIRECTIONAL BFS COLLISION ARCHITECTURE:
-Forward Sphere:   beginSet = { "hit" } (radius r_1)
-Backward Sphere:  endSet   = { "cog" } (radius r_2)
-
-Expansion Step:
-Mutate word by 1 character in 'a' .. 'z'.
-If mutated word in opposing set ==> COLLISION DETECTED! Return level + 1.
-Else if in dict                 ==> Add to nextLevelSet; remove from dict.
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Swap{"|beginSet| &gt; |endSet|?"} -->|"Yes"| DoSwap["🔄 Swap sets to expand<br/>the smaller frontier"]
+    Swap -->|"No"| Mutate["🔤 Mutate each char 'a'..'z'"]
+    DoSwap --> Mutate
+    Mutate --> Hit{"In endSet?"}
+    Hit -->|"Yes 🎯"| Done["✅ Collision! Return level + 1"]
+    Hit -->|"No, in dict"| Next["📥 Add to nextLevel<br/>Remove from dict"]
+    style Swap fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Done fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Next fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
 - `beginSet`: Active exploration frontier currently expanding.
@@ -1093,12 +1259,18 @@ Else if in dict                 ==> Add to nextLevelSet; remove from dict.
 - `level`: Current transformation sequence length.
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Target Pre-Check Gate:** If `!dict.Contains(endWord)`, return 0 immediately.
-2. **Frontier Swap Gate:** If `beginSet.Count > endSet.Count`, swap `(beginSet, endSet)`.
-3. **Neighbor Mutation Gate:** For each position i in [0 ... L - 1], for c in ['a'..'z']:
-   - If `endSet.Contains(transformed)`: Return `level + 1`.
-   - If `dict.Contains(transformed)`: Add to `nextLevelSet`, remove from `dict`.
-4. **Advance Level Gate:** Set `beginSet = nextLevelSet; level++`.
+At each level of the bidirectional search, four clear gates control the expansion:
+1. **Target Pre-Check Gate:** Before starting any search, verify that `endWord` actually exists in `dict`; if not, no transformation sequence can ever reach it, so return `0` immediately.
+2. **Frontier Swap Gate:** Compare `beginSet.Count` and `endSet.Count`. If `beginSet` is larger, swap the two sets so you always expand the smaller frontier, keeping the branching factor as tiny as possible.
+3. **Neighbor Mutation Gate:** For each word in `beginSet`, try replacing each character position `i` (`0 .. L - 1`) with `'a'..'z'`. If the mutated word is already in `endSet`, the two frontiers have collided—return `level + 1`. Otherwise, if it is in `dict`, add it to `nextLevelSet` and remove it from `dict` so no word is visited twice.
+4. **Advance Level Gate:** Replace `beginSet` with `nextLevelSet` and increment `level++`. If either frontier becomes empty without a collision, return `0`.
+
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Reach for **Bidirectional BFS** whenever you are asked for the **shortest transformation or minimum unweighted steps** between a **known start state and a known target state** (such as Word Ladder, Open the Lock, or Minimum Genetic Mutation) and each state has a moderate branching factor. Knowing both endpoints lets you meet in the middle and shrink `O(B^D)` work down to `O(B^(D/2))`.
+
+> [!NOTE]
+> **What to Say Out Loud (45-Minute Interview Talk Track):**
+> *"This is an unweighted shortest-path problem on an implicit graph where two words share an edge if they differ by one letter. Instead of building an `O(N^2 * L)` adjacency list upfront, I can generate neighbors on the fly in `O(26 * L)` per word. Even better, because both `beginWord` and `endWord` are known, I'll run Bidirectional BFS: at each step I expand whichever frontier set is smaller, mutating one letter at a time, removing visited words from the dictionary set, and returning `level + 1` as soon as the two frontiers meet."*
 
 #### 3.6 Concrete Step-by-Step State Trace
 Trace input: `beginWord = "hit", endWord = "cog"`, `wordList = ["hot","dot","dog","lot","log","cog"]`.
@@ -1113,25 +1285,26 @@ Trace input: `beginWord = "hit", endWord = "cog"`, `wordList = ["hot","dot","dog
 
 Total path length: `5`.
 
+#### 3.7 Concrete Edge-Case Dry Runs
+- **Edge Case 1 (`endWord` Missing from `wordList`: `beginWord = "hit", endWord = "cog", wordList = ["hot","dot","dog","lot","log"]`):** After loading `wordList` into `dict`, `!dict.Contains("cog")` triggers immediately on line 12 of the algorithm, returning `0` in `O(N)` setup time without generating a single mutation.
+- **Edge Case 2 (1-Step Transformation: `beginWord = "hit", endWord = "hot", wordList = ["hot"]`):** `beginSet = {"hit"}`, `endSet = {"hot"}`, `level = 1`. Mutating `'i'` -> `'o'` in `"hit"` produces `"hot"`, which hits `endSet.Contains("hot")` on the very first word, returning `level + 1 = 2`.
+- **Edge Case 3 (Disconnected Component: `beginWord = "hit", endWord = "cog", wordList = ["hot","cog"]`):** Level 1 mutates `"hit"` -> `"hot"`, so `beginSet = {"hot"}`, `endSet = {"cog"}`, `level = 2`. Next, `"cog"` (or `"hot"`) mutates all 26 letters at each position, finds no match in `endSet` and no remaining words in `dict`, so `nextLevelSet` is empty. The `while` loop exits and returns `0`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Bidirectional BFS with Frontier Swapping):** Peak performance. Drastically shrinks the branching factor; runs 50* faster than unidirectional BFS on dense graphs.
-- **Approach 2 (Standard Unidirectional BFS):** Classical queue-based BFS. Good for baseline explanation, but explores the full exponential search tree of depth D.
+**Bidirectional BFS with Frontier Swapping** is the strongest production and interview solution because it slashes the explored state space from `O(B^D)` to `O(B^(D/2))` while keeping the code clean and concise. **Standard Unidirectional BFS** is a fine way to sketch the baseline first, and you can upgrade it to Bidirectional BFS once you have confirmed the implicit-graph neighbor generation with your interviewer.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Setup & Pre-check:** Convert `wordList` to `HashSet<string>`. If `endWord` not in set, return 0.
-- **Step 2: Seed Frontiers:** `beginSet = { beginWord }`, `endSet = { endWord }`.
-- **Step 3: Exploration Loop:** While both sets are non-empty, swap to smaller set, generate 26 mutations per character, detect collision or enqueue.
-- **Step 4: Increment Level & Return:** Return `level + 1` on collision, or 0 if frontiers exhaust without meeting.
+1. **Build Dictionary & Pre-Check:** Copy `wordList` into a `HashSet<string>` for `O(1)` lookups, and return `0` immediately if `endWord` is absent.
+2. **Seed Both Frontiers:** Initialize `beginSet = { beginWord }`, `endSet = { endWord }`, and `level = 1`.
+3. **Expand Smaller Frontier:** While both sets are non-empty, swap if `beginSet.Count > endSet.Count`, then generate all 26 single-letter mutations for each word in `beginSet`.
+4. **Detect Collision or Advance:** Return `level + 1` as soon as a mutation lands in `endSet`; otherwise move valid dictionary neighbors into `nextLevelSet`, remove them from `dict`, and increment `level`.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: Unidirectional Queue BFS:**
-  - Enqueue `beginWord` with level 1.
-  - For each word, generate neighbors. If neighbor == `endWord`, return `level + 1`.
-  - Incurs memory overhead storing entire levels in a single queue.
+If an interviewer asks for a simpler baseline first, **Unidirectional Queue BFS** enqueues `beginWord` at `level = 1`, removes `beginWord` from `dict`, and processes nodes level by level using `queue.Count`. Whenever a single-letter mutation equals `endWord`, it returns `level + 1`. While both approaches share the same worst-case `O(N * L * 26)` bound when the entire dictionary is visited, Bidirectional BFS explores dramatically fewer words on typical dense graphs.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -1293,6 +1466,56 @@ public class SolutionUnidirectional
 }
 ```
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+from typing import List
+
+
+class Solution:
+    def ladderLength(self, beginWord: str, endWord: str, wordList: List[str]) -> int:
+        """Find shortest transformation sequence length via Bidirectional BFS."""
+        word_set = set(wordList)
+        if endWord not in word_set:
+            return 0
+
+        begin_set = {beginWord}
+        end_set = {endWord}
+        word_set.discard(beginWord)
+        level = 1
+
+        while begin_set and end_set:
+            # Always expand the smaller frontier to minimize branching
+            if len(begin_set) > len(end_set):
+                begin_set, end_set = end_set, begin_set
+
+            next_level: set[str] = set()
+            for word in begin_set:
+                chars = list(word)
+                for i in range(len(chars)):
+                    orig = chars[i]
+                    for code in range(ord("a"), ord("z") + 1):
+                        ch = chr(code)
+                        if ch == orig:
+                            continue
+                        chars[i] = ch
+                        transformed = "".join(chars)
+
+                        # Collision between forward and backward frontiers
+                        if transformed in end_set:
+                            return level + 1
+
+                        if transformed in word_set:
+                            next_level.add(transformed)
+                            word_set.remove(transformed)
+                    chars[i] = orig
+
+            begin_set = next_level
+            level += 1
+
+        return 0
+```
+
 ---
 
 ## 111. Swim in Rising Water (LeetCode #778)
@@ -1334,9 +1557,9 @@ Therefore, your journey is not penalized by the **length** of the route, but str
 To find the route requiring the least patience, you send an explorer equipped with a Priority Queue: always stepping next onto whichever neighboring rock has the **lowest maximum elevation** encountered so far.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A brute force path enumeration evaluates all self-avoiding walks across the grid (O(4^N^2)).
-Standard shortest path algorithms like BFS cannot be applied directly because edge costs are non-uniform and represent bottleneck maxima rather than additive sums.
-Dijkstra's greedy relaxation with a Min-Heap expands the path with the smallest bottleneck height, reaching the destination in O(N^2 log N) operations.
+A brute-force path enumeration evaluates all self-avoiding walks across the grid (`O(4^(N^2))`).
+Standard shortest-path algorithms like unweighted BFS cannot be applied directly because the cost of a path is determined by the tallest single elevation along the way rather than the number of steps or the sum of edge weights.
+Dijkstra's greedy relaxation with a Min-Heap expands the path with the smallest max-elevation so far, reaching the destination in `O(N^2 log N)` operations.
 
 #### 3.3 The Breakthrough Insight & Mathematical Invariant
 **Minimax Path Relaxation Invariant:**
@@ -1349,13 +1572,16 @@ cost(v) = max(cost(u), grid[v.r][v.c])
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-MINIMAX DIJKSTRA FRONTIER:
-PriorityQueue extracts (r, c, cost) with smallest cost:
-Current Cell (r, c) [ cost ] ───► Neighbor (nr, nc) [ grid[nr][nc] ]
-Transition:
-nextCost = max(cost, grid[nr][nc])
-Enqueue((nr, nc, nextCost), nextCost)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Pop["⛰️ Pop (r, c, cost) from Min-Heap"] --> Goal{"Reached (n-1, n-1)?"}
+    Goal -->|"Yes 🎯"| Ret["✅ Return cost"]
+    Goal -->|"No"| Relax["🌊 For each unvisited neighbor (nr, nc)<br/>nextCost = max(cost, grid["nr"][nc])"]
+    Relax --> Push["📥 Mark visited & push (nextCost, nr, nc)"]
+    style Pop fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Ret fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Relax fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
 - `r, c`: Grid coordinates.
@@ -1363,14 +1589,18 @@ Enqueue((nr, nc, nextCost), nextCost)
 - `visited[n, n]`: Boolean matrix preventing redundant node evaluations.
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Seed Priority Queue:** Enqueue ((0, 0, grid[0][0]), grid[0][0]), mark `visited[0, 0] = true`.
-2. **Dequeue Gate:** Extract `(r, c, cost)` with smallest `cost`.
-3. **Destination Hit Gate:** If r == n - 1 AND c == n - 1, return `cost`.
-4. **4-Way Relaxation Gate:** For each orthogonal neighbor (nr, nc):
-   - If in bounds and `!visited[nr, nc]`:
-     - `visited[nr, nc] = true`.
-     - `nextCost = Math.Max(cost, grid[nr][nc])`.
-     - Enqueue ((nr, nc, nextCost), nextCost).
+Modified Dijkstra's algorithm drives the grid exploration through four simple gates:
+1. **Seed Priority Queue:** Push `(0, 0, grid[0][0])` into the Min-Heap keyed by `cost`, and mark `visited[0, 0] = true` so we never revisit the start cell.
+2. **Dequeue Lowest Bottleneck:** Pop `(r, c, cost)` with the smallest `cost`—this is the lowest water level that can reach `(r, c)`.
+3. **Destination Hit Gate:** If `r == n - 1 && c == n - 1`, return `cost` immediately; because the Min-Heap always expands the smallest `cost` first, no future path can beat it.
+4. **4-Way Relaxation Gate:** For each unvisited in-bounds neighbor `(nr, nc)`, mark `visited[nr, nc] = true`, compute `nextCost = Math.Max(cost, grid[nr][nc])`, and push `(nr, nc, nextCost)` into the Min-Heap.
+
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Whenever a grid or graph problem asks you to **minimize the maximum value (or maximize the minimum value) along a path** from source to destination—such as *Swim in Rising Water* or *Path With Minimum Effort*—think **Modified Dijkstra** (replacing `dist + weight` with `max(dist, weight)`) or **Binary Search on Answer + BFS/DFS**.
+
+> [!NOTE]
+> **What to Say Out Loud (45-Minute Interview Talk Track):**
+> *"Here, a path's cost isn't the sum of cells—it's the highest elevation along the path. Because elevations are non-negative and taking more steps can never lower a path's maximum elevation, we can use a modified Dijkstra's algorithm with a Min-Heap. Starting at `(0, 0)` with cost `grid[0][0]`, each step to an unvisited neighbor updates the path cost to `max(currentCost, grid[nr][nc])`. The very first time we pop `(n - 1, n - 1)` from the Min-Heap, its cost is guaranteed to be the minimum possible time in `O(N^2 log N)` time and `O(N^2)` space."*
 
 #### 3.6 Concrete Step-by-Step State Trace
 Trace input: `grid = [[0, 2], [1, 3]]`.
@@ -1386,25 +1616,25 @@ Initial: Enqueue (0, 0, 0).
 
 Final result: `3`.
 
+#### 3.7 Concrete Edge-Case Dry Runs
+- **Edge Case 1 (`1 x 1` Grid: `grid = [[5]]`):** Here `n = 1`. We seed the Min-Heap with `(0, 0, 5)` and mark `visited[0, 0] = true`. On the very first dequeue, `r == 0 == n - 1` and `c == 0 == n - 1`, so the destination gate fires immediately and returns `5`.
+- **Edge Case 2 (Start Higher Than End: `grid = [[4, 1], [2, 0]]`):** Seeding `(0, 0, 4)` sets `cost = 4`. Neighbor `(0, 1)` gets `max(4, 1) = 4`, neighbor `(1, 0)` gets `max(4, 2) = 4`, and `(1, 1)` gets `max(4, 0) = 4`. Even though the destination has elevation `0`, water must rise to `4` just to leave `(0, 0)`, so the algorithm returns `4`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Dijkstra PriorityQueue):** The industry standard for minimax path problems. Optimal greedy frontier expansion, O(N^2 log N) time, terminates early upon reaching the target.
-- **Approach 2 (Binary Search on Answer + BFS):** Clean alternative. Binary search the integer answer T in [0, N^2 - 1]. For candidate T, run a standard BFS checking if a path exists using only cells <= T. Runs in O(N^2 log(N^2)) time.
+**Modified Dijkstra with a Min-Heap** is the cleanest primary solution for interviews: it runs in `O(N^2 log N)` time, terminates as soon as `(n - 1, n - 1)` is popped, and avoids guessing upper bounds. **Binary Search on Answer + BFS** is an equally valid `O(N^2 log N)` alternative (since `log(N^2) = 2 log N`) and is especially handy if you want to avoid `PriorityQueue` or test reachability with a simple boolean flood-fill.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Setup & Allocations:** Allocate `visited` matrix of size n x n.
-- **Step 2: Initialize PriorityQueue:** Enqueue origin with priority grid[0][0].
-- **Step 3: Exploration Loop:** Dequeue min cost cell. Return immediately if target reached.
-- **Step 4: Neighbor Relaxation:** Probe 4 neighbors, take `Math.Max(cost, grid[nr][nc])`, enqueue.
+1. **Guard & Allocate:** Handle empty grids, then allocate an `n x n` `visited` matrix.
+2. **Seed the Min-Heap:** Enqueue `(0, 0, grid[0][0])` with priority `grid[0][0]` and mark `(0, 0)` visited.
+3. **Expand Lowest Elevation First:** Pop `(r, c, cost)` from the Min-Heap; if `(r, c)` is `(n - 1, n - 1)`, return `cost`.
+4. **Relax Neighbors:** For each unvisited 4-directional neighbor `(nr, nc)`, mark it visited and enqueue it with `Math.Max(cost, grid[nr][nc])`.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: Binary Search on Answer + BFS:**
-  - Range: `low = 0, high = N * N - 1`.
-  - Mid T: Can reach (N-1, N-1) from (0, 0) with cell values <= T?
-  - If BFS succeeds: `high = T`. Else: `low = T + 1`.
+If you prefer **Binary Search on Answer + BFS**, notice that the answer `T` is monotonic: if you can reach `(n - 1, n - 1)` at water level `T`, you can also reach it at any `T' > T`. You binary search `T` in `[grid[0][0], N^2 - 1]`, and for each midpoint `mid` you run a standard BFS that only steps onto cells with `grid[r][c] <= mid`. If BFS reaches the target, shrink `high = mid`; otherwise raise `low = mid + 1`.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -1552,6 +1782,44 @@ public class SolutionBinarySearch
 }
 ```
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+import heapq
+from typing import List
+
+
+class Solution:
+    def swimInWater(self, grid: List[List[int]]) -> int:
+        """Find minimum time to swim from (0, 0) to (n - 1, n - 1) via Minimax Dijkstra."""
+        if not grid or not grid[0]:
+            return 0
+
+        n = len(grid)
+        visited = [[False] * n for _ in range(n)]
+        # Min-heap stores (max_elevation_so_far, row, col)
+        min_heap = [(grid[0][0], 0, 0)]
+        visited[0][0] = True
+
+        directions = ((0, 1), (1, 0), (0, -1), (-1, 0))
+
+        while min_heap:
+            cost, r, c = heapq.heappop(min_heap)
+
+            # First time we pop the destination, its bottleneck cost is guaranteed minimal
+            if r == n - 1 and c == n - 1:
+                return cost
+
+            for dr, dc in directions:
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < n and 0 <= nc < n and not visited[nr][nc]:
+                    visited[nr][nc] = True
+                    next_cost = max(cost, grid[nr][nc])
+                    heapq.heappush(min_heap, (next_cost, nr, nc))
+
+        return -1
+```
+
 ---
 
 ## 112. Longest Valid Parentheses (LeetCode #32)
@@ -1615,18 +1883,17 @@ Initialize the stack with index `-1` representing the virtual barrier wall befor
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-STACK SENTINEL BARRIER ARCHITECTURE:
-s = [  )   (   )   (   )   )  ]
-Index: 0   1   2   3   4   5
-
-Stack starts with sentinel: [ -1 ]
-i = 0 (')'): Pop -1 -> Stack empty! Push 0 as new barrier: [ 0 ]
-i = 1 ('('): Push 1: [ 0, 1 ]
-i = 2 (')'): Pop 1 -> Stack has [ 0 ]. Valid span = 2 - 0 = 2!
-i = 3 ('('): Push 3: [ 0, 3 ]
-i = 4 (')'): Pop 3 -> Stack has [ 0 ]. Valid span = 4 - 0 = 4!
-i = 5 (')'): Pop 0 -> Stack empty! Push 5 as new barrier: [ 5 ]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Char{"Char s["i"]?"} -->|"Open ("| PushOpen["📥 Push index i"]
+    Char -->|"Close )"| PopTop["📤 stack.pop()"]
+    PopTop --> Empty{"Is stack empty?"}
+    Empty -->|"Yes (Barrier)"| NewBarrier["🧱 Push i as new barrier"]
+    Empty -->|"No (Valid)"| UpdateMax["📏 maxLen = max(maxLen, i - stack.peek())"]
+    style Char fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style UpdateMax fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style NewBarrier fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
 - `i`: Read cursor advancing sequentially from 0 to N - 1.
@@ -1634,12 +1901,18 @@ i = 5 (')'): Pop 0 -> Stack empty! Push 5 as new barrier: [ 5 ]
 - `maxLen`: Global maximum valid length discovered.
 
 #### 3.5 State Transition Triggers & Decision Gates
-For each index i in [0 ... N - 1]:
-1. If s[i] == '(': stack.Push(i).
-2. If s[i] == ')':
-   - `stack.Pop()`.
-   - **Barrier Gate:** If `stack.Count == 0`, push i as new barrier.
-   - **Span Gate:** Else, `maxLen = Math.Max(maxLen, i - stack.Peek())`.
+As `i` walks through `s` from `0` to `N - 1`, each character triggers one of two clear actions:
+1. **Opening Bracket `'('`:** Push index `i` onto the stack—this index might later match a closing bracket, or remain on the stack as an unmatched left barrier.
+2. **Closing Bracket `')'`:** First call `stack.Pop()` to match the most recent `'('` (or discard the previous barrier if there was no `'('`). Then check if the stack is empty:
+   - **Barrier Gate (`stack.Count == 0`):** This `')'` had no matching `'('`, so it becomes the new sea-wall barrier—push `i` onto the stack.
+   - **Span Gate (`stack.Count > 0`):** The substring from `stack.Peek() + 1` through `i` is completely balanced, so update `maxLen = Math.Max(maxLen, i - stack.Peek())`.
+
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Reach for a **Barrier-Index Stack** (seeded with `-1`) or **Two-Pass Left/Right Counters** whenever you need the **longest valid balanced substring** of parentheses or brackets. Instead of storing characters on the stack, storing **indices of unmatched barriers** lets you compute the valid span `i - stack.Peek()` in `O(1)` at every match.
+
+> [!NOTE]
+> **What to Say Out Loud (45-Minute Interview Talk Track):**
+> *"To find the longest valid parentheses substring in `O(N)` time, I'll store indices—not characters—on a stack initialized with `-1` as a virtual barrier before index `0`. On `'('`, I push `i`. On `')'`, I pop: if the stack becomes empty, this `')'` is unmatched and becomes the new barrier, so I push `i`; otherwise, `i - stack.Peek()` is the exact length of the valid substring ending at `i`. If you want to optimize space from `O(N)` down to `O(1)`, we can also do a two-pass left-to-right and right-to-left counter scan."*
 
 #### 3.6 Concrete Step-by-Step State Trace
 Trace input: `s = ")()())"`.
@@ -1656,24 +1929,26 @@ Trace input: `s = ")()())"`.
 
 Final result: `4`.
 
+#### 3.7 Concrete Edge-Case Dry Runs
+- **Edge Case 1 (Empty String: `s = ""`):** The guard clause `string.IsNullOrEmpty(s)` returns `0` immediately.
+- **Edge Case 2 (All Closing Brackets: `s = "))))"`):** Stack starts at `[-1]`. At `i = 0`, pop `-1` -> stack empty -> push `0`. At `i = 1`, pop `0` -> stack empty -> push `1`. The same reset happens at `i = 2` and `i = 3`, so `maxLen` is never updated and returns `0`.
+- **Edge Case 3 (Excess Opening Brackets in Two-Pass: `s = "(()"`):** The stack handles this in one pass (`-1` -> `[-1, 0]` -> `[-1, 0, 1]` -> pop `1`, `2 - 0 = 2`). In the `O(1)`-space Two-Pass approach, Pass 1 (left-to-right) sees `left = 2, right = 1` and never hits `left == right`, which is why Pass 2 (right-to-left) is required: scanning backward hits `left == right == 1` at index `1` and records `2 * 1 = 2`.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Stack with Sentinel -1):** The classic interview standard. Intuitive, single pass, O(N) time and space.
-- **Approach 2 (Two-Pass Left/Right Counters):** Elite memory optimization. Operates in O(N) time with strictly O(1) auxiliary space by scanning forward and backward.
+The **Stack with `-1` Sentinel** is the most intuitive primary solution for an interview: it runs in a single `O(N)` pass with `O(N)` space and handles every interleaved edge case cleanly. Once that works, mentioning or coding the **Two-Pass Left/Right Counters** approach is a great way to show senior-level optimization, dropping auxiliary space to `O(1)`.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Setup & Guard:** If string is null or empty, return 0. Allocate stack, push `-1`.
-- **Step 2: Exploration Loop:** Advance i through s. Push '('; on ')' pop and test if stack is empty.
-- **Step 3: Invariant Maintenance:** If empty, push i as barrier; else compute i - stack.Peek().
-- **Step 4: Resolution & Return:** Return `maxLen`.
+1. **Guard & Seed Sentinel:** Return `0` if `s` is null or empty; otherwise allocate `Stack<int>` and push `-1`.
+2. **Scan Characters:** Loop `i` from `0` to `s.Length - 1`. Push `i` on `'('`, or pop on `')'`.
+3. **Update Barrier or Max Length:** If the stack is empty after popping, push `i` as the new barrier; otherwise update `maxLen = Math.Max(maxLen, i - stack.Peek())`.
+4. **Return Result:** Return `maxLen` after the single pass completes.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: Two-Pass Counters (O(1) Space):**
-  - Pass 1 (Forward): Track `left` and `right`. If `left == right`, update `maxLen = Math.Max(maxLen, 2 * right)`. If `right > left`, reset `left = right = 0`.
-  - Pass 2 (Backward): Symmetrically reset when `left > right`. Update `maxLen = Math.Max(maxLen, 2 * left)`.
+To achieve strict **`O(1)` auxiliary space**, **Two-Pass Left/Right Counters** replaces the stack with two integer counters `left` and `right`. In Pass 1 (left-to-right), increment `left` on `'('` and `right` on `')'`; whenever `left == right`, update `maxLen = Math.Max(maxLen, 2 * right)`, and whenever `right > left`, reset both counters to `0` (an unmatched `')'` barrier). Because Pass 1 misses valid substrings preceded by an unmatched `'('` (like `"(()"`), Pass 2 scans right-to-left with the symmetric reset rule `left > right`.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -1805,6 +2080,37 @@ public class SolutionTwoPass
 }
 ```
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+from typing import List
+
+
+class Solution:
+    def longestValidParentheses(self, s: str) -> int:
+        """Find length of longest valid parentheses substring in O(N) time."""
+        if not s:
+            return 0
+
+        # Sentinel -1 acts as the virtual unmatched barrier before index 0
+        stack: List[int] = [-1]
+        max_len = 0
+
+        for i, ch in enumerate(s):
+            if ch == "(":
+                stack.append(i)
+            else:
+                stack.pop()
+                if not stack:
+                    # Unmatched ')': becomes the new barrier index
+                    stack.append(i)
+                else:
+                    # Valid span extends from current index back to the last barrier
+                    max_len = max(max_len, i - stack[-1])
+
+        return max_len
+```
+
 ---
 
 ## 113. Regular Expression Matching (LeetCode #10)
@@ -1842,12 +2148,12 @@ public class SolutionTwoPass
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
 
 #### 3.1 The Intuitive Spark & Conceptual Metaphor
-Imagine a compiler parser constructed as a Non-Deterministic Finite Automaton (NFA).
-- Normal letters (`'a'..'z'`) and `'.'` represent deterministic forward transitions: to consume character s[i-1], the pattern character p[j-1] must match, stepping diagonally: dp[i-1][j-1].
-- The Kleene star `'*'` represents a special two-way junction:
-  1. **Bypass Branch (0 occurrences):** The star ignores its preceding character completely. You jump 2 steps backward in the pattern: dp[i][j - 2].
-  2. **Looping Branch (1 or more occurrences):** If the preceding pattern character matches the current string character, the star can consume s[i-1] while remaining active to potentially consume more characters: dp[i - 1][j].
-By combining these branches in a 2D matrix, we resolve the NFA deterministically.
+Imagine a pattern matcher that walks through `s` and `p` like a **branching state machine** (formally called a Non-Deterministic Finite Automaton, or NFA—meaning at certain steps there is more than one valid path forward):
+- Normal letters (`'a'..'z'`) and `'.'` are simple one-way steps: to match character `s[i - 1]`, the pattern character `p[j - 1]` must match it, and both cursors step forward together from `dp[i - 1][j - 1]`.
+- The star `'*'` represents a two-way fork in the road:
+  1. **Bypass Branch (0 occurrences):** The star ignores its preceding character completely, as if those two pattern characters weren't there, so you look two columns back in the pattern: `dp[i][j - 2]`.
+  2. **Looping Branch (1 or more occurrences):** If the character before `'*'` matches `s[i - 1]`, the star can consume `s[i - 1]` while staying ready to consume more matching characters: `dp[i - 1][j]`.
+By recording every prefix result in a 2D table, we explore all valid branches once without ever repeating work.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
 A recursive backtracking function branches at every `'*'` into 0-match and 1-match branches:
@@ -1871,16 +2177,16 @@ Let dp[i][j] be boolean indicating whether s[0 ... i - 1] matches p[0 ... j - 1]
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-2D REGEX STATE TRANSITION ARCHITECTURE:
-p[j - 1] == '*':
-                  j - 2          j - 1            j
-i - 1 [             ]        [       ]      [ dp[i-1, j]: Consume char s[i-1] ]
-i     [ dp[i, j - 2]: 0 match] [       ] ──► [ dp[i, j]: Active State           ]
-
-Transitions:
-dp[i, j] = dp[i, j - 2]  (0 match)
-           OR (if match) dp[i - 1, j]  (1+ match)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Pat{"Pattern p["j-1"]?"} -->|"'*'"| Zero["0️⃣ Bypass: dp["i"][j-2]"]
+    Pat -->|"'*' + prev matches s["i-1"]"| Many["♾️ Consume: dp["i-1"][j]"]
+    Pat -->|"Literal or '.' matches"| Diag["↘️ Advance both: dp["i-1"][j-1]"]
+    style Pat fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Zero fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style Many fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Diag fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 - `i`: Prefix length of string `s` (0 <= i <= M).
@@ -1888,14 +2194,19 @@ dp[i, j] = dp[i, j - 2]  (0 match)
 - `dp[i, j]`: Boolean match status for prefixes s[0 ... i - 1] and p[0 ... j - 1].
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Initialize Base:** dp[0, 0] = true. For j = 2 ... N step 2: if p[j - 1] == '*', dp[0, j] = dp[0, j - 2].
-2. **Exploration Grid:** Loop i = 1 ... M, j = 1 ... N:
-   - If p[j - 1] == '*':
-     - `dp[i, j] = dp[i, j - 2]`.
-     - If p[j - 2] == '.' OR p[j - 2] == s[i - 1], `dp[i, j] |= dp[i - 1, j]`.
-   - Else:
-     - If p[j - 1] == '.' OR p[j - 1] == s[i - 1], `dp[i, j] = dp[i - 1, j - 1]`.
-3. **Return:** `dp[M, N]`.
+We fill the `(M + 1) x (N + 1)` boolean table in three clear phases:
+1. **Seed Empty-String Row:** Set `dp[0, 0] = true`, then scan `j = 2, 4, ... <= N` in row `0`: whenever `p[j - 1] == '*'`, set `dp[0, j] = dp[0, j - 2]` because pairs like `"a*"` can match zero characters.
+2. **Evaluate Each `(i, j)` Cell:** For `i = 1 .. M` and `j = 1 .. N`:
+   - If `p[j - 1] == '*'`, first copy the zero-match bypass `dp[i, j] = dp[i, j - 2]`; then if `p[j - 2]` matches `s[i - 1]` (either equal or `'.'`), OR in `dp[i - 1, j]` to allow consuming `s[i - 1]`.
+   - Otherwise (`p[j - 1]` is a letter or `'.'`), set `dp[i, j] = dp[i - 1, j - 1]` if `p[j - 1]` matches `s[i - 1]`.
+3. **Return Final Answer:** Return `dp[M, N]`.
+
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Reach for **2D Prefix DP (`dp[i][j]`)** whenever you are matching **two strings where one has wildcards or optional/repeating operators** (`'.'`, `'*'`, `'?'`, as in Regular Expression Matching or Wildcard Matching). The key cue is that `'*'` creates a choice between **0 occurrences** (look back in pattern) and **1+ occurrences** (look back in string), which causes exponential backtracking unless cached on `(i, j)`.
+
+> [!NOTE]
+> **What to Say Out Loud (45-Minute Interview Talk Track):**
+> *"Naive recursion branches at every `'*'` into 0-match and 1+-match paths, which blows up exponentially on inputs like `"a*a*a*a*"`. Since the subproblem only depends on the remaining suffixes or prefixes `(i, j)`, there are at most `(M + 1) * (N + 1)` distinct states. I'll define `dp[i, j]` as whether `s[0..i-1]` matches `p[0..j-1]`. When `p[j-1] == '*'`, `dp[i, j]` is true if `dp[i, j-2]` is true (0 matches) or if `p[j-2]` matches `s[i-1]` and `dp[i-1, j]` is true (1+ matches). That gives `O(M * N)` time and `O(M * N)` space."*
 
 #### 3.6 Concrete Step-by-Step State Trace
 Trace input: `s = "aab"`, `p = "c*a*b"`.
@@ -1903,34 +2214,32 @@ Matrix size: (3 + 1) * (5 + 1).
 
 | i backslash j | `""` (0) | `'c'` (1) | `'*'` (2) | `'a'` (3) | `'*'` (4) | `'b'` (5) |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`""` (0)** | **T** | F | **T** (c^* -> 0) | F | **T** (a^* -> 0) | F |
-| **`"a"` (1)** | F | F | F | **T** (a=a) | **T** (a^* -> 1) | F |
-| **`"aa"` (2)**| F | F | F | F | **T** (a^* -> 2) | F |
+| **`""` (0)** | **T** | F | **T** (c* -> 0) | F | **T** (a* -> 0) | F |
+| **`"a"` (1)** | F | F | F | **T** (a=a) | **T** (a* -> 1) | F |
+| **`"aa"` (2)**| F | F | F | F | **T** (a* -> 2) | F |
 | **`"aab"` (3)**| F | F | F | F | F | **T** (b=b) |
 
 Final result: dp[3, 5] = true.
+
+#### 3.7 Concrete Edge-Case Dry Runs
+- **Edge Case 1 (`p = "a*b*"` vs `s = ""`):** Here `M = 0, N = 4`. We allocate a `1 x 5` row and set `dp[0, 0] = true`. In the row-0 loop: at `j = 2` (`p[1] == '*'`), `dp[0, 2] = dp[0, 0] = true`; at `j = 4` (`p[3] == '*'`), `dp[0, 4] = dp[0, 2] = true`. The main `i = 1..M` loop doesn't even run, and `dp[0, 4]` returns `true`.
+- **Edge Case 2 (Wildcard Star `p = ".*"` vs `s = "ab"`):** In row `0`, `dp[0, 2] = dp[0, 0] = true`. At `i = 1, j = 2`, `p[0] == '.'` matches `'a'`, so `dp[1, 2] = dp[1, 0] || dp[0, 2] = true`. At `i = 2, j = 2`, `p[0] == '.'` matches `'b'`, so `dp[2, 2] = dp[2, 0] || dp[1, 2] = true`. Returns `true`.
 
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (2D Tabulation DP):** Standard production solution. Non-recursive, zero call-stack risk, easily verifiable table geometry. O(M x N) time and space.
-- **Approach 2 (Top-Down Memoized DFS):** Natural recursive mapping of the NFA branching rules. Only computes reachable states.
+**2D Bottom-Up Tabulation DP** is the most reliable production choice because it avoids recursion stack overhead and makes the empty-string row-0 base cases crystal clear to trace on a whiteboard. **Top-Down Memoized DFS** is an equally valid `O(M * N)` alternative and can be faster in practice when only a small fraction of `(i, j)` states are reachable.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Setup & Allocations:** Allocate `bool[m + 1, n + 1]`. Set dp[0, 0] = true.
-- **Step 2: Seed Row 0:** Resolve star patterns matching the empty string.
-- **Step 3: Nested State Fill:** Traverse i in [1 ... m] and j in [1 ... n]. Apply Kleene star or literal matching gates.
-- **Step 4: Resolution & Return:** Return dp[m, n].
+1. **Guard & Allocate Table:** Return `false` on null inputs, then allocate `bool[m + 1, n + 1]` and set `dp[0, 0] = true`.
+2. **Initialize Row 0 for Star Pairs:** For `j = 2` to `n` stepping by `2` (or stepping by `1` checking `p[j - 1] == '*'`), propagate `dp[0, j] = dp[0, j - 2]` so patterns like `"a*b*"` match `""`.
+3. **Fill the DP Grid:** Iterate `i = 1 .. m` and `j = 1 .. n`, applying the two-branch `'*'` rule (`dp[i, j - 2]` or `dp[i - 1, j]`) or the diagonal literal/`'.'` match (`dp[i - 1, j - 1]`).
+4. **Return Bottom-Right Cell:** Return `dp[m, n]`.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: Top-Down Memoized DFS:**
-  - Signature: `Dfs(i, j)`.
-  - If j == p.Length, return i == s.Length.
-  - First match: `i < s.Length && (s[i] == p[j] || p[j] == '.')`.
-  - If j + 1 < p.Length && p[j + 1] == '*': return `Dfs(i, j + 2) || (firstMatch && Dfs(i + 1, j))`.
-  - Else: return `firstMatch && Dfs(i + 1, j + 1)`.
+If you naturally think recursively, **Top-Down Memoized DFS** (`Dfs(i, j)`) mirrors the problem statement directly. When `j == p.Length`, you return `i == s.Length`. Otherwise, you compute `firstMatch = i < s.Length && (p[j] == s[i] || p[j] == '.')`; if `p[j + 1] == '*'`, you return `Dfs(i, j + 2) || (firstMatch && Dfs(i + 1, j))`, else `firstMatch && Dfs(i + 1, j + 1)`. Caching results in `memo[i, j]` guarantees `O(M * N)` time with `O(M * N)` memo + `O(M + N)` stack space.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -2070,6 +2379,35 @@ public class SolutionDfs
 }
 ```
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+class Solution:
+    def isMatch(self, s: str, p: str) -> bool:
+        """Implement regex matching with '.' and '*' in O(M * N) time."""
+        m, n = len(s), len(p)
+        dp = [[False] * (n + 1) for _ in range(m + 1)]
+        dp[0][0] = True
+
+        # Empty string can match star patterns like "a*b*"
+        for j in range(2, n + 1, 2):
+            if p[j - 1] == "*":
+                dp[0][j] = dp[0][j - 2]
+
+        for i in range(1, m + 1):
+            for j in range(1, n + 1):
+                if p[j - 1] == "*":
+                    # Branch 1: 0 occurrences of preceding char
+                    dp[i][j] = dp[i][j - 2]
+                    # Branch 2: 1+ occurrences if preceding char matches s[i - 1]
+                    if p[j - 2] in (".", s[i - 1]):
+                        dp[i][j] = dp[i][j] or dp[i - 1][j]
+                elif p[j - 1] in (".", s[i - 1]):
+                    dp[i][j] = dp[i - 1][j - 1]
+
+        return dp[m][n]
+```
+
 ---
 
 ## 114. Burst Balloons (LeetCode #312)
@@ -2082,7 +2420,7 @@ public class SolutionDfs
 | **LeetCode Link** | [Burst Balloons](https://leetcode.com/problems/burst-balloons/) |
 
 ### 1. Problem Detail & Constraints
-- **Formal Statement:** Given n balloons with values `nums`, bursting balloon i yields nums[i - 1] 	imes nums[i] 	imes nums[i + 1] coins. If i - 1 or i + 1 goes out of bounds, treat it as a balloon with value 1. Return the maximum coins collectible by bursting balloons wisely.
+- **Formal Statement:** Given n balloons with values `nums`, bursting balloon i yields `nums[i - 1] * nums[i] * nums[i + 1]` coins. If i - 1 or i + 1 goes out of bounds, treat it as a balloon with value 1. Return the maximum coins collectible by bursting balloons wisely.
 - **Key Constraints:**
   - n == nums.Length in [1, 300].
   - 0 <= nums[i] <= 100.
@@ -2137,15 +2475,14 @@ Let dp[i, j] be the maximum coins obtained by bursting all balloons strictly ins
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-INTERVAL DP DECOUPLING ARCHITECTURE:
-padded: [ 1 ,  3 ,  1 ,  5 ,  8 ,  1 ]
-Indices:  0    1    2    3    4    5
-          i ───►  [ k ]  ◄─── j
-Open interval (i, j) with last balloon k:
-Subproblem 1: dp[i, k] (Balloons between i and k)
-Subproblem 2: dp[k, j] (Balloons between k and j)
-Balloon k burst coins: padded[i] * padded[k] * padded[j]
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    Interval["🎈 Open Interval (i, j)<br/>Choose k as LAST balloon"] --> Left["📦 Subproblem dp["i"][k]"]
+    Interval --> Right["📦 Subproblem dp["k"][j]"]
+    Interval --> Burst["💥 Burst k last:<br/>padded["i"] * padded["k"] * padded["j"]"]
+    style Interval fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Burst fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 - `len`: Length of the open interval j - i (2 <= len < m).
@@ -2154,14 +2491,17 @@ Balloon k burst coins: padded[i] * padded[k] * padded[j]
 - `dp[i, j]`: Maximum coins collectible by bursting all balloons in (i, j).
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Pad Array:** Create `padded` of size n + 2 with `padded[0] = padded[n + 1] = 1`.
-2. **Interval Loop (len = 2 ... n + 1):**
-   - For i = 0 ... (n + 2 - len - 1):
-     - Let j = i + len.
-     - For k = i + 1 ... j - 1:
-       coins = dp[i, k] + dp[k, j] + padded[i] * padded[k] * padded[j]
-       dp[i, j] = max(dp[i, j], coins)
-3. **Return:** dp[0, n + 1].
+To solve intervals from smallest to largest, we drive the DP table through three nested steps:
+1. **Pad the Boundaries:** Create `padded` of length `m = n + 2` with `padded[0] = 1`, `padded[n + 1] = 1`, and the original balloons in between so out-of-bounds neighbors never need special `if` checks.
+2. **Grow the Interval Length:** Loop `len = 2` up to `m - 1`, and for each start `i` (`0 <= i < m - len`), set `j = i + len`. Every sub-interval shorter than `len` is already solved in `dp`.
+3. **Pick the Last Balloon `k`:** For each `k` strictly between `i` and `j`, compute `dp[i, k] + dp[k, j] + padded[i] * padded[k] * padded[j]` and keep the maximum in `dp[i, j]`. Once finished, return `dp[0, m - 1]`.
+
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Reach for **Interval DP Thinking from the Last Action** whenever **removing or merging an item changes the neighbors of remaining items** (such as Burst Balloons, Minimum Cost to Cut a Stick, or Matrix Chain Multiplication). Forward simulation entangles left and right subproblems; inverting the question to *"which item is handled **last** in `(i, j)`?"* keeps the interval endpoints `i` and `j` fixed and cleanly splits the problem into `dp[i, k]` + `dp[k, j]`.
+
+> [!NOTE]
+> **What to Say Out Loud (45-Minute Interview Talk Track):**
+> *"If we try to pick which balloon to burst first, the remaining left and right halves become coupled because bursting a balloon changes who sits next to whom. Instead, I'll invert the perspective: pad `nums` with `1` on both ends and let `dp[i, j]` be the max coins from bursting every balloon strictly inside open interval `(i, j)`. If `k` is the **last** balloon burst in `(i, j)`, everything else inside `(i, j)` is already gone, so `k`'s neighbors are guaranteed to be `i` and `j`. That decouples the subproblems into `dp[i, k] + dp[k, j] + padded[i] * padded[k] * padded[j]`. Evaluating intervals by increasing length gives `O(N^3)` time and `O(N^2)` space."*
 
 #### 3.6 Concrete Step-by-Step State Trace
 Trace input: `nums = [3, 1, 5, 8]`. Padded: `[1, 3, 1, 5, 8, 1]`. m = 6.
@@ -2177,25 +2517,25 @@ Trace input: `nums = [3, 1, 5, 8]`. Padded: `[1, 3, 1, 5, 8, 1]`. m = 6.
 
 Final maximum coins: `167`.
 
+#### 3.7 Concrete Edge-Case Dry Runs
+- **Edge Case 1 (`n = 1`, `nums = [5]`):** Padded array is `[1, 5, 1]` (`m = 3`). The only valid interval length is `len = 2` with `i = 0, j = 2`, and the only interior index is `k = 1`. We compute `dp[0, 1] + dp[1, 2] + 1 * 5 * 1 = 0 + 0 + 5 = 5`, and return `dp[0, 2] = 5`.
+- **Edge Case 2 (Zero-Value Balloon: `nums = [3, 0, 5]`):** Padded array is `[1, 3, 0, 5, 1]`. Notice that bursting `0` early yields `3 * 0 * 5 = 0` coins and clears the `0` out of the way so `3` and `5` become adjacent, giving `1 * 3 * 5 + 1 * 5 * 1 = 20` (or bursting `3` then `5`), whereas bursting `0` last in `(0, 4)` would yield `1 * 0 * 1 = 0` at the final step. The DP explores all `k` choices and automatically bursts `0` early without any special-case logic.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Interval DP by Window Length):** The definitive standard. O(N^3) time, O(N^2) space. Decouples dependencies via the last-burst insight.
-- **Approach 2 (Top-Down Memoized DFS):** Recursive formulation with memoization table `memo[i, j]`. Identical complexity, slightly higher constant factor due to function call overhead.
+**Bottom-Up Interval DP by Window Length** is the standard production solution: it runs in `O(N^3)` time and `O(N^2)` space with tight sequential array loops and no recursion overhead. **Top-Down Memoized DFS** has the exact same `O(N^3)` time and `O(N^2)` space complexity and is often faster to write under time pressure if you find recursive interval splitting more natural than 3-nested `len/i/k` loops.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Pad Array:** Copy `nums` into `padded` with sentinel 1s at both boundaries.
-- **Step 2: Table Allocation:** Allocate `dp = new int[m, m]` where m = n + 2.
-- **Step 3: Three-Tier Loop:** Outer loop `len` (2 ... m - 1), middle loop `i`, inner loop `k`.
-- **Step 4: Resolution & Return:** Return dp[0, m - 1].
+1. **Guard & Pad Boundaries:** Return `0` on empty input, then build `padded` of length `n + 2` with `1` at both ends.
+2. **Allocate the DP Table:** Create `dp = new int[m, m]` where `m = n + 2`; adjacent pairs `(i, i + 1)` remain `0` automatically.
+3. **Iterate by Increasing Interval Length:** Run `len` from `2` to `m - 1`, `i` from `0` to `m - len - 1` (`j = i + len`), and `k` from `i + 1` to `j - 1`, maximizing `padded[i] * padded[k] * padded[j] + dp[i, k] + dp[k, j]`.
+4. **Return Full Interval:** Return `dp[0, m - 1]`.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: Top-Down Memoized DFS:**
-  - Define `Dfs(i, j)`. If i + 1 == j, return 0 (no balloons between i and j).
-  - For k = i + 1 ... j - 1: maximize Dfs(i, k) + Dfs(k, j) + padded[i] * padded[k] * padded[j].
-  - Cache in `memo[i, j]`.
+If you prefer **Top-Down Memoized DFS**, write `Dfs(padded, i, j, memo)` with base case `if (i + 1 >= j) return 0;` (no balloons strictly inside `(i, j)`). Otherwise check `memo[i, j]`, loop `k` from `i + 1` to `j - 1` taking `max(padded[i] * padded[k] * padded[j] + Dfs(i, k) + Dfs(k, j))`, and cache the result. Note that in C#/`0`-based memo tables, if all balloons could be `0`, storing `-1` for uncomputed states (instead of `0`) avoids recomputing genuine zero-coin intervals.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -2324,6 +2664,38 @@ public class SolutionMemo
 }
 ```
 
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+from typing import List
+
+
+class Solution:
+    def maxCoins(self, nums: List[int]) -> int:
+        """Maximize coins by bursting balloons via Interval DP in O(N^3) time."""
+        if not nums:
+            return 0
+
+        # Pad both ends with 1 so boundary multiplications never go out of bounds
+        padded = [1] + nums + [1]
+        m = len(padded)
+        dp = [[0] * m for _ in range(m)]
+
+        # Solve smaller intervals before larger encompassing intervals
+        for length in range(2, m):
+            for i in range(0, m - length):
+                j = i + length
+                best = 0
+                # k is the LAST balloon burst inside open interval (i, j)
+                for k in range(i + 1, j):
+                    coins = padded[i] * padded[k] * padded[j] + dp[i][k] + dp[k][j]
+                    if coins > best:
+                        best = coins
+                dp[i][j] = best
+
+        return dp[0][m - 1]
+```
+
 ---
 
 ## 115. Serialize and Deserialize Binary Tree (LeetCode #297)
@@ -2381,38 +2753,42 @@ Using `StringBuilder` during serialization and a `Queue<string>` or token cursor
   - Wire `node.left = BuildTree(queue)`.
   - Wire `node.right = BuildTree(queue)`.
   - Return `node`.
-- **Bijection Proof:** Every binary tree of N nodes has exactly N + 1 null pointers. The total token count is strictly 2N + 1, guaranteeing unambiguous O(N) reconstruction.
+- **Why Reconstruction Is Unambiguous:** Every tree with `N` nodes has `N + 1` empty (`null`) child slots. Recording each `#` marker makes the stream length `2N + 1` and pins down exactly where every left subtree ends and every right subtree begins—even when nodes share duplicate values.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-PRE-ORDER NULL-TOKEN STREAM ARCHITECTURE:
-Tree:
-      1
-     / \
-    2   3
-       / \
-      4   5
-
-Serialized Stream:
-[ 1 , 2 , # , # , 3 , 4 , # , # , 5 , # , # ]
-  ▲
-Queue Head (Consumed sequentially to build: Root -> Left Subtree -> Right Subtree)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    N1["🌳 1"] --> N2["🌿 2"]
+    N1 --> N3["🌿 3"]
+    N3 --> N4["🍃 4"]
+    N3 --> N5["🍃 5"]
+    style N1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style N3 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style N4 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style N5 fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
+
+Serialized Pre-Order Stream: `1,2,#,#,3,4,#,#,5,#,#` (consumed left-to-right via FIFO queue).
 
 - `NullToken`: Constant string sentinel (`"#"`) marking empty child references.
 - `Delimiter`: Separator character (`','`) segmenting token payloads.
 - `queue`: FIFO stream dispensing tokens in strict pre-order execution sequence.
 
 #### 3.5 State Transition Triggers & Decision Gates
-1. **Serialization Base Gate:** If `node == null`, append `NullToken + Delimiter` and return.
-2. **Serialization DFS Gate:** Append `node.val + Delimiter`, recurse left, recurse right.
-3. **Deserialization Token Gate:** Dequeue next token:
-   - If `token == NullToken`, return `null`.
-   - Else instantiate `node = new TreeNode(int.Parse(token))`.
-   - `node.left = BuildTree(queue)`.
-   - `node.right = BuildTree(queue)`.
-   - Return `node`.
+Both `serialize` and `deserialize` follow the exact same Root -> Left -> Right order:
+1. **Serialization Base Gate:** When `node == null`, append `"#,"` to the `StringBuilder` and return so the caller knows this branch has ended.
+2. **Serialization Recursive Gate:** Otherwise append `node.val` followed by `","`, then recurse on `node.left` and `node.right`.
+3. **Deserialization Token Gate:** Pop the next token from the FIFO queue. If it equals `"#"`, return `null`; otherwise create `new TreeNode(int.Parse(token))`, assign `node.left = BuildTree(queue)`, then `node.right = BuildTree(queue)`, and return `node`.
+
+> [!TIP]
+> **How to Spot This Pattern in Unseen Problems:** Reach for **Pre-Order DFS with Explicit Null Markers (`#`)** whenever you need to **encode a binary tree into a flat string/stream and rebuild it** (or serialize an N-ary tree / check subtree structure via serialized signatures). Recording `null` leaves eliminates the classic *"Pre-Order + In-Order"* requirement and works even when node values contain duplicates.
+
+> [!NOTE]
+> **What to Say Out Loud (45-Minute Interview Talk Track):**
+> *"A standard Pre-Order traversal alone isn't enough to rebuild a tree because we can't tell where a left subtree ends, and pairing Pre-Order with In-Order breaks if there are duplicate node values. By emitting an explicit `#` marker for every `null` child during Pre-Order DFS using a `StringBuilder`, every leaf seals its own boundary. On `deserialize`, I split the string into a queue and consume tokens in the same Root -> Left -> Right order: `#` returns `null`, and any number creates a node and recursively builds its left and right children in `O(N)` time and `O(N)` space."*
 
 #### 3.6 Concrete Step-by-Step State Trace
 Trace input: `root = [1, 2, null]`.
@@ -2428,24 +2804,26 @@ Serialized: `"1,2,#,#,#,"`. Tokens queue: `["1", "2", "#", "#", "#"]`.
 
 Reconstructed Tree: `1 -> left = 2, right = null`.
 
+#### 3.7 Concrete Edge-Case Dry Runs
+- **Edge Case 1 (Empty Tree: `root = null`):** `serialize(null)` hits the null gate immediately and returns `"#,"`. When `deserialize("#,")` splits by `','` (removing empty entries), the queue is `["#"]`. `BuildTree` dequeues `"#"` and returns `null`, matching the original empty tree.
+- **Edge Case 2 (Single-Node Tree: `root = [1]`):** `serialize` visits `1`, then `null` left, then `null` right, producing `"1,#,#,"`. `deserialize` pops `"1"` -> creates `TreeNode(1)` -> pops `"#"` for `left = null` -> pops `"#"` for `right = null` -> returns `TreeNode(1)`.
+- **Edge Case 3 (Duplicate Values: `root = [2, 2, null]`):** Serialized as `"2,2,#,#,#,"`. Because `#` marks every `null` child explicitly, `deserialize` builds `root = 2`, `root.left = 2` (with two `#` children), and `root.right = null` with zero ambiguity—something Pre-Order + In-Order reconstruction cannot do.
+
 ---
 
 ### 4. Approach & Complexity Deconstruction
 
 #### 4.1 Anchor Points & Approach Selection Criteria
-- **Approach 1 (Pre-Order DFS with Null Tokens):** Universal industry favorite. Extremely compact code, handles duplicate node values naturally, strictly O(N) time and space.
-- **Approach 2 (BFS Level-Order Serialization):** Generates output mimicking LeetCode's canonical string representation. Uses a queue during both serialization and deserialization.
+**Pre-Order DFS with Null Markers** is the clean interview favorite: it takes very little code, handles duplicate values and negative numbers naturally, and runs in `O(N)` time and `O(N)` space. **BFS Level-Order Serialization** is a great alternative if your interviewer asks for a format that matches LeetCode's visual level-order array output or if you want to avoid deep recursion on a skewed `10^4`-node tree.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-- **Step 1: Serialize DFS:** Traverse pre-order with `StringBuilder`. Append `"#,"` on nulls.
-- **Step 2: String Split:** On deserialize, split by delimiter into an array or queue.
-- **Step 3: Deserialize DFS:** Read tokens sequentially from queue. Return null on `"#"` or construct node and recurse children.
-- **Step 4: Return Root:** Return reconstructed root node.
+1. **Serialize with `StringBuilder`:** Traverse the tree in Pre-Order, appending `node.val + ","` for real nodes and `"#,"` for `null` children to avoid `O(N^2)` string concatenation.
+2. **Tokenize on Deserialize:** Guard against null or empty strings, then split on `','` into a `Queue<string>` (or advance an index pointer).
+3. **Reconstruct Recursively:** Dequeue one token: return `null` on `"#"`, or construct `TreeNode` and recursively assign `node.left` then `node.right`.
+4. **Return Root:** Return the top-level `TreeNode`.
 
 #### 4.3 Alternative Approaches Analysis
-- **Approach 2: BFS Level-Order Serialization:**
-  - Serialize using `Queue<TreeNode>`: enqueue root, write `node.val` or `"#"` per step.
-  - Deserialize using `Queue<TreeNode>`: read tokens in pairs representing left and right children.
+If you want an iterative approach with no recursion stack (helpful for a `10^4`-node skewed tree), **BFS Level-Order Serialization** uses a `Queue<TreeNode>` for `serialize`, writing each node's value or `"#"` as it is dequeued. On `deserialize`, you create `root` from `tokens[0]`, enqueue it, and walk `i` through `tokens` in pairs—assigning `tokens[i]` to `parent.left` and `tokens[i + 1]` to `parent.right` whenever the token is not `"#"`.
 
 #### 4.4 Multi-Dimensional Complexity & Trade-Off Matrix
 
@@ -2606,4 +2984,58 @@ public class CodecBfs
         return root;
     }
 }
+```
+
+### 6. Production Python Implementation (Python 3.11+)
+
+```python
+from collections import deque
+from typing import Optional
+
+
+class TreeNode:
+    def __init__(self, val: int = 0) -> None:
+        self.val = val
+        self.left: Optional["TreeNode"] = None
+        self.right: Optional["TreeNode"] = None
+
+
+class Codec:
+    NULL_TOKEN = "#"
+    DELIMITER = ","
+
+    def serialize(self, root: Optional[TreeNode]) -> str:
+        """Encode a binary tree to a single string using Pre-Order DFS."""
+        tokens: list[str] = []
+
+        def dfs(node: Optional[TreeNode]) -> None:
+            if node is None:
+                tokens.append(self.NULL_TOKEN)
+                return
+            tokens.append(str(node.val))
+            dfs(node.left)
+            dfs(node.right)
+
+        dfs(root)
+        return self.DELIMITER.join(tokens)
+
+    def deserialize(self, data: str) -> Optional[TreeNode]:
+        """Decode a Pre-Order string back into a binary tree."""
+        if not data:
+            return None
+
+        queue = deque(data.split(self.DELIMITER))
+
+        def build() -> Optional[TreeNode]:
+            if not queue:
+                return None
+            token = queue.popleft()
+            if token == self.NULL_TOKEN:
+                return None
+            node = TreeNode(int(token))
+            node.left = build()
+            node.right = build()
+            return node
+
+        return build()
 ```

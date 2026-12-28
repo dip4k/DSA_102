@@ -42,57 +42,61 @@
 Imagine dropping a pebble into a calm pond at node k. A circular ripple of water expands outward at a constant velocity. Every node in the network is a floating buoy connected by underwater channels of specified lengths. The wavefront expands continuously in all directions. The first buoy struck by the expanding wave is the one closest to k. When the wave hits buoy u, that buoy immediately generates its own secondary ripples along all channels extending out of u. Because all channel lengths are non-negative, once a wavefront reaches buoy u, no later ripple can ever overtake the front to reach u sooner. Therefore, the arrival time at u is permanently finalized the moment it is reached by the earliest wavefront.
 
 #### 3.2 The Naive Bottleneck & Redundant Computation
-A naive algorithm might explore all simple paths from k to every node using unguided DFS, which exhibits factorial complexity O(V!). Even standard BFS fails because edge weights are heterogeneous (w_i in [0, 100]); a path with more hops can have a lower total latency than a single high-latency edge. Bellman-Ford could be applied in O(V * E) time (100 x 6000 = 600,000 operations), but Dijkstra's greedy min-heap approach finalizes each vertex in order of increasing distance, visiting each edge at most once (O((V + E) log V)).
+A naive algorithm might explore all simple paths from `k` to every node using unguided DFS, which can explode into factorial time `O(V!)`. Even standard unweighted BFS fails here because edge weights vary (`w_i` in `[0, 100]`): a path with more hops can have a lower total latency than a single high-latency edge. Bellman-Ford could be applied in `O(V * E)` time (`100 * 6000 = 600,000` operations), but Dijkstra's greedy min-heap approach finalizes each vertex in order of increasing arrival time, visiting each edge at most once in `O((V + E) log V)` time.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Dijkstra's Greedy Choice Property:** Vertices are partitioned into two sets: S (finalized shortest paths) and V \ S (unfinalized frontier). Let u = argmin_v in V \ S dist[v]. Because all edge weights are non-negative (w >= 0), any alternative path from k to u must exit S through some unfinalized node x in V \ S. Since dist[x] >= dist[u] and edge weights are >= 0, the length of that alternative path must be >= dist[u]. Thus, dist[u] cannot be improved, and u can be safely moved into S.
-- **Edge Relaxation Invariant:** For each outgoing edge (u, v, w), if dist[u] + w < dist[v], update dist[v] = dist[u] + w and push (v, dist[v]) into the priority queue.
-- **Stale Entry Invariant:** In standard priority queue implementations without an `UpdatePriority` operation, older, suboptimal distance entries remain in the heap. If a dequeued tuple (u, d) satisfies d > dist[u], it is recognized as a stale duplicate and skipped in O(1).
+#### 3.3 The Breakthrough Insight & Pattern Recognition
+- **Dijkstra's Greedy Choice Property:** Imagine dividing the graph into two groups: **finalized nodes** (whose earliest arrival time is permanently locked in) and **unfinalized nodes** (still waiting in the frontier). At each step, we pick the unfinalized node `u` with the smallest tentative distance `dist[u]`. Because every edge weight is non-negative (`w >= 0`), any alternative path to `u` would have to pass through some other unfinalized node `x` whose tentative distance is already at least `dist[u]`, and then add zero or more non-negative edge weights. Therefore, no future path can ever beat `dist[u]`, and `u` can be safely locked in.
+- **Edge Relaxation Invariant:** For each outgoing edge `(u, v, w)`, if `dist[u] + w < dist[v]`, we found a faster route to `v`. We update `dist[v] = dist[u] + w` and push `(v, dist[v])` into the min-heap.
+- **Stale Entry Invariant:** Standard priority queues do not support an efficient `UpdatePriority` operation, so older, slower distance entries remain in the heap. Whenever we pop `(u, d)` and see `d > dist[u]`, we know `u` was already finalized by an earlier, shorter path, so we discard the stale entry in `O(1)`.
+- **Pattern Recognition (How to Spot This in Unseen Problems):** Reach for Dijkstra's Algorithm whenever a problem asks for the **minimum time, cost, or distance from a single source** to one or all targets, and **all edge weights are non-negative** (`w >= 0`). Watch out for disguised graphs where states are nodes (like grid cells with varying terrain costs) and transitions are weighted edges.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Dijkstra Partition Architecture:
-+-----------------------------------------------------------------------+
-| Set S (Finalized):                                                    |
-|   dist[u] is guaranteed minimal and permanent. Never revisited.       |
-+-----------------------------------------------------------------------+
-| Active Frontier (Min-Heap PriorityQueue):                             |
-|   Contains candidate (node, tentative_dist) pairs.                     |
-|   Top of heap: node u with min tentative distance is extracted next. |
-+-----------------------------------------------------------------------+
-| Unexplored Vertices (V \ S with dist == inf):                         |
-|   Not yet reached by any signal wavefront.                           |
-+-----------------------------------------------------------------------+
+```mermaid
+flowchart LR
+    PQ["⚡ Min-Heap PQ<br/>(node u, d)"] --> Gate{"🔍 d &gt; dist["u"]?"}
+    Gate -->|"Yes (Stale)"| Skip["⏭️ Discard & Continue"]
+    Gate -->|"No (Finalized)"| Relax["🔄 Relax Neighbors (u -&gt; v, w)"]
+    Relax -->|"d + w &lt; dist["v"]"| Update["✅ Update dist["v"] & Enqueue"]
+    Relax -->|"Otherwise"| Ignore["➖ Keep Existing dist["v"]"]
+
+    style PQ fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Gate fill:#fff8e1,stroke:#f57f17,color:#4e342e
+    style Skip fill:#eceff1,stroke:#546e7a,color:#263238
+    style Relax fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Update fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Ignore fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
 ```
 
-#### 3.5 State Transition Triggers & Decision Gates
-- **Initialization:** Set dist[k] = 0, all other dist[i] = infinity. Enqueue (k, 0).
-- **Dequeue Gate (Stale Entry Check):**
-  - Extract (u, currentDist).
-  - If currentDist > dist[u], discard and `continue`.
-- **Relaxation Gate:** For each neighbor v with weight w from u:
-  - Condition: dist[u] + w < dist[v].
-  - Transition: dist[v] = dist[u] + w, enqueue (v, dist[v]).
+- **Finalized Nodes:** `dist[u]` is guaranteed minimal and permanent; the node is never relaxed again.
+- **Active Frontier (Min-Heap):** Holds candidate `(node, tentative_dist)` pairs; the smallest tentative distance is always extracted next.
+- **Unexplored Nodes (`dist == inf`):** Not yet reached by any expanding wavefront.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Input: `times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2`.
-- Initial: `dist = [inf, inf, 0, inf, inf]` (1-indexed). Heap: `[(2, 0)]`.
-- **Iteration 1:** Dequeue `(2, 0)`. dist[2] = 0 is finalized.
-  - Neighbor 1: dist[2] + 1 = 1 < infinity => dist[1] = 1. Enqueue `(1, 1)`.
-  - Neighbor 3: dist[2] + 1 = 1 < infinity => dist[3] = 1. Enqueue `(3, 1)`.
-  - Heap: `[(1, 1), (3, 1)]`.
-- **Iteration 2:** Dequeue `(1, 1)`. dist[1] = 1 is finalized.
-  - Node 1 has no outgoing edges.
-  - Heap: `[(3, 1)]`.
-- **Iteration 3:** Dequeue `(3, 1)`. dist[3] = 1 is finalized.
-  - Neighbor 4: dist[3] + 1 = 2 < infinity => dist[4] = 2. Enqueue `(4, 2)`.
-  - Heap: `[(4, 2)]`.
-- **Iteration 4:** Dequeue `(4, 2)`. dist[4] = 2 is finalized.
-  - Node 4 has no outgoing edges.
-  - Heap empty.
-- Final Distances: `dist[1]=1, dist[2]=0, dist[3]=1, dist[4]=2`.
-- Max Delay: max(1, 0, 1, 2) = 2. No nodes at infinity => Return `2`.
+#### 3.5 State Transition Triggers & Decision Gates
+Before the loop begins, we initialize `dist[k] = 0`, set every other node's distance to infinity, and enqueue `(k, 0)` into the min-heap. In each iteration, we pop the closest candidate `(u, currentDist)` from the heap. First, we apply the **Stale Entry Gate**: if `currentDist > dist[u]`, this entry was superseded by a shorter path earlier, so we immediately skip it. Otherwise, `u` is finalized, and we apply the **Relaxation Gate** to every outgoing edge `(u, v, w)`: if `currentDist + w < dist[v]`, we update `dist[v] = currentDist + w` and push `(v, dist[v])` onto the heap.
+
+#### 3.6 Concrete Step-by-Step State Trace & Edge-Case Dry Runs
+
+**Sample 1 Trace:** `times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2`
+
+| Step | Popped `(u, d)` | Gate Check | Neighbors Relaxed | `dist[1..4]` | Min-Heap After Step |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Init** | — | — | — | `[inf, 0, inf, inf]` | `[(2, 0)]` |
+| **1** | `(2, 0)` | `0 <= dist[2]` (Finalize `2`) | `2->1 (1<inf)`, `2->3 (1<inf)` | `[1, 0, 1, inf]` | `[(1, 1), (3, 1)]` |
+| **2** | `(1, 1)` | `1 <= dist[1]` (Finalize `1`) | None | `[1, 0, 1, inf]` | `[(3, 1)]` |
+| **3** | `(3, 1)` | `1 <= dist[3]` (Finalize `3`) | `3->4 (2<inf)` | `[1, 0, 1, 2]` | `[(4, 2)]` |
+| **4** | `(4, 2)` | `2 <= dist[4]` (Finalize `4`) | None | `[1, 0, 1, 2]` | `[]` |
+
+All 4 nodes are reachable, and the maximum arrival time is `max(1, 0, 1, 2) = 2`.
+
+**Edge-Case Dry Runs:**
+- **Edge Case 1 — Disconnected Graph:** `times = [[1,2,1]], n = 2, k = 2`.
+  - `dist[2] = 0`, `dist[1] = inf`. Heap starts with `[(2, 0)]`.
+  - Step 1 pops `(2, 0)`. Node `2` has no outgoing edges, so the heap becomes empty.
+  - Final scan sees `dist[1] == inf`, so we immediately return `-1`.
+- **Edge Case 2 — Single Node (`n = 1`):** `times = [], n = 1, k = 1`.
+  - `dist[1] = 0`. Heap pops `(1, 0)` with no outgoing edges.
+  - Final scan computes `max(0) = 0`, returning `0` as expected.
 
 ---
 
@@ -104,10 +108,7 @@ Input: `times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2`.
 - **Cache Locality:** Flat array Dijkstra performs sequential scans over contiguous memory, delivering superior cache hit rates when V is small (V <= 100).
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. **Setup & Boundaries:** Construct directed adjacency list `adj[u]` storing `(neighbor, weight)`. Initialize `dist[]` to infinity, `dist[k] = 0`.
-2. **Main Exploration Loop:** Dequeue min-distance node u from the priority queue.
-3. **Invariant Maintenance & Condition Gates:** Skip stale distance pairs. Relax each outgoing edge (u, v, w) and push improvements.
-4. **Resolution & Return:** Find max_1 <= i <= n dist[i]. If any dist[i] == infinity, return `-1`; otherwise return the max delay.
+First, we build a 1-indexed directed adjacency list where `adj[u]` holds `(neighbor, weight)` pairs, and we initialize `dist` to infinity everywhere except `dist[k] = 0`. Next, we run our main loop while the min-heap is non-empty, always popping the unfinalized node `u` with the smallest tentative arrival time. Inside the loop, we skip stale entries where `currentDist > dist[u]`, then relax every outgoing edge `(u, v, w)` and push improved distances onto the heap. Finally, we scan `dist[1..n]`: if any node is still at infinity, we return `-1`; otherwise, we return the maximum arrival time across all nodes.
 
 #### 4.3 Alternative Approaches Analysis
 - **Bellman-Ford Algorithm:** Runs in O(V * E). While resilient to negative edge weights, it performs unnecessary edge sweeps on graphs with strictly non-negative weights where Dijkstra is guaranteed optimal.
@@ -117,15 +118,19 @@ Input: `times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2`.
 
 | Metric | Approach 1: Dijkstra with Min-Heap | Approach 2: Dijkstra with Flat Array | Approach 3: Bellman-Ford |
 | :--- | :--- | :--- | :--- |
-| **Time Complexity (Sparse)** | O((V + E) log V) | O(V^2) | O(V * E) |
-| **Time Complexity (Dense)** | O(V^2 log V) | O(V^2) | O(V^3) |
-| **Auxiliary Space** | O(V + E) (graph + heap) | O(V + E) (graph + dist) | O(V) dist array |
-| **Edge Weight Restriction** | Non-negative (w >= 0) | Non-negative (w >= 0) | Allows negative weights |
+| **Time Complexity (Sparse)** | `O((V + E) log V)` | `O(V^2)` | `O(V * E)` |
+| **Time Complexity (Dense)** | `O(V^2 log V)` | `O(V^2)` | `O(V^3)` |
+| **Auxiliary Space** | `O(V + E)` (graph + heap) | `O(V^2)` (matrix + dist) | `O(V)` (dist array) |
+| **Output Space** | `O(1)` (single integer) | `O(1)` (single integer) | `O(1)` (single integer) |
+| **Edge Weight Restriction** | Non-negative (`w >= 0`) | Non-negative (`w >= 0`) | Allows negative weights |
 | **Implementation Overhead** | PriorityQueue management | Simple array loop | Simple double loop |
+
+#### 4.5 What to Say Out Loud (Interview Talk Track)
+> "Because all signals travel simultaneously from node `k`, the time until every node receives the signal is simply the **maximum** of the shortest-path arrival times from `k` to all `n` nodes. Since all edge weights are non-negative, I can use **Dijkstra's algorithm** with a min-heap instead of Bellman-Ford. Whenever I pop a node from the heap, I'll check if it's a stale duplicate (`currentDist > dist[u]`) and skip it; otherwise, I'll relax its outgoing edges. At the end, if any node is still at infinity, the graph is disconnected so I return `-1`. This runs in `O((V + E) log V)` time and `O(V + E)` auxiliary space, with `O(1)` output space."
 
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -266,16 +271,91 @@ public class SolutionDense
 }
 ```
 
+#### Approach 1 (Python): Dijkstra with `heapq` (Standard High-Performance)
+```python
+import heapq
+import math
+from collections import defaultdict
+
+
+class Solution:
+    def networkDelayTime(self, times: list[list[int]], n: int, k: int) -> int:
+        # Build 1-indexed directed adjacency list: u -> (neighbor v, weight w)
+        adj: dict[int, list[tuple[int, int]]] = defaultdict(list)
+        for u, v, w in times:
+            adj[u].append((v, w))
+
+        # Initialize distances to infinity; source k starts at 0
+        dist = [math.inf] * (n + 1)
+        dist[k] = 0
+
+        # Min-heap stores (tentative_distance, node)
+        min_heap: list[tuple[float, int]] = [(0, k)]
+
+        while min_heap:
+            current_dist, u = heapq.heappop(min_heap)
+
+            # Invariant Gate: Discard stale heap entries from earlier relaxations
+            if current_dist > dist[u]:
+                continue
+
+            # Relax all outgoing edges from finalized node u
+            for v, weight in adj[u]:
+                if current_dist + weight < dist[v]:
+                    dist[v] = current_dist + weight
+                    heapq.heappush(min_heap, (dist[v], v))
+
+        # Maximum arrival time across all nodes 1..n determines total delay
+        max_delay = max(dist[1:])
+        return -1 if max_delay == math.inf else int(max_delay)
+```
+
+#### Approach 2 (Python): Dijkstra with Flat Array (`O(V^2)` Dense Optimal)
+```python
+import math
+
+
+class SolutionDense:
+    def networkDelayTime(self, times: list[list[int]], n: int, k: int) -> int:
+        # Construct 1-indexed adjacency matrix; -1 denotes no direct edge
+        graph = [[-1] * (n + 1) for _ in range(n + 1)]
+        for i in range(1, n + 1):
+            graph[i][i] = 0
+        for u, v, w in times:
+            graph[u][v] = w
+
+        dist = [math.inf] * (n + 1)
+        settled = [False] * (n + 1)
+        dist[k] = 0
+
+        # Finalize one vertex per step for n steps
+        for _ in range(n):
+            u = -1
+            for i in range(1, n + 1):
+                if not settled[i] and (u == -1 or dist[i] < dist[u]):
+                    u = i
+
+            # Remaining nodes are unreachable if closest unsettled node is at infinity
+            if u == -1 or dist[u] == math.inf:
+                break
+
+            settled[u] = True
+
+            # Relax all outgoing edges from u
+            for v in range(1, n + 1):
+                if not settled[v] and graph[u][v] != -1:
+                    if dist[u] + graph[u][v] < dist[v]:
+                        dist[v] = dist[u] + graph[u][v]
+
+        max_delay = max(dist[1:])
+        return -1 if max_delay == math.inf else int(max_delay)
+```
+
 ---
 
 ## 71. Redundant Connection (LeetCode #684)
 
 | Attribute | Specification |
-| :--- | :--- |
-| **Difficulty** | 🟡 Medium |
-| **Priority** | ⭐ Core |
-| **Pattern Tags** | `#graph` `#union-find` `#disjoint-set-union` `#cycle-detection` `#spanning-tree` |
-| **LeetCode Link** | [Redundant Connection](https://leetcode.com/problems/redundant-connection/) |
 
 ### 1. Problem Detail & Constraints
 - **Formal Statement:** Given an undirected graph that started as a tree with n nodes labeled from 1 to n, with one additional edge added, return an edge that can be removed so that the resulting graph is a tree. If there are multiple answers, return the edge that occurs last in the input.
@@ -289,7 +369,7 @@ public class SolutionDense
   - Triangle component attached to a long acyclic tail: The edge inside the triangle must be identified, not the tail edges.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Cycle Detection via Equivalence Classes in an Undirected Spanning Tree. A tree of n vertices has exactly n - 1 edges. An n-th edge creates exactly one fundamental cycle. Processing edges chronologically with Disjoint Set Union (DSU) reveals the cycle on the first edge whose endpoints already share a common root.
+- **Conceptual Essence:** Undirected Cycle Detection via Dynamic Connected Groups. A tree of `n` vertices has exactly `n - 1` edges. Adding an `n`-th edge creates exactly one cycle. Processing edges in order with Disjoint Set Union (DSU) reveals that cycle on the first edge whose two endpoints already belong to the same connected group.
 - **Sample 1:**
   - **Input:** `edges = [[1, 2], [1, 3], [2, 3]]`
   - **Output:** `[2, 3]` (Edge `[2, 3]` closes the cycle 1-2-3-1).
@@ -304,43 +384,53 @@ Think of an electrical wiring diagram. You are connecting n light fixtures with 
 #### 3.2 The Naive Bottleneck & Redundant Computation
 A brute-force solution might iterate through the edges in reverse order, remove edge e_i, and run a full BFS or DFS across the remaining n - 1 edges to check if the graph remains connected (O(N^2) time). Alternatively, running a DFS cycle check from scratch after adding each edge takes O(N) per edge, leading to O(N^2) total operations. Disjoint Set Union answers connectivity queries in near O(1) amortized time, solving the problem in a single linear pass.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Tree Invariant:** An undirected connected graph with n nodes and n - 1 edges is a tree (contains zero cycles).
-- **Fundamental Cycle Property:** Adding an edge (u, v) to a tree creates exactly one unique simple cycle consisting of (u, v) and the unique path between u and v in the tree.
-- **DSU Root Equality Invariant:** In DSU, Find(u) returns the canonical representative of the component containing u. If Find(u) != Find(v), no path connects u and v; adding the edge is safe and merges their components. If Find(u) == Find(v), a path already connects u and v; this edge closes the cycle and is the answer.
+#### 3.3 The Breakthrough Insight & Pattern Recognition
+- **Tree Invariant:** An undirected connected graph with `n` nodes and `n - 1` edges is a tree with zero cycles.
+- **Single-Cycle Property:** Adding one extra edge `(u, v)` to a tree creates exactly one cycle, formed by `(u, v)` plus the unique existing path between `u` and `v`.
+- **DSU Group-Leader Invariant:** In DSU, `Find(u)` returns the shared group leader (root representative) of `u`'s connected component. If `Find(u) != Find(v)`, no path connects `u` and `v` yet, so adding the edge safely merges their two groups. If `Find(u) == Find(v)`, a path already connects `u` and `v`, meaning this edge closes the cycle and is the exact redundant connection to remove.
+- **Pattern Recognition (How to Spot This in Unseen Problems):** Reach for Disjoint Set Union (Union-Find) whenever edges or relationships arrive **one by one in an undirected graph** and you need to dynamically track **which nodes belong to the same group** or detect **the first edge that creates a cycle**.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Chronological Edge Processing:
-edges[0 ... i - 1]: Successfully merged into a Spanning Forest (Acyclic)
-edges[i] = [u, v]:
-  - Step 1: Query Find(u) and Find(v)
-  - Gate A: Find(u) != Find(v) ==> Safe Tree Edge ==> Union(u, v)
-  - Gate B: Find(u) == Find(v) ==> CYCLE DETECTED ==> Return edges[i] immediately!
+```mermaid
+flowchart LR
+    Edge["📦 Next Edge [u, v]"] --> Find["🔍 Find(u) & Find(v)"]
+    Find --> Gate{"🌳 rootU == rootV?"}
+    Gate -->|"Yes (Cycle Detected)"| Found["🎯 Return [u, v]"]
+    Gate -->|"No (Disjoint Sets)"| Union["🔗 Union by Rank"]
+
+    style Edge fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Find fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    style Gate fill:#fff8e1,stroke:#f57f17,color:#4e342e
+    style Found fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style Union fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
-#### 3.5 State Transition Triggers & Decision Gates
-- For each edge `[u, v]` in `edges`:
-  - `rootU = Find(u)`
-  - `rootV = Find(v)`
-  - **Decision Gate 1:** If `rootU == rootV`, return `[u, v]`.
-  - **Decision Gate 2:** If `rootU != rootV`, perform union by rank: attach smaller tree under larger tree.
+- **Processed Prefix (`edges[0 ... i - 1]`):** Merged into an acyclic spanning forest.
+- **Current Edge (`edges[i] = [u, v]`):** If `Find(u) == Find(v)`, the endpoints are already connected and `[u, v]` closes the cycle.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Input: `edges = [[1, 2], [1, 3], [2, 3]]`.
-- `parent = [0, 1, 2, 3]`, `rank = [0, 0, 0, 0]`.
-- **Edge 1 `[1, 2]`:**
-  - `Find(1) = 1`, `Find(2) = 2`. Roots differ.
-  - `Union(1, 2)`: `parent[2] = 1, rank[1] = 1`.
-- **Edge 2 `[1, 3]`:**
-  - `Find(1) = 1`, `Find(3) = 3`. Roots differ.
-  - `Union(1, 3)`: `rank[1] > rank[3] => parent[3] = 1`.
-- **Edge 3 `[2, 3]`:**
-  - `Find(2)`: `parent[2] = 1 => root = 1`.
-  - `Find(3)`: `parent[3] = 1 => root = 1`.
-  - `Find(2) == Find(3) == 1` => Cycle detected!
-- Return `[2, 3]`.
+#### 3.5 State Transition Triggers & Decision Gates
+We iterate through each edge `[u, v]` in `edges` in input order and look up the group leaders `rootU = Find(u)` and `rootV = Find(v)` using path compression. At the **Cycle Gate**, if `rootU == rootV`, the two nodes are already connected through earlier edges, so we immediately return `[u, v]`. Otherwise, at the **Merge Gate**, we union the two components by rank—attaching the shallower tree underneath the deeper tree—so future `Find` queries stay nearly `O(1)`.
+
+#### 3.6 Concrete Step-by-Step State Trace & Edge-Case Dry Runs
+
+**Sample 1 Trace:** `edges = [[1, 2], [1, 3], [2, 3]]`
+
+| Step | Edge `[u, v]` | `Find(u)` vs `Find(v)` | Gate Decision | `parent[1..3]` | `rank[1..3]` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Init** | — | — | — | `[1, 2, 3]` | `[0, 0, 0]` |
+| **1** | `[1, 2]` | `1 != 2` | Union `(1, 2)`: `parent[2] = 1, rank[1] = 1` | `[1, 1, 3]` | `[1, 0, 0]` |
+| **2** | `[1, 3]` | `1 != 3` | Union `(1, 3)`: `parent[3] = 1` (`rank[1] > rank[3]`) | `[1, 1, 1]` | `[1, 0, 0]` |
+| **3** | `[2, 3]` | `1 == 1` | Cycle detected! Return `[2, 3]` | `[1, 1, 1]` | `[1, 0, 0]` |
+
+**Edge-Case Dry Runs:**
+- **Edge Case 1 — Cycle Closed Early Before Tail Edges:** `edges = [[1, 2], [2, 3], [1, 3], [3, 4]]` (Wait: in LC #684 the graph is connected, e.g., `[[1, 2], [2, 3], [1, 3], [1, 4]]`).
+  - Step 1 `[1, 2]`: Union `1` and `2` (`parent[2] = 1`).
+  - Step 2 `[2, 3]`: `Find(2) = 1 != Find(3) = 3`, so Union (`parent[3] = 1`).
+  - Step 3 `[1, 3]`: `Find(1) = 1 == Find(3) = 1` -> Cycle detected! Even though `[1, 4]` comes later, `[1, 3]` is the unique edge that closes the triangle `1-2-3-1`, so we return `[1, 3]` immediately.
+- **Edge Case 2 — Linear Chain Closed at the End:** `edges = [[1, 2], [2, 3], [3, 4], [1, 4]]`.
+  - Steps 1–3 merge `1`, `2`, `3`, and `4` into one component rooted at `1`.
+  - Step 4 `[1, 4]` finds `Find(1) == Find(4) == 1`, returning `[1, 4]`.
 
 ---
 
@@ -351,10 +441,7 @@ Input: `edges = [[1, 2], [1, 3], [2, 3]]`.
 - **When to choose Approach 2 (DFS Path Finding per Edge):** Feasible if DSU is forbidden by an interviewer, but strictly sub-optimal (O(N^2) time).
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. **Setup & Boundaries:** Allocate `parent` and `rank` arrays of size n + 1 (1-indexed). Set `parent[i] = i`.
-2. **Main Exploration Loop:** Iterate sequentially through `edges`.
-3. **Invariant Maintenance & Condition Gates:** Compute `Find(u)` and `Find(v)`. If equal, return `edge`. Else, `Union(u, v)`.
-4. **Resolution & Return:** The loop is guaranteed to return the closing edge.
+First, we allocate 1-indexed `parent` and `rank` arrays of size `n + 1`, initializing each node as its own parent (`parent[i] = i`). Next, we stream through `edges` in order from first to last. For each edge `[u, v]`, we compute `Find(u)` and `Find(v)`: if they match, we immediately return `[u, v]` because this edge completes the sole cycle; otherwise, we merge their components using union by rank. Since the input is guaranteed to be a tree plus one extra edge, the loop always finds and returns the redundant edge.
 
 #### 4.3 Alternative Approaches Analysis
 - **DFS Reachability:** Build an adjacency list incrementally. For each edge `(u, v)`, check if `DFS(u, v)` can reach v via existing edges. If yes, return `(u, v)`. If no, add the edge to the adjacency list. Time: O(N^2).
@@ -363,14 +450,18 @@ Input: `edges = [[1, 2], [1, 3], [2, 3]]`.
 
 | Metric | Approach 1: Disjoint Set Union (DSU) | Approach 2: Incremental DFS Cycle Search |
 | :--- | :--- | :--- |
-| **Time Complexity** | O(N * alpha(N)) ~ O(N) | O(N^2) |
-| **Auxiliary Space** | O(N) (parent + rank) | O(N) (adjacency list + visited) |
+| **Time Complexity** | `O(N * alpha(N)) ~ O(N)` | `O(N^2)` |
+| **Auxiliary Space** | `O(N)` (parent + rank) | `O(N)` (adjacency list + visited) |
+| **Output Space** | `O(1)` (single 2-element edge) | `O(1)` (single 2-element edge) |
 | **Edge Processing** | Single streaming pass | Repeated DFS searches |
 | **Cache Locality** | Excellent (flat primitive arrays) | Poor (pointer indirection in adjacency list) |
 
+#### 4.5 What to Say Out Loud (Interview Talk Track)
+> "A tree with `n` nodes has `n - 1` edges, so adding one extra edge creates exactly one cycle. If I process the edges in order using **Disjoint Set Union** with path compression and union by rank, each edge either connects two previously separate components or connects two nodes that are already in the same component. The very first edge where `Find(u) == Find(v)` must be the one that closes the cycle—and because we scan in input order and there's only one cycle, it's guaranteed to be the last edge of that cycle. This runs in near-linear `O(N * alpha(N))` time, `O(N)` auxiliary space, and `O(1)` output space."
+
 ---
 
-### 5. Production C# Implementation
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -436,16 +527,46 @@ public class Solution
 }
 ```
 
+#### Approach 1 (Python): Disjoint Set Union (Path Compression + Union by Rank)
+```python
+class Solution:
+    def findRedundantConnection(self, edges: list[list[int]]) -> list[int]:
+        n = len(edges)
+        # 1-indexed parent and rank arrays
+        parent = list(range(n + 1))
+        rank = [0] * (n + 1)
+
+        def find(x: int) -> int:
+            # Recursive path compression flattens tree height toward O(1) amortized
+            if parent[x] != x:
+                parent[x] = find(parent[x])
+            return parent[x]
+
+        for u, v in edges:
+            root_u = find(u)
+            root_v = find(v)
+
+            # Invariant Gate: Same root means a path already exists; edge closes the cycle
+            if root_u == root_v:
+                return [u, v]
+
+            # Union by rank: attach shallower tree under deeper tree
+            if rank[root_u] < rank[root_v]:
+                parent[root_u] = root_v
+            elif rank[root_u] > rank[root_v]:
+                parent[root_v] = root_u
+            else:
+                parent[root_v] = root_u
+                rank[root_u] += 1
+
+        return []
+```
+
 ---
 
 ## 72. Cheapest Flights Within K Stops (LeetCode #787)
 
 | Attribute | Specification |
-| :--- | :--- |
-| **Difficulty** | 🟡 Medium |
-| **Priority** | 🔥 High |
-| **Pattern Tags** | `#bellman-ford` `#bfs-level` `#shortest-path` `#step-constrained-dp` |
-| **LeetCode Link** | [Cheapest Flights Within K Stops](https://leetcode.com/problems/cheapest-flights-within-k-stops/) |
 
 ### 1. Problem Detail & Constraints
 - **Formal Statement:** There are n cities connected by flights given as flights[i] = [from_i, to_i, price_i]. Given `src`, `dst`, and `k`, return the cheapest price from `src` to `dst` with at most `k` stops. If no such route exists, return `-1`.
@@ -476,54 +597,56 @@ Imagine booking airline tickets under a strict maximum layover policy (k stops =
 #### 3.2 The Naive Bottleneck & Redundant Computation
 Standard Dijkstra fails because it greedily finalizes the global shortest distance regardless of step count. A cheaper route with 5 stops could overwrite the tentative distance to a city and prevent a valid 2-stop route from ever reaching the destination. Conversely, a naive DFS with backtracking exploring all step-bounded paths takes O(V^k) exponential time without memoization.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Edge-Step Equivalence:** A path with <= k stops contains <= k + 1 directed edges.
-- **Bellman-Ford Step Invariant:** In round r (for r = 1 ... k + 1), dist[v] computes the minimum cost to reach node v from `src` using **at most r edges**.
-- **Snapshot Isolation Invariant:** To prevent intra-round cascading (relaxing u -> v and immediately using the updated v to relax v -> w within round r), we clone dist into tempDist at the start of each round. All relaxations read strictly from dist and write into tempDist.
+#### 3.3 The Breakthrough Insight & Pattern Recognition
+- **Edge-Step Equivalence:** A path with at most `k` stops contains at most `k + 1` directed flight legs (edges).
+- **Bellman-Ford Step Invariant:** In round `r` (for `r = 1 ... k + 1`), `dist[v]` holds the cheapest cost to reach node `v` from `src` using **at most `r` edges**.
+- **Snapshot Isolation Invariant:** To prevent a single round from chaining two flights together (relaxing `u -> v` and immediately using the updated `dist[v]` to relax `v -> w` in the same round), we copy `dist` into `tempDist` at the start of each round. Every relaxation reads strictly from `dist` (the previous round) and writes only into `tempDist` (the current round).
+- **Pattern Recognition (How to Spot This in Unseen Problems):** Reach for **Bounded Bellman-Ford (or Level-Order BFS)** whenever a shortest-path problem adds a **hop/stop/step budget (`at most k steps`)**. Plain Dijkstra breaks here because a cheaper path with too many stops can lock out a slightly pricier path that fits within the stop limit.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Bellman-Ford Snapshot Architecture:
-Round r (1 <= r <= k + 1):
-  dist[]: Read-Only snapshot from Round r - 1 (Paths using <= r - 1 edges)
-  tempDist[]: Clone of dist[] receiving updates for Round r (Paths using <= r edges)
+```mermaid
+flowchart LR
+    Prev["📸 Read-Only dist[]<br/>(&lt;= r - 1 edges)"] --> Copy["📋 Clone to tempDist[]"]
+    Copy --> Relax["✈️ For each (u, v, price)"]
+    Relax --> Gate{"✅ dist["u"] != inf AND<br/>dist["u"] + price &lt; tempDist["v"]?"}
+    Gate -->|"Yes"| Write["📝 Update tempDist["v"]"]
+    Gate -->|"No"| Keep["➖ Skip"]
+    Write --> Commit["🔄 End Round: dist = tempDist"]
 
-Edge Relaxation:
-For flight (u, v, price):
-  If dist[u] != inf:
-    tempDist[v] = min(tempDist[v], dist[u] + price)
-
-At end of round: dist = tempDist
+    style Prev fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Copy fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    style Relax fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Gate fill:#fff8e1,stroke:#f57f17,color:#4e342e
+    style Write fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Keep fill:#eceff1,stroke:#546e7a,color:#263238
+    style Commit fill:#e1f5fe,stroke:#0288d1,color:#01579b
 ```
 
-#### 3.5 State Transition Triggers & Decision Gates
-- Loop r from 0 to k:
-  - `tempDist = (int[])dist.Clone()`
-  - For each `[u, v, price]` in `flights`:
-    - Gate: If `dist[u] != int.MaxValue`:
-      - Update: `tempDist[v] = Math.Min(tempDist[v], dist[u] + price)`
-  - `dist = tempDist`
-- Final Gate: If `dist[dst] == int.MaxValue`, return `-1`; else return `dist[dst]`.
+- **Snapshot Isolation:** In Round `r` (`1 <= r <= k + 1`), all edge relaxations read strictly from `dist[]` (Round `r - 1`) and write into `tempDist[]`, preventing multi-hop cascading within a single round.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Input: `n = 4, flights = [[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]], src = 0, dst = 3, k = 1`.
-- Max edges allowed: k + 1 = 2.
-- Initial: `dist = [0, inf, inf, inf]`.
-- **Round 0 (1 edge max):**
-  - `tempDist = [0, inf, inf, inf]`.
-  - Relax `[0, 1, 100]`: `dist[0] + 100 = 100 < tempDist[1] => tempDist[1] = 100`.
-  - All other edges have `dist[u] == inf`.
-  - `dist = [0, 100, inf, inf]`.
-- **Round 1 (2 edges max):**
-  - `tempDist = [0, 100, inf, inf]`.
-  - Relax `[0, 1, 100]`: `dist[0] + 100 = 100`.
-  - Relax `[1, 2, 100]`: `dist[1] + 100 = 200 < tempDist[2] => tempDist[2] = 200`.
-  - Relax `[1, 3, 600]`: `dist[1] + 600 = 700 < tempDist[3] => tempDist[3] = 700`.
-  - Note: `[2, 3, 200]` reads `dist[2]` (which was `inf` in previous round snapshot), so it does NOT trigger!
-  - `dist = [0, 100, 200, 700]`.
-- Loop finishes after 2 rounds.
-- Result: `dist[3] = 700`.
+#### 3.5 State Transition Triggers & Decision Gates
+We run an outer loop for `k + 1` rounds (`round = 0` to `k`). At the start of each round, we clone `dist` into `tempDist` so that every edge relaxation sees only the costs finalized in earlier rounds. Then, for every flight `[u, v, price]`, we apply the **Reachability & Improvement Gate**: if `dist[u]` is not infinity and `dist[u] + price < tempDist[v]`, we update `tempDist[v] = dist[u] + price`. At the end of the round, we commit `dist = tempDist`. After all `k + 1` rounds finish, if `dist[dst]` is still infinity, no valid route exists within `k` stops and we return `-1`; otherwise, we return `dist[dst]`.
+
+#### 3.6 Concrete Step-by-Step State Trace & Edge-Case Dry Runs
+
+**Sample 1 Trace:** `n = 4, flights = [[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]], src = 0, dst = 3, k = 1` (at most `k + 1 = 2` edges)
+
+| Round | Edge Limit | Relaxations Triggered (Reading `dist[]`, Writing `tempDist[]`) | Ignored / Blocked Edges | `dist[0..3]` After Round |
+| :--- | :--- | :--- | :--- | :--- |
+| **Init** | `0` | — | — | `[0, inf, inf, inf]` |
+| **0** | `<= 1` | `[0, 1, 100]`: `0 + 100 < inf` -> `tempDist[1] = 100` | All others have `dist[u] == inf` | `[0, 100, inf, inf]` |
+| **1** | `<= 2` | `[1, 2, 100]`: `100 + 100 < inf` -> `tempDist[2] = 200`; `[1, 3, 600]`: `100 + 600 < inf` -> `tempDist[3] = 700` | `[2, 3, 200]` blocked because `dist[2] == inf` in snapshot! | `[0, 100, 200, 700]` |
+
+The loop stops after 2 rounds, returning `dist[3] = 700` (correctly rejecting the 2-stop route `0 -> 1 -> 2 -> 3` of cost `400`).
+
+**Edge-Case Dry Runs:**
+- **Edge Case 1 — Zero Stops Allowed (`k = 0`):** Same graph (`n = 4`), `src = 0, dst = 3, k = 0` (at most `1` edge).
+  - Only Round 0 executes (`k + 1 = 1` round).
+  - `tempDist` only relaxes direct flights out of `0`: `tempDist[1] = 100`.
+  - After Round 0, `dist = [0, 100, inf, inf]`. Since `dist[3] == inf`, there is no direct flight from `0` to `3`, so we return `-1`.
+- **Edge Case 2 — Unreachable Destination:** `n = 3, flights = [[0,1,50]], src = 0, dst = 2, k = 1`.
+  - Rounds 0 and 1 both leave `dist[2] = inf`, returning `-1`.
 
 ---
 
@@ -534,10 +657,7 @@ Input: `n = 4, flights = [[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]], sr
 - **When to choose Approach 2 (Level-Order BFS):** Preferred when the graph is sparse and only a small subset of nodes are reachable within k stops. Skips edges incident to unreachable vertices.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. **Setup & Boundaries:** Initialize `dist` of size n to infinity, `dist[src] = 0`.
-2. **Main Exploration Loop:** Run outer loop exactly k + 1 times.
-3. **Invariant Maintenance & Condition Gates:** Clone `dist` to `tempDist`. Relax all edges from `dist[u]` into `tempDist[v]`. Reassign `dist = tempDist`.
-4. **Resolution & Return:** Return `dist[dst] == inf ? -1 : dist[dst]`.
+First, we allocate a `dist` array of size `n` filled with infinity and set `dist[src] = 0`. Next, we execute `k + 1` relaxation rounds because `k` intermediate stops allow up to `k + 1` flight segments. In each round, we clone `dist` into `tempDist`, iterate over every flight `[u, v, price]`, and update `tempDist[v]` whenever `dist[u] + price` beats it, before swapping `dist = tempDist`. Finally, we return `-1` if `dist[dst]` is still infinity, or `dist[dst]` otherwise.
 
 #### 4.3 Alternative Approaches Analysis
 - **Modified Dijkstra:** Use a priority queue storing `(cost, node, stops)`. Must not prune nodes purely by cost; must allow a higher-cost path to visit a node if it uses fewer stops (`minStops[node]`). More complex to implement correctly under pressure.
@@ -546,14 +666,18 @@ Input: `n = 4, flights = [[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]], sr
 
 | Metric | Approach 1: Bellman-Ford (Snapshotting) | Approach 2: Level-Order BFS | Approach 3: Modified Dijkstra |
 | :--- | :--- | :--- | :--- |
-| **Time Complexity** | O((k + 1) * E) | O((k + 1) * E) | O(E log(V * k)) |
-| **Auxiliary Space** | O(V) (two arrays) | O(V + E) (graph + queue) | O(V * k) |
+| **Time Complexity** | `O((k + 1) * E)` | `O((k + 1) * E)` | `O(E log(V * k))` |
+| **Auxiliary Space** | `O(V)` (two arrays) | `O(V + E)` (graph + queue) | `O(V * k)` |
+| **Output Space** | `O(1)` (single integer) | `O(1)` (single integer) | `O(1)` (single integer) |
 | **Implementation Complexity** | Very Low (20 lines) | Medium (queue level loop) | High (state tuple + pruning logic) |
 | **Cascading Bug Immunity** | Fully immune via snapshot | Fully immune via level size | N/A |
 
+#### 4.5 What to Say Out Loud (Interview Talk Track)
+> "Standard Dijkstra won't work directly here because a cheaper path with more than `k` stops could greedily block a slightly more expensive path that stays within `k` stops. Instead, notice that at most `k` stops means at most `k + 1` edges. So I'll run **Bellman-Ford for `k + 1` rounds**, using a **snapshot array** `tempDist` in each round. Reading only from the previous round's `dist` and writing to `tempDist` guarantees that a single round never chains multiple flights together. That gives us `O((k + 1) * E)` time, `O(V)` auxiliary space, and `O(1)` output space."
+
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -655,16 +779,73 @@ public class SolutionBfs
 }
 ```
 
+#### Approach 1 (Python): Bellman-Ford with Distance Snapshotting (Standard)
+```python
+import math
+
+
+class Solution:
+    def findCheapestPrice(
+        self, n: int, flights: list[list[int]], src: int, dst: int, k: int
+    ) -> int:
+        dist = [math.inf] * n
+        dist[src] = 0
+
+        # At most k stops allows at most k + 1 flight segments (edges)
+        for _ in range(k + 1):
+            # Snapshot previous round so relaxations do not cascade within one round
+            temp_dist = dist[:]
+
+            for u, v, price in flights:
+                if dist[u] != math.inf and dist[u] + price < temp_dist[v]:
+                    temp_dist[v] = dist[u] + price
+
+            dist = temp_dist
+
+        return -1 if dist[dst] == math.inf else int(dist[dst])
+```
+
+#### Approach 2 (Python): Level-Order BFS with `deque`
+```python
+import math
+from collections import defaultdict, deque
+
+
+class SolutionBfs:
+    def findCheapestPrice(
+        self, n: int, flights: list[list[int]], src: int, dst: int, k: int
+    ) -> int:
+        adj: dict[int, list[tuple[int, int]]] = defaultdict(list)
+        for u, v, price in flights:
+            adj[u].append((v, price))
+
+        min_cost = [math.inf] * n
+        min_cost[src] = 0
+
+        queue: deque[tuple[int, int]] = deque([(src, 0)])
+        stops = 0
+
+        # Each BFS level corresponds to one additional flight leg
+        while queue and stops <= k:
+            for _ in range(len(queue)):
+                u, cost = queue.popleft()
+
+                for v, price in adj[u]:
+                    # Only enqueue if this route improves the best known cost to v
+                    if cost + price < min_cost[v]:
+                        min_cost[v] = cost + price
+                        queue.append((v, min_cost[v]))
+
+            stops += 1
+
+        return -1 if min_cost[dst] == math.inf else int(min_cost[dst])
+```
+
 ---
 
 ## 73. Min Cost to Connect All Points (LeetCode #1584)
 
 | Attribute | Specification |
-| :--- | :--- |
-| **Difficulty** | 🟡 Medium |
-| **Priority** | ⭐ Core |
-| **Pattern Tags** | `#mst` `#prims-algorithm` `#kruskals-algorithm` `#greedy` `#geometry` |
-| **LeetCode Link** | [Min Cost to Connect All Points](https://leetcode.com/problems/min-cost-to-connect-all-points/) |
 
 ### 1. Problem Detail & Constraints
 - **Formal Statement:** You are given an array `points` representing integer coordinates of points on a 2D plane, where points[i] = [x_i, y_i]. The cost of connecting two points is the Manhattan distance: |x_i - x_j| + |y_i - y_j|. Return the minimum cost to make all points connected (Minimum Spanning Tree).
@@ -678,7 +859,7 @@ public class SolutionBfs
   - Single point (n = 1): Return `0` immediately.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** Minimum Spanning Tree (MST) on a dense Euclidean complete graph. Prim's algorithm with a flat array runs in O(V^2) time and O(V) space, outperforming Kruskal's O(E log E) on dense topologies.
+- **Conceptual Essence:** Minimum Spanning Tree (MST) on a dense complete graph using **Manhattan distance**. Prim's algorithm with a flat array runs in `O(V^2)` time and `O(V)` space, outperforming Kruskal's `O(E log E)` on dense topologies.
 - **Sample 1:**
   - **Input:** `points = [[0,0],[2,2],[3,10],[5,2],[7,0]]`
   - **Output:** `20`
@@ -693,53 +874,54 @@ Imagine wiring a power grid across n remote villages. Initially, Village 0 is po
 #### 3.2 The Naive Bottleneck & Redundant Computation
 Kruskal's algorithm computes all pairwise Manhattan distances, instantiates 500,000 `(u, v, cost)` edge tuples, and sorts them (O(E log E)). In high-throughput backend services, allocating half a million heap objects causes GC pauses. Prim's algorithm with a flat array computes edge weights on-the-fly and operates strictly over O(V) primitive arrays, achieving zero heap allocations.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **MST Cut Property:** Let S subset of V be the subset of vertices currently included in the MST. In the cut (S, V \ S), the edge with minimum weight crossing the cut **must belong to the Minimum Spanning Tree**.
-- **Dense Prim's Invariant:** Maintain `minDist[v]`, the minimum distance from vertex v in V \ S to any vertex in S. In each step:
-  1. Pick u = argmin_v in V \ S minDist[v].
-  2. Mark u in S, add minDist[u] to `totalCost`.
-  3. For all v in V \ S, update minDist[v] = min(minDist[v], dist(u, v)).
-- Since |S| increases by 1 each iteration, exactly V steps are required, resulting in O(V^2) operations.
+#### 3.3 The Breakthrough Insight & Pattern Recognition
+- **MST Cut Property:** Imagine dividing the points into two groups: the **connected grid** (`inMst[u] = true`) and the **unconnected points** (`inMst[v] = false`). The cheapest edge crossing between the connected group and the unconnected group is **guaranteed to belong to an optimal Minimum Spanning Tree**.
+- **Dense Prim's Invariant:** We maintain `minDist[v]`, the shortest Manhattan distance from each unconnected point `v` to *any* point already in the connected grid. In each step:
+  1. Scan all unconnected points and pick the point `u` with the smallest `minDist[u]`.
+  2. Add `u` to the connected grid and add `minDist[u]` to `totalCost`.
+  3. For every remaining unconnected point `v`, check if `u` is closer than its previous best connection: `minDist[v] = min(minDist[v], dist(u, v))`.
+- Since one point joins the grid per step, the loop finishes in `V` steps (`O(V^2)` total time).
+- **Pattern Recognition (How to Spot This in Unseen Problems):** Reach for a **Minimum Spanning Tree (MST)** whenever you must connect all nodes with the **minimum total edge cost** (no specific source or destination). When the graph is **dense or complete** (`E ~ V^2`, like all pairs of 2D points), choose **Prim's with a flat array (`O(V^2)`)**; when the graph is **sparse** with an explicit edge list, choose **Kruskal's with DSU (`O(E log E)`)**.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-Prim's Cut Evolution:
-+------------------------------------+------------------------------------+
-| Energized MST Component (S):       | Unenergized Vertices (V \ S):      |
-|   inMst[u] == true                 |   inMst[v] == false                |
-|   Connected by optimal edges       |   minDist[v] = min dist to set S   |
-+------------------------------------+------------------------------------+
-                   \                      /
-                    \-- Pick Min Cut Edge/
+```mermaid
+flowchart TD
+    S["⚡ Energized MST<br/>inMst["u"] = true"] -->|"Pick minDist["u"] crossing cut"| Pick["🎯 Add u to MST<br/>totalCost += minDist["u"]"]
+    Un["🌑 Unenergized Points<br/>inMst["v"] = false"] -.->|"Next Min Cut Edge"| Pick
+    Pick --> Update["🔄 Relax minDist["v"] for unvisited v<br/>minDist["v"] = min(minDist["v"], dist(u, v))"]
+
+    style S fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Un fill:#eceff1,stroke:#546e7a,color:#263238
+    style Pick fill:#fff8e1,stroke:#f57f17,color:#4e342e
+    style Update fill:#e1f5fe,stroke:#0288d1,color:#01579b
 ```
 
-#### 3.5 State Transition Triggers & Decision Gates
-- Loop `step` from 0 to n - 1:
-  - Search unvisited i in [0, n - 1] with minimal `minDist[i]`. Let this be u.
-  - Set `inMst[u] = true`, `totalCost += minDist[u]`.
-  - For each unvisited v in [0, n - 1]:
-    - Compute `manhattanDist = |x_u - x_v| + |y_u - y_v|`.
-    - Gate: If `manhattanDist < minDist[v]`, set `minDist[v] = manhattanDist`.
+- **Cut Property:** The minimum-weight edge crossing between the energized MST and the unenergized points is guaranteed to be part of an optimal MST.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Input: `points = [[0,0], [2,2], [3,10]]` (n = 3).
-- `minDist = [0, inf, inf]`, `inMst = [F, F, F]`, `totalCost = 0`.
-- **Step 0:**
-  - Min unvisited is node 0 (`minDist[0] = 0`).
-  - `inMst[0] = true`, `totalCost += 0`.
-  - Update neighbors from 0:
-    - Node 1: dist(0, 1) = |0-2| + |0-2| = 4 < infinity => minDist[1] = 4.
-    - Node 2: dist(0, 2) = |0-3| + |0-10| = 13 < infinity => minDist[2] = 13.
-- **Step 1:**
-  - Min unvisited is node 1 (`minDist[1] = 4`).
-  - `inMst[1] = true`, `totalCost += 4 = 4`.
-  - Update neighbors from 1:
-    - Node 2: dist(1, 2) = |2-3| + |2-10| = 1 + 8 = 9 < 13 => minDist[2] = 9.
-- **Step 2:**
-  - Min unvisited is node 2 (`minDist[2] = 9`).
-  - `inMst[2] = true`, `totalCost += 9 = 13`.
-- All nodes in MST. Return `totalCost = 13`.
+#### 3.5 State Transition Triggers & Decision Gates
+We run an outer loop for `n` steps to bring one point into the MST per step. First, at the **Selection Gate**, we scan all `n` points to find the unvisited point `u` (`!inMst[u]`) with the smallest `minDist[u]`, mark `inMst[u] = true`, and add `minDist[u]` to `totalCost`. Next, at the **Bridge Relaxation Gate**, we loop over every remaining unvisited point `v`, compute the Manhattan distance `|x_u - x_v| + |y_u - y_v|` on the fly, and update `minDist[v]` whenever `u` offers a shorter connection than `v`'s current best bridge.
+
+#### 3.6 Concrete Step-by-Step State Trace & Edge-Case Dry Runs
+
+**Sample Trace:** `points = [[0,0], [2,2], [3,10]]` (`n = 3`)
+
+| Step | Picked `u` | `minDist[u]` Added | `totalCost` | Relaxed Distances from `u` | `minDist[0..2]` After Step |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Init** | — | — | `0` | — | `[0, inf, inf]` |
+| **0** | `0` `[0,0]` | `0` | `0` | `d(0,1)=4 < inf`; `d(0,2)=13 < inf` | `[0, 4, 13]` |
+| **1** | `1` `[2,2]` | `4` | `4` | `d(1,2)=\|2-3\|+\|2-10\|=9 < 13` | `[0, 4, 9]` |
+| **2** | `2` `[3,10]` | `9` | `13` | None remaining | `[0, 4, 9]` |
+
+All 3 points are connected with `totalCost = 13`.
+
+**Edge-Case Dry Runs:**
+- **Edge Case 1 — Single Point (`n = 1`):** `points = [[5, -3]]`.
+  - Step 0 picks `u = 0` with `minDist[0] = 0`, sets `inMst[0] = true`, adds `0` to `totalCost`, and finds no unvisited neighbors. Returns `0`.
+- **Edge Case 2 — Collinear Points:** `points = [[0,0], [0,5], [0,2]]`.
+  - Step 0 picks `[0,0]` (`cost = 0`), setting `minDist[1] = 5, minDist[2] = 2`.
+  - Step 1 picks `[0,2]` (`cost = 2`), then updates `minDist[1] = min(5, d([0,2],[0,5])) = 3`.
+  - Step 2 picks `[0,5]` (`cost = 2 + 3 = 5`), connecting the line in optimal order without jumping over `[0,2]`.
 
 ---
 
@@ -750,10 +932,7 @@ Input: `points = [[0,0], [2,2], [3,10]]` (n = 3).
 - **When to choose Approach 2 (Kruskal's with DSU):** Optimal for sparse graphs where E << V^2. On complete graphs, sorting E edges incurs O(E log E) ~ O(V^2 log V) time and heavy memory allocation.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. **Setup & Boundaries:** Allocate `minDist` array of size n, initialize to infinity, `minDist[0] = 0`. Allocate `inMst = new bool[n]`.
-2. **Main Exploration Loop:** Run outer loop n times.
-3. **Invariant Maintenance & Condition Gates:** Greedily select unvisited node u with min distance. Mark u as settled. Relax all unvisited nodes v using Manhattan distance from u.
-4. **Resolution & Return:** Return accumulated `totalCost`.
+First, we allocate a `minDist` array of size `n` filled with infinity (setting `minDist[0] = 0`) and an `inMst` boolean array of size `n`. Next, we run an outer loop `n` times so every point is added to the MST exactly once. Inside each iteration, we linearly scan for the unvisited point `u` with the smallest `minDist[u]`, mark it as included, add `minDist[u]` to `totalCost`, and update `minDist[v]` for all remaining unvisited points using their Manhattan distance to `u`. Finally, after all `n` points are connected, we return `totalCost`.
 
 #### 4.3 Alternative Approaches Analysis
 - **Prim's with PriorityQueue:** Storing (v, dist) in a min-heap runs in O(E log V). For a dense graph where E ~ V^2, this yields O(V^2 log V), which is slower than flat array Prim's O(V^2) due to heap push/pop overhead.
@@ -762,15 +941,19 @@ Input: `points = [[0,0], [2,2], [3,10]]` (n = 3).
 
 | Metric | Approach 1: Prim's (Flat Array) | Approach 2: Kruskal's (DSU) | Approach 3: Prim's (Min-Heap) |
 | :--- | :--- | :--- | :--- |
-| **Time Complexity** | O(V^2) strictly | O(E log E) = O(V^2 log V) | O(E log V) = O(V^2 log V) |
-| **Auxiliary Space** | O(V) strictly | O(E) ~ 500,000 objects | O(E) heap nodes |
-| **Heap Allocations** | 2 primitive arrays | 500,000 tuple objects | 500,000 heap items |
+| **Time Complexity** | `O(V^2)` strictly | `O(E log E) = O(V^2 log V)` | `O(E log V) = O(V^2 log V)` |
+| **Auxiliary Space** | `O(V)` strictly | `O(E)` (~500,000 objects) | `O(E)` heap nodes |
+| **Output Space** | `O(1)` (single integer) | `O(1)` (single integer) | `O(1)` (single integer) |
+| **Heap Allocations** | 2 primitive arrays | ~500,000 tuple objects | ~500,000 heap items |
 | **Cache Locality** | Sequential array scan | Array sorting & pointer hops | Tree-based heap pointer jumps |
 | **Suitability for this LC** | Highest (Winner) | Lower | Moderate |
 
+#### 4.5 What to Say Out Loud (Interview Talk Track)
+> "Because every pair of points can be connected, this is an implicit **complete graph** with up to `n = 1000` nodes and roughly `500,000` edges. While Kruskal's works, it forces us to materialize and sort half a million edges in `O(V^2 log V)` time and `O(V^2)` space. Since the graph is completely dense, **Prim's algorithm with a flat array** is strictly better: it computes Manhattan distances on the fly, runs in `O(V^2)` time, and uses only `O(V)` auxiliary space with `O(1)` output space."
+
 ---
 
-### 5. Production C# Implementations
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -778,7 +961,7 @@ Input: `points = [[0,0], [2,2], [3,10]]` (n = 3).
 // Selection Heuristic: 
 //   - Approach 1 (Prim's Flat Array): Strictly optimal O(V^2) time & O(V) space for dense graphs.
 //   - Approach 2 (Kruskal's DSU): Traditional edge-sort pattern; sub-optimal for complete graphs.
-// Invariant: The Cut Property guarantees the minimum edge crossing the (S, V \ S) cut belongs to the MST.
+// Invariant: The Cut Property guarantees the minimum edge connecting the MST to unvisited points belongs to the MST.
 // ============================================================================
 ```
 
@@ -895,16 +1078,85 @@ public class SolutionKruskal
 }
 ```
 
+#### Approach 1 (Python): Prim's Algorithm with Flat Array (`O(V^2)` Optimal Dense)
+```python
+import math
+
+
+class Solution:
+    def minCostConnectPoints(self, points: list[list[int]]) -> int:
+        n = len(points)
+        # min_dist[i] tracks the cheapest edge connecting point i to the growing MST
+        min_dist = [math.inf] * n
+        in_mst = [False] * n
+        min_dist[0] = 0
+        total_cost = 0
+
+        for _ in range(n):
+            # Greedily pick the unvisited point closest to the current MST
+            u = -1
+            for i in range(n):
+                if not in_mst[i] and (u == -1 or min_dist[i] < min_dist[u]):
+                    u = i
+
+            in_mst[u] = True
+            total_cost += int(min_dist[u])
+
+            ux, uy = points[u]
+            # Update distances for remaining unvisited points using u as a bridge
+            for v in range(n):
+                if not in_mst[v]:
+                    dist = abs(ux - points[v][0]) + abs(uy - points[v][1])
+                    if dist < min_dist[v]:
+                        min_dist[v] = dist
+
+        return total_cost
+```
+
+#### Approach 2 (Python): Kruskal's Algorithm with DSU (`O(E log E)`)
+```python
+class SolutionKruskal:
+    def minCostConnectPoints(self, points: list[list[int]]) -> int:
+        n = len(points)
+        edges: list[tuple[int, int, int]] = []
+
+        # Generate all pairwise Manhattan distance edges
+        for i in range(n):
+            for j in range(i + 1, n):
+                cost = abs(points[i][0] - points[j][0]) + abs(points[i][1] - points[j][1])
+                edges.append((cost, i, j))
+
+        edges.sort()
+
+        parent = list(range(n))
+
+        def find(x: int) -> int:
+            if parent[x] != x:
+                parent[x] = find(parent[x])
+            return parent[x]
+
+        total_cost = 0
+        edges_used = 0
+
+        for cost, u, v in edges:
+            root_u = find(u)
+            root_v = find(v)
+            if root_u != root_v:
+                parent[root_u] = root_v
+                total_cost += cost
+                edges_used += 1
+                # Early exit once all n points are connected by n - 1 edges
+                if edges_used == n - 1:
+                    break
+
+        return total_cost
+```
+
 ---
 
 ## 74. Critical Connections in a Network (LeetCode #1192)
 
 | Attribute | Specification |
-| :--- | :--- |
-| **Difficulty** | 🔴 Hard |
-| **Priority** | 💡 Advanced |
-| **Pattern Tags** | `#graph` `#tarjans-bridge-finding` `#dfs-low-link` `#cut-edges` `#articulation` |
-| **LeetCode Link** | [Critical Connections in a Network](https://leetcode.com/problems/critical-connections-in-a-network/) |
 
 ### 1. Problem Detail & Constraints
 - **Formal Statement:** There are n servers numbered 0 to n - 1 connected by undirected connections forming a network. A critical connection is an edge that, if removed, disconnects the servers. Return all critical connections (bridges) in the network in any order.
@@ -934,74 +1186,65 @@ Imagine a mountain-climbing expedition establishing camps and safety ropes. As t
 #### 3.2 The Naive Bottleneck & Redundant Computation
 A brute-force bridge finder removes edge e_i = (u, v) and runs BFS/DFS across the remaining E - 1 edges to verify if the graph remains connected. Doing this for all E edges requires O(E * (V + E)) time. For V, E = 10^5, this requires 10^10 operations, resulting in a severe Time Limit Exceeded (TLE). Tarjan's algorithm discovers all bridges in a single, linear O(V + E) DFS pass.
 
-#### 3.3 The Breakthrough Insight & Mathematical Invariant
-- **Discovery Time (`disc[u]`):** Monotonically increasing counter assigned when node u is first entered during DFS.
-- **Low-Link Value (`low[u]`):** The smallest discovery time reachable from u's DFS subtree using tree edges and at most one back-edge. Formally:
-  low[u] = min disc[u]
-disc[w] for any back-edge (u, w) with w != parent
-low[v] for any tree-edge (u, v)
-- **Tarjan's Bridge Invariant:** An undirected tree-edge (u, v) (where u is parent of v) is a bridge **if and only if**:
-  low[v] > disc[u]
-  If low[v] <= disc[u], there exists an alternate route from v or its descendants back to u or an ancestor of u, meaning (u, v) lies on a cycle and is not critical.
+#### 3.3 The Breakthrough Insight & Pattern Recognition
+- **Discovery Time (`disc[u]`):** A monotonically increasing timestamp assigned when node `u` is first visited during DFS.
+- **Low-Link Value (`low[u]`):** The earliest discovery time reachable from `u` or any node in `u`'s DFS subtree using forward tree edges and at most one back-edge. Specifically, `low[u]` is the minimum of:
+  1. `disc[u]` (node `u`'s own discovery time),
+  2. `disc[w]` for any back-edge `(u, w)` to an already-visited ancestor `w` (`w != parent`), and
+  3. `low[v]` for any forward tree-edge `(u, v)` after `Dfs(v, u)` returns.
+- **Tarjan's Bridge Invariant:** An undirected tree-edge `(u, v)` (where `u` is the parent of `v`) is a critical bridge **if and only if `low[v] > disc[u]`**. If `low[v] <= disc[u]`, there is an alternate back-edge path from `v` or its descendants back to `u` or an ancestor of `u`, meaning `(u, v)` is part of a cycle and is safe to remove.
+- **Pattern Recognition (How to Spot This in Unseen Problems):** Reach for **Tarjan's Low-Link DFS** whenever a problem asks to find **single points of failure** in an undirected network—such as **critical edges (bridges)** whose removal disconnects the graph, or **critical nodes (articulation points)**—at constraints (`N, E <= 10^5`) where testing edge removals one by one would time out.
 
 #### 3.4 Cursor Semantics & Invariant Partition Architecture
 
-```text
-DFS Tree Edge Classification:
-Case 1: Redundant Edge (Cycle Exists)
-(u) [disc = 1]
- |
- v (Tree edge)
-(v) [disc = 2] ------(Back-edge)-----> (u)
- low[v] = min(disc[v], disc[u]) = 1
- Since low[v] (1) <= disc[u] (1) ==> NOT A BRIDGE!
+```mermaid
+flowchart LR
+    subgraph Cycle["Case 1: Redundant Edge (Cycle Exists)"]
+        U1["🟢 Node u<br/>disc = 1"] -->|"Tree Edge"| V1["🔵 Node v<br/>disc = 2"]
+        V1 -.->|"Back-Edge<br/>low["v"] = 1 &lt;= disc["u"]"| U1
+    end
 
-Case 2: Critical Bridge
-(u) [disc = 1]
- |
- v (Tree edge)
-(v) [disc = 2] (No back-edges above v)
- low[v] = 2
- Since low[v] (2) > disc[u] (1) ==> CRITICAL BRIDGE FOUND: (u, v)
+    subgraph Bridge["Case 2: Critical Bridge"]
+        U2["🟢 Node u<br/>disc = 1"] -->|"🚨 Bridge (u, v)<br/>low["v"] = 2 &gt; disc["u"]"| V2["🔴 Node v<br/>disc = 2 (No back-edge)"]
+    end
+
+    style U1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style V1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style U2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style V2 fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
-#### 3.5 State Transition Triggers & Decision Gates
-- When visiting node u with parent p:
-  - Initialize `disc[u] = low[u] = ++timer`.
-  - For each neighbor v of u:
-    - **Gate 1 (Parent Edge):** If v == p, skip (immediate reverse edge in undirected graph).
-    - **Gate 2 (Back-Edge):** If `disc[v] != -1` (already visited):
-      - Update `low[u] = Math.Min(low[u], disc[v])`.
-    - **Gate 3 (Tree-Edge):** If `disc[v] == -1` (unvisited):
-      - Recurse `Dfs(v, u)`.
-      - Post-recursion update: `low[u] = Math.Min(low[u], low[v])`.
-      - **Bridge Decision Gate:** If `low[v] > disc[u]`, append `[u, v]` to `bridges`.
+- **Cycle Case:** `low[v] <= disc[u]` means `v`'s subtree has an alternate path back to `u` or an ancestor of `u`.
+- **Bridge Case:** `low[v] > disc[u]` means severing `(u, v)` permanently disconnects `v`'s subtree.
 
-#### 3.6 Concrete Step-by-Step State Trace
-Input: `n = 4, connections = [[0,1],[1,2],[2,0],[1,3]]`.
-- Call `Dfs(0, -1)`:
-  - `disc[0] = low[0] = 1`.
-  - Neighbor 1: Unvisited. Call `Dfs(1, 0)`:
-    - `disc[1] = low[1] = 2`.
-    - Neighbor 0: Parent of 1. Skip.
-    - Neighbor 2: Unvisited. Call `Dfs(2, 1)`:
-      - `disc[2] = low[2] = 3`.
-      - Neighbor 1: Parent of 2. Skip.
-      - Neighbor 0: Visited (`disc[0] = 1`). Back-edge!
-        - `low[2] = Min(3, disc[0]) = 1`.
-      - Unwind `Dfs(2)` to 1:
-        - `low[1] = Min(2, low[2]) = 1`.
-        - Bridge check: `low[2] (1) > disc[1] (2)` is `false`. (1, 2) is not a bridge.
-    - Neighbor 3: Unvisited. Call `Dfs(3, 1)`:
-      - `disc[3] = low[3] = 4`.
-      - Neighbor 1: Parent of 3. Skip.
-      - Unwind `Dfs(3)` to 1:
-        - `low[1] = Min(1, low[3]) = 1`.
-        - Bridge check: `low[3] (4) > disc[1] (2)` is `true`! **Bridge found: `[1, 3]`**.
-    - Unwind `Dfs(1)` to 0:
-      - `low[0] = Min(1, low[1]) = 1`.
-      - Bridge check: `low[1] (1) > disc[0] (1)` is `false`. (0, 1) is not a bridge.
-- Result: `[[1, 3]]`.
+#### 3.5 State Transition Triggers & Decision Gates
+When entering node `u` from `parent`, we increment the global timer and initialize `disc[u] = low[u] = ++timer`. As we inspect each neighbor `v` of `u`, we route through three mutually exclusive gates:
+1. **Parent Gate:** If `v == parent`, we skip it immediately so the undirected reverse edge back to our immediate parent is never mistaken for a cycle back-edge.
+2. **Back-Edge Gate:** If `disc[v] != -1` (`v` was already visited), `(u, v)` is a back-edge to an ancestor, so we update `low[u] = min(low[u], disc[v])`.
+3. **Tree-Edge & Bridge Gate:** If `disc[v] == -1` (`v` is unvisited), we recurse with `Dfs(v, u)`. Once `v`'s subtree finishes, we pull up its lowest reachable ancestor via `low[u] = min(low[u], low[v])`, and then check `low[v] > disc[u]`: if true, `v`'s subtree has no escape route above `u`, so we record `[u, v]` as a critical bridge.
+
+#### 3.6 Concrete Step-by-Step State Trace & Edge-Case Dry Runs
+
+**Sample 1 Trace:** `n = 4, connections = [[0,1],[1,2],[2,0],[1,3]]`
+
+| Step | DFS Action | `disc` / `low` Update | Gate / Check | Bridges Found |
+| :--- | :--- | :--- | :--- | :--- |
+| **1** | Enter `0` (`parent = -1`) | `disc[0] = 1, low[0] = 1` | Visit unvisited neighbor `1` | `[]` |
+| **2** | Enter `1` (`parent = 0`) | `disc[1] = 2, low[1] = 2` | Skip parent `0`; visit unvisited `2` | `[]` |
+| **3** | Enter `2` (`parent = 1`) | `disc[2] = 3, low[2] = 3` | Skip parent `1`; see visited `0` -> Back-edge! `low[2] = min(3, disc[0]=1) = 1` | `[]` |
+| **4** | Return `2 -> 1` | `low[1] = min(2, low[2]=1) = 1` | Bridge check `low[2] (1) > disc[1] (2)` is `false` | `[]` |
+| **5** | Enter `3` (`parent = 1`) | `disc[3] = 4, low[3] = 4` | Skip parent `1`; no other neighbors | `[]` |
+| **6** | Return `3 -> 1` | `low[1] = min(1, low[3]=4) = 1` | Bridge check `low[3] (4) > disc[1] (2)` is `true`! | `[[1, 3]]` |
+| **7** | Return `1 -> 0` | `low[0] = min(1, low[1]=1) = 1` | Bridge check `low[1] (1) > disc[0] (1)` is `false` | `[[1, 3]]` |
+
+The single bridge returned is `[[1, 3]]`.
+
+**Edge-Case Dry Runs:**
+- **Edge Case 1 — Linear Tree Graph (All Edges Are Bridges):** `n = 3, connections = [[0, 1], [1, 2]]`.
+  - `Dfs(0, -1)` sets `disc[0] = low[0] = 1`, recurses to `1` (`disc[1] = low[1] = 2`), and recurses to `2` (`disc[2] = low[2] = 3`).
+  - Node `2` has no neighbors other than its parent `1`, so `low[2]` stays `3`. Returning to `1`, `low[2] (3) > disc[1] (2)` is `true` -> records `[1, 2]`.
+  - Returning from `1` to `0`, `low[1]` stays `2`. `low[1] (2) > disc[0] (1)` is `true` -> records `[0, 1]`.
+  - Every edge in a tree has zero back-edges, so all `n - 1` edges are correctly returned as bridges: `[[1, 2], [0, 1]]`.
 
 ---
 
@@ -1012,10 +1255,7 @@ Input: `n = 4, connections = [[0,1],[1,2],[2,0],[1,3]]`.
 - **Why Brute Force Fails:** Removing each edge and checking reachability takes O(E * (V + E)) = 10^10 operations, guaranteed TLE.
 
 #### 4.2 Step-by-Step Natural Progression Flow
-1. **Setup & Boundaries:** Construct undirected adjacency list `adj`. Initialize `disc` array with `-1`, `low` array with `0`, `timer = 0`.
-2. **Main Exploration Loop:** Launch DFS from vertex 0 with parent `-1`.
-3. **Invariant Maintenance & Condition Gates:** Assign discovery times, detect back-edges, propagate low-links upon return.
-4. **Resolution & Return:** Return accumulated list of bridges.
+First, we build an undirected adjacency list `adj` of size `n` and allocate `disc` (initialized to `-1` to mark unvisited nodes) and `low` arrays along with a shared `timer = 0`. Next, since the network is guaranteed connected, we launch a single `Dfs(0, -1)` from node `0`. During the traversal, we assign discovery timestamps, update `low[u]` on back-edges, propagate `low[v]` back up from finished subtrees, and flag any tree-edge `(u, v)` where `low[v] > disc[u]`. Finally, we return the collected `bridges` list.
 
 #### 4.3 Alternative Approaches Analysis
 - **Two-Pass 2-Edge-Connected Components (2-ECC):** Condense 2-edge connected components using Tarjan's SCC or bridge-block trees. Leaves a bridge forest where every remaining edge is a bridge. Correct, but significantly more complex than standard Tarjan's bridge check.
@@ -1024,14 +1264,18 @@ Input: `n = 4, connections = [[0,1],[1,2],[2,0],[1,3]]`.
 
 | Metric | Approach 1: Tarjan's Low-Link DFS | Approach 2: Brute-Force Edge Removal |
 | :--- | :--- | :--- |
-| **Time Complexity** | O(V + E) strictly | O(E * (V + E)) |
-| **Auxiliary Space** | O(V + E) (graph + disc + low + stack) | O(V + E) |
-| **DFS Passes** | Exactly 1 pass | E passes |
-| **Scalability (N = 10^5)** | Instant (< 50 ms) | Complete timeout (> 30 minutes) |
+| **Time Complexity** | `O(V + E)` strictly | `O(E * (V + E))` |
+| **Auxiliary Space** | `O(V + E)` (graph + `disc` + `low` + call stack) | `O(V + E)` |
+| **Output Space** | `O(B)` where `B <= E` is the number of bridges (`O(V)` worst case for a tree) | `O(B)` |
+| **DFS Passes** | Exactly 1 pass | `E` passes |
+| **Scalability (`N = 10^5`)** | Instant (< 50 ms) | Complete timeout (> 30 minutes) |
+
+#### 4.5 What to Say Out Loud (Interview Talk Track)
+> "Removing each edge and checking connectivity would take `O(E * (V + E))`, which times out at `n = 10^5`. Instead, an edge `(u, v)` is a critical bridge if and only if it is **not part of any cycle**. Using **Tarjan's Low-Link DFS**, I'll track two numbers per node: `disc[u]` (when `u` was first visited) and `low[u]` (the earliest discovery time `u`'s subtree can reach via a back-edge). When returning from child `v` to parent `u`, if `low[v] > disc[u]`, then `v`'s subtree has no alternate path back to `u` or above, so `(u, v)` is a bridge. Just make sure we skip the immediate parent edge so we don't confuse it with a cycle back-edge. This runs in `O(V + E)` time, `O(V + E)` auxiliary space, and `O(B)` output space."
 
 ---
 
-### 5. Production C# Implementation
+### 5. Production Implementations (C# & Python)
 
 ```csharp
 // ============================================================================
@@ -1107,4 +1351,52 @@ public class Solution
         }
     }
 }
+```
+
+#### Approach 1 (Python): Tarjan's Low-Link DFS (Optimal Single-Pass)
+```python
+import sys
+
+
+class Solution:
+    def criticalConnections(
+        self, n: int, connections: list[list[int]]
+    ) -> list[list[int]]:
+        # Guard against RecursionError on deep chain graphs up to n = 10^5
+        sys.setrecursionlimit(max(sys.getrecursionlimit(), n + 500))
+
+        adj: list[list[int]] = [[] for _ in range(n)]
+        for u, v in connections:
+            adj[u].append(v)
+            adj[v].append(u)
+
+        disc = [-1] * n
+        low = [0] * n
+        bridges: list[list[int]] = []
+        timer = 0
+
+        def dfs(u: int, parent: int) -> None:
+            nonlocal timer
+            timer += 1
+            disc[u] = low[u] = timer
+
+            for v in adj[u]:
+                # Gate 1: Skip immediate reverse edge to parent in undirected DFS
+                if v == parent:
+                    continue
+
+                if disc[v] != -1:
+                    # Gate 2: Back-edge to an already visited ancestor
+                    low[u] = min(low[u], disc[v])
+                else:
+                    # Gate 3: Forward tree-edge to unvisited child
+                    dfs(v, u)
+                    low[u] = min(low[u], low[v])
+
+                    # Bridge Invariant: child v cannot reach u or any ancestor of u
+                    if low[v] > disc[u]:
+                        bridges.append([u, v])
+
+        dfs(0, -1)
+        return bridges
 ```

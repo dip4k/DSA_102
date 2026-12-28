@@ -29,33 +29,10 @@ Every time your program chases a linked list pointer to another node on the heap
 
 Today, we unlock two foundational paradigms that power high-performance engines like **Google's SwissTable**, **Python's dictionary**, **Git delta compression**, and **anti-plagiarism engines**: **Open Addressing** and **Rolling Hash**.
 
-```
-+---------------------------------------------------------------------------------------+
-|                                THE DUAL ANALOGY                                       |
-+---------------------------------------------------------------------------------------+
-|  1. OPEN ADDRESSING: THE CROWDED PARKING LOT                                          |
-|     You pull your car into an airport parking garage. Your ticket says spot #12.      |
-|     You drive to spot #12, but someone is already parked there!                       |
-|     In separate chaining, you would hoist your car ON TOP of theirs with a forklift   |
-|     (a linked list node).                                                             |
-|     In open addressing, you don't park on top of anyone—you simply drive forward to   |
-|     spot #13 (linear probing)! If #13 is taken, you check #14, and so on.             |
-|     Why does the CPU love this? Spots #12, #13, #14, and #15 sit side-by-side in      |
-|     contiguous physical memory! Fetching spot #12 preloads spots #13-#15 into your    |
-|     blazing-fast L1 CPU cache for free!                                               |
-+---------------------------------------------------------------------------------------+
-|  2. ROLLING HASH: THE MOVING TRAIN WINDOW                                             |
-|     Imagine riding a bullet train past a 10-mile-long billboard painted with letters. |
-|     Your train window frames exactly 3 letters at any millisecond: ["a", "b", "c"].   |
-|     As the train moves forward by one letter, your window frames ["b", "c", "d"].     |
-|     Do you close your eyes, turn around, and re-read all 3 letters from scratch?      |
-|     Of course not! You drop "a" as it slides out the left side of your window, and    |
-|     you register "d" as it enters the right side!                                     |
-|     Rabin-Karp turns this into pure O(1) arithmetic: drop the departing letter, shift |
-|     the base radix, and add the incoming letter. String search drops from O(N * M)   |
-|     to expected O(N + M)!                                                             |
-+---------------------------------------------------------------------------------------+
-```
+> [!NOTE]
+> **The Dual Analogy:**
+> 1. **Open Addressing — The Crowded Parking Lot:** You pull your car into an airport parking garage. Your ticket says spot #12, but someone is already parked there! In separate chaining, you would hoist your car on top of theirs with a forklift (a linked list node). In open addressing, you simply drive forward to spot #13 (linear probing), then #14, and so on. Because spots #12, #13, #14, and #15 sit side-by-side in contiguous physical memory, fetching spot #12 preloads spots #13–#15 into your L1 CPU cache for free!
+> 2. **Rolling Hash — The Moving Train Window:** Imagine riding a bullet train past a 10-mile-long billboard painted with letters. Your train window frames 3 letters at a time (`["a", "b", "c"]`), then slides to `["b", "c", "d"]`. You don't re-read all 3 letters from scratch—you drop `"a"` as it slides out the left side and add `"d"` as it enters the right side. Rabin-Karp turns this into `O(1)` arithmetic, dropping string search from `O(N * M)` to expected `O(N + M)`.
 
 ### The Mystery of the Tombstone 💀
 
@@ -218,46 +195,26 @@ Since 101 * 19 = 1919: 2019 - 1919 = 100
 
 ## 🎨 PILLAR 3: PRAGMATIC VISUAL MODELS
 
-### 🖼️ ASCII Visual: The Anatomy of an Open Addressing Slot Array
+### 📊 Visual Model: The Anatomy of an Open Addressing Slot Array
 
-```text
-OPEN ADDRESSING BACKING STORAGE (Contiguous Array in RAM)
-Index:       [ 0 ]             [ 1 ]             [ 2 ]             [ 3 ]             [ 4 ]
-State:     OCCUPIED          TOMBSTONE ✝       OCCUPIED            EMPTY             EMPTY
-Content:  Key: "cat"         Key: (null)       Key: "dog"        Key: (null)       Key: (null)
-          Val: 42            Val: (null)       Val: 99           Val: (null)       Val: (null)
-              ▲                   ▲                 ▲                 ▲
-              │                   │                 │                 │
-              │                   │                 │                 └─ Search miss terminates here!
-              │                   │                 └─ Match target
-              │                   └─ Search skips PAST; Insert can RECYCLE
-              └─ Direct hash hit
-```
+In open addressing, all entries live inside one contiguous array in RAM—no heap-allocated linked list nodes:
 
-### 🖼️ ASCII Visual: Probing Collision Resolution Strategies Compared
+| Index | State | Content | Probe / Search Behavior |
+| :--- | :--- | :--- | :--- |
+| `[ 0 ]` | `OCCUPIED` | `Key: "cat"`, `Val: 42` | Direct hash hit |
+| `[ 1 ]` | `TOMBSTONE ✝` | `Key: (null)`, `Val: (null)` | Search skips PAST; Insert can RECYCLE |
+| `[ 2 ]` | `OCCUPIED` | `Key: "dog"`, `Val: 99` | Match target |
+| `[ 3 ]` | `EMPTY` | `Key: (null)`, `Val: (null)` | Search miss terminates here! |
+| `[ 4 ]` | `EMPTY` | `Key: (null)`, `Val: (null)` | Available for future insertions |
 
-```text
-1. LINEAR PROBING: f(i) = i
-   Probe: h(k), h(k)+1, h(k)+2, h(k)+3...
-   [ X ][ X ][ X ][ X ][   ]  <-- Primary Clustering! Contiguous blocks snowball
-   Hardware: 100% L1/L2 cache prefetch hits (blazing fast sequential memory access).
+### 📊 Visual Comparison: Probing Collision Resolution Strategies
 
-2. QUADRATIC PROBING: f(i) = c1*i + c2*i^2
-   Probe: h(k), h(k)+1, h(k)+4, h(k)+9...
-   [ X ][ . ][ X ][ . ][ . ][ . ][ X ]  <-- Breaks primary clusters!
-   Trade-off: Secondary clustering (keys with same initial hash follow identical jumps).
-
-3. DOUBLE HASHING: f(i) = i * h2(k)
-   Probe: h1(k), h1(k) + h2(k), h1(k) + 2*h2(k)...
-   [ X ][ . ][ . ][ X ][ . ][ X ][ . ]  <-- Key-specific stride jumps!
-   Hardware: Eliminates all clustering; slightly lower cache prefetch efficiency.
-
-4. ROBIN HOOD HASHING: "Steal from the rich, give to the poor"
-   Tracks Probe Sequence Length (PSL) = distance from home slot.
-   If incoming.PSL > occupant.PSL:
-     SWAP them! Incoming takes slot; displaced item continues probing.
-   Benefit: Shrinks probe variance to near-zero; enables instant early-miss termination.
-```
+| Strategy | Probe Sequence | Memory Pattern | Clustering & Hardware Trade-off |
+| :--- | :--- | :--- | :--- |
+| **1. Linear Probing** (`f(i) = i`) | `h(k), h(k)+1, h(k)+2, ...` | `[ X ][ X ][ X ][ X ][   ]` | **Primary Clustering:** Contiguous blocks snowball, but 100% L1/L2 cache prefetch hits give blazing-fast sequential access. |
+| **2. Quadratic Probing** (`f(i) = c1*i + c2*i^2`) | `h(k), h(k)+1, h(k)+4, h(k)+9, ...` | `[ X ][ . ][ X ][ . ][ . ][ . ][ X ]` | **Secondary Clustering:** Breaks primary clusters, though keys with the same initial hash follow identical jumps. |
+| **3. Double Hashing** (`f(i) = i * h2(k)`) | `h1(k), h1(k)+h2(k), h1(k)+2*h2(k), ...` | `[ X ][ . ][ . ][ X ][ . ][ X ][ . ]` | **Key-Specific Stride Jumps:** Eliminates all clustering, with slightly lower cache prefetch efficiency. |
+| **4. Robin Hood Hashing** | Tracks Probe Sequence Length (`PSL`) | Swaps if `incoming.PSL > occupant.PSL` | **Equalized Probe Variance:** Steals from the rich and gives to the poor, shrinking probe variance and enabling instant early-miss termination. |
 
 ### 📊 Mermaid Flowchart: Open Addressing Probing & Tombstone Search Lifecycle
 
@@ -378,25 +335,10 @@ MUST aggressively resize when alpha reaches 0.50 to maintain O(1) performance.
 
 When your FAANG interviewer asks: *"How would you design a high-throughput hash table with open addressing, and how does rolling hash differ from naive string matching?"*, here is your exact 3-sentence script:
 
-```
-+----------------------------------------------------------------------------------------------------+
-|                             45-MINUTE INTERVIEW TALK TRACK SCRIPT                                  |
-+----------------------------------------------------------------------------------------------------+
-|  1. "In high-throughput systems where CPU cache locality dominates, open addressing stores all     |
-|     key-value pairs in a single contiguous array, eliminating heap pointer dereferences at the     |
-|     cost of requiring tombstones during deletion so that active collision probe chains are never   |
-|     broken prematurely.                                                                            |
-|                                                                                                    |
-|  2. To prevent primary clustering cascades from degrading linear probing, we maintain a strict     |
-|     load factor alpha <= 0.50, or adopt Robin Hood hashing with PSL swaps to equalize probe         |
-|     variance and achieve instant early termination on search misses.                               |
-|                                                                                                    |
-|  3. For substring pattern matching, naive comparisons cost O(N * M), but Rabin-Karp rolling hash    |
-|     views windows as Horner polynomials modulo a large prime, updating the fingerprint in O(1)     |
-|     sliding window time to achieve expected O(N + M) search with character verification only       |
-|     upon hash match."                                                                              |
-+----------------------------------------------------------------------------------------------------+
-```
+> **45-Minute Interview Talk Track Script:**
+> 1. "In high-throughput systems where CPU cache locality dominates, open addressing stores all key-value pairs in a single contiguous array, eliminating heap pointer dereferences at the cost of requiring tombstones during deletion so that active collision probe chains are never broken prematurely."
+> 2. "To prevent primary clustering cascades from degrading linear probing, we maintain a strict load factor `alpha <= 0.50`, or adopt Robin Hood hashing with PSL swaps to equalize probe variance and achieve instant early termination on search misses."
+> 3. "For substring pattern matching, naive comparisons cost `O(N * M)`, but Rabin-Karp rolling hash views windows as Horner polynomials modulo a large prime, updating the fingerprint in `O(1)` sliding window time to achieve expected `O(N + M)` search with character verification only upon hash match."
 
 ### Rapid-Fire Interview Follow-ups:
 - **Q: Why does Linear Probing beat Double Hashing in real benchmarks despite having worse theoretical clustering?**  
@@ -607,7 +549,7 @@ V = TypeVar("V")
 class HashTableLinearProbing(Generic[K, V]):
     """Open addressing hash table with linear probing and tombstone recycling.
     
-    Time Complexity: O(1) expected average lookup/insert/delete under SUHA with alpha <= 0.5
+    Time Complexity: O(1) expected average lookup/insert/delete assuming uniform hash distribution with alpha <= 0.5
     Auxiliary Space: O(M) contiguous array allocation, zero node heap pointers
     """
     _EMPTY = object()
@@ -1004,6 +946,145 @@ public sealed class RobinHoodHashTable<TKey, TValue> where TKey : notnull
 }
 ```
 
+#### Modern Python (3.11+ — Low-Variance PSL Heuristic & Backward Shift)
+
+```python
+from typing import Generic, TypeVar
+
+K = TypeVar("K")
+V = TypeVar("V")
+
+
+class RobinHoodHashTable(Generic[K, V]):
+    """Open addressing hash table using Robin Hood hashing and backward-shift deletion.
+
+    Time Complexity: O(1) expected average put/get/remove with tight probe variance
+    Auxiliary Space: O(M) contiguous parallel arrays, zero tombstones required
+    """
+
+    def __init__(self, initial_capacity: int = 16, load_factor_threshold: float = 0.85) -> None:
+        self._capacity: int = max(4, initial_capacity)
+        # Robin Hood equalizes probe lengths, safely sustaining higher load factors
+        self._load_factor_threshold: float = load_factor_threshold
+        self._count: int = 0
+        self._keys: list = [None] * self._capacity
+        self._values: list = [None] * self._capacity
+        # Probe Sequence Length (PSL): -1 indicates an empty slot
+        self._psls: list[int] = [-1] * self._capacity
+
+    def __len__(self) -> int:
+        return self._count
+
+    def _hash(self, key: K) -> int:
+        return abs(hash(key)) % self._capacity
+
+    def put(self, key: K, value: V) -> None:
+        """Insert or update key-value pair using the Robin Hood PSL-balancing heuristic."""
+        if key is None:
+            raise ValueError("Key cannot be None")
+
+        if (self._count + 1) / self._capacity > self._load_factor_threshold:
+            self._resize(self._capacity * 2)
+
+        curr_idx = self._hash(key)
+        curr_key = key
+        curr_val = value
+        curr_psl = 0
+
+        while True:
+            if self._psls[curr_idx] == -1:
+                self._keys[curr_idx] = curr_key
+                self._values[curr_idx] = curr_val
+                self._psls[curr_idx] = curr_psl
+                self._count += 1
+                return
+
+            if self._keys[curr_idx] == curr_key:
+                # In-place update for an existing key
+                self._values[curr_idx] = curr_val
+                return
+
+            # Robin Hood Heuristic: Steal from the rich (small PSL), give to the poor (large PSL)
+            if curr_psl > self._psls[curr_idx]:
+                curr_key, self._keys[curr_idx] = self._keys[curr_idx], curr_key
+                curr_val, self._values[curr_idx] = self._values[curr_idx], curr_val
+                curr_psl, self._psls[curr_idx] = self._psls[curr_idx], curr_psl
+
+            curr_idx = (curr_idx + 1) % self._capacity
+            curr_psl += 1
+
+    def get(self, key: K) -> V:
+        """Retrieve value for key with early-exit search miss; raises KeyError if absent."""
+        if key is None:
+            raise ValueError("Key cannot be None")
+
+        curr_idx = self._hash(key)
+        psl = 0
+
+        while psl < self._capacity:
+            slot_psl = self._psls[curr_idx]
+            # Early termination: if our PSL exceeds the occupant's PSL, the key cannot exist ahead
+            if slot_psl == -1 or psl > slot_psl:
+                break
+
+            if self._keys[curr_idx] == key:
+                return self._values[curr_idx]
+
+            curr_idx = (curr_idx + 1) % self._capacity
+            psl += 1
+
+        raise KeyError(f"Key not found: {key}")
+
+    def remove(self, key: K) -> bool:
+        """Remove key using backward-shift deletion to close the gap without tombstones."""
+        if key is None:
+            raise ValueError("Key cannot be None")
+
+        curr_idx = self._hash(key)
+        psl = 0
+
+        while psl < self._capacity:
+            slot_psl = self._psls[curr_idx]
+            if slot_psl == -1 or psl > slot_psl:
+                return False
+
+            if self._keys[curr_idx] == key:
+                # Backward-shift deletion: pull subsequent displaced entries one step left
+                next_idx = (curr_idx + 1) % self._capacity
+                while self._psls[next_idx] > 0:
+                    self._keys[curr_idx] = self._keys[next_idx]
+                    self._values[curr_idx] = self._values[next_idx]
+                    self._psls[curr_idx] = self._psls[next_idx] - 1
+                    curr_idx = next_idx
+                    next_idx = (next_idx + 1) % self._capacity
+
+                self._psls[curr_idx] = -1
+                self._keys[curr_idx] = None
+                self._values[curr_idx] = None
+                self._count -= 1
+                return True
+
+            curr_idx = (curr_idx + 1) % self._capacity
+            psl += 1
+
+        return False
+
+    def _resize(self, new_capacity: int) -> None:
+        old_keys = self._keys
+        old_values = self._values
+        old_psls = self._psls
+
+        self._capacity = new_capacity
+        self._keys = [None] * self._capacity
+        self._values = [None] * self._capacity
+        self._psls = [-1] * self._capacity
+        self._count = 0
+
+        for i in range(len(old_psls)):
+            if old_psls[i] != -1:
+                self.put(old_keys[i], old_values[i])
+```
+
 ---
 
 ## ⚖️ CHAPTER 4: PERFORMANCE, TRADE-OFFS & REAL SYSTEMS
@@ -1044,7 +1125,7 @@ public sealed class RobinHoodHashTable<TKey, TValue> where TKey : notnull
 | **Double Hashing Insert/Search** | `O(1)` | `O(N)` | `O(M)` contiguous array | Eliminates clustering via secondary jump hash; loses consecutive cache line prefetching. |
 | **Separate Chaining (Reference)**| `O(1 + alpha)` | `O(N)` | `O(N + M)` pointer nodes | Pointer chasing causes random memory dereferences and cache misses. |
 | **Rabin-Karp Rolling Hash Search**| `O(N + M)` | `O(N * M)` | `O(1)` auxiliary | `O(1)` window sliding hash via Horner polynomial rolling formula; `O(M)` verification on match. |
-| **Two Sum Complement Hash Map**  | `O(N)` | `O(N)` | `O(N)` auxiliary map | Trades `O(N)` auxiliary memory to eliminate `O(N^2)` quadratic nested brute force comparisons. |
+| **Robin Hood Hashing Insert/Search** | `O(1)` | `O(N)` | `O(M)` contiguous array | Equalizes probe lengths via PSL swaps; sustains `alpha <= 0.85` with early-exit misses and zero tombstones. |
 
 ---
 

@@ -81,23 +81,19 @@ Why are Google, Meta, and Microsoft obsessed with in-place partition and cyclic 
 In standard programming, an array is a lookup table: you provide an `index`, and it yields a `value`.  
 In **Cyclic Sort**, the relationship is bijective:
 
-```
-Value V  ─── maps to ───>  Target Index: (V - 1)   [for 1-indexed values: 1..N]
-Value V  ─── maps to ───>  Target Index: V         [for 0-indexed values: 0..N]
-```
+- **1-indexed values (`1..N`):** `Value V` maps to `Target Index: (V - 1)`
+- **0-indexed values (`0..N`):** `Value V` maps to `Target Index: V`
 
-```
-Contiguous Memory Layout:
-========================================================================
-Slot Index:     [ 0 ]         [ 1 ]         [ 2 ]         [ 3 ]
-Current Value:  nums[0] = 4   nums[1] = 2   nums[2] = 1   nums[3] = 3
-Target Index:     3             1             0             2
-                  │             │             │             │
-                  └─────────────┼─────────────┼─────────────┘
-                                └─────────────┘
-Each value points directly to its home slot in memory!
-========================================================================
-```
+**Contiguous Memory Layout (`nums = [4, 2, 1, 3]`):**
+
+| Slot Index | Current Value | Target Index (`V - 1`) | Destination |
+| :--- | :--- | :--- | :--- |
+| `0` | `nums[0] = 4` | `3` | Points to Slot `3` |
+| `1` | `nums[1] = 2` | `1` | Already at home (`1 == 1`) |
+| `2` | `nums[2] = 1` | `0` | Points to Slot `0` |
+| `3` | `nums[3] = 3` | `2` | Points to Slot `2` |
+
+Each value points directly to its home slot in memory.
 
 ### 2. The Cyclic Sort Placement Engine (Flowchart)
 
@@ -107,14 +103,14 @@ Here is the exact decision loop executed at every single index:
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     Start(["🚀 Start at Index i = 0"]) --> Check{"Is i &lt; N?"}
-    Check -->|No| Done(["✅ Sorted! Terminate"])
-    Check -->|Yes| InRange{"Is nums(i) in<br/>valid range?"}
-    InRange -->|No| AdvNo["⏩ Advance Pointer:<br/>i++"]
+    Check -->|"No"| Done(["✅ Sorted! Terminate"])
+    Check -->|"Yes"| InRange{"Is nums(i) in<br/>valid range?"}
+    InRange -->|"No"| AdvNo["⏩ Advance Pointer:<br/>i++"]
     AdvNo --> Check
-    InRange -->|Yes| CheckHome{"nums(i) == nums(target)?<br/>(Already at home?)"}
-    CheckHome -->|Yes| AdvYes["⏩ Advance Pointer:<br/>i++"]
+    InRange -->|"Yes"| CheckHome{"nums(i) == nums(target)?<br/>(Already at home?)"}
+    CheckHome -->|"Yes"| AdvYes["⏩ Advance Pointer:<br/>i++"]
     AdvYes --> Check
-    CheckHome -->|No| Swap["🔄 SWAP Elements:<br/>nums(i) ⟷ nums(target)<br/>(Do NOT advance i!)"]
+    CheckHome -->|"No"| Swap["🔄 SWAP Elements:<br/>nums(i) ⟷ nums(target)<br/>(Do NOT advance i!)"]
     Swap --> Check
 
     style Start fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
@@ -131,12 +127,17 @@ flowchart TD
 
 For three-category segregation (e.g., LeetCode 75 Sort Colors with 0s, 1s, and 2s), we partition the array into **four distinct semantic regions** bounded by three pointers: `low`, `mid`, and `high`.
 
-```
-Index:    0      low-1   low     mid-1   mid       high   high+1     N-1
-Array:  [ 0  0 ... 0  |  1  1 ... 1  |  ?  ? ... ?  |  2  2 ... 2  ]
-          ────────────   ────────────   ────────────   ────────────
-          Region 0       Region 1       Unexplored     Region 2
-          (All 0s)       (All 1s)       (Frontier)     (All 2s)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 15}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    R0["🔴 Region 0: All 0s<br/>[0 .. low - 1]"] --> R1["⚪ Region 1: All 1s<br/>[low .. mid - 1]"]
+    R1 --> R2["🔍 Unexplored Frontier<br/>[mid .. high]"]
+    R2 --> R3["🔵 Region 2: All 2s<br/>[high + 1 .. N - 1]"]
+
+    style R0 fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
+    style R1 fill:#f5f5f5,stroke:#616161,stroke-width:2px,color:#212121
+    style R2 fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
+    style R3 fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
 ```
 
 The mathematical invariants that MUST hold true before and after every loop iteration:

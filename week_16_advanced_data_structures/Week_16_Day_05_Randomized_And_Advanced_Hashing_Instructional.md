@@ -162,13 +162,13 @@ You can return `false` instantly!
 flowchart TD
     Start["Insert(key, val)"] --> Slot["currSlot = hash(key), incomingDIB = 0"]
     Slot --> CheckEmpty{"Is table(currSlot)<br/>Empty?"}
-    CheckEmpty -->|Yes| Place["Place incoming at currSlot<br/>Finished!"]
-    CheckEmpty -->|No| KeyMatch{"Does resident.key<br/&ge;= incoming.key?"}
-    KeyMatch -->|Yes| Update["Update resident.val<br/>Finished!"]
-    KeyMatch -->|No| Compare{"Is incomingDIB &gt;<br/>resident.DIB?"}
-    Compare -->|Yes 'Robin Hood Swap'| Swap["SWAP incoming and resident!<br/>The poor displaces the rich!"]
+    CheckEmpty -->|"Yes"| Place["Place incoming at currSlot<br/>Finished!"]
+    CheckEmpty -->|"No"| KeyMatch{"Does resident.key&lt;br/&ge;= incoming.key?"}
+    KeyMatch -->|"Yes"| Update["Update resident.val<br/>Finished!"]
+    KeyMatch -->|"No"| Compare{"Is incomingDIB &gt;<br/>resident.DIB?"}
+    Compare -->|"Yes 'Robin Hood Swap'"| Swap["SWAP incoming and resident!<br/>The poor displaces the rich!"]
     Swap --> Advance["currSlot = (currSlot + 1) % Cap<br/>incomingDIB++"]
-    Compare -->|No| Advance
+    Compare -->|"No"| Advance
     Advance --> CheckEmpty
 
     style Start fill:#e1f5fe,stroke:#0288d1,color:#01579b

@@ -73,14 +73,14 @@ Whenever you analyze any algorithm in an interview or code review, run every byt
 flowchart TD
     Root["📦 Total Memory Consumed by Process"]:::root --> Q1{"Where did this<br/>memory originate?"}:::decision
     
-    Q1 -->|Passed in by caller| InputNode["📥 Input Space<br/>(e.g., input array, graph)<br/><code>O(N)</code> - NOT auxiliary!"]:::inputStyle
-    Q1 -->|Mandated return value| OutputNode["📤 Output Space<br/>(e.g., returned list of results)<br/>Problem constraint"]:::outputStyle
-    Q1 -->|Created by your code to do work| AuxNode["🛠️ Auxiliary (Scratchpad) Space<br/><b>THE CORE INTERVIEW METRIC</b>"]:::auxStyle
+    Q1 -->|"Passed in by caller"| InputNode["📥 Input Space<br/>(e.g., input array, graph)<br/>&lt;code&gt;O(N)&lt;/code&gt; - NOT auxiliary!"]:::inputStyle
+    Q1 -->|"Mandated return value"| OutputNode["📤 Output Space<br/>(e.g., returned list of results)<br/>Problem constraint"]:::outputStyle
+    Q1 -->|"Created by your code to do work"| AuxNode["🛠️ Auxiliary (Scratchpad) Space<br/>&lt;b&gt;THE CORE INTERVIEW METRIC&lt;/b&gt;"]:::auxStyle
     
     AuxNode --> Q2{"Where does the scratchpad<br/>physically reside?"}:::decision
     
-    Q2 -->|Thread Execution Stack| StackNode["🥞 Stack Frames<br/>- Function call parameters<br/>- Local primitive variables<br/>- Return addresses<br/><code>O(depth)</code> depth of recursion"]:::stackStyle
-    Q2 -->|Dynamic Process Heap| HeapNode["🏢 Heap Allocations<br/>- Hash tables / Hash sets<br/>- Temporary clone arrays<br/>- Object nodes (Tree / Graph)<br/><code>O(K)</code> dynamic memory"]:::heapStyle
+    Q2 -->|"Thread Execution Stack"| StackNode["🥞 Stack Frames<br/>- Function call parameters<br/>- Local primitive variables<br/>- Return addresses<br/>&lt;code&gt;O(depth)&lt;/code&gt; depth of recursion"]:::stackStyle
+    Q2 -->|"Dynamic Process Heap"| HeapNode["🏢 Heap Allocations<br/>- Hash tables / Hash sets<br/>- Temporary clone arrays<br/>- Object nodes (Tree / Graph)<br/>&lt;code&gt;O(K)&lt;/code&gt; dynamic memory"]:::heapStyle
 
     classDef root fill:#1e293b,stroke:#0f172a,color:#f8fafc,stroke-width:2px
     classDef decision fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-width:2px

@@ -471,7 +471,7 @@ flowchart LR
     classDef bucket fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
 
     Key["🔑 Key: 42"]:::key
-    Hash["⚙️ Hash<br/>Function: 42 %<br/>10<br/&ge; 2"]:::hash
+    Hash["⚙️ Hash<br/>Function: 42 %<br/>10&lt;br/&ge; 2"]:::hash
     Bucket["📦 Bucket<br/>Array: Slot (2)"]:::bucket
 
     Key --> Hash --> Bucket

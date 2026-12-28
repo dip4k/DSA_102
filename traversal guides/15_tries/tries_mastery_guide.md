@@ -2,344 +2,473 @@
 
 ## 0. Summary Table
 
-| Level | Mental Model | Pointer/State | Drill Problems |
+| Level | Mental Model | Pointer / State | Drill Problems |
 | :--- | :--- | :--- | :--- |
-| **1. Trie Node Definition** | A tree where edges represent characters. Nodes represent boundaries between characters. | `Node`: Represents a prefix path. Contains children map and `IsEndOfWord` boolean. | None (Foundational) |
-| **2. Core Operations (Insert/Search)** | Walk down the tree matching characters. Create missing nodes on insert. Check `IsEndOfWord` for exact matches. | `CurrentNode`: The trie node corresponding to the prefix seen so far. | [LeetCode 208: Implement Trie (Prefix Tree)] (Medium) |
-| **3. Prefix Matching & Autocomplete** | Traverse to the end of the prefix. From there, perform DFS/BFS to collect all valid words. | `CurrentNode`: The node marking the end of the search prefix. | [LeetCode 642: Design Search Autocomplete System] (Hard) |
-| **4. Trie + Backtracking (DFS)** | Prune search space on a 2D grid by walking a Trie simultaneously with grid DFS. | `(r, c, TrieNode)`: Current grid cell and corresponding Trie node. | [LeetCode 212: Word Search II] (Hard) |
+| **1. Trie Node Definition** | Nested dictionary tabs where edges carry characters and folders mark word boundaries. | `Node`: Represents a prefix path; holds `children` map and `is_end_of_word` flag. | None (Foundational) |
+| **2. Core Operations (Insert / Search / StartsWith)** | Walk down the tree matching characters, creating missing tabs on insert and checking `is_end_of_word` for exact matches. | `curr`: The node representing the prefix matched so far. | [LeetCode 208: Implement Trie (Prefix Tree)] (Medium) |
+| **3. Prefix Matching & Autocomplete** | Walk to the end of the typed prefix, then run DFS inside that subtree to collect all valid completions. | `prefix_node`: The node marking the end of the search prefix. | [LeetCode 642: Design Search Autocomplete System] (Hard) |
+| **4. Trie + Backtracking (DFS)** | Walk a 2D grid and a Trie in lockstep so dead-end prefixes are pruned immediately. | `(r, c, node)`: Current grid cell paired with its matching Trie node. | [LeetCode 212: Word Search II] (Hard) |
+
+### How to Spot a Trie Problem in an Interview
+
+In an unseen interview problem, you will often need to decide between a `HashSet`, Sorting + Binary Search, and a **Trie**. Look for these three triggers:
+
+1. **Prefix queries (`startsWith`, autocomplete, longest common prefix):** A `HashSet` can check an exact word in `O(L)` time, but it cannot tell you whether *any* word starts with `"ca"` without scanning all `N` words (`O(N * L)`). A Trie answers prefix queries in `O(P)` time (where `P` is the prefix length), completely independent of `N`.
+2. **Streaming character-by-character matching:** When a user types one keystroke at a time, or when you step cell-by-cell on a 2D grid (`Word Search II`), a Trie lets you keep a single pointer (`curr = curr.children[ch]`) and advance in `O(1)` per character instead of re-hashing the whole string from scratch.
+3. **Many words sharing overlapping prefixes:** Sorting + Binary Search handles static prefix ranges well in `O(N * L log N)` setup time, but it struggles when words are inserted dynamically or when you need to prune a 2D grid search on the fly.
 
 ---
 
 ## 1. Trie Node Implementation
 
-**What does the state/index mean?**
-*   Each node represents the state of having matched a specific prefix.
-*   The edges (children) represent the next possible character in the sequence.
+### Intuition & Physical Analogy
 
-**What region is processed?**
-*   A path from root to any node represents a string prefix.
-*   A path from root to a node with `is_end_of_word = True` represents a complete word in the dictionary.
+Think of a **nested filing cabinet** (or a dictionary with thumb-tabs). The outer cabinet has 26 drawers labeled `a` through `z`. If you open drawer `c`, inside you find another set of smaller folders labeled `a` through `z`. Open folder `a`, and inside you find folders `t` and `r`.
 
-**What is the invariant/recurrence relation?**
-*   `Node(Prefix + char) = Node(Prefix).Children[char]`
+* On folder `t`, there is a green sticker (`is_end_of_word = True`) telling you that `"cat"` is a complete, valid word.
+* On folder `r`, there is also a green sticker for `"car"`—and *inside* folder `r`, there is yet another sub-folder `t` with a green sticker for `"cart"`.
+
+Notice two things that make this structure so fast and compact:
+1. **Shared prefixes are stored once:** `"cat"`, `"car"`, and `"cart"` all share the exact same `c` drawer and `a` folder.
+2. **Characters live on the labels (edges), not inside the folders (nodes):** A `TrieNode` does not need to store its own letter. The key in its parent's `children` map already tells you which character brought you there.
+
+### Clarifying Bounds & Constraints
+
+Before writing a single line of code in an interview, clarify the character set:
+* **Lowercase English letters only (`'a'`–`'z'`):** You can use a fixed-size array of length 26 (`new TrieNode[26]`) for maximum cache locality and speed, or a hash map if the tree is sparse.
+* **Mixed case, digits, symbols, or Unicode:** You should use a hash map (`dict` in Python, `Dictionary<char, TrieNode>` in C#) so you only allocate memory for characters that actually appear.
+
+> **What to Say Out Loud:** *"Each node represents a prefix boundary rather than a character itself. I'll store a map of outgoing character edges to child nodes and a boolean flag `is_end_of_word` to distinguish a complete word like `'car'` from a prefix that just happens to pass through on the way to `'cart'`."*
 
 ### Visual State Transitions
 
-| Step | Choice/Action | State | Invariant |
-| :--- | :--- | :--- | :--- |
-| Init | Create empty root | `Root` node, empty children | Path from root to root is `""` |
-| Add | Insert 'a' to root | `Root.Children['a'] = new Node()` | Child 'a' represents prefix `"a"` |
-| Mark | Word ends at 'a' | `Node('a').is_end_of_word = True` | `"a"` is a valid word |
+Notice how `"cat"`, `"car"`, and `"cart"` share the `"ca"` prefix path instead of storing `"c"` and `"a"` three separate times:
 
-### Code Snippets
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Root["🌳 Root (Empty)"] -->|"c"| C["Node 'c'"]
+    C -->|"a"| A["Node 'ca'"]
+    A -->|"t"| T1["✅ 'cat' (End)"]
+    A -->|"r"| R["✅ 'car' (End)"]
+    R -->|"t"| T2["✅ 'cart' (End)"]
 
-Problem: Define the fundamental building block of a Trie where each node represents a character boundary and stores links to subsequent characters along with a flag indicating the end of a valid word.
+    style Root fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    style C fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style A fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style T1 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style R fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style T2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+```
+
+Walking through how a single-letter word `"a"` gets represented:
+1. **Step 1 (Init):** Create an empty `Root` node with an empty `children` map. The path from `Root` to `Root` represents `""`.
+2. **Step 2 (Add edge `'a'`):** Create `Root.children['a'] = TrieNode()`. Moving across that edge means we have matched the prefix `"a"`.
+3. **Step 3 (Mark word end):** Set `Root.children['a'].is_end_of_word = True` so `"a"` is recognized as a complete word, not just a prefix.
+
+### Complete Commented Code
 
 ```python
 class TrieNode:
     def __init__(self):
-        # 1. Initialize a hash map to hold character edges pointing to child TrieNodes
-        self.children = {}  # char -> TrieNode
-        # 2. Flag to determine if the path from root to this node forms a complete word
-        self.is_end_of_word = False
+        # Maps each outgoing character edge to its child TrieNode.
+        # Using a dict avoids allocating 26 slots at sparse leaf nodes.
+        self.children: dict[str, TrieNode] = {}
+        # True only if a complete inserted word terminates at this exact node.
+        self.is_end_of_word: bool = False
 ```
 
 ```csharp
 public class TrieNode {
-    // 1. Initialize a dictionary to map outgoing characters to child nodes
-    public Dictionary<char, TrieNode> Children = new();
-    // 2. State flag indicating if a valid dictionary word ends at this node
-    public bool IsEndOfWord = false;
+    // Maps each outgoing character edge to its child TrieNode.
+    // A Dictionary handles arbitrary characters cleanly without wasting 26-slot arrays on sparse nodes.
+    public Dictionary<char, TrieNode> Children { get; } = new();
+
+    // True only if a complete inserted word terminates at this exact node.
+    public bool IsEndOfWord { get; set; } = false;
 }
 ```
 
-### ⚠️ Gotchas & Pitfalls
-*   **Storing characters in nodes:** Nodes don't strictly need to store their own character. The edge (the key in the `children` map) implies the character. Storing it redundantly can lead to confusion.
-*   **Memory overhead:** Using a hash map for children is space-efficient for sparse nodes, but an array of size 26 (for lowercase English) is faster and often preferred if space allows.
+### Complexity Analysis
+
+* **Time Complexity:** `O(1)` to allocate a single `TrieNode`.
+* **Auxiliary Space:** `O(A)` per node in the worst case, where `A` is the alphabet size (e.g., 26 for lowercase English). Across `N` words of average length `L` with zero shared prefixes, the entire Trie takes `O(N * L)` nodes.
+* **Output Space:** `O(1)` (internal building block).
+
+### Edge-Case Dry Run & Gotchas
+
+* **Empty Trie (`Root` only):** A freshly initialized `Root` has `children = {}` and `is_end_of_word = False`. No words exist yet, and `""` is not a valid word unless explicitly inserted.
+* **Storing characters inside nodes:** Avoid storing `self.char` inside `TrieNode`—it duplicates the edge key from the parent's `children` map and creates unnecessary state to keep in sync.
 
 ### Drill Problems
-*   *Foundational concept, usually practiced as part of Level 2.*
+* *Foundational concept—practiced directly inside Level 2.*
 
 ---
 
-## 2. Insert, Search, and StartsWith
+## 2. Core Operations (`insert`, `search`, `startsWith`)
 
-**What does the state/index mean?**
-*   `current_node`: The node representing the string matched up to character `i`.
-*   `i`: The index of the character currently being processed in the input string.
+### Clarifying Bounds & Contracts
 
-**What region is processed?**
-*   Input string `word[0...i]`.
+Before implementing a standard Trie ([LeetCode 208: Implement Trie (Prefix Tree)]), confirm:
+* **Word and prefix length `L`:** Usually `1 <= L <= 2000`.
+* **Total operations:** Up to `3 * 10^4` calls to `insert`, `search`, and `startsWith`.
+* **Empty string `""`:** Confirm whether `""` can be inserted or queried. (Our loop-based implementation handles `""` gracefully without crashing.)
 
-**What is the invariant/recurrence relation?**
-*   During `insert(word)`: If `word[i]` is not in `current_node.children`, create it. Move `current_node = current_node.children[word[i]]`. At the end, set `is_end_of_word = True`.
-*   During `search(word)`: If `word[i]` not in `current_node.children`, return `False`. At the end, return `current_node.is_end_of_word`.
-*   During `startsWith(prefix)`: Same as search, but return `True` immediately upon exhausting the prefix.
+### From Naive Baseline to Optimal Pattern
 
-### Visual State Transitions
-*Inserting "cat", then "car"*
+* **Naive Baseline:** Store every inserted word in a `HashSet<string>` (or `List<string>`). `insert(word)` and `search(word)` take `O(L)` time, which looks great—until someone calls `startsWith(prefix)`.
+* **The Bottleneck:** A `HashSet` hashes the entire string, so it has no way to look up partial prefixes. To answer `startsWith("ca")`, you have to scan through all `N` words in the set and check each one (`O(N * P)` time). With `10^4` words and `10^4` prefix queries, that blows past time limits.
+* **Pattern Pivot (Trie Traversal):** Instead of hashing whole strings, we walk down our nested filing cabinet one character at a time. At step `i`, `curr` represents the prefix `word[0...i]`.
+* **Visual Proof (Why It Works):** Every step down an edge narrows the remaining dictionary to only words sharing that prefix, without ever inspecting unrelated words. If `word[i]` is missing from `curr.children`, zero words in the Trie can possibly match, so we return `False` immediately. If we reach the end of `prefix`, at least one inserted word passed through this node, so `startsWith` returns `True`.
 
-| Step | Action | State (Current Node) | Invariant |
+> **What to Say Out Loud:** *"A `HashSet` gives `O(L)` exact lookups, but `startsWith` would degrade to `O(N * P)` because we'd have to scan every word. With a Trie, all three operations—`insert`, `search`, and `startsWith`—walk at most `L` edges, giving us `O(L)` time independent of how many words are stored."*
+
+### Visual Trace: Inserting `"cat"`, then `"car"`
+
+| Step | Operation | Current Node | What Happens & Why |
 | :--- | :--- | :--- | :--- |
-| 1 | Insert 'c' | Root -> `[c]` | Root has child 'c' |
-| 2 | Insert 'a' | Node('c') -> `[a]` | Path is "ca" |
-| 3 | Insert 't' | Node('a') -> `[t]` | Path is "cat" |
-| 4 | End "cat" | Node('t') | `Node('t').is_end_of_word = True` |
-| 5 | Insert 'c' for "car" | Node('c') | Reuses existing 'c' child |
-| 6 | Insert 'a' for "car" | Node('a') | Reuses existing 'a' child |
-| 7 | Insert 'r' | Node('a') -> `[r]` | Path is "car". `Node('r').is_end_of_word = True` |
+| 1 | `insert("cat")` | `Root -> c -> a -> t` | Creates missing nodes `'c'`, `'a'`, `'t'`, then sets `Node('t').is_end_of_word = True`. |
+| 2 | `insert("car")` | `Root -> c -> a -> r` | Reuses existing `'c'` and `'a'` nodes! Only creates `'r'` and sets `Node('r').is_end_of_word = True`. |
+| 3 | `startsWith("ca")` | `Root -> c -> a` | Both `'c'` and `'a'` edges exist. Returns `True` immediately without checking `is_end_of_word`. |
+| 4 | `search("ca")` | `Root -> c -> a` | Reaches `Node('a')`, checks `is_end_of_word` (`False`), and returns `False` because `"ca"` was never inserted as a full word. |
 
-### Code Snippets
-
-Problem: Implement a Trie data structure supporting word insertion, exact word search, and prefix matching.
+### Complete Commented Code
 
 ```python
+class TrieNode:
+    def __init__(self):
+        self.children: dict[str, TrieNode] = {}
+        self.is_end_of_word: bool = False
+
+
 class Trie:
     def __init__(self):
-        # 1. Initialize the Trie with an empty root node
+        # Empty root represents the "" prefix.
         self.root = TrieNode()
 
     def insert(self, word: str) -> None:
-        # 1. Start from the root node
         curr = self.root
-        # 2. Iterate through each character in the input word
         for char in word:
-            # 3. If the path for the character doesn't exist, create a new node
+            # Create the next folder only if it does not exist yet,
+            # so shared prefixes reuse the exact same nodes.
             if char not in curr.children:
                 curr.children[char] = TrieNode()
-            # 4. Traverse down to the child node
             curr = curr.children[char]
-        # 5. Mark the final node as the end of a valid dictionary word
+        # Mark the terminal node so search() knows a full word ends here.
         curr.is_end_of_word = True
 
     def search(self, word: str) -> bool:
-        # 1. Start traversal from the root node
         curr = self.root
-        # 2. Walk down the tree matching each character
         for char in word:
-            # 3. If a character path is missing, the word does not exist
             if char not in curr.children:
                 return False
-            # 4. Move to the next node in the path
             curr = curr.children[char]
-        # 5. Check if the final node represents a complete word (not just a prefix)
+        # Reaching the end of the path is not enough; it could just be a prefix
+        # of a longer word (e.g., "app" inside "apple").
         return curr.is_end_of_word
 
     def startsWith(self, prefix: str) -> bool:
-        # 1. Start traversal from the root node
         curr = self.root
-        # 2. Follow the character path for the prefix
         for char in prefix:
-            # 3. If the path breaks, the prefix does not exist
             if char not in curr.children:
                 return False
-            # 4. Advance the pointer to the next matching node
             curr = curr.children[char]
-        # 5. The entire prefix matched successfully, so return true
+        # Every character in prefix matched an edge, so at least one word
+        # in the Trie starts with this prefix.
         return True
 ```
 
 ```csharp
+public class TrieNode {
+    public Dictionary<char, TrieNode> Children { get; } = new();
+    public bool IsEndOfWord { get; set; } = false;
+}
+
 public class Trie {
-    private TrieNode root;
+    private readonly TrieNode _root;
 
     public Trie() {
-        // 1. Initialize the root of the Trie
-        root = new TrieNode();
+        // Empty root represents the "" prefix.
+        _root = new TrieNode();
     }
-    
+
     public void Insert(string word) {
-        // 1. Begin at the root node
-        TrieNode curr = root;
-        // 2. Process each character of the word
+        TrieNode curr = _root;
         foreach (char c in word) {
-            // 3. Create a missing child node for the character if necessary
+            // Allocate a child node only when the edge is missing so shared prefixes stay merged.
             if (!curr.Children.ContainsKey(c)) {
                 curr.Children[c] = new TrieNode();
             }
-            // 4. Move pointer to the child node
             curr = curr.Children[c];
         }
-        // 5. Mark the terminal node as forming a complete word
+        // Mark the terminal node so Search() can distinguish full words from prefixes.
         curr.IsEndOfWord = true;
     }
-    
+
     public bool Search(string word) {
-        // 1. Begin at the root node
-        TrieNode curr = root;
-        // 2. Traverse the Trie character by character
+        TrieNode curr = _root;
         foreach (char c in word) {
-            // 3. Fail early if the path is broken
-            if (!curr.Children.ContainsKey(c)) return false;
-            // 4. Traverse to the next character node
+            if (!curr.Children.ContainsKey(c)) {
+                return false;
+            }
             curr = curr.Children[c];
         }
-        // 5. Return true only if this path completes a valid inserted word
+        // Must verify IsEndOfWord; otherwise a prefix like "app" would falsely match "apple".
         return curr.IsEndOfWord;
     }
-    
+
     public bool StartsWith(string prefix) {
-        // 1. Begin at the root node
-        TrieNode curr = root;
-        // 2. Attempt to trace the prefix through the Trie
+        TrieNode curr = _root;
         foreach (char c in prefix) {
-            // 3. Return false if the prefix trace fails
-            if (!curr.Children.ContainsKey(c)) return false;
-            // 4. Continue tracing the prefix
+            if (!curr.Children.ContainsKey(c)) {
+                return false;
+            }
             curr = curr.Children[c];
         }
-        // 5. We reached the end of the prefix path successfully
+        // Exhausting all characters of prefix guarantees at least one stored word begins with it.
         return true;
     }
 }
 ```
 
-### ⚠️ Gotchas & Pitfalls
-*   **Search vs. StartsWith confusion:** `search` must verify `is_end_of_word == True` at the final node. `startsWith` only requires reaching the end of the prefix string without failing a child lookup.
-*   **Empty string insertion:** Depending on constraints, inserting `""` means marking the root as `is_end_of_word = True`. Ensure your loop handles empty inputs correctly.
+### Complexity Analysis
+
+* **Time Complexity:** `O(L)` for each call to `insert`, `search`, and `startsWith`, where `L` is the length of the input `word` or `prefix`.
+* **Auxiliary Space:** `O(1)` working memory per call (only the `curr` pointer). Total Trie storage across `N` words of average length `L` is `O(N * L)` in the worst case.
+* **Output Space:** `O(1)`.
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty string `""`:**
+   * If `insert("")` is called, the `for` loop executes 0 times and `_root.IsEndOfWord` becomes `true`. `search("")` then returns `true`.
+   * If `insert("")` was *not* called, `search("")` returns `false` while `startsWith("")` returns `true` (every word starts with `""`).
+2. **Word-as-prefix (`"apple"` inserted, querying `"app"`):**
+   * `search("app")` walks `'a' -> 'p' -> 'p'`. `Node('p').is_end_of_word` is `False`, so it returns `False`.
+   * `startsWith("app")` reaches `Node('p')` without missing an edge and returns `True`.
 
 ### Drill Problems
-*   [LeetCode 208: Implement Trie (Prefix Tree)] (Medium)
-*   [LeetCode 1268: Search Suggestions System] (Medium) - *Prefix matching core logic.*
+* [LeetCode 208: Implement Trie (Prefix Tree)] (Medium)
+* [LeetCode 1268: Search Suggestions System] (Medium) — *Prefix matching core logic.*
 
 ---
 
-## 3. Autocomplete (DFS from Prefix)
+## 3. Prefix Matching & Autocomplete (DFS from Prefix)
 
-**What does the state/index mean?**
-*   `prefix_node`: The node representing the end of the user's typed prefix.
-*   `path`: The accumulated string during DFS from `prefix_node` to find completions.
+### Clarifying Bounds & Contracts
 
-**What region is processed?**
-*   The subtree rooted at `prefix_node`.
+Before designing an autocomplete system ([LeetCode 642: Design Search Autocomplete System]), confirm:
+* **Dictionary size `N`:** How many words or sentences are stored?
+* **Ranking requirement:** Do we need *all* matching completions, or only the top `K` (e.g., top 3 by frequency, breaking ties lexicographically)?
+* **Dynamic updates:** Can new words be inserted at runtime?
 
-**What is the invariant/recurrence relation?**
-*   Every node visited in the DFS under `prefix_node` represents a valid extension of the original prefix.
-*   If `curr_node.is_end_of_word` is true, `OriginalPrefix + path` is a valid autocomplete suggestion.
+### From Naive Baseline to Optimal Pattern
 
-### Visual State Transitions
-*Prefix = "ca", Trie has "cat", "car", "cart"*
+* **Naive Baseline:** Keep all `N` dictionary words in a list. Every time the user types a character, loop through all `N` words and check if each one starts with `prefix`.
+* **The Bottleneck:** As the user types `"c"`, `"ca"`, `"cat"`, the naive approach re-scans the *entire* dictionary—including every word starting with `"b"`, `"m"`, or `"z"`—on every single keystroke (`O(N * P)` per query).
+* **Pattern Pivot (Walk to Prefix + Subtree DFS):** We split the query into two phases:
+  1. **Navigate (`O(P)`):** Walk down the Trie from `root` to `prefix_node` (the node at the end of `prefix`).
+  2. **Collect (`O(S)`):** Run Depth-First Search (DFS) *only* inside the subtree rooted at `prefix_node`.
+* **Visual Proof (Why It Works):** Every single descendant of `prefix_node` is guaranteed to begin with `prefix`. By starting DFS at `prefix_node`, we physically cannot visit any word that does not match `prefix`.
 
-| Step | Action | DFS State (Node, Current String) | Invariant |
+> **What to Say Out Loud:** *"Instead of scanning all `N` words on every keystroke, I'll walk the Trie in `O(P)` time to reach the prefix node, and then run DFS only inside that subtree to collect completions. If we need top-K ranking later, we can sort the collected results or cache the top-K at each node."*
+
+### Visual Trace: `prefix = "ca"` with `"cat"`, `"car"`, `"cart"`
+
+| Step | Action | DFS State `(Node, Path)` | What Happens & Why |
 | :--- | :--- | :--- | :--- |
-| 1 | Navigate to Prefix | `Node('a')`, `"ca"` | `Node('a')` is root for DFS |
-| 2 | DFS branch 1 | `Node('t')`, `"cat"` | `is_end_of_word` -> Yield "cat" |
-| 3 | DFS branch 2 | `Node('r')`, `"car"` | `is_end_of_word` -> Yield "car" |
-| 4 | DFS child of 'r' | `Node('t')`, `"cart"` | `is_end_of_word` -> Yield "cart" |
+| 1 | Walk prefix `"ca"` | `(Node('a'), ['c', 'a'])` | Reaches `Node('a')` in `O(2)` time; this becomes the root of our DFS. |
+| 2 | Explore `'t'` | `(Node('t'), ['c', 'a', 't'])` | `is_end_of_word` is `True` -> records `"cat"`. No children -> backtracks `'t'`. |
+| 3 | Explore `'r'` | `(Node('r'), ['c', 'a', 'r'])` | `is_end_of_word` is `True` -> records `"car"`. **Does not stop** because `'r'` has children! |
+| 4 | Explore `'t'` under `'r'` | `(Node('t'), ['c', 'a', 'r', 't'])` | `is_end_of_word` is `True` -> records `"cart"`. Backtracks to finish. |
 
-### Code Snippets
+### Complete Commented Code
 
-Problem: Given a prefix, navigate the Trie to the end of the prefix and perform a Depth-First Search (DFS) to find and collect all valid words that start with that prefix.
+Both implementations below include `insert` / `Insert` so you can populate the `AutocompleteSystem` and run `get_completions` / `GetCompletions` standalone. We also use a mutable character buffer (`path: list[str]` in Python, `StringBuilder` in C#) during DFS to avoid creating `O(L)` intermediate string copies at every recursive call.
 
 ```python
-class AutocompleteSystem:
-    # Assuming standard Trie structure exists
+class TrieNode:
     def __init__(self):
-        # 1. Initialize the root for the Trie
+        self.children: dict[str, TrieNode] = {}
+        self.is_end_of_word: bool = False
+
+
+class AutocompleteSystem:
+    def __init__(self):
         self.root = TrieNode()
-        
-    def get_completions(self, prefix: str) -> list[str]:
-        # 1. Start from the root to locate the end of the typed prefix
+
+    def insert(self, word: str) -> None:
         curr = self.root
-        # 2. Traverse the Trie following the prefix characters
-        for char in prefix:
-            # 3. If the prefix does not exist, return an empty list (no completions)
+        for char in word:
             if char not in curr.children:
+                curr.children[char] = TrieNode()
+            curr = curr.children[char]
+        curr.is_end_of_word = True
+
+    def get_completions(self, prefix: str) -> list[str]:
+        # Phase 1: Walk down to the node representing the end of `prefix`.
+        curr = self.root
+        for char in prefix:
+            if char not in curr.children:
+                # Prefix does not exist in the Trie, so zero completions are possible.
                 return []
             curr = curr.children[char]
-            
-        results = []
-        # 4. Initiate DFS from the node at the end of the prefix
-        self._dfs(curr, prefix, results)
+
+        # Phase 2: Collect all valid words in the subtree rooted at `curr`.
+        results: list[str] = []
+        path = list(prefix)
+        self._dfs(curr, path, results)
         return results
-        
-    def _dfs(self, node: TrieNode, current_word: str, results: list[str]):
-        # 1. Base check: if current path is a valid word, add to completions
+
+    def _dfs(self, node: TrieNode, path: list[str], results: list[str]) -> None:
         if node.is_end_of_word:
-            results.append(current_word)
-            
-        # 2. Recursively explore all possible next characters (edges)
+            results.append("".join(path))
+            # Do NOT return here: this word may itself be a prefix of a longer word
+            # (e.g., "car" -> "cart").
+
         for char, child_node in node.children.items():
-            # 3. Append the character to the current word and continue DFS
-            self._dfs(child_node, current_word + char, results)
+            path.append(char)
+            self._dfs(child_node, path, results)
+            # Backtrack so sibling branches start from the same prefix state.
+            path.pop()
 ```
 
 ```csharp
+using System.Collections.Generic;
+using System.Text;
+
+public class TrieNode {
+    public Dictionary<char, TrieNode> Children { get; } = new();
+    public bool IsEndOfWord { get; set; } = false;
+}
+
 public class AutocompleteSystem {
-    // 1. Initialize the standard Trie root
-    private TrieNode root = new TrieNode();
-    
-    public List<string> GetCompletions(string prefix) {
-        // 1. Point to the root to begin matching the prefix
-        TrieNode curr = root;
-        // 2. Walk down the tree to exhaust the prefix string
-        foreach (char c in prefix) {
-            // 3. If prefix breaks, there are no autocompletions available
-            if (!curr.Children.ContainsKey(c)) return new List<string>();
+    private readonly TrieNode _root = new();
+
+    public void Insert(string word) {
+        TrieNode curr = _root;
+        foreach (char c in word) {
+            if (!curr.Children.ContainsKey(c)) {
+                curr.Children[c] = new TrieNode();
+            }
             curr = curr.Children[c];
         }
-        
-        List<string> results = new List<string>();
-        // 4. Explore all branches from the end of the prefix using DFS
-        Dfs(curr, prefix, results);
+        curr.IsEndOfWord = true;
+    }
+
+    public List<string> GetCompletions(string prefix) {
+        // Phase 1: Walk down to the node marking the end of `prefix`.
+        TrieNode curr = _root;
+        foreach (char c in prefix) {
+            if (!curr.Children.ContainsKey(c)) {
+                // Prefix does not exist, so no completions are possible.
+                return new List<string>();
+            }
+            curr = curr.Children[c];
+        }
+
+        // Phase 2: DFS the subtree under `curr` using a mutable StringBuilder to avoid O(L) allocations per step.
+        List<string> results = new();
+        StringBuilder path = new(prefix);
+        Dfs(curr, path, results);
         return results;
     }
-    
-    private void Dfs(TrieNode node, string currentWord, List<string> results) {
-        // 1. If we encounter a node marked as a completed word, record it
+
+    private void Dfs(TrieNode node, StringBuilder path, List<string> results) {
         if (node.IsEndOfWord) {
-            results.Add(currentWord);
+            results.Add(path.ToString());
+            // Do NOT return early: this node may be a prefix for longer words (e.g., "car" -> "cart").
         }
-        
-        // 2. Iterate through all subsequent character branches
+
         foreach (var kvp in node.Children) {
-            // 3. Build up the word state and recursively search deeper
-            Dfs(kvp.Value, currentWord + kvp.Key, results);
+            path.Append(kvp.Key);
+            Dfs(kvp.Value, path, results);
+            // Backtrack the last character so sibling branches see the clean prefix.
+            path.Length--;
         }
     }
 }
 ```
 
-### ⚠️ Gotchas & Pitfalls
-*   **Sorting/Ranking requirements:** Often autocomplete requires returning top K results sorted by frequency or lexicographical order. Simple DFS returns them in hash map iteration order (unordered). You may need to store pre-sorted lists or max-heaps at each node to optimize retrieval.
-*   **String concatenation in DFS:** Creating new strings at every DFS step (`currentWord + char`) generates many objects. Using a mutable character array/list and joining at the end (`backtracking` style) is more memory efficient.
+### Complexity Analysis
+
+* **Time Complexity:** `O(P + S)` per `get_completions` call, where `P` is the length of `prefix` and `S` is the number of nodes in the subtree under `prefix_node`. In the worst case (such as an empty prefix `""`), `S` covers all `O(N * L)` nodes in the Trie.
+* **Auxiliary Space:** `O(L_max)` for the recursion stack and `path` buffer, where `L_max` is the length of the longest completion under `prefix`.
+* **Output Space:** `O(K * L_avg)` to store the `K` returned completion strings.
+
+### Concrete Edge-Case Dry Runs
+
+1. **No completions found (`prefix = "cx"`):** Walking `'c'` succeeds, `'x'` is missing in `Node('c').children`, so `get_completions` returns `[]` in `O(P)` time without ever starting DFS.
+2. **Word-as-prefix (`"car"` and `"cart"`):** At `Node('r')`, `is_end_of_word` is `True`, so `"car"` is added to `results`. Because we do *not* return early, DFS continues into child `'t'` and also adds `"cart"`.
+3. **Empty prefix `""`:** The prefix loop runs 0 times, `curr` stays at `root`, and DFS returns every word stored in the Trie.
 
 ### Drill Problems
-*   [LeetCode 642: Design Search Autocomplete System] (Hard)
+* [LeetCode 642: Design Search Autocomplete System] (Hard)
 
 ---
 
-## 4. Word Search II (DFS + Trie)
+## 4. Trie + Backtracking (`Word Search II`)
 
-**What does the state/index mean?**
-*   `r, c`: Current coordinates on the grid.
-*   `trie_node`: The Trie node corresponding to the string formed by the path taken on the grid so far.
+### Clarifying Bounds & Contracts
 
-**What region is processed?**
-*   Simultaneous traversal of the 2D grid and the Trie structure.
+Before coding [LeetCode 212: Word Search II], confirm the problem bounds:
+* **Grid size `M x N`:** Typically up to `12 x 12`.
+* **Word list size `W`:** Up to `3 * 10^4` words, each of length `L <= 10`.
+* **Path rules:** Each cell may be used **at most once** per word, moving in 4 cardinal directions (up, down, left, right). Words can overlap across different searches.
 
-**What is the invariant/recurrence relation?**
-*   `DFS(r, c, node)` only proceeds to a neighbor `(nr, nc)` if `grid[nr][nc]` exists in `node.children`.
-*   This prunes the search space: we never explore grid paths that do not form prefixes of target words.
+### From Naive Baseline to Optimal Pattern
+
+* **Naive Baseline:** Run a separate grid DFS for each of the `W` words in `words` (just like Word Search I repeated `W` times).
+* **The Bottleneck:** Suppose `words` contains 5,000 words that all start with `"app"`. Running 5,000 separate grid searches forces you to re-explore the exact same `"a" -> "p" -> "p"` paths on the board 5,000 times (`O(W * M * N * 4^L)`).
+* **Pattern Pivot (Lockstep Grid DFS + Trie):** Build a Trie of all `W` target words up front. Then run **one** grid DFS from each cell `(r, c)`, passing `(r, c, curr_trie_node)` together.
+* **Visual Proof (Why It Works):** Every step on the grid must also be a valid step in the Trie. The instant `board[r][c]` is missing from `curr_trie_node.children`, we prune that entire branch of grid paths immediately—meaning we never waste time exploring board paths that cannot form a prefix of *any* target word.
+
+> **What to Say Out Loud:** *"Running a separate DFS per word would repeat identical prefix walks thousands of times. Instead, I'll insert all target words into a Trie and walk the grid and the Trie in lockstep. Whenever a cell character isn't in the current Trie node's children, I prune immediately. I'll also store the full word at terminal nodes for `O(1)` collection and clear it once found so we never record duplicates."*
 
 ### Visual State Transitions
 
-| Step | Action | State (r, c, Node) | Invariant |
-| :--- | :--- | :--- | :--- |
-| 1 | Start at cell 'o' | `(0, 0, Root)` | Match 'o' in `Root.children` |
-| 2 | Move to node 'o' | `(0, 0, Node('o'))` | Valid prefix "o" |
-| 3 | DFS to cell 'a' | `(0, 1, Node('o'))` | Match 'a' in `Node('o').children` |
-| 4 | Move to node 'a' | `(0, 1, Node('a'))` | Valid prefix "oa". If end, add to result. |
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Start["🔍 Visit Cell (r, c)"] --> Bounds{"In bounds &<br/>unvisited?"}
+    Bounds -->|"No"| Prune1["❌ Stop & Backtrack"]
+    Bounds -->|"Yes"| Match{"board["r"][c] in<br/>node.Children?"}
+    Match -->|"No"| Prune2["❌ Prune Dead Prefix"]
+    Match -->|"Yes"| Advance["⚡ Advance Trie & Mark Visited"]
+    Advance --> WordEnd{"node.Word != null?"}
+    WordEnd -->|"Yes"| Collect["✅ Record Word & Clear"]
+    WordEnd -->|"No"| Recurse["🧭 Explore 4 Neighbors"]
+    Collect --> Recurse
 
-### Code Snippets
+    style Start fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style Prune1 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style Prune2 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style Advance fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style Collect fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+```
 
-Problem: Find all valid dictionary words in a 2D grid of characters by simultaneously running a DFS on the grid and walking a Trie to prune invalid search paths.
+Walking through a concrete trace starting at `(0, 0) = 'o'` with `"oath"` in the Trie:
+1. **Step 1:** Check `(0, 0)` against `Root.children`. `'o'` exists, so advance to `Node('o')` and mark `(0, 0)` as visited (`'#'`).
+2. **Step 2:** Explore neighbor `(0, 1) = 'a'`. `'a'` exists in `Node('o').children`, so advance to `Node('a')` and mark `(0, 1)` as visited.
+3. **Step 3:** Continue through `'t'` and `'h'`. At `Node('h')`, `node.word` is `"oath"` -> add `"oath"` to results, clear `node.word = None` to prevent duplicates, and **continue** exploring neighbors in case `"oaths"` is also on the board.
+4. **Step 4:** Restore `'#'` back to the original character on backtrack so other starting paths can reuse these cells.
+
+### Complete Commented Code
 
 ```python
+class TrieNode:
+    def __init__(self):
+        self.children: dict[str, TrieNode] = {}
+        # Storing the full word at terminal nodes gives O(1) collection
+        # without rebuilding strings along the DFS path.
+        self.word: str | None = None
+
+
 class Solution:
     def findWords(self, board: list[list[str]], words: list[str]) -> list[str]:
-        # 1. Build the Trie from the given list of target words
+        if not board or not board[0] or not words:
+            return []
+
+        # 1. Build the Trie from all target words.
         root = TrieNode()
         for word in words:
             curr = root
@@ -347,114 +476,129 @@ class Solution:
                 if char not in curr.children:
                     curr.children[char] = TrieNode()
                 curr = curr.children[char]
-            curr.is_end_of_word = True
-            # Store the full word at the terminal node for O(1) retrieval during DFS
-            curr.word = word 
-            
-        ROWS, COLS = len(board), len(board[0])
-        res, visit = set(), set()
-        
-        # 2. Define the DFS function to explore the grid and Trie simultaneously
-        def dfs(r, c, node):
-            # 3. Base cases: out of bounds, already visited, or char not in current Trie node
-            if (r < 0 or c < 0 or r == ROWS or c == COLS or 
-                (r, c) in visit or board[r][c] not in node.children):
+            curr.word = word
+
+        rows, cols = len(board), len(board[0])
+        res: list[str] = []
+
+        def dfs(r: int, c: int, node: TrieNode) -> None:
+            # Stop if out of bounds, already visited ('#'), or character is not a valid prefix continuation.
+            if r < 0 or c < 0 or r >= rows or c >= cols:
                 return
-            
-            # 4. Mark current grid cell as visited
-            visit.add((r, c))
-            # 5. Move the Trie pointer to the matched child node
-            node = node.children[board[r][c]]
-            
-            # 6. If we found a completed word, add it to the results set
-            if node.is_end_of_word:
-                res.add(node.word)
-                
-            # 7. Explore all 4 adjacent grid directions with the updated Trie node
-            dfs(r + 1, c, node)
-            dfs(r - 1, c, node)
-            dfs(r, c + 1, node)
-            dfs(r, c - 1, node)
-            
-            # 8. Backtrack: unmark the cell to allow other paths to use it
-            visit.remove((r, c))
-            
-        # 9. Initiate DFS from every possible starting cell on the board
-        for r in range(ROWS):
-            for c in range(COLS):
+            char = board[r][c]
+            if char == "#" or char not in node.children:
+                return
+
+            next_node = node.children[char]
+            if next_node.word is not None:
+                res.append(next_node.word)
+                # Clear the word so duplicate grid paths do not add it twice.
+                # Do NOT return early: this word may be a prefix of a longer word (e.g., "app" -> "apple").
+                next_node.word = None
+
+            # Mark cell visited in-place to avoid allocating a separate visited set.
+            board[r][c] = "#"
+
+            dfs(r + 1, c, next_node)
+            dfs(r - 1, c, next_node)
+            dfs(r, c + 1, next_node)
+            dfs(r, c - 1, next_node)
+
+            # Backtrack: restore the original character for other starting paths.
+            board[r][c] = char
+
+        # 2. Launch lockstep DFS from every cell on the board.
+        for r in range(rows):
+            for c in range(cols):
                 dfs(r, c, root)
-                
-        return list(res)
+
+        return res
 ```
 
 ```csharp
+using System.Collections.Generic;
+
 public class Solution {
-    // Requires modified TrieNode that stores the full string at the terminal node
     public class TrieNode {
-        public Dictionary<char, TrieNode> Children = new();
-        public string Word = null;
+        public Dictionary<char, TrieNode> Children { get; } = new();
+        // Storing the full word at the terminal node avoids rebuilding strings during DFS.
+        public string? Word { get; set; } = null;
     }
 
     public IList<string> FindWords(char[][] board, string[] words) {
-        // 1. Construct the Trie from the dictionary of valid words
-        TrieNode root = new TrieNode();
+        if (board.Length == 0 || board[0].Length == 0 || words.Length == 0) {
+            return new List<string>();
+        }
+
+        // 1. Build the Trie from all target words.
+        TrieNode root = new();
         foreach (string w in words) {
             TrieNode curr = root;
             foreach (char c in w) {
-                if (!curr.Children.ContainsKey(c)) curr.Children[c] = new TrieNode();
+                if (!curr.Children.ContainsKey(c)) {
+                    curr.Children[c] = new TrieNode();
+                }
                 curr = curr.Children[c];
             }
-            // Store the full word at the end node instead of a boolean flag
             curr.Word = w;
         }
 
-        HashSet<string> res = new HashSet<string>();
+        List<string> res = new();
         int rows = board.Length, cols = board[0].Length;
 
-        // 2. Start a simultaneous grid-DFS and Trie traversal from every cell
+        // 2. Launch lockstep grid-DFS + Trie traversal from every cell.
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < cols; c++) {
                 Dfs(board, r, c, root, res);
             }
         }
-        return res.ToList();
+        return res;
     }
 
-    private void Dfs(char[][] board, int r, int c, TrieNode node, HashSet<string> res) {
-        // 3. Check boundaries of the grid
-        if (r < 0 || c < 0 || r >= board.Length || c >= board[0].Length) return;
-        
-        char letter = board[r][c];
-        // 4. Prune path: stop if cell is visited ('#') or char isn't in current Trie node
-        if (letter == '#' || !node.Children.ContainsKey(letter)) return;
-
-        // 5. Advance the Trie node pointer
-        TrieNode nextNode = node.Children[letter];
-        // 6. Check if the new Trie node marks the end of a valid word
-        if (nextNode.Word != null) {
-            res.Add(nextNode.Word);
-            // Don't return here! The current word might be a prefix for a longer word
+    private void Dfs(char[][] board, int r, int c, TrieNode node, List<string> res) {
+        if (r < 0 || c < 0 || r >= board.Length || c >= board[0].Length) {
+            return;
         }
 
-        // 7. Mark the current grid cell as visited for the current DFS path
+        char letter = board[r][c];
+        // Prune immediately if cell is already in the current path ('#') or no Trie edge matches.
+        if (letter == '#' || !node.Children.ContainsKey(letter)) {
+            return;
+        }
+
+        TrieNode nextNode = node.Children[letter];
+        if (nextNode.Word != null) {
+            res.Add(nextNode.Word);
+            // Clear Word to prevent duplicate entries if the same word appears along multiple paths.
+            // Do NOT return early: this word may be a prefix of a longer word (e.g., "app" -> "apple").
+            nextNode.Word = null;
+        }
+
+        // Mark visited in-place to keep auxiliary space at O(L) stack depth.
         board[r][c] = '#';
 
-        // 8. DFS recursively into neighbors, passing the updated Trie node
         Dfs(board, r + 1, c, nextNode, res);
         Dfs(board, r - 1, c, nextNode, res);
         Dfs(board, r, c + 1, nextNode, res);
         Dfs(board, r, c - 1, nextNode, res);
 
-        // 9. Backtrack: restore the cell's original character
-        board[r][c] = letter; 
+        // Backtrack: restore the original character so other paths can use this cell.
+        board[r][c] = letter;
     }
 }
 ```
 
-### ⚠️ Gotchas & Pitfalls
-*   **Duplicate words in result:** A word might be found multiple times starting from different cells. Use a `Set` to store results, or dynamically remove the word from the Trie (`node.word = null`) once found to avoid duplicates and speed up future searches.
-*   **Trie Pruning optimization:** For extremely tight time limits, dynamically remove leaf nodes from the Trie once a word is found and the node has no other children. This prevents re-traversing exhausted branches.
-*   **Returning early on match:** Do NOT return immediately after finding a word (`if node.is_end_of_word`). The current word might be a prefix for a longer valid word (e.g., finding "app" but "apple" is also in the Trie and grid).
+### Complexity Analysis
+
+* **Time Complexity:** `O(W * L + M * N * 4 * 3^(L - 1))` (often simplified to `O(M * N * 4^L)`), where `W` is the number of words, `L` is the maximum word length, and `M * N` is the grid size. The first cell has up to 4 neighbors and each subsequent step has at most 3 unvisited neighbors, heavily pruned in practice by the Trie.
+* **Auxiliary Space:** `O(W * L)` for the Trie plus `O(L)` for the recursion call stack (in-place `'#'` marking avoids an extra visited set).
+* **Output Space:** `O(W * L)` to store all matched words in `res`.
+
+### Concrete Edge-Case Dry Runs
+
+1. **Empty board or empty `words`:** The initial guard clause returns `[]` immediately before building a Trie or indexing `board[0]`.
+2. **Duplicate word paths on the board:** If `"aba"` can be traced in two different places, the first trace records `"aba"` and sets `nextNode.Word = null`. The second trace still walks the path (in case `"abacus"` exists), but does not add `"aba"` again.
+3. **Word-as-prefix-of-longer-word (`"app"` and `"apple"`):** When `"app"` is matched, we record it and continue recursing into neighbors, allowing `"apple"` to be discovered on the same path.
 
 ### Drill Problems
-*   [LeetCode 212: Word Search II] (Hard)
+* [LeetCode 212: Word Search II] (Hard)

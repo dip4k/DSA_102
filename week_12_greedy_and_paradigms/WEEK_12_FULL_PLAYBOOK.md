@@ -1,115 +1,94 @@
 ﻿# 🟧 WEEK 12: GREEDY ALGORITHMS & PROOFS
 > 🧭 **Navigation:** [🏠 Week Overview](README.md) • [📘 Curriculum Syllabus](../COMPLETE_SYLLABUS.md)
 > 
-> 💡 **Instructor Note:** *This Comprehensive Playbook provides a high-density, integrated synthesis. Not all sections are mandatory; use it as a modular reference to solidify invariants and review pattern transitions.*
+> 💡 **Instructor Note:** *This Comprehensive Playbook provides a high-density, integrated synthesis of greedy algorithms, proof techniques, and production-ready C# and Python implementations. Use it as a modular reference to solidify invariants and master pattern transitions.*
 
 ---
 
-## Complete Course Playbook | No-Code Concept Mastery
-**Duration:** 25 hours | **Focus:** Concept Understanding & Visual Reasoning
+## Complete Course Playbook | Concept Mastery & Production Implementations
+**Duration:** 25 hours | **Focus:** Invariant Reasoning, Visual Proofs, and Idiomatic C# & Python Code
 
 ---
 
 ## 📚 WEEK OVERVIEW
 
 ### What You'll Master
-```
-✓ Greedy Algorithm Design & Structure
-✓ Correctness Proofs (Exchange Argument)
-✓ Optimal Substructure Recognition
-✓ Activity Selection & Interval Problems
-✓ Huffman Coding & Tree Optimization
-✓ Fractional Knapsack & Scheduling
-✓ When Greedy Works vs When It Fails
-✓ Problem-Solving Methodology
-```
+This week, you and I will build a rock-solid intuition for **greedy algorithms**—not just memorizing solutions, but knowing *why* they work and *when* they break:
+
+- **Greedy Algorithm Design & Structure:** How to pick the right sorting criterion, selection rule, and feasibility check.
+- **Correctness Proofs (Exchange Argument & Greedy Stays Ahead):** How to prove a greedy choice is safe in an interview without hand-waving.
+- **Optimal Substructure Recognition:** How to verify that a local choice leaves an independent, smaller version of the same problem.
+- **Activity Selection & Interval Problems:** Mastering finish-time sorting, sweep-line room allocation, and deadline scheduling.
+- **Huffman Coding & Tree Optimization:** Building optimal prefix-free trees with a min-heap.
+- **Fractional Knapsack & Scheduling:** Knowing when splitting items makes greedy optimal—and when binary choices force Dynamic Programming.
+- **When Greedy Works vs. When It Fails:** Recognizing greedy traps (like 0-1 Knapsack and non-canonical Coin Change) before you write a single line of code.
 
 ### Weekly Learning Path
-```
-DAY 1 (90 min) → Greedy Fundamentals
-DAY 2 (90 min) → Activity Selection
-DAY 3 (90 min) → Huffman Coding
-DAY 4 (90 min) → Knapsack & Scheduling
-DAY 5 (90 min) → Integration & Failures
-```
+
+| Day | Focus Area | Time | Core Outcome |
+| :--- | :--- | :--- | :--- |
+| **Day 1** | Greedy Fundamentals & Proofs | 90 min | Understand Optimal Substructure, Greedy Choice Property, and Exchange Arguments |
+| **Day 2** | Activity Selection & Intervals | 90 min | Master finish-time sorting, "Greedy Stays Ahead", and sweep-line partitioning |
+| **Day 3** | Huffman Coding & Prefix Trees | 90 min | Build optimal prefix-free codes using min-heaps and prove optimality |
+| **Day 4** | Fractional Knapsack & Scheduling | 90 min | Contrast Fractional vs. 0-1 Knapsack and master deadline job sequencing |
+| **Day 5** | Greedy in Systems & Failures | 90 min | Apply Kruskal/Prim MST, LRU caching, Set Cover approximation, and failure detection |
 
 ---
 
 # 📅 DAY 1: GREEDY FUNDAMENTALS & PROOFS
 
 ## 🎯 Day Objective
-Understand the greedy algorithm paradigm, when it guarantees optimality, and how to prove correctness.
+Understand the greedy algorithm paradigm, when it guarantees optimality, and how to prove correctness clearly in a 45-minute interview.
 
 ### ⏱️ Time Allocation
-- Concept Mastery: 50 minutes
-- Visual Learning: 20 minutes
-- Problem Understanding: 20 minutes
+- **Concept Mastery:** 50 minutes
+- **Visual Learning:** 20 minutes
+- **Problem Understanding:** 20 minutes
 
 ---
 
 ## 🔍 PART 1: WHAT IS A GREEDY ALGORITHM?
 
 ### The Core Idea
+A **greedy algorithm** builds a solution piece by piece, always picking the option that looks best **right now** without looking ahead or reconsidering past choices.
 
-**Definition:** A greedy algorithm makes locally optimal choices at each step, hoping to find a globally optimal solution.
+Think of it like making change at a cash register: if you need to hand someone 37 cents using US coins, you don't search every possible combination of pennies and nickels. You immediately grab a quarter (25¢), then a dime (10¢), then two pennies (2¢). Each step is irreversible, shrinks the remaining amount, and respects the constraint that you cannot exceed the target.
 
+### How a Greedy Algorithm Operates
+1. **Pick the best immediate option:** At each step, select the candidate that maximizes or minimizes your local objective.
+2. **Commit without looking back:** Make an irreversible decision—unlike backtracking or Dynamic Programming, you never undo a greedy choice.
+3. **Check feasibility:** Ensure the chosen candidate does not violate any problem constraints (such as overlapping intervals or exceeding capacity).
+4. **Reduce and repeat:** Shrink the problem to a smaller remaining instance and continue until the solution is complete.
 
-### 📌 GREEDY ALGORITHM STRUCTURE
+### Greedy vs. Dynamic Programming
 
-- At each step, make the choice that looks best RIGHT NOW
-- Don't consider future consequences
-- Make irreversible decision
-- Problem reduced to smaller instance
-- Continue until problem is solved
-- Ensure choice doesn't violate constraints
-- Backtrack if necessary (but rarely)
-
-
-
-### Why "Greedy"?
-
-The algorithm is **greedy** because it **greedily chooses** the best option available at each moment without looking ahead. It's like:
-
-- 🏪 Grocery shopping: Pick lowest prices without considering budget
-- 🛣️ Navigation: Always take the nearest next step toward destination
-- 💰 Coin changing: Always pick the largest coin that fits
-
-### Greedy vs Dynamic Programming
-
-
-| DIMENSION | GREEDY | DYNAMIC PROGRAMMING |
+| Dimension | Greedy | Dynamic Programming |
 | :--- | :--- | :--- |
-| Decision-making | Local (current) | Global (future) |
-| Subproblems | Don't solve before | Solve all first |
-| Memoization | Not needed | Essential |
-| Proof of optimality | Must prove | Recurrence relation |
-| Time complexity | Usually O(n log n) | Usually O(n²) or more |
-| Space complexity | O(1) typically | O(n) for memo |
-| When to use | Limited problems | Optimal substructure |
+| **Decision-making** | Local (best choice right now) | Global (considers all future subproblems) |
+| **Subproblems** | Solves only one branch forward | Evaluates and combines all relevant subproblems |
+| **Memoization** | Not needed | Essential to avoid recomputation |
+| **Proof of optimality** | Must prove via Exchange Argument or Greedy Stays Ahead | Follows from optimal substructure + recurrence |
+| **Typical Time Complexity** | Usually `O(N log N)` (dominated by sorting) | Usually `O(N^2)` or `O(N * W)` |
+| **Typical Auxiliary Space** | `O(1)` to `O(N)` | `O(N)` to `O(N^2)` for DP table |
+| **When to use** | Problems with Greedy Choice Property | Overlapping subproblems where greedy fails |
 
+### Greedy Algorithm Decision Flow
 
-### ASCll Flowchart: Greedy Algorithm Decision
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef start fill:#e1f5fe,stroke:#0288d1,color:#01579b,stroke-width:2px
+    classDef check fill:#fff8e1,stroke:#f57f17,color:#e65100,stroke-width:2px
+    classDef action fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20,stroke-width:2px
+    classDef fail fill:#ffebee,stroke:#d32f2f,color:#b71c1c,stroke-width:2px
 
-```
-                    START
-                      |
-                      ▼
-            Is problem feasible?
-                    /  \
-                  YES  NO
-                  /      \
-                 ▼        ▼
-         Make greedy   FAIL
-         choice       (no solution)
-                  \      /
-                   ▼    ▼
-              Is solution complete?
-                 /        \
-               YES        NO
-               /            \
-              ▼              ▼
-           RETURN          Continue
-           SOLUTION        (repeat)
+    Start["🚀 Start: Sort Candidates"]:::start --> Check{"🔍 Next Candidate<br/>Feasible?"}:::check
+    Check -->|"✅ Yes"| Pick["➕ Commit Greedy Choice<br/>& Update State"]:::action
+    Check -->|"❌ No"| Skip["⏭️ Skip Candidate"]:::fail
+    Pick --> Done{"🎯 End of Input?"}:::check
+    Skip --> Done
+    Done -->|"🔄 No"| Check
+    Done -->|"🏁 Yes"| Return["🏆 Return Solution"]:::start
 ```
 
 ---
@@ -117,723 +96,223 @@ The algorithm is **greedy** because it **greedily chooses** the best option avai
 ## 🔍 PART 2: WHEN DOES GREEDY WORK? (THE THEORY)
 
 ### The Two Necessary Conditions
-
-For a greedy algorithm to guarantee the optimal solution, the problem MUST have two properties:
+For a greedy algorithm to guarantee the global optimum (rather than just a decent heuristic), the problem **must** satisfy two properties:
 
 #### ✅ Condition 1: Optimal Substructure
+A problem has **optimal substructure** if, after you make your first greedy choice, the remaining subproblem is a smaller, independent instance of the exact same problem—and an optimal solution to the whole problem must contain an optimal solution to that remaining subproblem.
 
-**What it means:** If you have an optimal solution to the whole problem, removing the first greedy choice leaves you with an optimal solution to the remaining subproblem.
-
-**Visual Explanation:**
-
-| GREEDY | REMAINING PROBLEM |
-| :--- | :--- |
-| CHOICE | (must also be optimal) |
-| Choice A | Remaining choices B,C,D |
-
-
-**Real Example: Activity Selection**
-
+In **Activity Selection**, once you pick the activity that finishes earliest (say, at time `4`), the remaining problem is simply: *"Select the maximum number of non-overlapping activities from those that start at or after time `4`."* Notice how the structure is identical, just on a smaller set of candidates.
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
-flowchart TD
-    R["Activities (start,<br/>finish)"]
-    R --> N1["Leaves earliest<br/>finish<br/>time"]
-```
+flowchart LR
+    classDef root fill:#e1f5fe,stroke:#0288d1,color:#01579b,stroke-width:2px
+    classDef pick fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20,stroke-width:2px
+    classDef sub fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c,stroke-width:2px
 
+    All["📦 All Activities<br/>[0 ... N - 1]"]:::root --> Pick["✅ Pick Earliest Finish<br/>Activity A (finishes at f1)"]:::pick
+    Pick --> Sub["🔍 Independent Subproblem<br/>Activities with start &gt;= f1"]:::sub
+    Sub --> Opt["🏆 Optimal(All) =<br/>{A} + Optimal(Sub)"]:::pick
+```
 
 #### ✅ Condition 2: Greedy Choice Property
+A problem has the **greedy choice property** if there exists *at least one* globally optimal solution that contains your greedy first choice. Notice the wording: the optimal solution doesn't have to be unique! You only need to guarantee that picking the greedy option never locks you out of achieving the best possible score.
 
-**What it means:** There exists a greedy choice that is part of SOME optimal solution (not necessarily the unique optimal).
-
-**Visual Explanation:**
-```
-MULTIPLE POSSIBLE OPTIMAL SOLUTIONS
-=====================================================
-
-                 OPTIMAL 1
-                 /        \
-         Greedy Choice  Choice B
-         (Finish 1st)   (Different)
-            |              |
-            ▼              ▼
-    Sub-optimal 1A    Sub-optimal 1B
-    (still optimal)   (still optimal)
-
-GUARANTEE: At least ONE optimal solution contains
-           the greedy choice
-
-PROOF STRATEGY: If optimal doesn't have greedy choice,
-                SWAP it in and show solution stays optimal
-```
-
-**Real Example: Activity Selection Again**
-
-```
-Claim: "Always pick activity that finishes earliest"
-       is a greedy choice that's in SOME optimal
-
-Proof:
-1. Consider ANY optimal solution OPT
-2. Let A be the activity that finishes earliest overall
-3. If A ∈ OPT: Done! ✓
-4. If A ∉ OPT:
-   - Let B be first activity in OPT
-   - Since A finishes earlier: finish(A) ≤ finish(B)
-   - Replace B with A: new solution still valid
-   - New solution has ≤ same size
-   - So A was in some optimal ✓
-```
+In **Activity Selection**, suppose `A` is the activity with the earliest finish time overall. Consider *any* optimal schedule `OPT`:
+1. If `A` is already in `OPT`, we are done.
+2. If `A` is not in `OPT`, let `B` be the first activity in `OPT`. Because `A` has the earliest finish time overall, we know `finish(A) <= finish(B)`.
+3. If we **swap** `B` out and put `A` in its place, `A` still finishes before the second activity in `OPT` starts. So the modified schedule is 100% valid and has the exact same number of activities! That proves `A` belongs to an optimal solution.
 
 ---
 
 ## 🔍 PART 3: EXCHANGE ARGUMENT (PROOF TECHNIQUE)
 
 ### What is an Exchange Argument?
+The **Exchange Argument** is the standard interview proof technique for greedy algorithms. Instead of trying to prove your greedy algorithm is better from scratch, you start with *any* hypothetical optimal solution `OPT` and show that you can transform `OPT` step by step into your greedy solution `G` without ever making the score worse.
 
-**Definition:** A proof technique that shows a greedy choice is optimal by starting with ANY optimal solution and systematically replacing parts with the greedy choice, showing we never get worse.
+### Step-by-Step Exchange Argument Template
+1. **Assume an arbitrary optimal solution `OPT`:** Write `OPT = (c_1, c_2, ..., c_k)`.
+2. **Identify your greedy choice `g_1`:** State what your algorithm picks first.
+3. **Compare and Exchange:** Find the first point where `OPT` differs from `G`. Swap `OPT`'s choice `c_1` for `g_1` to form a new solution `OPT'`.
+4. **Verify feasibility and optimality:** Show that `OPT'` still obeys all constraints and that `score(OPT')` is at least as good as `score(OPT)` (for maximization) or `cost(OPT') <= cost(OPT)` (for minimization).
+5. **Repeat by induction:** Apply the same swap to the remaining subproblem until `OPT` is completely transformed into `G`. Since no swap ever hurt the score, `G` must be optimal.
 
-### Exchange Argument Template
+### Visualising the Swap
 
-```
-EXCHANGE ARGUMENT PROOF
-=====================================================
+| Schedule | Position 1 | Position 2 | Position 3 | Position 4 | Validity & Score |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Arbitrary `OPT`** | `c_1` (0–6) | `c_2` (7–9) | `c_3` (10–15) | `c_4` (16–18) | Valid, 4 activities |
+| **Exchange `c_1 -> g_1`** | `g_1` (1–4) | `c_2` (7–9) | `c_3` (10–15) | `c_4` (16–18) | Still valid (`4 <= 7`), still 4 activities! |
 
-THEOREM: Greedy algorithm produces optimal solution
-
-PROOF:
-1. ASSUME arbitrary optimal solution OPT exists
-   OPT = (c₁*, c₂*, c₃*, ..., cₙ*)
-
-2. IDENTIFY greedy choice
-   G = (greedy chooses g₁ for first step)
-
-3. COMPARE & EXCHANGE
-   - If c₁* = g₁: Already matches! Move to step 2.
-   - If c₁* ≠ g₁: EXCHANGE c₁* with g₁
-     OPT' = (g₁, c₂*, c₃*, ..., cₙ*)
-
-4. VERIFY OPTIMALITY
-   Prove: cost(OPT') ≤ cost(OPT)
-   (Usually: cost(OPT') = cost(OPT))
-
-5. REPEAT
-   Apply same argument to OPT' with g₂, g₃, etc.
-   Each exchange preserves optimality
-
-6. CONCLUDE
-   After n exchanges, we have greedy solution
-   which has same cost as original OPT
-   Therefore, greedy is optimal ✓
-```
-
-### Why This Works: Intuitive Explanation
-
-
-| BAD | CHOICE | CHOICE | CHOICE |
-| :--- | :--- | :--- | :--- |
-| CHOICE | 2 | 3 | 4 |
-| GREEDY | CHOICE | CHOICE | CHOICE |
-| CHOICE | 2 | 3 | 4 |
-
-
-### Example: Activity Selection Exchange Argument
-
-```
-PROBLEM: Select maximum non-overlapping activities
-         Activities have (start, finish) times
-         Greedy: Sort by finish time, pick greedily
-
-THEOREM: Greedy produces optimal selection
-
-PROOF:
-=====================================================
-
-1. Let OPT = optimal solution of size k
-   OPT = (a₁, a₂, ..., aₖ) sorted by finish
-
-2. Let G = greedy solution
-   G starts by picking activity that finishes first
-
-3. Exchange:
-   If OPT's first activity ≠ greedy first activity:
-   - Greedy picks activity that finishes earliest (g₁)
-   - OPT's first activity (a₁) finishes later
-   - Replace a₁ with g₁ in OPT
-   - New solution: (g₁, a₂, a₃, ..., aₖ)
-   - Since g₁ finishes earlier: can fit same remaining activities
-   - New solution valid and same size ✓
-
-4. Repeat:
-   After choosing g₁, remaining problem is:
-   "Select max activities from those starting after finish(g₁)"
-   - This is same problem structure (optimal substructure ✓)
-   - By induction, greedy also optimal for subproblem
-   - Therefore greedy optimal for entire problem ✓
-
-CONCLUSION: Greedy produces optimal solution ✓
-```
+Because `g_1` finishes no later than `c_1`, swapping it in can never collide with `c_2`, and it preserves the exact same total count. Then, after choosing `g_1`, the remaining problem (*"select the maximum activities starting at or after `finish(g_1)`"*) has the exact same structure, so by induction the greedy strategy remains optimal for every subsequent step.
 
 ---
 
-## 🔍 PART 4: GREEDY ALGORITHM TEMPLATE
+## 🔍 PART 4: GREEDY ALGORITHM TEMPLATE & INTERVIEW READINESS
 
 ### The Generic Structure
+Almost every greedy algorithm you write in an interview follows a clean three-part template:
+1. **Sort (or Heapify):** Order candidates by the critical greedy criterion (finish time, value-to-weight ratio, profit, or edge weight). This is the most important design decision—if you pick the wrong sort key, the algorithm fails.
+2. **Initialize State:** Set up your tracking variables (e.g., `last_finish`, `remaining_capacity`, or a Disjoint Set Union structure) and an empty result container.
+3. **Single-Pass Greedy Scan:** Iterate through the sorted candidates, check feasibility against your current state, commit valid choices, and return the accumulated result.
 
+### Clarifying Bounds & Constraints (What to Ask First)
+Before coding a greedy solution in an interview, always clarify:
+- **Input Size (`N`):** Can `N` be `0` or `1`? If `N <= 10^5`, an `O(N log N)` sort is well within time limits.
+- **Value Ranges & Overflow:** Are weights, profits, or timestamps integers or floating-point? Could sums overflow a 32-bit integer (`int` vs `long`)?
+- **Boundary Inclusivity:** For intervals, is `[1, 4]` followed by `[4, 7]` considered overlapping or non-overlapping (`start >= last_finish` vs `start > last_finish`)?
+- **Tie-Breaking:** If two items have the same finish time or ratio, does tie-breaking affect correctness?
 
-### 📌 GREEDY ALGORITHM TEMPLATE
-
-- Sort input (usually by some criteria)
-- Initialize data structures
-- Set baseline/empty solution
-- Return accumulated solution
-
-
-
-### Key Design Choices
-
-```
-WHEN IMPLEMENTING GREEDY, DECIDE:
-=====================================================
-
-1. SORTING CRITERION
-   - By value? By weight? By ratio?
-   - By deadline? By finish time?
-   - Ascending or descending?
-   
-   This is THE MOST IMPORTANT choice!
-   Wrong choice = wrong algorithm
-
-2. SELECTION RULE
-   - Always pick top? (best value)
-   - Pick if feasible? (fits constraints)
-   - Pick if improves solution? (meets criteria)
-
-3. DATA STRUCTURE
-   - Simple array? (after sorted)
-   - Priority queue? (for dynamic sorting)
-   - Set/map? (for quick lookup)
-
-4. FEASIBILITY CHECK
-   - What makes a choice valid?
-   - Must always check constraints
-   - If invalid: skip or backtrack?
-```
-
-### Visualization: Template in Action
-
-
-### 📌 INPUT Collection of items with properties
-
-- **Is item feasible?**
-  - Check constraints
-- **Can add to solution?**
-  - Check space/capacity/validity
-- **If feasible:**
-  - Add to solution
-
-
-
----
-
-## 🔍 PART 5: CORRECTNESS PROOF STRATEGY
-
-### Five-Step Proof Structure
-
-
-**PROVING GREEDY IS CORRECT**
-
-```text
-• Assume optimal solution exists
-• Remove first greedy choice
-• Show remainder is optimal for subproblem
-• Show greedy choice in SOME optimal solution
-• Use exchange argument
-• Prove: can always exchange non-greedy for greedy
-• After greedy choice, subproblem is same type
-• Subproblem is independent (no cross-constraints)
-• Can apply greedy to subproblem
-• Base case: 1 element → greedy obviously optimal
-• Inductive step: if greedy works for k, works for k+1
-• Conclusion: works for all n elements
-• Time complexity of greedy
-• Compare to known lower bounds
-• Confirm greedy achieves optimality
-```
-
-
-
-### Example: Correctness Proof for Activity Selection
-
-```
-THEOREM: Greedy Activity Selection is Optimal
-
-PROOF:
-=====================================================
-
-Notation:
-  - Activities: (start_i, finish_i) for i = 1..n
-  - Sorted by finish time: f₁ ≤ f₂ ≤ ... ≤ fₙ
-  - Greedy: repeatedly pick activity with earliest finish time
-
-PART 1: OPTIMAL SUBSTRUCTURE ✓
---------------------------------
-If OPT = optimal selection including activity 1:
-  Then OPT - {activity 1} = optimal selection from
-       {activities starting after finish(activity 1)}
-  
-Why: If remainder wasn't optimal, could replace with better
-     selection, making OPT not optimal (contradiction)
-
-PART 2: GREEDY CHOICE PROPERTY ✓
---------------------------------
-Greedy picks activity 1 (earliest finish)
-
-Claim: Activity 1 is in SOME optimal solution
-
-Proof by Exchange:
-  1. Consider ANY optimal solution OPT
-  2. If 1 ∈ OPT: Done ✓
-  3. If 1 ∉ OPT:
-     - Let k = first activity in OPT
-     - f₁ ≤ fₖ (activity 1 finishes no later than k)
-     - Replace k with 1: OPT' = (1, rest of OPT)
-     - OPT' still valid (1 finishes no later than k)
-     - |OPT'| = |OPT|
-     - So 1 is in optimal solution ✓
-
-PART 3: GREEDY LEAVES OPTIMAL SUBPROBLEM ✓
-------------------------------------------
-After choosing activity i:
-  Subproblem: activities starting after finish(i)
-  Same structure: can recursively apply greedy
-  No constraints link chosen to unchosen
-
-PART 4: INDUCTION ✓
--------------------
-Base case: n=1 → greedy picks it → optimal (1 activity)
-
-Inductive step: Assume greedy optimal for n-1 activities
-  For n activities:
-  - Greedy picks activity 1 (by property from Part 2)
-  - Remaining = n-1 activities (from Part 3)
-  - By inductive hypothesis: greedy optimal for remaining
-  - Therefore greedy optimal for n activities ✓
-
-By induction, greedy is optimal for all n ✓
-
-CONCLUSION: Greedy Activity Selection produces optimal solution
-```
+### 🗣️ What to Say Out Loud (Day 1 Talk Track)
+> *"I want to check if a greedy approach works here before jumping to Dynamic Programming. If we sort by [criterion], my local choice leaves the remaining subproblem completely independent, and by an exchange argument, swapping any optimal first choice with my greedy choice won't hurt the score. Let me double-check with a quick counterexample first to make sure there are no discrete packing traps."*
 
 ---
 
 ## 🎯 DAY 1 SUMMARY
 
-### What You Learned
-
-```
-✓ Greedy algorithms make local optimal choices
-✓ Work only when problem has specific structure
-✓ Must have: optimal substructure AND greedy choice property
-✓ Exchange argument proves optimality
-✓ Generic template: sort → loop → select
-✓ Proof strategy: establish structure, then prove choice works
-```
-
-### Key Concepts Map
-
-
-|  |  |
-| :--- | :--- |
-| +------|--+ |  |
-
-
-### Critical Insights
-
-1. **Greedy is NOT universal** - Only works for special problems
-2. **PROOF REQUIRED** - Always prove greedy is optimal for your problem
-3. **STRUCTURE MATTERS** - Optimal substructure is THE key property
-4. **EXCHANGE ARGUMENT** - Most common proof technique
-5. **SORTING IS CRITICAL** - Correct sort criterion determines everything
+### Key Concepts & Complexity
+- **Greedy works only when** a problem has both **Optimal Substructure** and the **Greedy Choice Property**.
+- **Exchange Argument** is your go-to proof: swap `OPT`'s choice with your greedy choice and show feasibility + score are preserved.
+- **Sorting is the heart of greedy:** Choosing the right sort criterion determines everything.
+- **Complexity Breakdown:**
+  - **Time Complexity:** `O(N log N)` when sorting is required (or `O(N)` if input is already sorted).
+  - **Auxiliary Space:** `O(1)` if sorting in-place, or `O(N)` if copying input to avoid mutating caller data.
+  - **Output Space:** `O(K)` where `K <= N` is the number of selected items (or `O(1)` if returning a scalar count/value).
 
 ---
 
 # 📅 DAY 2: ACTIVITY SELECTION & INTERVAL PROBLEMS
 
 ## 🎯 Day Objective
-Master interval scheduling problems, understand "greedy stays ahead" technique, and learn variations.
+Master interval scheduling problems, understand the **"Greedy Stays Ahead"** proof technique, and handle common interview variations cleanly.
 
 ### ⏱️ Time Allocation
-- Core Problem: 35 minutes
-- Greedy Stays Ahead: 20 minutes
-- Variations: 25 minutes
-- Problem Analysis: 10 minutes
+- **Core Problem:** 35 minutes
+- **Greedy Stays Ahead:** 20 minutes
+- **Variations:** 25 minutes
+- **Problem Analysis:** 10 minutes
 
 ---
 
 ## 🔍 PART 1: ACTIVITY SELECTION DEEP DIVE
 
 ### Problem Definition
+You are given `N` activities, where each activity `i` has a `(start, finish)` time. Your goal is to select the **maximum number of mutually non-overlapping activities**, where two activities do not overlap if `finish(i) <= start(j)`. Notice that we are maximizing the **count** of activities, not their total weight or duration.
 
-```
-ACTIVITY SELECTION PROBLEM (Classic)
-=====================================================
-
-INPUT:
-  - n activities
-  - Each activity i has: start_time(i), finish_time(i)
-  - Activities can overlap in time
-
-OUTPUT:
-  - Select maximum number of activities
-  - Such that NO TWO selected activities overlap
-  - Activities don't overlap if: finish(i) ≤ start(j)
-
-CONSTRAINT:
-  - Maximize the COUNT, not value or weight
-  - Simpler version of weighted interval scheduling
-
-EXAMPLE:
-  Activities:  (1,4),  (3,5),  (0,6),  (5,7),  (3,8),  (5,9),  (6,10), (8,11), (8,12), (2,14), (12,16)
-  
-  One optimal: (1,4), (5,7), (8,11), (12,16)      → 4 activities
-  Another:     (3,5), (6,10), (12,16)            → 3 activities
-  Bad:         (0,6)                              → 1 activity
-```
+For example, given `[(1,4), (3,5), (0,6), (5,7), (3,8), (5,9), (6,10), (8,11), (8,12), (2,14), (12,16)]`, one optimal selection of size 4 is `[(1,4), (5,7), (8,11), (12,16)]`.
 
 ### Why Not Dynamic Programming?
+You *could* solve this with Dynamic Programming by defining `dp[i]` as the maximum activities among the first `i` items, which takes `O(N^2)` time (or `O(N log N)` with binary search) and `O(N)` auxiliary space. However, greedy is strictly better here: sorting by finish time and scanning once takes `O(N log N)` time, uses minimal memory, and is far simpler to code and explain.
 
-```
-ALTERNATIVE APPROACH: Dynamic Programming
-=====================================================
+### Why Sort by Finish Time?
+Let's compare two competing choices on the same timeline `[1 ... 16]`:
 
-Could solve with DP:
-  dp[i] = max activities from first i activities
-  dp[i] = max(dp[i-1], 1 + dp[j]) where j = latest activity ending before i
-
-Time: O(n² ) or O(n log n) with preprocessing
-Space: O(n)
-
-But GREEDY is simpler!
-  Greedy approach:
-  - Sort by finish time
-  - Greedily pick activities with earliest finish
-  - Time: O(n log n) for sort only
-  - Space: O(1)
-
-Why is greedy better?
-✓ Faster (linear after sort vs quadratic)
-✓ Simpler logic
-✓ Less memory
-✓ Same optimal result
-```
-
-### The Greedy Choice: Finish Time
-
-```text
-Time Scale:   1   2   3   4   5   6   7   8   9  10  11  12  13  14  15  16
-              +---+---+---+---+---+---+---+---+---+---+---+---+---+---+---+---+
-Activity A:   [ 1 ====> 4 ] (Earliest Finish: Leaves [4..16] open ✅)
-Activity B:       [ 3 ========> 7 ] (Finishes Late: Blocks [3..7] ❌)
-Future Room:              [ 4 ======================================> 16 ]
-```
+| Candidate | Interval | Remaining Timeline | Verdict |
+| :--- | :--- | :--- | :--- |
+| **Activity A (Earliest Finish)** | `[1, 4]` | `[4 ... 16]` (12 units open) | ✅ **Best Choice:** Leaves maximum room for future activities |
+| **Activity B (Later Finish)** | `[3, 7]` | `[7 ... 16]` (9 units open) | ❌ **Suboptimal:** Blocks `[4 ... 7]` unnecessarily |
 
 > [!NOTE]
-> **Why Sort by Finish Time?**
-> The core greedy principle: **Greedy Choice Property**.
-> - When we select the activity that finishes earliest (e.g., Activity A at time `4`), we leave the largest possible contiguous time window remaining (`[4 ... 16] = 12` units of time).
-> - Choosing an activity that finishes later (e.g., Activity B at time `7`) leaves less room (`[7 ... 16] = 9` units), strictly reducing the set of future non-overlapping candidates we could ever pick.
-> - Therefore, picking the earliest finishing compatible task never restricts future choices more than any alternative.
+> **The Core Greedy Principle:** When we pick the activity that finishes earliest (Activity A at time `4`), we leave the largest possible contiguous time window remaining (`[4 ... 16]`). Choosing an activity that finishes later can never allow more future activities than Activity A.
 
-### The Algorithm in Action
-
+### Activity Selection Algorithm Flow
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    R["ALGORITHM GREEDY<br/>ACTIVITY<br/>SELECTION"]
-    R --> N1["If tied, sort by<br/>start<br/>time"]
+    classDef sort fill:#e1f5fe,stroke:#0288d1,color:#01579b,stroke-width:2px
+    classDef check fill:#fff8e1,stroke:#f57f17,color:#e65100,stroke-width:2px
+    classDef pick fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20,stroke-width:2px
+    classDef skip fill:#ffebee,stroke:#d32f2f,color:#b71c1c,stroke-width:2px
+
+    Start["🚀 Sort Activities by<br/>Finish Time (Tie-break: Start)"]:::sort --> Init["📌 Pick First Activity<br/>Set lastFinish = first.Finish"]:::pick
+    Init --> Loop{"🔍 Next Activity:<br/>start &gt;= lastFinish?"}:::check
+    Loop -->|"✅ Yes (Compatible)"| Add["➕ Add to Selected<br/>Update lastFinish = finish"]:::pick
+    Loop -->|"❌ No (Overlaps)"| Drop["⏭️ Skip Activity"]:::skip
+    Add --> More{"More Activities?"}:::check
+    Drop --> More
+    More -->|"🔄 Yes"| Loop
+    More -->|"🏁 No"| Done["🏆 Return Selected List"]:::sort
 ```
 
+### Step-by-Step Trace
+After sorting `[(1,4), (3,5), (0,6), (5,7), (3,8), (5,9), (6,10), (8,11), (8,12), (2,14), (12,16)]` by finish time:
 
-### Step-by-Step Example
+| Step | Candidate `(start, finish)` | `last_finish` | Condition `start >= last_finish` | Action | Selected Set |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `(1, 4)` | `—` | First activity | **Pick** (`last_finish = 4`) | `[(1,4)]` |
+| 2 | `(3, 5)` | `4` | `3 >= 4` -> False | Skip (overlaps) | `[(1,4)]` |
+| 3 | `(0, 6)` | `4` | `0 >= 4` -> False | Skip (overlaps) | `[(1,4)]` |
+| 4 | `(5, 7)` | `4` | `5 >= 4` -> True | **Pick** (`last_finish = 7`) | `[(1,4), (5,7)]` |
+| 5 | `(3, 8)` | `7` | `3 >= 7` -> False | Skip (overlaps) | `[(1,4), (5,7)]` |
+| 6 | `(5, 9)` | `7` | `5 >= 7` -> False | Skip (overlaps) | `[(1,4), (5,7)]` |
+| 7 | `(6, 10)` | `7` | `6 >= 7` -> False | Skip (overlaps) | `[(1,4), (5,7)]` |
+| 8 | `(8, 11)` | `7` | `8 >= 7` -> True | **Pick** (`last_finish = 11`) | `[(1,4), (5,7), (8,11)]` |
+| 9 | `(8, 12)` | `11` | `8 >= 11` -> False | Skip (overlaps) | `[(1,4), (5,7), (8,11)]` |
+| 10 | `(2, 14)` | `11` | `2 >= 11` -> False | Skip (overlaps) | `[(1,4), (5,7), (8,11)]` |
+| 11 | `(12, 16)` | `11` | `12 >= 11` -> True | **Pick** (`last_finish = 16`) | `[(1,4), (5,7), (8,11), (12,16)]` |
 
-```
-EXAMPLE EXECUTION
-=====================================================
-
-Input Activities: (1,4), (3,5), (0,6), (5,7), (3,8), (5,9), (6,10), (8,11), (8,12), (2,14), (12,16)
-
-STEP 1: SORT BY FINISH TIME
-        (1,4), (3,5), (0,6), (5,7), (6,10), (8,11), (3,8), (5,9), (8,12), (2,14), (12,16)
-
-STEP 2: INITIALIZE
-        selected = []
-        last_finish = 0
-
-STEP 3: PROCESS EACH ACTIVITY
-
-  Activity (1,4):
-    start=1 ≥ last_finish=0? YES ✓
-    selected = [(1,4)]
-    last_finish = 4
-
-  Activity (3,5):
-    start=3 ≥ last_finish=4? NO ✗
-    Skip (overlaps)
-
-  Activity (0,6):
-    start=0 ≥ last_finish=4? NO ✗
-    Skip (overlaps)
-
-  Activity (5,7):
-    start=5 ≥ last_finish=4? YES ✓
-    selected = [(1,4), (5,7)]
-    last_finish = 7
-
-  Activity (6,10):
-    start=6 ≥ last_finish=7? NO ✗
-    Skip (overlaps)
-
-  Activity (8,11):
-    start=8 ≥ last_finish=7? YES ✓
-    selected = [(1,4), (5,7), (8,11)]
-    last_finish = 11
-
-  Activity (3,8):
-    start=3 ≥ last_finish=11? NO ✗
-    Skip
-
-  Activity (5,9):
-    start=5 ≥ last_finish=11? NO ✗
-    Skip
-
-  Activity (8,12):
-    start=8 ≥ last_finish=11? NO ✗
-    Skip
-
-  Activity (2,14):
-    start=2 ≥ last_finish=11? NO ✗
-    Skip
-
-  Activity (12,16):
-    start=12 ≥ last_finish=11? YES ✓
-    selected = [(1,4), (5,7), (8,11), (12,16)]
-    last_finish = 16
-
-RESULT: 4 activities selected ✓
-```
+**Result:** 4 activities selected.
 
 ---
 
 ## 🔍 PART 2: GREEDY STAYS AHEAD TECHNIQUE
 
 ### What Does "Greedy Stays Ahead" Mean?
+Instead of swapping elements in an exchange argument, **"Greedy Stays Ahead"** proves optimality by showing that at every step `i`, your greedy solution `G = (g_1, g_2, ..., g_k)` has a strictly better or equal resource position than *any* other valid solution `O = (o_1, o_2, ..., o_m)`.
 
-```
-DEFINITION: "GREEDY STAYS AHEAD"
-=====================================================
-
-The greedy algorithm (or greedy solution) "stays ahead" of
-any other solution by maintaining the earliest possible finish
-time at each step.
-
-This guarantees greedy can accommodate anything optimal can.
-```
-
-### Formal Statement
-
-```
-THEOREM: Greedy Stays Ahead for Activity Selection
-=====================================================
-
-Let G = (g₁, g₂, ..., gₖ) = greedy selection (sorted by finish)
-Let O = (o₁, o₂, ..., oₘ) = any other valid selection (sorted by finish)
-
-Claim: For each i, finish(gᵢ) ≤ finish(oᵢ)
-
-In other words: At each step, greedy finishes ≤ optimal
-                Greedy "stays ahead" by having more time left
-```
+For Activity Selection, "staying ahead" means:
+- **Claim:** For every index `i`, `finish(g_i) <= finish(o_i)`.
 
 ### Proof by Induction
+1. **Base Case (`i = 1`):** `g_1` is the activity with the earliest finish time overall, so `finish(g_1) <= finish(o_1)` is guaranteed.
+2. **Inductive Step:** Assume `finish(g_i) <= finish(o_i)`. Because greedy finished step `i` no later than `O` did, every activity that is compatible with `o_i` is *also* compatible with `g_i`. Since greedy picks `g_{i+1}` as the earliest-finishing available activity, we must have `finish(g_{i+1}) <= finish(o_{i+1})`.
+3. **Why this implies optimality:** `O` can never "overtake" `G` to fit an extra activity at the end. If `O` could fit an `(k+1)`-th activity after `o_k`, that same activity would also be available after `g_k`, so greedy would have picked it too!
 
-```
-PROOF: GREEDY STAYS AHEAD
-=====================================================
+### Visual Comparison: Greedy vs. Any Other Solution `O`
 
-Base Case (i=1):
-  g₁ = activity with earliest finish time overall
-  o₁ = any valid selection's first activity
-  
-  By definition: finish(g₁) ≤ finish(o₁) ✓
-
-Inductive Step (assume true for i, prove for i+1):
-  Assume: finish(gᵢ) ≤ finish(oᵢ)
-  
-  Must show: finish(gᵢ₊₁) ≤ finish(oᵢ₊₁)
-  
-  Consider activities after time finish(gᵢ):
-    - Since finish(gᵢ) ≤ finish(oᵢ):
-      All activities available for greedy include all available for O
-    
-    - gᵢ₊₁ = activity with earliest finish among available
-    - oᵢ₊₁ = some activity available for O
-    
-    - By definition of greedy: finish(gᵢ₊₁) ≤ finish(oᵢ₊₁) ✓
-
-By induction: finish(gᵢ) ≤ finish(oᵢ) for all i ✓
-```
-
-### Why This Implies Optimality
-
-```
-IMPLICATION: GREEDY IS OPTIMAL
-=====================================================
-
-Since greedy stays ahead:
-
-1. Greedy always finishes ≤ every other solution
-2. This means greedy leaves more time for future choices
-3. Greedy can fit everything optimal can fit, PLUS potentially more
-4. No solution can beat greedy
-
-Visual Proof:
-=====================================================
-
-Timeline 0----|----|----|----|----|----|----|----100
-
-Greedy:   [g₁]  [g₂]  [g₃]  [g₄]
-          0-4   5-7   8-11  12-16
-
-Optimal:  [o₁]  [o₂]  [o₃]
-          0-6   7-9   10-15
-
-Greedy finishes g₁ at 4 ≤ optimal finishes o₁ at 6
-                ↓
-Greedy has time 4-100 available vs optimal has time 6-100
-                ↓
-Greedy can fit o₁'s remaining activities PLUS more
-
-Same reasoning for g₂ vs o₂, g₃ vs o₃, etc.
-```
+| Step | Greedy Choice `g_i` | Other Solution `o_i` | Who Stays Ahead? |
+| :--- | :--- | :--- | :--- |
+| **Step 1** | `[0, 4]` (finishes at 4) | `[0, 6]` (finishes at 6) | Greedy (`4 <= 6`) |
+| **Step 2** | `[5, 7]` (finishes at 7) | `[7, 9]` (finishes at 9) | Greedy (`7 <= 9`) |
+| **Step 3** | `[8, 11]` (finishes at 11) | `[10, 15]` (finishes at 15) | Greedy (`11 <= 15`) |
+| **Step 4** | `[12, 16]` (finishes at 16) | *(no room left)* | Greedy wins (4 vs. 3) |
 
 ---
 
 ## 🔍 PART 3: INTERVAL SCHEDULING VARIATIONS
 
-### Variation 1: Weighted Activity Selection
+### Variation 1: Weighted Activity Selection (Greedy Fails -> Use DP)
+If each activity also has a **value/weight** and your goal is to maximize total weight rather than count, **greedy by finish time fails**.
 
-```
-VARIATION 1: MAXIMIZE TOTAL WEIGHT (Not Count)
-=====================================================
+**Counterexample:**
+- Activity `A`: `[0, 10]`, weight `100`
+- Activity `B`: `[0, 5]`, weight `10`
+- Activity `C`: `[5, 10]`, weight `10`
 
-Difference from original:
-  Original: Maximize NUMBER of activities
-  Weighted: Each activity has VALUE/WEIGHT
-            Maximize TOTAL VALUE of selected
+Greedy by finish time picks `B` and `C` for a total weight of `20`, whereas picking `A` alone yields `100`. Because greedy cannot weigh a long, high-value interval against multiple short ones, you must use **Dynamic Programming** (`dp[i] = max(dp[i-1], weight[i] + dp[latest_non_overlapping(i)])`) in `O(N log N)` time and `O(N)` auxiliary space.
 
-KEY INSIGHT: Greedy DOESN'T work here!
-=====================================================
-
-Counterexample:
-  Activity A: time [0,10], weight 10
-  Activity B: time [0,5], weight 6
-  Activity C: time [5,10], weight 6
-  
-  Greedy (by finish time): Pick B, then C → weight 12 ✓ Optimal
-  But with different weights:
-  
-  Activity A: time [0,10], weight 100
-  Activity B: time [0,5], weight 10
-  Activity C: time [5,10], weight 10
-  
-  Greedy (by finish time): Pick B, then C → weight 20 ✗ WRONG
-  Optimal: Pick A → weight 100 ✓ CORRECT
-  
-WHY GREEDY FAILS:
-  - No greedy choice property
-  - Can't decide between high-weight, long activity vs
-    multiple low-weight, short activities
-  
-SOLUTION: Use Dynamic Programming
-  dp[i] = max weight using first i activities
-  dp[i] = max(dp[i-1], weight[i] + dp[j])
-          where j = latest activity ending before i
-  
-  Time: O(n²) or O(n log n)
-  Space: O(n)
-```
-
-### Variation 2: Interval Partitioning (Minimum Rooms)
-
-**Problem Statement:**
-- Each activity requires an exclusive meeting room throughout its active interval `[start, end)`.
-- If two activities overlap in time, they cannot share a room.
-- Goal: Minimize the peak number of rooms concurrently required.
+### Variation 2: Interval Partitioning (Minimum Meeting Rooms)
+Here, every activity must be scheduled—none can be dropped—and overlapping intervals require separate rooms. Our goal is to minimize the peak number of concurrent rooms.
 
 **Example Intervals:** `(1,3), (2,4), (3,5), (1,2), (4,6)`
 
-```text
-Time Scale:  1     2     3     4     5     6
-             +-----+-----+-----+-----+-----+
-Room 1:      [ 1 ======> 3 ]   [ 4 ======> 6 ]
-Room 2:            [ 2 ======> 4 ]
-Room 3:                  [ 3 ======> 5 ]
-             (1 to 2 overlaps in Room 1, scheduled in Room 2 earlier):
-Room 2:      [ 1 => 2 ]
-```
+#### Sweep-Line Timeline & Room Allocation Trace
 
-#### Event Timeline & Sweep Line Trace
+| Event Time | Event Trigger | Delta | Active Rooms | Peak Rooms (`max`) | Room Assignment Note |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Time 1** | `START(1,3)`, `START(1,2)` | `+2` | 2 | 2 | Room 1 takes `(1,3)`, Room 2 takes `(1,2)` |
+| **Time 2** | `END(1,2)`, `START(2,4)` | `0` | 2 | 2 | `(1,2)` ends, so Room 2 is reused for `(2,4)` |
+| **Time 3** | `END(1,3)`, `START(3,5)` | `0` | 2 | 2 | `(1,3)` ends, so Room 1 is reused for `(3,5)` |
+| **Time 4** | `END(2,4)`, `START(4,6)` | `0` | 2 | 2 | `(2,4)` ends, so Room 2 is reused for `(4,6)` |
+| **Time 5** | `END(3,5)` | `-1` | 1 | 2 | Room 1 becomes free |
+| **Time 6** | `END(4,6)` | `-1` | 0 | 2 | Room 2 becomes free |
 
-| Event Time | Event Trigger | Delta (`Δ`) | Active Rooms (`current`) | Peak Rooms Recorded (`max`) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Time 1** | `START(1,3)`, `START(1,2)` | `+2` | 2 | 2 |
-| **Time 2** | `END(1,2)`, `START(2,4)` | `0` (reused!) | 2 | 2 |
-| **Time 3** | `END(1,3)`, `START(3,5)` | `0` (reused!) | 2 | 2 |
-| **Time 4** | `END(2,4)`, `START(4,6)` | `0` (reused!) | 2 | 2 |
-| **Time 5** | `END(3,5)` | `-1` | 1 | 2 |
-| **Time 6** | `END(4,6)` | `-1` | 0 | 2 |
+- **Time Complexity:** `O(N log N)` (sorting start and end timestamps).
+- **Auxiliary Space:** `O(N)` (storing the sorted start and end arrays).
+- **Output Space:** `O(1)` (returning a single integer count).
 
-- **Time Complexity:** `O(N log N)` (sorting events by timestamp)  
-- **Auxiliary Space:** `O(N)` (storing event tuples)
-
-### Variation 3: Interval Scheduling with Weights
-
-```
-VARIATION 3: MAXIMIZE PROFIT (Different Deadline Variant)
-=====================================================
-
-Problem: Same as Activity Selection but with WEIGHTS
-         Select non-overlapping activities to maximize total weight
-
-Different from above: Activities don't need rooms
-                      Just want max value, non-overlapping
-
-Example:
-  Activity 1: time [0,3], value 10
-  Activity 2: time [1,2], value 5
-  Activity 3: time [2,5], value 7
-  
-  Option A: Activity 1 → value 10 ✓
-  Option B: Activities 2,3 → value 12 ✓ Better!
-  
-Solution: DYNAMIC PROGRAMMING (not greedy)
-  dp[i] = max value using activities 1..i
-  dp[i] = max(dp[i-1],                    ← Don't take i
-              value[i] + dp[j])           ← Take i + best before
-                        where j = latest ending before i
-
-WHY NOT GREEDY:
-  - Can't decide: high value but long?
-                 or multiple low values but short?
-  - No greedy choice property
-  - Must consider all combinations
-```
-
-### Variation 4: Job Sequencing with Deadlines
-
+### Variation 3: Job Sequencing with Deadlines
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
@@ -842,101 +321,60 @@ flowchart TD
     classDef slot fill:#e8f5e9,stroke:#388e3c,color:#1b5e20,stroke-width:2px
     classDef prune fill:#ffebee,stroke:#d32f2f,color:#b71c1c,stroke-width:1.5px
 
-    R["💼 Job<br/>Sequencing with<br/>Deadlines &<br/>Profits"]:::sort
-    R --> S1["1️⃣ Sort all jobs<br/>in<br/>descending order<br/>of<br/>profit (Greedy<br/>Choice)"]:::sort
-    S1 --> S2["2️⃣ For each job<br/>j: Find<br/>latest available<br/>time<br/>slot t &le;<br/>deadline(j)"]:::slot
-    S2 -->|Slot available| Sched["✅ Schedule<br/>job j in slot<br/>t<br/>Add profit(j),<br/>mark slot<br/>t occupied"]:::slot
-    S2 -->|"No slot &le; deadline[j]"| Drop["❌ All prior<br/>slots taken:<br/>Drop job j"]:::prune
+    R["💼 Job Sequencing with<br/>Deadlines & Profits"]:::sort --> S1["1️⃣ Sort all jobs in<br/>descending order of profit"]:::sort
+    S1 --> S2["2️⃣ For each job j: Find<br/>latest free slot t &lt;= deadline(j)"]:::slot
+    S2 -->|"Slot available"| Sched["✅ Schedule job j at slot t<br/>Add profit(j)"]:::slot
+    S2 -->|"No slot &lt;= deadline(j)"| Drop["❌ All prior slots taken:<br/>Drop job j"]:::prune
 ```
 
+### Edge-Case Dry Runs & Interview Talk Track (Day 2)
+- **Empty input (`[]`):** Returns `[]` (0 activities) or `0` rooms immediately via guard clause.
+- **Single activity `[(2, 5)]`:** Returns `[(2, 5)]` (1 activity) or `1` room.
+- **Touching boundaries `[(1, 4), (4, 6)]`:** When `start >= last_finish` is allowed, both are selected (`2` activities, `1` room). Always confirm with the interviewer whether endpoints are half-open `[start, end)` or closed `[start, end]`.
+- **Ties in finish time `[(1, 5), (3, 5)]`:** Either can be picked first without affecting the maximum count, though tie-breaking by `start` keeps output deterministic.
+
+### 🗣️ What to Say Out Loud (Day 2 Talk Track)
+> *"Since all activities have equal weight and we want to maximize count, sorting by finish time ensures we always leave the largest possible remaining timeline. By 'greedy stays ahead', our finish time at step `i` is always less than or equal to any other valid schedule's `i`-th finish time, so no schedule can fit more activities."*
 
 ---
 
 ## 🎯 DAY 2 SUMMARY
 
-### What You Learned
-
-```
-✓ Activity selection problem structure
-✓ Greedy by finish time is optimal
-✓ "Greedy stays ahead" proof technique
-✓ Multiple interval variations and when greedy works
-✓ When to use greedy vs DP
-✓ Sweep line algorithm for room allocation
-✓ Job scheduling with deadlines
-```
-
 ### Comparison Table: Interval Problems
 
-
-| PROBLEM | CRITERION | APPROACH | COMPLEXITY |
-| :--- | :--- | :--- | :--- |
-| Max Activities | Count | Greedy | O(n log n) |
-| Max Weight | Total Value | DP | O(n²) |
-| Min Rooms | Rooms needed | Sweep line | O(n log n) |
-| Job Scheduling | Total Profit | Greedy | O(n²) |
-| Weighted Interval | Max Value | DP | O(n log n) |
-
+| Problem | Goal | Approach | Time Complexity | Auxiliary Space | Output Space |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Activity Selection** | Max count | Greedy (sort by finish) | `O(N log N)` | `O(N)` (or `O(1)` in-place) | `O(K)` |
+| **Weighted Interval Scheduling** | Max total value | Dynamic Programming | `O(N log N)` (with binary search) | `O(N)` | `O(N)` (or `O(1)` for max value) |
+| **Minimum Meeting Rooms** | Min rooms | Two-pointer sweep line | `O(N log N)` | `O(N)` | `O(1)` |
+| **Job Sequencing** | Max total profit | Greedy (sort by profit) | `O(N log N + N * D)` | `O(N + D)` | `O(D)` |
 
 ---
 
 # 📅 DAY 3: HUFFMAN CODING & OPTIMAL PREFIX TREES
 
 ## 🎯 Day Objective
-Understand optimal prefix codes, Huffman algorithm, and tree construction proof.
+Understand optimal prefix codes, the Huffman coding algorithm, and how to prove its optimality using an exchange argument.
 
 ### ⏱️ Time Allocation
-- Prefix Codes Concept: 25 minutes
-- Huffman Algorithm: 30 minutes
-- Correctness Proof: 20 minutes
-- Applications: 15 minutes
+- **Prefix Codes Concept:** 25 minutes
+- **Huffman Algorithm:** 30 minutes
+- **Correctness Proof:** 20 minutes
+- **Applications:** 15 minutes
 
 ---
 
 ## 🔍 PART 1: PREFIX CODES AND ENCODING
 
 ### What is a Prefix Code?
+A **prefix code** (more accurately, a *prefix-free code*) is a set of binary codewords where **no codeword is a prefix of any other codeword**.
 
-```
-DEFINITION: PREFIX CODE
-=====================================================
-
-A prefix code is a set of binary strings (codewords) where
-NO codeword is a prefix of any other codeword.
-
-Why this matters: Enables UNIQUE DECODING without delimiters
-
-EXAMPLE:
-  ✗ BAD Codes (not prefix-free):
-    a=0, b=01
-    Problem: Can't decode "01" - is it "a then b" or just "b"?
-    
-  ✓ GOOD Codes (prefix-free):
-    a=00, b=01, c=10, d=11
-    No code starts with another
-    "0011" unambiguously = "a then b" (00, then 01)
-
-Non-prefix code problem:
-
-String: 0 1 0 1
-       ↓
-       Is it: [0, 1, 0, 1] = a, ?, a, ?
-              [01, 01] = b, b
-              [0, 10, 1] = a, c, ?
-       
-AMBIGUOUS! Can't decode uniquely
-
-Prefix-free code solution:
-
-With a=00, b=01, c=10, d=11:
-String: 0 0 0 1 1 0
-       ↓ ↓ ↓ ↓ ↓ ↓
-       [00] [01] [10] = a, b, c
-       
-UNAMBIGUOUS! Decode left to right
-```
+Why does that matter? Because it enables **unambiguous decoding without delimiters**!
+- **Bad (Not Prefix-Free):** Suppose `a = 0` and `b = 01`. When you read `"01"`, you cannot tell if it means `"a"` followed by `"1..."` or `"b"`.
+- **Good (Prefix-Free):** Suppose `a = 00`, `b = 01`, `c = 10`, `d = 11`. Reading `"000110"` from left to right uniquely decodes as `[00][01][10] = a, b, c`.
 
 ### The Prefix Code Tree
+Every prefix-free code corresponds to a binary tree where **characters live only at the leaves**. Moving left appends `0` and moving right appends `1`. Because no character is an ancestor of another character, no codeword can ever be a prefix of another.
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
@@ -957,417 +395,113 @@ graph TD
 ```
 
 #### Prefix Decoding Example: Bitstream `"01011"`
-
-1. `0` -> Traverses Left -> Reaches Leaf **A** (Codeword `"0"`, output `'A'`). Returns to Root.
+1. `0` -> Traverses Left -> Reaches Leaf **A** (Codeword `"0"`, outputs `'A'`). Returns to Root.
 2. `1` -> Traverses Right -> Enters Internal Node.
-3. `0` -> Traverses Left -> Reaches Leaf **C** (Codeword `"10"`, output `'C'`). Returns to Root.
+3. `0` -> Traverses Left -> Reaches Leaf **C** (Codeword `"10"`, outputs `'C'`). Returns to Root.
 4. `1` -> Traverses Right -> Enters Internal Node.
-5. `1` -> Traverses Right -> Reaches Leaf **D** (Codeword `"11"`, output `'D'`). Returns to Root.
+5. `1` -> Traverses Right -> Reaches Leaf **D** (Codeword `"11"`, outputs `'D'`). Returns to Root.
 
-**Decoded Message:** `'A', 'C', 'D'` (Unique, instantaneous prefix-free decoding)
+**Decoded Message:** `'A', 'C', 'D'` (unique, instantaneous decoding).
 
-### Fixed-Length vs Variable-Length Codes
+### Fixed-Length vs. Variable-Length Codes
+With 4 characters `{A, B, C, D}`, a fixed-length code uses 2 bits per character (`00, 01, 10, 11`), so a 10-character message always takes `20` bits. However, if `A` appears 50% of the time, `B` 25%, `C` 15%, and `D` 10%, assigning short codes to frequent symbols (`A=0`, `B=10`, `C=110`, `D=111`) drops the average length to `1.75` bits per character.
 
-```
-COMPARISON: FIXED vs VARIABLE LENGTH
-=====================================================
-
-Problem: Encode text with characters {A, B, C, D}
-
-FIXED-LENGTH CODE:
-  A=00, B=01, C=10, D=11
-  
-Text: "AAABCD"
-Encoding: 00 00 00 01 10 11 = 12 bits
-Average code length: 2 bits per character
-
-Variable-length code (tailored to frequency):
-  If A appears 50%, B 25%, C 15%, D 10%:
-  A=0 (1 bit), B=10 (2 bits), C=110 (3 bits), D=111 (3 bits)
-  
-Text: "AAABCD" (if frequencies hold: "AAAABBBCCD" in 10 chars)
-Encoding: 0 0 0 0 10 10 10 110 110 111 = 10 bits (vs 20 for fixed)
-Average: (0.50×1 + 0.25×2 + 0.15×3 + 0.10×3) = 1.75 bits per character
-
-BENEFIT OF VARIABLE-LENGTH:
-  - Frequent characters = short codes
-  - Rare characters = longer codes
-  - Savings especially with skewed frequencies
-  - Average code length reduced
-  
-BUT: Need to know frequencies in advance!
-```
-
-### Optimal Prefix Code Problem
-
-
-| Character | Frequency | Ideal code length |
+| Character | Frequency | Ideal Code Length |
 | :--- | :--- | :--- |
-| A | 0.45 | 1 (short) |
-| B | 0.13 | 3-4 (long) |
-| C | 0.12 | 3-4 (long) |
-| D | 0.16 | 3 |
-| E | 0.09 | 4 (longer) |
-| F | 0.05 | 4 (longest) |
-
+| `A` | `0.45` | 1 bit (shortest) |
+| `D` | `0.16` | 3 bits |
+| `B` | `0.13` | 3–4 bits |
+| `C` | `0.12` | 3–4 bits |
+| `E` | `0.09` | 4 bits |
+| `F` | `0.05` | 4 bits (longest) |
 
 ---
 
 ## 🔍 PART 2: HUFFMAN CODING ALGORITHM
 
-### The Algorithm
+### How the Algorithm Works
+Given `K` unique characters with positive frequencies:
+1. Create a leaf node for each character and insert all `K` nodes into a **Min-Heap** keyed by frequency.
+2. Repeat `K - 1` times:
+   - Extract the two nodes with the **minimum frequencies**.
+   - Create a new internal parent node whose frequency is the sum of the two children.
+   - Insert the new parent node back into the Min-Heap.
+3. The single remaining node in the heap is the **root** of the optimal Huffman tree. Traverse from root to leaves (`0` for left, `1` for right) to read off each codeword.
 
-```
-HUFFMAN CODING ALGORITHM
-=====================================================
+### Step-by-Step Merge Trace
+Let's trace the classic 6-character example: `A:5, B:9, C:12, D:13, E:16, F:45` (total frequency = `100`).
 
-INPUT: n characters with frequencies
-
-OUTPUT: Optimal prefix code (represented as tree)
-
-ALGORITHM:
-1. Create leaf node for each character
-   Label with its frequency
-
-2. REPEAT n-1 times:
-   - Find two nodes with MINIMUM frequency (not yet combined)
-   - Create new internal node with frequency = sum of two minimums
-   - Link two nodes as children (left/right arbitrary)
-   - Remove two nodes, add new node
-
-3. Last node remaining is ROOT of code tree
-
-DATA STRUCTURE: Priority Queue (Min-Heap)
-  - Extract min: O(log n)
-  - Insert: O(log n)
-  - n-1 iterations
-  - Total: O(n log n)
-```
-
-### Step-by-Step Example
-
-
-| char | freq | code | length | freq×length |
+| Step | Min-Heap Before Merge | Two Smallest Extracted | Merged Node Created | Min-Heap After Merge |
 | :--- | :--- | :--- | :--- | :--- |
-| A | 5 | 1100 | 4 | 20 |
-| B | 9 | 1101 | 4 | 36 |
-| C | 12 | 100 | 3 | 36 |
-| D | 13 | 101 | 3 | 39 |
-| E | 16 | 111 | 3 | 48 |
-| F | 45 | 0 | 1 | 45 |
-| Total: | 100 | 224 bits for encoding |  |  |
+| **Init** | `A:5, B:9, C:12, D:13, E:16, F:45` | `—` | `—` | `A:5, B:9, C:12, D:13, E:16, F:45` |
+| **1** | `A:5, B:9, C:12, D:13, E:16, F:45` | `A:5`, `B:9` | `AB:14` | `C:12, D:13, AB:14, E:16, F:45` |
+| **2** | `C:12, D:13, AB:14, E:16, F:45` | `C:12`, `D:13` | `CD:25` | `AB:14, E:16, CD:25, F:45` |
+| **3** | `AB:14, E:16, CD:25, F:45` | `AB:14`, `E:16` | `ABE:30` | `CD:25, ABE:30, F:45` |
+| **4** | `CD:25, ABE:30, F:45` | `CD:25`, `ABE:30` | `CDABE:55` | `F:45, CDABE:55` |
+| **5** | `F:45, CDABE:55` | `F:45`, `CDABE:55` | `ROOT:100` | `ROOT:100` (Done!) |
 
+### Resulting Codewords & Total Bit Cost
 
-### Visualization: Building Tree Step-by-Step
+| Char | Freq | Codeword | Length | `Freq * Length` |
+| :--- | :--- | :--- | :--- | :--- |
+| `F` | `45` | `0` | 1 | `45` |
+| `C` | `12` | `100` | 3 | `36` |
+| `D` | `13` | `101` | 3 | `39` |
+| `A` | `5` | `1100` | 4 | `20` |
+| `B` | `9` | `1101` | 4 | `36` |
+| `E` | `16` | `111` | 3 | `48` |
+| **Total** | **100** | `—` | `—` | **224 bits** |
 
-```
-VISUAL TREE CONSTRUCTION
-=====================================================
-
-Initial: 6 separate nodes (each character)
-
-  A:5   B:9   C:12  D:13  E:16  F:45
-
-Step 1: Combine A and B (smallest)
-
-        AB:14
-        /     \
-      A:5    B:9
-      
-  Rest: C:12  D:13  E:16  F:45  AB:14
-
-Step 2: Combine C and D (next smallest)
-
-        CD:25
-        /     \
-      C:12   D:13
-      
-  Rest: E:16  F:45  AB:14  CD:25
-
-Step 3: Combine AB and E (next smallest)
-
-          ABE:30
-          /      \
-        AB:14    E:16
-        /  \
-      A:5  B:9
-      
-  Rest: F:45  CD:25  ABE:30
-
-Step 4: Combine CD and ABE (next smallest)
-
-              CDABE:55
-              /        \
-            CD:25      ABE:30
-            /   \      /      \
-          C:12  D:13  AB:14  E:16
-                      /  \
-                    A:5  B:9
-                    
-  Rest: F:45  CDABE:55
-
-Step 5: Combine F and CDABE (final)
-
-                    ROOT:100
-                    /         \
-                  F:45     CDABE:55
-                           /        \
-                         CD:25      ABE:30
-                        /    \      /      \
-                      C:12  D:13  AB:14  E:16
-                              /   \
-                            A:5   B:9
-
-FINAL TREE ✓
-```
+Notice how a fixed-length 3-bit code for 6 characters would require `100 * 3 = 300` bits—Huffman saves `76` bits (`25.3%`).
 
 ---
 
 ## 🔍 PART 3: CORRECTNESS PROOF
 
 ### Why Huffman is Optimal
+We want to minimize the total weighted path length: `Sum(freq[c] * depth[c])`.
 
-```
-THEOREM: HUFFMAN CODING PRODUCES OPTIMAL PREFIX CODE
-=====================================================
+1. **Greedy Choice Property (Exchange Argument):** Suppose `x` and `y` are the two characters with the lowest frequencies. In any optimal tree `T`, there must be two sibling leaves at the maximum depth—call them `a` and `b`. If we swap `x` with `a` and `y` with `b`, we move *smaller* frequencies deeper and *larger* (or equal) frequencies shallower. That can only decrease or preserve the total weighted cost! Thus, there is always an optimal tree where `x` and `y` are siblings at the deepest level.
+2. **Optimal Substructure:** Once `x` and `y` are merged into a single node `p` with `freq(p) = freq(x) + freq(y)`, the remaining problem of building the optimal tree for the `K - 1` nodes is identical in structure. By induction on `K`, Huffman builds the optimal tree for any `K >= 1`.
 
-PROOF STRATEGY: Exchange Argument + Greedy Choice Property
+### Edge-Case Dry Runs & Interview Talk Track (Day 3)
+- **Empty input (`{}`):** Returns an empty map `{}`.
+- **Single unique symbol (`{'a': 10}`):** Without a guard, a tree with 1 node has depth `0` (empty codeword `""`). Always handle `K == 1` explicitly by assigning `"0"`.
+- **All equal frequencies (`{'a': 5, 'b': 5, 'c': 5, 'd': 5}`):** Huffman naturally produces a balanced tree with 2-bit codes for every symbol.
 
-LEMMA 1: GREEDY CHOICE PROPERTY
---------------------------------
-
-Claim: In optimal solution, two nodes with minimum frequencies
-       should be combined first (deepest in tree, longest paths)
-
-Intuition:
-  - Frequently used chars should be near root (short paths)
-  - Infrequently used chars should be deep (long paths)
-  - Minimize total bits = Σ(freq × depth)
-  
-Exchange Argument:
-  1. Suppose optimal tree doesn't combine min-freq nodes
-  2. Let x, y be minimum frequency nodes
-  3. Let a, b be nodes combined in optimal tree
-  4. Swap positions: put x,y where a,b were, vice versa
-  5. Show: new tree is better or equal
-     - Putting light nodes deep: +cost
-     - Putting heavy nodes shallow: -cost
-     - Since x,y minimal: -cost ≥ +cost
-     - New tree ≤ old tree in cost
-  6. Therefore optimal must combine min nodes ✓
-
-LEMMA 2: OPTIMAL SUBSTRUCTURE
-------------------------------
-
-Claim: After combining two minimum-frequency nodes into parent,
-       remaining problem (minus those two, plus parent) is same structure
-       and must have optimal solution
-
-Proof:
-  - After combining x,y into parent p with freq(p) = freq(x)+freq(y)
-  - Remaining problem: build optimal tree for n-1 nodes (x,y replaced by p)
-  - Solution structure same
-  - Must use optimal tree for remaining
-  - Otherwise, could improve original (contradiction)
-
-MAIN THEOREM:
--------------
-
-Huffman procedure:
-1. By LEMMA 1: Combines optimal pair at each step
-2. By LEMMA 2: Leaves optimal subproblem
-3. By induction on remaining nodes:
-   - Huffman makes optimal first choice
-   - Remaining problem is optimal substructure
-   - Recursively, Huffman builds optimal for remaining
-   - Base case (1 node): trivially optimal
-4. Therefore Huffman produces optimal tree ✓
-
-FORMAL INDUCTION:
------------------
-
-Let n = number of characters
-
-Base: n=1
-  Single node is optimal prefix code (codeword empty or "0")
-  Huffman produces single node ✓
-
-Inductive: Assume Huffman optimal for n-1 characters
-  For n characters:
-  - By LEMMA 1: Optimal must combine min-freq nodes x,y
-  - Huffman combines x,y
-  - Creates parent p with freq(p) = freq(x)+freq(y)
-  - Problem reduces to n-1 characters (x,y replaced by p)
-  - By LEMMA 2: This is optimal substructure
-  - By inductive hypothesis: Huffman optimal for n-1
-  - Therefore Huffman optimal for n ✓
-
-By induction: Huffman optimal for all n ✓
-
-COST ANALYSIS:
---------------
-
-Why is minimizing Σ(freq × depth) optimal?
-
-Total bits = Σ(freq[c] × length[code(c)])
-           = Σ(freq[c] × depth[c])    (depth = code length in tree)
-
-Each merge operation reduces levels for some nodes
-Huffman always merges minimum-frequency subtrees
-This minimizes increase in total cost per merge
-Result: minimum total cost ✓
-```
-
-### Intuitive Explanation
-
-```
-WHY HUFFMAN WORKS: INTUITIVE EXPLANATION
-=====================================================
-
-Core Insight:
-  "Expensive" nodes (high frequency) should have SHORT paths
-  "Cheap" nodes (low frequency) can have LONG paths
-
-Why combine minimums first?
-  - Start with 6 separate nodes
-  - Need to combine them into tree
-  - Two nodes with min frequency matter least
-  - Putting them deep costs least
-  - So combine them first (they go deepest naturally)
-  
-Cascading effect:
-  - Min nodes go deepest
-  - Max nodes go shallowest
-  - All intermediate nodes sorted by frequency
-  
-Total cost analysis:
-  Every bit of depth = extra cost for that character
-  Huffman minimizes bits-weighted-by-frequency
-  = Minimum possible total cost
-
-Greedy property:
-  - Local decision: combine minimum pair
-  - Global guarantee: minimum total cost
-  - Why? Because depth cost is multiplicative with frequency
-  - Minimum depths for minimum frequencies = minimum total
-```
+### 🗣️ What to Say Out Loud (Day 3 Talk Track)
+> *"To minimize `Sum(freq * depth)`, the two least-frequent symbols should sit at the deepest leaves as siblings. By putting them into a min-heap and merging the two smallest nodes at each step, we guarantee optimal substructure in `O(K log K)` time."*
 
 ---
 
 ## 🔍 PART 4: HUFFMAN CODING APPLICATIONS
 
 ### Real-World Uses
-
-```
-APPLICATIONS OF HUFFMAN CODING
-=====================================================
-
-1. TEXT COMPRESSION
-   - Used in ZIP, GZIP, BZIP2
-   - Creates variable-length codes for letters
-   - Smaller file size (25-30% compression typical)
-
-2. IMAGE COMPRESSION
-   - JPEG uses Huffman as final stage
-   - After quantization, uses Huffman for lossless compression
-   - Reduces file size while preserving image quality
-
-3. VIDEO COMPRESSION
-   - MPEG, H.264 standards use Huffman
-   - Encodes motion vectors and coefficients
-   - Part of multi-stage compression pipeline
-
-4. AUDIO COMPRESSION
-   - MP3 uses Huffman in encoding stage
-   - Compresses psychoacoustic data
-   - Human can't hear compressed frequencies anyway
-
-5. COMMUNICATION
-   - Morse code is manually-designed prefix code
-   - More common letters (E, T) have shorter codes
-   - Less common letters (Q, Z) have longer codes
-   - Huffman is optimal version of this idea
-
-6. DATA TRANSMISSION
-   - Reduces bandwidth needed
-   - Faster transmission
-   - Less energy consumption
-```
-
-### Huffman vs Arithmetic Coding
-
-```
-COMPARISON: HUFFMAN vs ARITHMETIC CODING
-=====================================================
-
-HUFFMAN CODING:
-  - Each character gets exact integer number of bits
-  - Codes are prefix-free
-  - Time: O(n log n)
-  - Space: O(n)
-  - Compression: Good (typically 20-30%)
-  - Implementation: Simple
-  - Overhead: Tree must be stored
-
-ARITHMETIC CODING:
-  - Entire message encoded as single fraction [0,1)
-  - Characters get fractional bits (e.g., 2.3 bits)
-  - Better compression (1-5% better than Huffman)
-  - Time: O(n) encoding, O(n) decoding
-  - Space: O(n)
-  - Implementation: Complex
-  - Patents: Historically patent-encumbered
-  - Modern: Some patents expired, but complex
-
-WHY HUFFMAN STILL USED:
-  ✓ Simple to understand and implement
-  ✓ Fast encoding/decoding
-  ✓ Good compression for most data
-  ✓ No patent issues
-  ✓ Hybrid approach: Huffman for simple cases, arithmetic for complex
-```
+- **Text & Archive Compression:** Used inside `DEFLATE` (ZIP, GZIP) to compress symbol streams after LZ77 matching.
+- **Image, Video & Audio:** JPEG, MPEG/H.264, and MP3 all use Huffman coding as a lossless entropy-coding stage after quantization.
+- **Huffman vs. Arithmetic Coding:** Huffman assigns an integer number of bits per symbol (`O(K log K)` to build, very fast to decode), whereas Arithmetic Coding encodes an entire message as a single fraction in `[0, 1)` for slightly tighter compression (1–5% better) at the cost of higher complexity.
 
 ---
 
 ## 🎯 DAY 3 SUMMARY
 
-### What You Learned
-
-```
-✓ Prefix codes and why they enable unique decoding
-✓ Representing codes as binary trees
-✓ Variable-length vs fixed-length codes
-✓ Huffman algorithm and greedy tree construction
-✓ Step-by-step tree building process
-✓ Correctness proof using exchange argument
-✓ Optimal substructure in Huffman
-✓ Real-world applications and compression results
-```
-
-### Key Insights
-
-```
-1. Huffman is GREEDY: combines minimum frequencies
-2. Greedy is OPTIMAL: proved by exchange argument
-3. Optimal substructure: subproblems are same type
-4. Depth matters: determines code length
-5. Frequency weighted: minimize total bits
-6. Tree structure: determines codes
-7. Applications: everywhere (ZIP, JPEG, MPEG, MP3)
-```
+### Complexity Breakdown
+- **Time Complexity:** `O(K log K)` where `K` is the number of distinct symbols (`K - 1` heap merges, each `O(log K)`).
+- **Auxiliary Space:** `O(K)` for the Min-Heap and the `2K - 1` nodes of the binary tree.
+- **Output Space:** `O(K)` for the resulting character-to-codeword dictionary (up to `O(K^2)` worst-case total string length if frequencies grow like Fibonacci numbers).
 
 ---
 
 # 📅 DAY 4: FRACTIONAL KNAPSACK & JOB SCHEDULING
 
 ## 🎯 Day Objective
-Master knapsack variants, scheduling problems, and understand why greedy works for some and fails for others.
+Master knapsack variants, deadline-based job scheduling, and understand precisely when greedy works versus when Dynamic Programming is mandatory.
 
 ### ⏱️ Time Allocation
-- Knapsack Problem Family: 25 minutes
-- Fractional Knapsack: 20 minutes
-- Job Scheduling: 25 minutes
-- Analysis & Comparison: 20 minutes
+- **Knapsack Problem Family:** 25 minutes
+- **Fractional Knapsack:** 20 minutes
+- **Job Scheduling:** 25 minutes
+- **Analysis & Comparison:** 20 minutes
 
 ---
 
@@ -1375,1476 +509,921 @@ Master knapsack variants, scheduling problems, and understand why greedy works f
 
 ### The Three Variants
 
+| Variant | Item Rule | Greedy Works? | Optimal Approach | Time Complexity | Auxiliary Space |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Fractional Knapsack** | Can take any fraction (`0.0` to `1.0`) of an item | ✅ **Yes** | Greedy (sort by `value / weight`) | `O(N log N)` | `O(N)` (or `O(1)` in-place) |
+| **0-1 Knapsack** | Must take all (`1`) or nothing (`0`) | ❌ **No** | Dynamic Programming | `O(N * W)` | `O(W)` (1D rolling array) |
+| **Unbounded Knapsack** | Unlimited copies of each item, whole units | ❌ **No** | Dynamic Programming | `O(N * W)` | `O(W)` (1D rolling array) |
 
-### 📌 KNAPSACK PROBLEM VARIANTS
+### Genuine Counterexample: Where Greedy Fails on 0-1 Knapsack
+Suppose capacity `W = 10`, and we have three items:
+- **Item A:** `weight = 6`, `value = 30` (`ratio = 5.0`)
+- **Item B:** `weight = 5`, `value = 20` (`ratio = 4.0`)
+- **Item C:** `weight = 5`, `value = 19` (`ratio = 3.8`)
 
-- Unlimited copies of each item
-- Can take same item multiple times
-- Solution: DP
-- Time: O(n×W)
-- Greedy: FAILS (might need multiple copies)
-- Can take FRACTION of each item
-- Can take 0.5 kg of 1 kg item
-- Solution: GREEDY works!
-- Time: O(n log n)
-- Greedy: Sort by value/weight ratio, pick greedily
-- Either take entire item or leave it
-- Can't split items
-- Solution: DP
-- Time: O(n×W)
-- Greedy: FAILS (can't split, decisions complex)
-
-
-
-### Visual Comparison
-
-```
-EXAMPLE: Capacity = 10 kg
-
-Item A: weight=5 kg, value=10 (value/weight = 2.0)
-Item B: weight=4 kg, value=5  (value/weight = 1.25)
-Item C: weight=3 kg, value=8  (value/weight = 2.67)
-
-UNBOUNDED KNAPSACK:
-  Greedy by value/weight: C (2.67), A (2.0), B (1.25)
-  Pick 2×C + partial A? Or 2×A + partial C?
-  Actually optimal: 2×A + 1×C = value 28, weight 13... TOO HEAVY!
-  Optimal: 2×A + nothing = value 20, weight 10
-  But greedy might: C + A + C = too heavy (11 kg)
-  Solution: DP needed
-
-FRACTIONAL KNAPSACK:
-  Greedy by value/weight: C (2.67), A (2.0), B (1.25)
-  Pick full C: weight=3, value=8, remaining=7
-  Pick full A: weight=5, value=10, total weight=8, value=18, remaining=2
-  Pick partial B: 2/4 of B = 1 kg at 1.25 ratio = value 2.5
-  Total: weight=10, value=20.5 ✓ Optimal!
-
-0-1 KNAPSACK:
-  Greedy by value/weight: C (2.67), A (2.0), B (1.25)
-  Pick C: weight=3, value=8, remaining=7
-  Pick A: weight=5, value=10, total=8, value=18, remaining=2
-  Can't pick B (weight 4 > remaining 2)
-  Result: weight=8, value=18
-  But optimal: A+B = weight=9, value=15... WORSE!
-               C+B = weight=7, value=13... WORSE!
-               A alone = weight=5, value=10... WORSE!
-  Actually optimal is A+C = weight 8, value 18
-  So greedy worked here, but not always...
-```
+Look at what happens in **Fractional** vs. **0-1** Knapsack:
+- **Fractional Knapsack (Greedy works):** Pick all of `A` (`weight = 6, value = 30`), leaving `4` capacity. Take `4/5` of `B` (`weight = 4, value = 16`). Total value = `46`, which is optimal.
+- **0-1 Knapsack (Greedy fails!):** Greedy by `value / weight` picks `A` (`weight = 6, value = 30`). Now only `4` capacity remains, so neither `B` (`weight = 5`) nor `C` (`weight = 5`) fits! Greedy finishes with `value = 30`. Meanwhile, the **optimal 0-1 solution** skips `A` and takes `B + C` (`weight = 10, value = 39`). Because items cannot be split, greedy leaves wasted capacity and misses the optimum.
 
 ---
 
-## 🔍 PART 2: FRACTIONAL KNAPSACK - GREEDY WORKS!
+## 🔍 PART 2: FRACTIONAL KNAPSACK — GREEDY WORKS!
 
 ### The Algorithm
+1. Compute `ratio[i] = value[i] / weight[i]` for each item (handling `weight == 0` items first by taking any with positive value for free).
+2. Sort items in **descending** order of `ratio` (in code, you can cross-multiply `b.Value * a.Weight` vs `a.Value * b.Weight` to avoid floating-point precision drift).
+3. Scan through the sorted items:
+   - If `item.Weight <= remainingCapacity`, take the entire item and subtract its weight.
+   - Otherwise, take the exact remaining fraction `remainingCapacity / item.Weight`, add `item.Value * fraction`, set `remainingCapacity = 0`, and stop.
 
-```
-FRACTIONAL KNAPSACK ALGORITHM
-=====================================================
+### Step-by-Step Trace
+Given `W = 10` and items `A(w=2, v=10, r=5.0)`, `B(w=3, v=6, r=2.0)`, `C(w=5, v=12, r=2.4)`, `D(w=7, v=8, r=1.14)`, `E(w=1, v=4, r=4.0)`:
 
-INPUT:
-  - n items with weight w[i] and value v[i]
-  - Knapsack capacity W
+Sorted order by ratio: `A (5.0) -> E (4.0) -> C (2.4) -> B (2.0) -> D (1.14)`.
 
-OUTPUT:
-  - Selection of items (possibly fractional) with max value
-  - Total weight ≤ W
+| Step | Item | Weight / Value | Ratio | Remaining Capacity | Decision | Running Value |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `A` | `w=2, v=10` | `5.0` | `10` | Take 100% (`rem = 8`) | `10.0` |
+| 2 | `E` | `w=1, v=4` | `4.0` | `8` | Take 100% (`rem = 7`) | `14.0` |
+| 3 | `C` | `w=5, v=12` | `2.4` | `7` | Take 100% (`rem = 2`) | `26.0` |
+| 4 | `B` | `w=3, v=6` | `2.0` | `2` | Take `2/3` (`rem = 0`) | `30.0` |
+| 5 | `D` | `w=7, v=8` | `1.14` | `0` | Stop (knapsack full) | `30.0` |
 
-ALGORITHM:
-1. Compute ratio[i] = v[i] / w[i] for each item
-   (value per unit weight)
+### Why Greedy is Optimal (Exchange Argument)
+Because items can be split arbitrarily, any optimal solution `O` fills the knapsack to capacity `W` (assuming total available weight `>= W`). If `O` contains any weight from a lower-ratio item while leaving out some weight of a higher-ratio item that greedy took, we can swap `1` unit of the lower-ratio item in `O` for `1` unit of the higher-ratio item. That swap keeps total weight unchanged and strictly increases `O`'s value—contradicting that `O` was optimal.
 
-2. Sort items by ratio in DESCENDING order
-   (highest value per unit first)
-
-3. Greedily select:
-   for each item (in sorted order):
-       if remaining capacity ≥ weight[i]:
-           Take entire item
-           capacity -= weight[i]
-       else:
-           Take partial item (fill knapsack)
-           capacity = 0
-           break
-       endif
-   endfor
-
-4. Return selected items
-
-TIME COMPLEXITY:
-  Sorting: O(n log n)
-  Selection: O(n)
-  Total: O(n log n)
-
-SPACE: O(n)
-```
-
-### Step-by-Step Example
-
-```
-FRACTIONAL KNAPSACK EXAMPLE
-=====================================================
-
-Items:
-  Item A: weight=2, value=10    → ratio=5.0
-  Item B: weight=3, value=6     → ratio=2.0
-  Item C: weight=5, value=12    → ratio=2.4
-  Item D: weight=7, value=8     → ratio≈1.14
-  Item E: weight=1, value=4     → ratio=4.0
-
-Knapsack capacity: W = 10
-
-STEP 1: Compute ratios
-        (shown above)
-
-STEP 2: Sort by ratio (descending)
-        A:5.0, E:4.0, C:2.4, B:2.0, D:1.14
-
-STEP 3: Greedily select
-
-        capacity = 10, value = 0
-
-Item A (weight=2, value=10, ratio=5.0):
-  - Remaining capacity 10 ≥ weight 2? YES
-  - Take entire item
-  - capacity = 10 - 2 = 8
-  - value = 0 + 10 = 10
-  - selected: [A (full)]
-
-Item E (weight=1, value=4, ratio=4.0):
-  - Remaining capacity 8 ≥ weight 1? YES
-  - Take entire item
-  - capacity = 8 - 1 = 7
-  - value = 10 + 4 = 14
-  - selected: [A (full), E (full)]
-
-Item C (weight=5, value=12, ratio=2.4):
-  - Remaining capacity 7 ≥ weight 5? YES
-  - Take entire item
-  - capacity = 7 - 5 = 2
-  - value = 14 + 12 = 26
-  - selected: [A (full), E (full), C (full)]
-
-Item B (weight=3, value=6, ratio=2.0):
-  - Remaining capacity 2 ≥ weight 3? NO
-  - Take PARTIAL item: 2/3 of item B
-  - Partial value = (2/3) × 6 = 4.0
-  - capacity = 2 - 2 = 0
-  - value = 26 + 4 = 30
-  - selected: [A (full), E (full), C (full), B (2/3)]
-
-Item D: capacity = 0, can't take anything
-
-FINAL RESULT:
-  Total weight: 2 + 1 + 5 + 2 = 10 ✓
-  Total value: 10 + 4 + 12 + 4 = 30 ✓
-
-VERIFICATION: This is indeed optimal for fractional knapsack
-```
-
-### Why Greedy Works: Proof
-
-```
-THEOREM: GREEDY IS OPTIMAL FOR FRACTIONAL KNAPSACK
-=====================================================
-
-PROOF:
------
-
-Claim: Greedy algorithm produces maximum value
-
-Proof by contradiction using Exchange Argument:
-
-1. Assume greedy solution G is not optimal
-   Let O = some optimal solution with higher value than G
-   
-2. Since G and O are different:
-   Must exist item i where:
-   - G takes item i (fully or partially)
-   - O doesn't take i, OR takes different amount
-   
-3. Let item j have highest ratio (value/weight) among:
-   - Items in O but not in G, OR
-   - Items taken partially differently
-   
-4. Since greedy sorts by ratio:
-   j must have lower ratio than items greedy took before stopping
-   
-   Actually, let's think differently...
-   
-CLEANER PROOF:
---------------
-
-Consider ANY optimal solution O
-
-Observation 1: O cannot beat greedy by taking "bad" items
-              (low value/weight ratio items)
-              
-              Reason: Can always swap low-ratio item from O
-                      with high-ratio item from greedy
-                      Would only increase O's value
-                      Contradicting O being optimal or different
-
-Observation 2: O fills knapsack to same total weight as greedy
-              (if not, could add more to O, increasing value)
-
-Observation 3: Greedy takes items in ratio order
-              If O takes same items in different order,
-              total value same
-              If O takes different items with same total weight:
-              - O must be missing some high-ratio items from greedy
-              - O must have some low-ratio items
-              - Swap would increase value
-              - Contradicts O being optimal
-
-Therefore: O cannot have higher value than G ✓
-Greedy is optimal!
-
-INTUITION:
-----------
-
-Why is this intuitive?
-  - Fractional means no "packing problem"
-  - Can always fill exactly to capacity
-  - To maximize value with fixed weight:
-    Choose items with best bang-for-buck (value/weight)
-  - Simple as that!
-  - Greedy choice property: highest ratio belongs in solution
-  - Optimal substructure: after taking item, remaining weight
-                          is independent subproblem of same type
-```
+### Edge-Case Dry Runs (Fractional Knapsack)
+- **Empty items or `capacity == 0`:** Immediately return `0.0`.
+- **Zero-weight items (`weight == 0, value > 0`):** Cannot divide by zero! Take them unconditionally before sorting since they consume zero capacity.
+- **Total weight `< capacity`:** Take 100% of all items and return their sum.
 
 ---
 
 ## 🔍 PART 3: JOB SCHEDULING WITH DEADLINES
 
 ### The Problem
+You are given `N` jobs, where each job takes **1 unit of time**, has a `deadline >= 1`, and earns a `profit` if completed at or before its deadline. Only one job can run per time slot, and our goal is to **maximize total profit**.
 
-```
-JOB SCHEDULING WITH DEADLINES
-=====================================================
+### Greedy Strategy: Sort by Profit, Schedule as Late as Possible
+1. Sort all jobs in **descending** order of `profit`.
+2. Track occupied time slots `1 ... maxDeadline`.
+3. For each job, scan backward from `min(maxDeadline, job.deadline)` down to `1`:
+   - Place the job in the **latest available slot** `<= deadline`. Why as late as possible? Because saving earlier slots keeps maximum flexibility for future jobs with tighter deadlines!
+   - If no slot is free, skip the job.
 
-PROBLEM STATEMENT:
+### Step-by-Step Trace
+Given jobs: `J1(d=2, p=100)`, `J2(d=1, p=19)`, `J3(d=2, p=27)`, `J4(d=1, p=25)`, `J5(d=3, p=15)`, `J6(d=3, p=20)`.
 
-INPUT:
-  - n jobs
-  - Each job i has:
-    * deadline d[i]: must complete by this time
-    * profit p[i]: reward if completed by deadline
-  - Each job takes 1 unit of time
-  - Can process one job per time unit
-  - If job completes after deadline: profit = 0
+Sorted by profit descending: `J1 (100), J3 (27), J4 (25), J6 (20), J2 (19), J5 (15)`.
 
-OUTPUT:
-  - Schedule to maximize total profit
-  - Job schedule = permutation of jobs
+| Step | Job | Deadline / Profit | Target Search | Slot Assigned | Slots `[1, 2, 3]` | Running Profit |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `J1` | `d=2, p=100` | `2 -> 1` | Slot `2` | `[_, J1, _]` | `100` |
+| 2 | `J3` | `d=2, p=27` | `2 (taken) -> 1` | Slot `1` | `[J3, J1, _]` | `127` |
+| 3 | `J4` | `d=1, p=25` | `1 (taken)` | Skipped | `[J3, J1, _]` | `127` |
+| 4 | `J6` | `d=3, p=20` | `3` | Slot `3` | `[J3, J1, J6]` | `147` |
+| 5 | `J2` | `d=1, p=19` | `1 (taken)` | Skipped | `[J3, J1, J6]` | `147` |
+| 6 | `J5` | `d=3, p=15` | `3, 2, 1 (all taken)` | Skipped | `[J3, J1, J6]` | `147` |
 
-CONSTRAINTS:
-  - Each job done in unit time (1 hour, 1 day, etc.)
-  - Can't parallelize
-  - Can't split jobs
-  - Must complete by deadline to earn profit
-  - Optimal to use earliest possible deadlines
+**Final Schedule:** `Time 1: J3`, `Time 2: J1`, `Time 3: J6` -> **Total Profit = 147**.
 
-EXAMPLE:
-
-Jobs:
-  Job 1: deadline=2, profit=100
-  Job 2: deadline=1, profit=19
-  Job 3: deadline=2, profit=27
-  Job 4: deadline=1, profit=25
-  Job 5: deadline=3, profit=15
-  Job 6: deadline=3, profit=20
-
-Can do 3 jobs maximum (deadlines span 1-3, one per unit time)
-
-Possible schedule 1: Do jobs 1,2,3 at times 1,2,3
-  Job 2 at time 1 (deadline 1): Profit 19 ✓
-  Job 1 at time 2 (deadline 2): Profit 100 ✓
-  Job 3 at time 3 (deadline 2): Profit 0 ✗ (too late!)
-  Total: 119
-
-Possible schedule 2: Do jobs 1,3,6 at times 1,2,3
-  Job 3 at time 1 (deadline 2): Profit 27 ✓
-  Job 1 at time 2 (deadline 2): Profit 100 ✓
-  Job 6 at time 3 (deadline 3): Profit 20 ✓
-  Total: 147
-
-Schedule 2 is better! But how to find it?
-```
-
-### Greedy Algorithm: Sort by Profit
-
-```
-JOB SCHEDULING GREEDY ALGORITHM
-=====================================================
-
-INTUITION:
-  - Profit is what we want to maximize
-  - So prioritize high-profit jobs
-  - Schedule them as late as possible (before deadline)
-  - This leaves room for other jobs
-
-ALGORITHM:
-
-1. Sort jobs by profit in DESCENDING order
-   (highest profit first)
-
-2. For each job (in order):
-   - Find latest time slot before deadline where can place it
-   - If found: schedule job at that time
-   - If not found: skip job (can't fit by deadline)
-
-3. Return schedule
-
-TIME:
-  Sorting: O(n log n)
-  Scheduling: O(n²) with simple array (for each job, find slot)
-              O(n log n) with better data structure
-  Total: O(n²) simple, O(n log n) advanced
-
-SPACE: O(n)
-```
-
-### Step-by-Step Example
-
-```
-JOB SCHEDULING EXECUTION
-=====================================================
-
-Jobs:
-  Job 1: deadline=2, profit=100
-  Job 2: deadline=1, profit=19
-  Job 3: deadline=2, profit=27
-  Job 4: deadline=1, profit=25
-  Job 5: deadline=3, profit=15
-  Job 6: deadline=3, profit=20
-
-STEP 1: Sort by profit (descending)
-        Job 1 (100), Job 3 (27), Job 6 (20), Job 4 (25), Job 5 (15), Job 2 (19)
-        
-Wait, Job 4 (25) > Job 6 (20), so correct order:
-        Job 1 (100), Job 4 (25), Job 3 (27), Job 6 (20), Job 2 (19), Job 5 (15)
-
-Actually, let me sort correctly:
-        Job 1 (100), Job 3 (27), Job 4 (25), Job 6 (20), Job 2 (19), Job 5 (15)
-
-STEP 2: Schedule each job
-
-Slots available: [_, _, _]  (times 1, 2, 3)
-
-Job 1 (deadline=2, profit=100):
-  - Latest slot before deadline 2: time 2
-  - Time 2 free? YES
-  - Schedule at time 2
-  - Slots: [_, 1, _]
-
-Job 3 (deadline=2, profit=27):
-  - Latest slot before deadline 2: time 2
-  - Time 2 free? NO (Job 1 there)
-  - Next latest: time 1
-  - Time 1 free? YES
-  - Schedule at time 1
-  - Slots: [3, 1, _]
-
-Job 4 (deadline=1, profit=25):
-  - Latest slot before deadline 1: time 1
-  - Time 1 free? NO (Job 3 there)
-  - No other slots before deadline 1
-  - Skip Job 4 ✗
-
-Job 6 (deadline=3, profit=20):
-  - Latest slot before deadline 3: time 3
-  - Time 3 free? YES
-  - Schedule at time 3
-  - Slots: [3, 1, 6]
-
-Job 2 (deadline=1, profit=19):
-  - Latest slot before deadline 1: time 1
-  - Time 1 free? NO
-  - Skip Job 2 ✗
-
-Job 5 (deadline=3, profit=15):
-  - Latest slot before deadline 3: time 3
-  - Times 3 free? NO (Job 6 there)
-  - Time 2? NO (Job 1 there)
-  - Time 1? NO (Job 3 there)
-  - Skip Job 5 ✗
-
-FINAL SCHEDULE:
-  Time 1: Job 3 (deadline 2, profit 27) ✓
-  Time 2: Job 1 (deadline 2, profit 100) ✓
-  Time 3: Job 6 (deadline 3, profit 20) ✓
-  
-Total profit: 27 + 100 + 20 = 147 ✓
-
-VERIFICATION: Is this optimal?
-  Maximum possible (3 jobs, deadlines span 1-3): One job per time unit
-  We selected: Jobs 1, 3, 6 all meet deadlines
-  Total: 147
-  
-  Can we do better? Other combinations:
-  Jobs 1,4,5: 100+25+15 = 140 < 147
-  Jobs 1,4,6: 100+25+20 = 145 < 147
-  Jobs 1,3,4: Would need times 1,2,2 but only one job per time!
-  
-  147 is indeed optimal! ✓
-```
-
-### Why Greedy Works
-
-```
-THEOREM: GREEDY JOB SCHEDULING IS OPTIMAL
-=====================================================
-
-PROOF:
------
-
-Key Observation: Maximum jobs = number of distinct deadlines
-                 (or less, if conflicts)
-                 
-Once we know which jobs to select:
-  How to schedule them to maximize profit?
-  Answer: REVERSE order of deadlines
-         Schedule latest-deadline job in latest slot
-         Schedule next-latest in next slot
-         Etc.
-
-Why greedy by profit works:
-
-1. We want k highest-profit jobs that can fit
-   (where k is maximum achievable)
-
-2. Any valid schedule of n jobs has same total profit
-   regardless of order (payment doesn't change if deadline met)
-
-3. To maximize profit, we want highest-profit jobs in any valid schedule
-
-4. Greedy property: We should definitely take highest-profit job
-   because:
-   - If don't take it, must take some lower-profit job instead
-   - Value decreased
-   - Solution can't be optimal
-
-5. After taking highest-profit job:
-   - Subproblem: schedule remaining jobs with remaining slots
-   - Same structure: find highest-profit schedulable jobs
-   - By induction: greedy optimal for remaining
-
-6. Therefore: greedy produces optimal schedule ✓
-
-Exchange Argument:
------------------
-
-Suppose optimal solution O doesn't include highest-profit job J
-
-Case 1: O has fewer jobs than greedy
-        Then greedy can fit J (greedy found valid schedule)
-        So greedy beats O (higher profit)
-        Contradiction with O being optimal
-
-Case 2: O has same number of jobs as greedy but not J
-        Then O has some job J' with profit < J's profit
-        Replace J' with J in O (if deadline allows)
-        New schedule has higher profit
-        Contradiction with O being optimal
-
-Case 3: J can't fit because all slots have earlier-deadline jobs
-        But greedy found valid schedule including J
-        Contradiction (J fits for greedy)
-
-In all cases: O can't beat greedy ✓
-Greedy is optimal!
-```
-
----
-
-## 🔍 PART 4: COMPARISON & ANALYSIS
-
-### When Greedy Works vs Fails
-
-
-| PROBLEM TYPE | GREEDY WORKS? | REASON/NOTES |
-| :--- | :--- | :--- |
-| Activity Selection | ✓ YES | Greedy stays ahead |
-| Huffman Coding | ✓ YES | Optimal substructure |
-| Fractional Knapsack | ✓ YES | Can fill to capacity |
-| Job Scheduling (deadline) | ✓ YES | Choose high profit |
-| 0-1 Knapsack | ✗ NO | Can't split items |
-| Weighted Interval Sched. | ✗ NO | Complex dependencies |
-| MST (Kruskal, Prim) | ✓ YES | Matroid properties |
-| Dijkstra Shortest Path | ✓ YES | Triangle inequality |
-| Coin Change (any denoms) | ✗ NO | Not always optimal |
-| Coin Change (canonical) | ✓ YES | By design |
-
-
-### Key Differences: Fractional vs 0-1
-
-
-| DIMENSION | FRACTIONAL | 0-1 KNAPSACK |
-| :--- | :--- | :--- |
-| Splitting items | ✓ Allowed | ✗ Not allowed |
-| Greedy works? | ✓ YES | ✗ NO |
-| Algorithm | Greedy | Dynamic Programming |
-| Time complexity | O(n log n) | O(n × W) |
-| Space complexity | O(n) | O(n × W) |
-| Why greedy works | Fill exactly | Can't fill exactly |
-| to capacity | due to discrete items |  |
-| Optimal value | Always fills | May leave space |
-| Mathematical proof | Exchange arg | Complex recurrence |
-| Best solution quality | Always optimal | Always optimal |
-| Easy to implement | ✓ Very easy | ✓ Medium difficulty |
-
+### 🗣️ What to Say Out Loud (Day 4 Talk Track)
+> *"For Fractional Knapsack, splitting is allowed, so sorting by value-to-weight ratio is guaranteed optimal—and I'll guard against zero-weight items before dividing. For Job Sequencing, sorting by profit descending and placing each job in the latest free slot before its deadline preserves earlier slots for tighter-deadline jobs."*
 
 ---
 
 ## 🎯 DAY 4 SUMMARY
 
-### What You Learned
-
-```
-✓ Knapsack problem family (unbounded, fractional, 0-1)
-✓ Why greedy works for fractional but not 0-1
-✓ Fractional knapsack: sort by value/weight ratio
-✓ Job scheduling with deadlines: sort by profit
-✓ Greedy scheduling by placing jobs before deadlines
-✓ Correctness proofs for both algorithms
-✓ Exchange argument for job scheduling
-✓ When greedy works vs when DP needed
-✓ Complexity analysis and comparisons
-```
-
-### Key Takeaways
-
-```
-1. Greedy by ratio works when can split (fractional)
-2. Greedy by profit works when scheduling with deadlines
-3. Can't split = must use DP (0-1 knapsack)
-4. Fill to capacity = greedy works
-5. Exchange argument = standard proof technique
-6. Optimal substructure = required for both
-7. Different problems need different sorting criteria
-8. Proof determines confidence in algorithm
-```
+### Complexity Breakdown
+- **Fractional Knapsack:**
+  - **Time Complexity:** `O(N log N)` for sorting by ratio (`O(N)` scan afterward).
+  - **Auxiliary Space:** `O(N)` for the sorted copy (or `O(1)` if sorting in-place).
+  - **Output Space:** `O(1)` for the maximum total value.
+- **Job Sequencing with Deadlines:**
+  - **Time Complexity:** `O(N log N + N * D)` where `D` is `maxDeadline` (optimizable to `O(N log N)` using Disjoint Set Union with path compression to jump directly to the latest free slot).
+  - **Auxiliary Space:** `O(N + D)` for the sorted jobs and slot array.
+  - **Output Space:** `O(D)` for the scheduled job IDs.
 
 ---
 
 # 📅 DAY 5: GREEDY IN SYSTEMS & ADVANCED TOPICS
 
 ## 🎯 Day Objective
-Understand greedy in networks, caching, approximation algorithms, and when greedy fails.
+See how greedy algorithms power graph networks (MST), caching (LRU), and NP-hard approximations (Set Cover), and build a reliable checklist for spotting greedy failures.
 
 ### ⏱️ Time Allocation
-- Greedy in Networks: 20 minutes
-- Caching and LRU: 20 minutes
-- Approximation Algorithms: 20 minutes
-- When Greedy Fails: 20 minutes
-- Integration & Reflection: 10 minutes
+- **Greedy in Networks:** 20 minutes
+- **Caching and LRU:** 20 minutes
+- **Approximation Algorithms:** 20 minutes
+- **When Greedy Fails:** 20 minutes
+- **Integration & Reflection:** 10 minutes
 
 ---
 
-## 🔍 PART 1: GREEDY IN NETWORKS - MST
+## 🔍 PART 1: GREEDY IN NETWORKS — MINIMUM SPANNING TREE (MST)
 
-### Minimum Spanning Tree Problem
+### What is an MST?
+Given a connected, undirected, weighted graph with `V` vertices and `E` edges, a **Minimum Spanning Tree (MST)** connects all `V` vertices using exactly `V - 1` edges with the smallest possible total edge weight and zero cycles.
 
-```
-MINIMUM SPANNING TREE (MST)
-=====================================================
-
-INPUT:
-  - Connected graph G with weighted edges
-  - Edge weight = cost to connect two vertices
-
-OUTPUT:
-  - Spanning tree (n vertices, n-1 edges)
-  - Total edge weight = minimum possible
-
-DEFINITION:
-  Spanning tree: connects all n vertices with n-1 edges, no cycles
-  Minimum: sum of edge weights is smallest possible
-
-WHY IMPORTANT:
-  - Network design: minimize total cable length
-  - Road construction: minimize total road distance
-  - Electrical grids: minimize wire length
-  - Many optimization problems reduce to MST
-
-EXAMPLE:
-
-      1
-    /   \
-   2  -  3   Edge weights: 1-2=7, 1-3=9, 2-3=2
-   
-MST possibilities:
-  Option A: edges 1-2 and 2-3: weight 7+2 = 9 ✓ Minimal
-  Option B: edges 1-2 and 1-3: weight 7+9 = 16
-  Option C: edges 1-3 and 2-3: weight 9+2 = 11
-
-Minimum spanning tree: Option A (weight 9)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+graph LR
+    classDef node fill:#e1f5fe,stroke:#0288d1,color:#01579b,stroke-width:2px
+    V1(("1")):::node ---|"weight: 7 (MST ✅)"| V2(("2")):::node
+    V2 ---|"weight: 2 (MST ✅)"| V3(("3")):::node
+    V1 ---|"weight: 9 (Skip ❌)"| V3
 ```
 
-### Kruskal's Algorithm - Greedy MST
+In this triangle, the MST picks edges `(2, 3)` (weight `2`) and `(1, 2)` (weight `7`) for a total weight of `9`, skipping `(1, 3)` (weight `9`).
 
-```
-KRUSKAL'S ALGORITHM (Greedy approach)
-=====================================================
+### Kruskal's Algorithm (Edge-Centric Greedy)
+1. Sort all `E` edges in **ascending** order of weight.
+2. Initialize a **Union-Find (Disjoint Set Union)** structure where each vertex starts in its own component.
+3. For each edge `(u, v)` in sorted order:
+   - If `find(u) != find(v)` (different components), add the edge to the MST and `union(u, v)`.
+   - Otherwise, skip it (adding it would create a cycle).
+4. Stop once `V - 1` edges are added.
 
-ALGORITHM:
-1. Sort all edges by weight (ascending)
+#### Step-by-Step Kruskal Trace (4-Vertex Graph)
+Suppose we have vertices `{1, 2, 3, 4}` and edges `(2,3):2`, `(1,4):4`, `(3,4):5`, `(1,2):7`, `(1,3):9`:
 
-2. Initialize: Each vertex is its own component
+| Step | Edge Considered | Weight | Components Before | Cycle Check | Action | MST Weight |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `(2, 3)` | `2` | `{1}, {2}, {3}, {4}` | Different | **Add** -> `{1}, {2,3}, {4}` | `2` |
+| 2 | `(1, 4)` | `4` | `{1}, {2,3}, {4}` | Different | **Add** -> `{1,4}, {2,3}` | `6` |
+| 3 | `(3, 4)` | `5` | `{1,4}, {2,3}` | Different | **Add** -> `{1,2,3,4}` | `11` |
+| 4 | `(1, 2)` | `7` | `{1,2,3,4}` | Same component! | Skip (cycle) | `11` |
+| 5 | `(1, 3)` | `9` | `{1,2,3,4}` | Same component! | Skip (already `V-1 = 3` edges) | `11` |
 
-3. For each edge (u,v) in sorted order:
-   - If u and v in different components:
-       Add edge to MST
-       Merge their components
-   - Else: Skip edge (would create cycle)
+### Why Kruskal is Optimal (Cut Property / Exchange)
+Suppose `e` is the cheapest edge that does not create a cycle. If `e` were not in some MST `T`, adding `e` to `T` would create a unique cycle containing another edge `e'` that crosses the same component cut. Since `e` was the cheapest available crossing edge, `weight(e) <= weight(e')`. Swapping `e'` out for `e` produces a valid spanning tree with weight `<= weight(T)`.
 
-4. Continue until n-1 edges added
-
-TIME:
-  Sorting: O(E log E)
-  Union-Find operations: O(E α(V)) where α is inverse Ackermann
-  Total: O(E log E)
-
-DATA STRUCTURE:
-  Union-Find (Disjoint Set Union) for component tracking
-
-WHY IT'S GREEDY:
-  - Greedy choice: always pick cheapest available edge
-  - Doesn't create cycle (enforced by union-find)
-  - Hope: cheapest edges build optimal tree
-```
-
-### Step-by-Step Kruskal Example
-
-
-| / | \ |
-| :--- | :--- |
-| 7 | 5 |
-| / | \ |
-
-
-### Why Kruskal is Optimal
-
-```
-THEOREM: KRUSKAL'S ALGORITHM IS OPTIMAL (Produces MST)
-=====================================================
-
-PROOF: Exchange Argument
-------------------------
-
-Key Insight: Greedy choice (cheapest edge not creating cycle)
-             is in SOME optimal solution
-
-Lemma (Greedy Choice Property):
-  For any connected graph, there exists an MST containing
-  the cheapest edge that doesn't create a cycle
-
-Proof:
-  1. Let e = cheapest non-cycle edge
-  2. Consider ANY MST T
-  3. If e ∈ T: Done ✓
-  4. If e ∉ T:
-     - Adding e to T creates exactly one cycle (property of trees)
-     - e connects two components (else would create cycle)
-     - In the cycle, there must be another edge e' connecting
-       the two components that e connects
-     - e' ≥ e in weight (e is cheapest non-cycle edge)
-     - Remove e' from T, add e
-     - New tree has weight ≤ old tree's weight
-     - So e is in some optimal solution ✓
-
-Optimal Substructure:
-  After adding edge e to growing MST:
-  - Remaining edges form subgraph
-  - Must select MST from remaining edges
-  - Can recursively apply Kruskal
-  - Subproblem is same type (smaller graph MST)
-
-Conclusion by Induction:
-  - Greedy picks optimal first edge (by lemma)
-  - Leaves optimal substructure (smaller MST problem)
-  - Recursively, Kruskal builds optimal MST
-  - Proven ✓
-```
-
-### Prim's Algorithm - Alternative Greedy
-
-```
-PRIM'S ALGORITHM (Alternative greedy MST)
-=====================================================
-
-ALGORITHM:
-1. Start with any vertex (e.g., vertex 1)
-
-2. Maintain:
-   - IN_TREE: vertices already in MST
-   - OUT_TREE: vertices not in MST yet
-
-3. Repeat n-1 times:
-   - Find cheapest edge from IN_TREE to OUT_TREE
-   - Add that edge and vertex to MST
-   - Move vertex from OUT_TREE to IN_TREE
-
-TIME:
-  With binary heap: O(E log V)
-  With Fibonacci heap: O(E + V log V)
-
-WHY IT'S GREEDY:
-  - Greedy choice: cheapest edge leaving current tree
-  - Builds tree incrementally from one vertex
-  - Always adds best next edge to extend tree
-
-COMPARISON: Kruskal vs Prim
------------------------------
-Kruskal:
-  ✓ Works on disconnected graphs
-  ✓ Easier to understand and code
-  ✗ Must sort all edges
-
-Prim:
-  ✓ Better for dense graphs
-  ✓ Better with Fibonacci heap
-  ✗ Must maintain priority queue
-
-Both are correct, both greedy, both produce MST
-Choose based on graph properties and efficiency needs
-```
+### Prim's Algorithm (Vertex-Centric Greedy)
+Prim's algorithm grows a single tree starting from an arbitrary vertex using a Min-Heap to always pull the cheapest edge connecting an `in_tree` vertex to an `out_of_tree` vertex:
+- **Kruskal** (`O(E log E)` time, `O(V + E)` auxiliary space) is great for **sparse graphs** and works naturally on disconnected graphs (producing a minimum spanning forest).
+- **Prim** (`O(E log V)` time with binary heap, `O(V + E)` auxiliary space) is often faster on **dense graphs**.
 
 ---
 
 ## 🔍 PART 2: CACHING AND LRU
 
-### The Caching Problem
+### LRU (Least Recently Used) Policy
+In a cache of capacity `k`, when a page miss occurs and the cache is full, **LRU** greedily evicts the page that was **least recently used**. It relies on *temporal locality*: if you haven't touched a page in a long time, you are less likely to need it next.
 
-```
-CACHING PROBLEM
-=====================================================
-
-SITUATION:
-  - Limited cache (memory) of size k
-  - Sequence of page requests comes over time
-  - Page in cache: instant access (cost = 0)
-  - Page not in cache: must fetch from disk (cost = 1)
-  - Cache is full: must EVICT one page to make room
-
-GOAL:
-  Minimize total cache misses (page faults)
-
-EXAMPLE: Cache size = 3, Request sequence = [1,2,3,1,2,4,1,2,3,4]
-
-If we choose evictions wisely:
-  Request 1: miss, cache = [1]
-  Request 2: miss, cache = [1,2]
-  Request 3: miss, cache = [1,2,3]
-  Request 1: hit (in cache)
-  Request 2: hit (in cache)
-  Request 4: miss, evict ? , cache = [?,2,3] or [1,?,3] or [1,2,?]
-  ...
-
-Different eviction policies lead to different hit rates
-```
-
-### LRU Caching Policy
-
-```
-LRU (Least Recently Used) CACHING
-=====================================================
-
-POLICY: When cache full and need to evict:
-        Remove page that was LEAST RECENTLY USED
-
-INTUITION:
-  - Recently used pages likely to be used again soon
-  - Pages not used in long time less likely needed soon
-  - Heuristic: temporal locality
-
-ALGORITHM:
-1. Maintain: list of pages in cache (most-recent to least-recent)
-
-2. On page request:
-   - If page in cache:
-       Move to front (most-recent position)
-       Update access time
-   - If page not in cache:
-       If cache full:
-           Remove page from back (least-recent)
-       Add new page to front (most-recent)
-
-TIME: O(1) with proper data structure (hash map + doubly linked list)
-
-WHY IT'S GREEDY:
-  - Greedy choice: evict page least likely to be needed
-  - Assumption: temporal locality (recent = future)
-  - Works well in practice
-
-EXAMPLE WITH LRU:
-
-Cache size = 3
-Requests: [1, 2, 3, 1, 2, 4, 1, 2, 3, 4]
-
-Request 1: miss, cache = [1], size=1
-Request 2: miss, cache = [2,1], size=2
-Request 3: miss, cache = [3,2,1], size=3, FULL
-
-Request 1: HIT, cache = [1,3,2] (1 to front)
-Request 2: HIT, cache = [2,1,3] (2 to front)
-
-Request 4: MISS, evict LRU = 3
-          cache = [4,2,1], size=3
-
-Request 1: HIT, cache = [1,4,2] (1 to front)
-Request 2: HIT, cache = [2,1,4] (2 to front)
-
-Request 3: MISS, evict LRU = 4
-          cache = [3,2,1], size=3
-
-Request 4: MISS, evict LRU = 1
-          cache = [4,3,2], size=3
-
-Total hits: 4
-Total misses: 6
-
-With oracle knowledge of future requests, could do better
-But LRU is practical and works well in real systems
-```
-
-### LRU Optimality (Limited Context)
-
-```
-LRU vs OPTIMAL CACHING
-=====================================================
-
-Optimal policy (with future knowledge):
-  When must evict, remove page needed FURTHEST in future
-  (if we knew the future)
-
-Comparison:
-  LRU: "Evict least recently used" (look to past)
-  OPT: "Evict needed furthest in future" (look to future)
-
-Approximation Quality:
-  LRU doesn't achieve OPT in general
-  But good practical performance
-
-Why LRU not optimal:
-  Example: Cache=2, requests = [1,2,1,2,3,1,2,3,4]
-  
-  Optimal (knowing future):
-    1: miss, cache=[1]
-    2: miss, cache=[1,2]
-    1: hit
-    2: hit
-    3: miss, evict 1 (next used at position 6, after 2's at 5)
-          cache=[2,3]
-    1: miss, evict 2 (next at 8, after 3's at 7)
-          cache=[3,1]
-    ... continues ...
-    Misses: 3
-    
-  LRU:
-    1: miss, cache=[1]
-    2: miss, cache=[2,1]
-    1: hit, cache=[1,2]
-    2: hit, cache=[2,1]
-    3: miss, evict LRU=1, cache=[2,3]
-    1: miss, evict LRU=2, cache=[1,3]
-    2: miss, evict LRU=3, cache=[2,1]
-    3: miss, evict LRU=1, cache=[2,3]
-    4: miss, evict LRU=2, cache=[3,4]
-    Misses: 7
-
-LRU loses here, but only because OPT has future knowledge
-
-In real systems without future knowledge:
-  LRU is reasonable greedy approximation
-```
+Using a Hash Map + Doubly Linked List gives `O(1)` time per `get`/`put` and `O(k)` auxiliary space. While an **oracle** (`OPT`, evicting the page needed furthest in the future) achieves fewer misses, LRU is a practical online greedy heuristic because we cannot see future requests.
 
 ---
 
-## 🔍 PART 3: APPROXIMATION ALGORITHMS
+## 🔍 PART 3: APPROXIMATION ALGORITHMS (SET COVER)
 
-### What is Approximation?
+For **NP-hard** problems like **Set Cover** (covering a universe of `N` elements using minimum-cost subsets), finding the exact optimum in polynomial time is intractable. Instead, **Greedy Set Cover** repeatedly picks the subset with the best **cost-effectiveness** (`number of newly covered elements / cost`).
 
-```
-APPROXIMATION ALGORITHMS
-=====================================================
-
-PROBLEM: Some problems are NP-hard
-        Computing optimal solution is intractable
-        Have unlimited time, can't solve exactly
-
-SOLUTION: Approximation algorithm
-         Solves quickly (polynomial time)
-         Guaranteed near-optimal solution
-         Not optimal, but provably good
-
-QUALITY METRIC: Approximation ratio
-               Actual/Optimal ≤ ratio (or ratio × Optimal ≥ Actual)
-               
-Example: 2-approximation
-         Algorithm produces solution at most 2× worse than optimal
-         Could be 1× (optimal) or 2× (worst case)
-
-GOALS:
-  ✓ Fast algorithm (polynomial time)
-  ✓ Guaranteed quality (approximation ratio)
-  ✓ Simple to understand
-  ✗ Don't need perfect solution
-```
-
-### Greedy Set Cover
-
-```
-SET COVER PROBLEM (NP-hard)
-=====================================================
-
-PROBLEM:
-  - Universe U of n elements
-  - Collection S of m subsets of U
-  - Each subset has a cost
-  - Find minimum-cost subcollection covering all elements
-
-EXAMPLE:
-  Elements: {1,2,3,4,5,6,7,8,9,10}
-  
-  Subsets:
-    S1 = {1,2,3}, cost = 5
-    S2 = {4,5,6}, cost = 5
-    S3 = {7,8,9}, cost = 5
-    S4 = {1,4,7,10}, cost = 8
-    S5 = {2,5,8}, cost = 6
-    S6 = {3,6,9}, cost = 4
-    S7 = {10}, cost = 1
-  
-  Must cover all 10 elements with minimum cost
-
-Optimal solution: S1 + S2 + S3 + S7 = cost 16 (or other combos)
-                  Or: S4 + S5 + S6 + S7 = cost 19
-
-Actually optimal: S1 + S2 + S3 + S7 = {1..9} ∪ {10} = all, cost 16
-```
-
-### Greedy Set Cover Algorithm
-
-```
-GREEDY SET COVER ALGORITHM
-=====================================================
-
-ALGORITHM:
-1. While not all elements covered:
-   - Select set with best COST-EFFECTIVENESS
-   - Cost-effectiveness = number of NEW uncovered elements / cost
-   - Add that set to solution
-   - Mark its elements as covered
-
-2. Return collection of selected sets
-
-TIME: O(m × n) for m sets, n elements
-
-WHY IT'S GREEDY:
-  - Greedy choice: best cost-effectiveness
-  - Assumption: best local choice leads to good global
-  - Not guaranteed optimal, but good in practice
-
-EXAMPLE WITH GREEDY:
-
-Elements to cover: {1,2,3,4,5,6,7,8,9,10}
-Uncovered: {1,2,3,4,5,6,7,8,9,10}
-
-Iteration 1:
-  Cost-effectiveness:
-    S1: 3 elements / 5 = 0.6
-    S2: 3 elements / 5 = 0.6
-    S3: 3 elements / 5 = 0.6
-    S4: 4 elements / 8 = 0.5
-    S5: 3 elements / 6 = 0.5
-    S6: 3 elements / 4 = 0.75 ← Best
-    S7: 1 element / 1 = 1.0 ← Even better!
-  
-  Select S7 (cost = 1, covers {10})
-  Uncovered: {1,2,3,4,5,6,7,8,9}
-
-Iteration 2:
-  Cost-effectiveness (considering only uncovered):
-    S1: 3 / 5 = 0.6
-    S2: 3 / 5 = 0.6
-    S3: 3 / 5 = 0.6
-    S4: 3 / 8 = 0.375 (only 1,4,7 uncovered)
-    S5: 3 / 6 = 0.5
-    S6: 3 / 4 = 0.75 ← Best
-  
-  Select S6 (cost = 4, covers {3,6,9})
-  Uncovered: {1,2,4,5,7,8}
-
-Iteration 3:
-  Cost-effectiveness:
-    S1: 2 / 5 = 0.4 (1,2 uncovered)
-    S2: 2 / 5 = 0.4 (4,5 uncovered)
-    S3: 2 / 5 = 0.4 (7,8 uncovered)
-    S4: 2 / 8 = 0.25
-    S5: 2 / 6 = 0.33
-  
-  Select any of S1, S2, S3 (tie, say S1)
-  Cost = 5, covers {1,2}
-  Uncovered: {4,5,7,8}
-
-Iteration 4:
-  Cost-effectiveness:
-    S2: 2 / 5 = 0.4 (4,5 uncovered)
-    S3: 2 / 5 = 0.4 (7,8 uncovered)
-    S4: 2 / 8 = 0.25
-    S5: 1 / 6 = 0.16
-  
-  Select S2, cost = 5, covers {4,5}
-  Uncovered: {7,8}
-
-Iteration 5:
-  Cost-effectiveness:
-    S3: 2 / 5 = 0.4 (7,8 uncovered)
-    S4: 1 / 8 = 0.125
-    S5: 1 / 6 = 0.16
-  
-  Select S3, cost = 5, covers {7,8}
-  Uncovered: {}
-
-GREEDY SOLUTION:
-  S7 + S6 + S1 + S2 + S3 = cost 1+4+5+5+5 = 20
-
-Optimal was: S1 + S2 + S3 + S7 = cost 16
-
-Greedy ratio: 20 / 16 = 1.25 (not optimal, but close)
-
-Note: With different tie-breaking or costs, could be worse
-Greedy Set Cover has O(log n) approximation ratio
-```
-
-### Approximation Ratio Guarantee
-
-```
-THEORETICAL GUARANTEE: GREEDY SET COVER
-=====================================================
-
-THEOREM: Greedy Set Cover achieves O(log n) approximation
-         where n = number of elements
-
-This means:
-  Greedy cost ≤ (ln n + 1) × Optimal cost
-  
-For n=100 elements:
-  ln(100) ≈ 4.6
-  Greedy ≤ 5.6 × Optimal
-  
-For n=1000 elements:
-  ln(1000) ≈ 6.9
-  Greedy ≤ 7.9 × Optimal
-
-PROOF SKETCH:
-  - After k iterations, some optimal solution needs ≥ 1 set
-    to cover remaining elements
-  - Therefore, best available set covers ≥ 1/k fraction
-  - Greedy picks this (approximately)
-  - In k iterations where k = O(m), covers all
-  - Total cost ≤ (1 + 1/2 + 1/3 + ... + 1/k) × OPT
-  - Sum of reciprocals ≤ log n
-  - Therefore O(log n) approximation ✓
-
-PRACTICAL QUALITY:
-  - Theory says O(log n) worst-case
-  - Practice often much better
-  - For many real instances, greedy ≤ 1.3 × Optimal
-```
+While it does not guarantee the exact minimum cost, it guarantees an `O(log N)` **approximation ratio**—meaning `Greedy Cost <= (ln N + 1) * Optimal Cost`—in `O(M * N)` time and `O(N + M)` auxiliary space.
 
 ---
 
-## 🔍 PART 4: WHEN GREEDY FAILS
+## 🔍 PART 4: WHEN GREEDY FAILS (AND HOW TO SPOT IT)
 
-### Classic Failures
+### Classic Greedy Failures
 
-```
-SITUATIONS WHERE GREEDY FAILS
-=====================================================
+| Problem | Greedy Heuristic | Why It Fails | Concrete Counterexample | Correct Paradigm |
+| :--- | :--- | :--- | :--- | :--- |
+| **0-1 Knapsack** | Highest `value / weight` | Cannot split items; leaves dead space | `W=10`: `A(6,30)`, `B(5,20)`, `C(5,19)` -> Greedy `30` vs. Opt `39` | Dynamic Programming |
+| **Coin Change (Arbitrary)** | Largest coin that fits | Large coin blocks better combination | Coins `{1, 3, 4}`, `amount=6` -> Greedy `4+1+1` (3) vs. Opt `3+3` (2) | Dynamic Programming / BFS |
+| **Weighted Intervals** | Earliest finish time | Ignores weight/value | `[0,5]:10`, `[5,10]:10`, `[0,10]:100` -> Greedy `20` vs. Opt `100` | Dynamic Programming |
+| **Travelling Salesman (TSP)** | Nearest neighbor | Local shortest hop forces huge final jump | 4-city asymmetric layout -> Nearest `100` vs. Opt `80` | DP (Bitmask) / Heuristics |
 
-1. 0-1 KNAPSACK
-   Greedy: Sort by value/weight, pick highest ratio
-   Fails: Can't split items, local choice ≠ global optimal
-   
-   Example:
-   Capacity = 10, Items: A(w=6,v=30), B(w=5,v=20), C(w=5,v=19)
-   
-   Greedy (by ratio):
-     A: 30/6 = 5.0
-     B: 20/5 = 4.0
-     C: 19/5 = 3.8
-   
-   Pick A fully (w=6, v=30), remaining capacity = 4
-   Can't fit B (w=5) or C (w=5)
-   Greedy result: v=30
-   
-   Optimal: Pick B + C (w=10, v=39)
-   Greedy FAILED! (30 < 39)
-
-2. COIN CHANGING (Non-canonical denominations)
-   Greedy: Always use largest coin that fits
-   Fails: Not always minimal coins
-   
-   Example: Denominations = {1, 3, 4}, amount = 6
-   
-   Greedy (by size):
-     Use 4: remaining 2
-     Use 1: remaining 1
-     Use 1: remaining 0
-     Total coins: 3 (coins: 4,1,1)
-   
-   Optimal: Use 3 twice
-     Total coins: 2 (coins: 3,3)
-   Greedy FAILED! (3 coins > 2 coins)
-
-3. GRAPH COLORING
-   Greedy: Color vertices in order, use smallest available color
-   Fails: Order matters, global optimum unknown
-   
-   Example:
-     Triangle (3-cycle): needs 3 colors minimum
-     Greedy (wrong order): might use 4 colors
-     Optimal: 3 colors
-   
-   Greedy FAILED with poor vertex order!
-
-4. TRAVELLING SALESMAN (TSP)
-   Greedy: Nearest neighbor heuristic
-   Fails: Local nearest choice ≠ global shortest tour
-   
-   Example:
-     4 cities, find shortest tour visiting all
-     Nearest neighbor might pick path: A→B→C→D
-     with total length 100
-     Optimal tour: A→C→B→D
-     with total length 80
-   Greedy FAILED! (100 > 80)
-
-5. SCHEDULING (Job sequencing weighted)
-   Greedy: Sort by profit/time ratio
-   Fails: Dependencies and constraints
-   
-   If jobs can block each other, greedy choice might
-   prevent better overall solution
-```
-
-### Why Greedy Fails: Root Causes
-
-```
-ROOT CAUSES OF GREEDY FAILURE
-=====================================================
-
-CAUSE 1: No Optimal Substructure
-----------------------------------
-  Greedy choice doesn't guarantee subproblem is optimal
-  
-  Example: 0-1 Knapsack
-  After taking item A, remaining capacity C'
-  BUT best use of C' with remaining items might be
-  different from optimal use of C with all items
-  (because A takes space)
-
-CAUSE 2: No Greedy Choice Property
-------------------------------------
-  Greedy choice not guaranteed in ANY optimal solution
-  
-  Example: TSP Nearest Neighbor
-  Nearest next city not in all optimal tours
-  Could be in some, but no guarantee
-  
-CAUSE 3: Discrete/Combinatorial Constraints
----------------------------------------------
-  Can't split items, must make binary choices
-  
-  Example: 0-1 Knapsack
-  Can't take 0.5 of item A
-  Greedy needs flexibility (fractional knapsack has it)
-
-CAUSE 4: Multiple Objectives or Constraints
----------------------------------------------
-  Different criteria conflict
-  
-  Example: Scheduling with deadlines AND weights
-  High weight but tight deadline vs
-  Low weight but flexible deadline
-  Greedy can't balance both well
-
-CAUSE 5: Future Dependence
---------------------------
-  Current choice affects future options badly
-  
-  Example: Graph Coloring (wrong order)
-  Greedy colors vertex A with available color
-  But this limits colors for vertex B's neighbors
-  Future choice becomes worse
-```
-
-### How to Recognize if Greedy Will Fail
-
-```
-CHECKLIST: WILL GREEDY WORK?
-=====================================================
-
-Before implementing greedy, ask:
-
-1. OPTIMAL SUBSTRUCTURE?
-   □ After making greedy choice, is remaining problem
-     same structure and must be optimal?
-   □ If NO → Greedy likely fails
-
-2. GREEDY CHOICE PROPERTY?
-   □ Is greedy choice guaranteed in SOME optimal solution?
-   □ Or can I prove exchange argument that it should be?
-   □ If NO → Greedy likely fails
-
-3. NO DISCRETE BLOCKING?
-   □ Can I split items or is choice binary?
-   □ Fractional = greedy OK, binary = DP likely needed
-   □ If binary → Check more carefully
-
-4. INDEPENDENT SUBPROBLEMS?
-   □ After choosing, do subproblems remain independent?
-   □ Or do they interact (constraints link them)?
-   □ If linked → Greedy likely fails
-
-5. KNOWN PROBLEM CLASS?
-   □ Is this activity selection? Huffman? MST?
-   □ Or is it novel problem?
-   □ Known class → Existing algorithms, research it
-   □ Novel → Risky, prove or test carefully
-
-RESULT:
-  ✓ YES to all → Greedy probably works
-  ? Maybe some → Be cautious, prove carefully
-  ✗ NO to most → Use DP or other approach
-```
+### Pre-Code Checklist: Will Greedy Work?
+Before committing to greedy in an interview, run these four checks:
+1. **Can I construct a 3-item counterexample?** Try breaking your sorting rule with a small skewed input (like `{1, 3, 4}` for coins or `W=10` for knapsack).
+2. **Are choices divisible or independent?** Fractional choices and unweighted counts often admit greedy; discrete packing with weights usually requires DP.
+3. **Can I state the Exchange Argument in one sentence?** If you cannot explain why swapping `OPT`'s choice with yours never hurts, you likely need DP.
 
 ---
 
 ## 🎯 DAY 5 SUMMARY
 
-### What You Learned
-
-```
-✓ Greedy in networks: Kruskal and Prim's MST algorithms
-✓ Both greedy MST algorithms produce optimal solutions
-✓ Caching and LRU policy
-✓ LRU as greedy approximation in practice
-✓ Approximation algorithms for NP-hard problems
-✓ Greedy set cover with O(log n) approximation
-✓ Root causes of greedy failure
-✓ How to recognize when greedy will or won't work
-✓ 0-1 knapsack as classic greedy failure
-✓ Integration across all greedy problems
-```
-
 ### Week 12 Complete Mastery Map
 
+| Day | Core Paradigm | Key Algorithm / Technique | Time Complexity | Auxiliary Space | Output Space |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Day 1** | Foundations | Exchange Argument & Greedy Template | `O(N log N)` | `O(1)`–`O(N)` | `O(K)` / `O(1)` |
+| **Day 2** | Intervals | Activity Selection & Sweep Line | `O(N log N)` | `O(N)` | `O(K)` / `O(1)` |
+| **Day 3** | Prefix Trees | Huffman Coding (Min-Heap) | `O(K log K)` | `O(K)` | `O(K)` |
+| **Day 4** | Packing & Deadlines | Fractional Knapsack & Job Sequencing | `O(N log N)` / `O(N log N + N*D)` | `O(N)` / `O(N + D)` | `O(1)` / `O(D)` |
+| **Day 5** | Graphs & Systems | Kruskal/Prim MST, LRU, Set Cover | `O(E log E)` / `O(1)` / `O(M * N)` | `O(V + E)` / `O(k)` / `O(N + M)` | `O(V)` / `O(1)` / `O(M)` |
 
-### 📌 🏆 Greedy Algorithms Complete Framework
+---
 
-- 📅 Day 1: Theoretical Foundations<br/>Greedy Choice Property & Exchange Arguments
-- 📅 Day 2: Interval Scheduling & Partitioning<br/>Sort by End Time, Merge Intervals, Meeting Rooms
-- 📅 Day 3: Greedy Trees & Encoding<br/>Huffman Prefix Codes, Fractional Knapsack
-- 📅 Day 4: Graph Greedy Paradigms<br/>Kruskal's MST, Prim's MST, Dijkstra's Shortest Path
-- 📅 Day 5: Greedy Failure Detection & DP Fallback<br/>0/1 Knapsack, Arbitrary Coin Change (Switch to DP!)
+# 💻 PRODUCTION-READY IMPLEMENTATIONS (C# & PYTHON)
+
+Below are complete, runnable, interview-ready implementations of the core Week 12 greedy algorithms in both **C# (.NET 8/9)** and **Python (3.11+)**. Each implementation includes guard clauses, inline comments explaining *why* the greedy invariant holds, and explicit complexity bounds.
+
+---
+
+## 1. Activity Selection (Maximum Non-Overlapping Intervals)
+
+- **Time Complexity:** `O(N log N)` dominated by sorting by finish time (`O(N)` greedy scan afterward).
+- **Auxiliary Space:** `O(N)` for the sorted copy (`O(1)` extra working memory if sorted in-place).
+- **Output Space:** `O(K)` where `K <= N` is the number of selected activities.
+
+### C# (.NET 8/9)
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class ActivitySelector
+{
+    public readonly record struct Activity(int Start, int Finish);
+
+    /// <summary>
+    /// Selects the maximum number of mutually non-overlapping activities.
+    /// Non-overlapping condition: next.Start >= current.Finish.
+    /// </summary>
+    public static List<Activity> SelectMaxActivities(IReadOnlyList<Activity> activities)
+    {
+        ArgumentNullException.ThrowIfNull(activities);
+
+        var selected = new List<Activity>();
+        if (activities.Count == 0)
+        {
+            return selected;
+        }
+
+        // Copy before sorting so we do not mutate the caller's collection unexpectedly.
+        var sorted = new List<Activity>(activities);
+
+        // Greedy Choice: sort by earliest Finish time to maximize remaining timeline capacity.
+        // Tie-break by Start time for deterministic ordering.
+        sorted.Sort((a, b) =>
+        {
+            int finishCompare = a.Finish.CompareTo(b.Finish);
+            return finishCompare != 0 ? finishCompare : a.Start.CompareTo(b.Start);
+        });
+
+        // Always pick the first activity (earliest finish overall).
+        selected.Add(sorted[0]);
+        int lastFinish = sorted[0].Finish;
+
+        for (int i = 1; i < sorted.Count; i++)
+        {
+            Activity candidate = sorted[i];
+            // Only pick if it starts at or after the last selected activity finishes.
+            if (candidate.Start >= lastFinish)
+            {
+                selected.Add(candidate);
+                lastFinish = candidate.Finish;
+            }
+        }
+
+        return selected;
+    }
+
+    public static void Main()
+    {
+        var input = new Activity[]
+        {
+            new(1, 4), new(3, 5), new(0, 6), new(5, 7),
+            new(3, 8), new(5, 9), new(6, 10), new(8, 11),
+            new(8, 12), new(2, 14), new(12, 16)
+        };
+
+        List<Activity> result = SelectMaxActivities(input);
+        Console.WriteLine($"Selected count: {result.Count}"); // Expected: 4
+        foreach (Activity act in result)
+        {
+            Console.WriteLine($"({act.Start}, {act.Finish})");
+        }
+    }
+}
+```
+
+### Python (3.11+)
+```python
+from __future__ import annotations
 
 
+def select_max_activities(activities: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """
+    Select the maximum number of non-overlapping (start, finish) activities.
+    Two activities do not overlap when next_start >= prev_finish.
+    """
+    if not activities:
+        return []
+
+    # Greedy Choice: sort by finish time ascending (tie-break by start time).
+    # Leaving the earliest possible finish time preserves maximum room for future picks.
+    sorted_activities = sorted(activities, key=lambda act: (act[1], act[0]))
+
+    selected: list[tuple[int, int]] = [sorted_activities[0]]
+    last_finish = sorted_activities[0][1]
+
+    for start, finish in sorted_activities[1:]:
+        if start >= last_finish:
+            selected.append((start, finish))
+            last_finish = finish
+
+    return selected
+
+
+if __name__ == "__main__":
+    sample = [
+        (1, 4), (3, 5), (0, 6), (5, 7),
+        (3, 8), (5, 9), (6, 10), (8, 11),
+        (8, 12), (2, 14), (12, 16),
+    ]
+    chosen = select_max_activities(sample)
+    print(f"Selected count: {len(chosen)} -> {chosen}")
+```
+
+---
+
+## 2. Interval Partitioning (Minimum Meeting Rooms)
+
+- **Time Complexity:** `O(N log N)` to sort start and end timestamps.
+- **Auxiliary Space:** `O(N)` for the separate start and end arrays.
+- **Output Space:** `O(1)` (returns a single integer count).
+
+### C# (.NET 8/9)
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class MeetingRoomAllocator
+{
+    public readonly record struct Interval(int Start, int End);
+
+    /// <summary>
+    /// Computes the minimum number of rooms required so all intervals can run without overlap.
+    /// Uses a two-pointer sweep over sorted start and end times.
+    /// </summary>
+    public static int MinMeetingRooms(IReadOnlyList<Interval> intervals)
+    {
+        ArgumentNullException.ThrowIfNull(intervals);
+        if (intervals.Count == 0)
+        {
+            return 0;
+        }
+
+        int n = intervals.Count;
+        int[] starts = new int[n];
+        int[] ends = new int[n];
+
+        for (int i = 0; i < n; i++)
+        {
+            starts[i] = intervals[i].Start;
+            ends[i] = intervals[i].End;
+        }
+
+        Array.Sort(starts);
+        Array.Sort(ends);
+
+        int activeRooms = 0;
+        int maxRooms = 0;
+        int endPtr = 0;
+
+        for (int startPtr = 0; startPtr < n; startPtr++)
+        {
+            // If the earliest-ending meeting finishes at or before this meeting starts,
+            // we reuse that room instead of allocating a new one.
+            if (starts[startPtr] >= ends[endPtr])
+            {
+                endPtr++;
+            }
+            else
+            {
+                activeRooms++;
+                if (activeRooms > maxRooms)
+                {
+                    maxRooms = activeRooms;
+                }
+            }
+        }
+
+        return maxRooms;
+    }
+
+    public static void Main()
+    {
+        var meetings = new Interval[]
+        {
+            new(1, 3), new(2, 4), new(3, 5), new(1, 2), new(4, 6)
+        };
+        Console.WriteLine($"Minimum rooms: {MinMeetingRooms(meetings)}"); // Expected: 2
+    }
+}
+```
+
+### Python (3.11+)
+```python
+from __future__ import annotations
+
+
+def min_meeting_rooms(intervals: list[tuple[int, int]]) -> int:
+    """
+    Return the minimum number of meeting rooms needed for all [start, end) intervals.
+    """
+    if not intervals:
+        return 0
+
+    starts = sorted(start for start, _ in intervals)
+    ends = sorted(end for _, end in intervals)
+
+    active_rooms = 0
+    max_rooms = 0
+    end_ptr = 0
+
+    for start in starts:
+        # Reuse a room if the earliest finishing meeting has already ended.
+        if start >= ends[end_ptr]:
+            end_ptr += 1
+        else:
+            active_rooms += 1
+            max_rooms = max(max_rooms, active_rooms)
+
+    return max_rooms
+
+
+if __name__ == "__main__":
+    sample = [(1, 3), (2, 4), (3, 5), (1, 2), (4, 6)]
+    print(f"Minimum rooms: {min_meeting_rooms(sample)}")  # Expected: 2
+```
+
+---
+
+## 3. Fractional Knapsack (Greedy by Value-to-Weight Ratio)
+
+- **Time Complexity:** `O(N log N)` for sorting items by value-to-weight density.
+- **Auxiliary Space:** `O(N)` for the sorted item copy (`O(1)` if input list can be sorted in-place).
+- **Output Space:** `O(1)` (returns a single floating-point total value).
+
+### C# (.NET 8/9)
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class FractionalKnapsackSolver
+{
+    public readonly record struct Item(double Value, double Weight);
+
+    /// <summary>
+    /// Maximizes total value in a knapsack of given capacity when items can be split fractionally.
+    /// </summary>
+    public static double MaximizeValue(IReadOnlyList<Item> items, double capacity)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentOutOfRangeException.ThrowIfNegative(capacity);
+
+        if (items.Count == 0 || capacity == 0)
+        {
+            return 0.0;
+        }
+
+        // Filter out zero-weight items safely (or handle zero-weight positive-value edge cases).
+        var sorted = new List<Item>(items.Count);
+        double totalValue = 0.0;
+
+        foreach (Item item in items)
+        {
+            if (item.Weight < 0 || item.Value < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(items), "Item values and weights must be non-negative.");
+            }
+
+            if (item.Weight == 0)
+            {
+                totalValue += item.Value; // Free value consumes zero capacity.
+            }
+            else
+            {
+                sorted.Add(item);
+            }
+        }
+
+        // Greedy Choice: sort descending by value/weight ratio (use cross-multiplication to avoid precision drift).
+        sorted.Sort((a, b) => (b.Value * a.Weight).CompareTo(a.Value * b.Weight));
+
+        double remainingCapacity = capacity;
+        foreach (Item item in sorted)
+        {
+            if (remainingCapacity <= 0)
+            {
+                break;
+            }
+
+            if (item.Weight <= remainingCapacity)
+            {
+                // Take the whole item.
+                totalValue += item.Value;
+                remainingCapacity -= item.Weight;
+            }
+            else
+            {
+                // Take the exact remaining fraction that fits and fill the knapsack.
+                double fraction = remainingCapacity / item.Weight;
+                totalValue += item.Value * fraction;
+                remainingCapacity = 0;
+            }
+        }
+
+        return totalValue;
+    }
+
+    public static void Main()
+    {
+        var items = new Item[] { new(60, 10), new(100, 20), new(120, 30) };
+        double maxVal = MaximizeValue(items, 50);
+        Console.WriteLine($"Max fractional value: {maxVal:F2}"); // Expected: 240.00
+    }
+}
+```
+
+### Python (3.11+)
+```python
+from __future__ import annotations
+
+
+def fractional_knapsack(items: list[tuple[float, float]], capacity: float) -> float:
+    """
+    Maximize total value for (value, weight) items with fractional splitting allowed.
+    """
+    if capacity < 0:
+        raise ValueError("Capacity must be non-negative.")
+    if not items or capacity == 0:
+        return 0.0
+
+    total_value = 0.0
+    positive_weight_items: list[tuple[float, float]] = []
+
+    for value, weight in items:
+        if value < 0 or weight < 0:
+            raise ValueError("Item value and weight must be non-negative.")
+        if weight == 0:
+            total_value += value
+        else:
+            positive_weight_items.append((value, weight))
+
+    # Greedy Choice: highest value-per-unit-weight first.
+    positive_weight_items.sort(key=lambda item: item[0] / item[1], reverse=True)
+
+    remaining = capacity
+    for value, weight in positive_weight_items:
+        if remaining <= 0:
+            break
+        if weight <= remaining:
+            total_value += value
+            remaining -= weight
+        else:
+            total_value += value * (remaining / weight)
+            remaining = 0.0
+
+    return total_value
+
+
+if __name__ == "__main__":
+    sample_items = [(60.0, 10.0), (100.0, 20.0), (120.0, 30.0)]
+    print(f"Max fractional value: {fractional_knapsack(sample_items, 50.0):.2f}")  # Expected: 240.00
+```
+
+---
+
+## 4. Job Sequencing with Deadlines
+
+- **Time Complexity:** `O(N log N + N * D)` where `D` is the maximum deadline (or `O(N log N)` using Disjoint Set Union for slot finding).
+- **Auxiliary Space:** `O(N + D)` for the sorted job list and slot occupancy array.
+- **Output Space:** `O(D)` for the list of scheduled job IDs.
+
+### C# (.NET 8/9)
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class JobSequencer
+{
+    public readonly record struct Job(string Id, int Deadline, int Profit);
+
+    /// <summary>
+    /// Schedules unit-time jobs before their deadlines to maximize total profit.
+    /// </summary>
+    public static (int TotalProfit, List<string> ScheduledJobIds) ScheduleJobs(IReadOnlyList<Job> jobs)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        if (jobs.Count == 0)
+        {
+            return (0, new List<string>());
+        }
+
+        var sorted = new List<Job>(jobs);
+        // Greedy Choice: process highest-profit jobs first.
+        sorted.Sort((a, b) => b.Profit.CompareTo(a.Profit));
+
+        int maxDeadline = 0;
+        foreach (Job job in sorted)
+        {
+            if (job.Deadline > maxDeadline)
+            {
+                maxDeadline = job.Deadline;
+            }
+        }
+
+        if (maxDeadline <= 0)
+        {
+            return (0, new List<string>());
+        }
+
+        // Slots are 1-indexed [1..maxDeadline].
+        string?[] slots = new string?[maxDeadline + 1];
+        int totalProfit = 0;
+
+        foreach (Job job in sorted)
+        {
+            if (job.Profit <= 0 || job.Deadline <= 0)
+            {
+                continue;
+            }
+
+            // Place the job as late as possible (at or before its deadline)
+            // so earlier slots remain free for tighter-deadline jobs.
+            int latestSlot = Math.Min(maxDeadline, job.Deadline);
+            for (int t = latestSlot; t >= 1; t--)
+            {
+                if (slots[t] is null)
+                {
+                    slots[t] = job.Id;
+                    totalProfit += job.Profit;
+                    break;
+                }
+            }
+        }
+
+        var scheduled = new List<string>();
+        for (int t = 1; t <= maxDeadline; t++)
+        {
+            if (slots[t] is not null)
+            {
+                scheduled.Add(slots[t]!);
+            }
+        }
+
+        return (totalProfit, scheduled);
+    }
+
+    public static void Main()
+    {
+        var jobs = new Job[]
+        {
+            new("J1", 2, 100), new("J2", 1, 19), new("J3", 2, 27),
+            new("J4", 1, 25), new("J5", 3, 15)
+        };
+
+        var (profit, order) = ScheduleJobs(jobs);
+        Console.WriteLine($"Max Profit: {profit}, Order: {string.Join(" -> ", order)}"); // Expected: 142
+    }
+}
+```
+
+### Python (3.11+)
+```python
+from __future__ import annotations
+
+
+def schedule_jobs(jobs: list[tuple[str, int, int]]) -> tuple[int, list[str]]:
+    """
+    Schedule unit-duration (job_id, deadline, profit) jobs to maximize profit.
+    Returns (total_profit, scheduled_job_ids_in_time_order).
+    """
+    if not jobs:
+        return 0, []
+
+    # Greedy Choice: sort by profit descending.
+    sorted_jobs = sorted(jobs, key=lambda job: job[2], reverse=True)
+    max_deadline = max(deadline for _, deadline, _ in sorted_jobs)
+
+    if max_deadline <= 0:
+        return 0, []
+
+    slots: list[str | None] = [None] * (max_deadline + 1)
+    total_profit = 0
+
+    for job_id, deadline, profit in sorted_jobs:
+        if profit <= 0 or deadline <= 0:
+            continue
+
+        # Assign to the latest available slot <= deadline to preserve earlier slots.
+        for t in range(min(max_deadline, deadline), 0, -1):
+            if slots[t] is None:
+                slots[t] = job_id
+                total_profit += profit
+                break
+
+    scheduled = [job_id for job_id in slots[1:] if job_id is not None]
+    return total_profit, scheduled
+
+
+if __name__ == "__main__":
+    sample_jobs = [("J1", 2, 100), ("J2", 1, 19), ("J3", 2, 27), ("J4", 1, 25), ("J5", 3, 15)]
+    profit, order = schedule_jobs(sample_jobs)
+    print(f"Max Profit: {profit}, Order: {order}")  # Expected: 142
+```
+
+---
+
+## 5. Huffman Coding (Optimal Prefix Tree)
+
+- **Time Complexity:** `O(K log K)` where `K` is the number of distinct symbols.
+- **Auxiliary Space:** `O(K)` for the min-heap and binary tree nodes.
+- **Output Space:** `O(K)` for the symbol-to-codeword map.
+
+### C# (.NET 8/9)
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class HuffmanEncoder
+{
+    public sealed class Node
+    {
+        public char? Symbol { get; init; }
+        public int Frequency { get; init; }
+        public Node? Left { get; init; }
+        public Node? Right { get; init; }
+        public bool IsLeaf => Left is null && Right is null;
+    }
+
+    /// <summary>
+    /// Builds an optimal prefix-free Huffman code table from character frequencies.
+    /// </summary>
+    public static Dictionary<char, string> BuildCodes(IReadOnlyDictionary<char, int> frequencies)
+    {
+        ArgumentNullException.ThrowIfNull(frequencies);
+        var codes = new Dictionary<char, string>();
+        if (frequencies.Count == 0)
+        {
+            return codes;
+        }
+
+        // Min-heap ordered by frequency.
+        var minHeap = new PriorityQueue<Node, int>();
+        foreach (var (symbol, freq) in frequencies)
+        {
+            if (freq <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(frequencies), "Frequencies must be positive.");
+            }
+            minHeap.Enqueue(new Node { Symbol = symbol, Frequency = freq }, freq);
+        }
+
+        // Edge case: single unique symbol gets code "0".
+        if (minHeap.Count == 1)
+        {
+            Node single = minHeap.Dequeue();
+            codes[single.Symbol!.Value] = "0";
+            return codes;
+        }
+
+        // Greedy Choice: repeatedly merge the two lowest-frequency nodes.
+        while (minHeap.Count > 1)
+        {
+            Node left = minHeap.Dequeue();
+            Node right = minHeap.Dequeue();
+            var merged = new Node
+            {
+                Frequency = left.Frequency + right.Frequency,
+                Left = left,
+                Right = right
+            };
+            minHeap.Enqueue(merged, merged.Frequency);
+        }
+
+        Node root = minHeap.Dequeue();
+        AssignCodes(root, string.Empty, codes);
+        return codes;
+    }
+
+    private static void AssignCodes(Node? node, string prefix, Dictionary<char, string> codes)
+    {
+        if (node is null)
+        {
+            return;
+        }
+
+        if (node.IsLeaf && node.Symbol.HasValue)
+        {
+            codes[node.Symbol.Value] = prefix;
+            return;
+        }
+
+        AssignCodes(node.Left, prefix + "0", codes);
+        AssignCodes(node.Right, prefix + "1", codes);
+    }
+
+    public static void Main()
+    {
+        var freq = new Dictionary<char, int>
+        {
+            ['a'] = 5, ['b'] = 9, ['c'] = 12, ['d'] = 13, ['e'] = 16, ['f'] = 45
+        };
+
+        Dictionary<char, string> table = BuildCodes(freq);
+        foreach (var (ch, code) in table)
+        {
+            Console.WriteLine($"'{ch}': {code}");
+        }
+    }
+}
+```
+
+### Python (3.11+)
+```python
+from __future__ import annotations
+
+import heapq
+from dataclasses import dataclass, field
+
+
+@dataclass(order=True)
+class HuffmanNode:
+    freq: int
+    # Tie-breaker counter prevents Python from comparing HuffmanNode objects directly.
+    order: int
+    symbol: str | None = field(default=None, compare=False)
+    left: HuffmanNode | None = field(default=None, compare=False)
+    right: HuffmanNode | None = field(default=None, compare=False)
+
+
+def build_huffman_codes(frequencies: dict[str, int]) -> dict[str, str]:
+    """
+    Build an optimal prefix-free Huffman encoding table from {symbol: frequency}.
+    """
+    if not frequencies:
+        return {}
+
+    heap: list[HuffmanNode] = []
+    counter = 0
+
+    for symbol, freq in frequencies.items():
+        if freq <= 0:
+            raise ValueError("All frequencies must be positive.")
+        heapq.heappush(heap, HuffmanNode(freq=freq, order=counter, symbol=symbol))
+        counter += 1
+
+    # Edge case: single distinct symbol receives "0".
+    if len(heap) == 1:
+        only = heapq.heappop(heap)
+        return {only.symbol: "0"} if only.symbol is not None else {}
+
+    # Greedy Choice: merge the two lowest-frequency trees at each step.
+    while len(heap) > 1:
+        left = heapq.heappop(heap)
+        right = heapq.heappop(heap)
+        merged = HuffmanNode(
+            freq=left.freq + right.freq,
+            order=counter,
+            left=left,
+            right=right,
+        )
+        counter += 1
+        heapq.heappush(heap, merged)
+
+    root = heapq.heappop(heap)
+    codes: dict[str, str] = {}
+
+    def dfs(node: HuffmanNode | None, prefix: str) -> None:
+        if node is None:
+            return
+        if node.symbol is not None:
+            codes[node.symbol] = prefix
+            return
+        dfs(node.left, prefix + "0")
+        dfs(node.right, prefix + "1")
+
+    dfs(root, "")
+    return codes
+
+
+if __name__ == "__main__":
+    sample_freq = {"a": 5, "b": 9, "c": 12, "d": 13, "e": 16, "f": 45}
+    print(build_huffman_codes(sample_freq))
+```
 
 ---
 
 # 🏆 WEEK 12 COMPLETE SUMMARY
 
-## 📊 Topics Covered
-
-```
-DAY 1: FUNDAMENTALS
-  ✓ What is a greedy algorithm
-  ✓ Optimal substructure
-  ✓ Greedy choice property
-  ✓ Exchange argument (main proof technique)
-  ✓ Correctness proof strategy (5-step process)
-  ✓ Generic greedy template
-
-DAY 2: INTERVAL PROBLEMS
-  ✓ Activity selection (core problem)
-  ✓ Greedy stays ahead technique
-  ✓ Greedy by finish time works
-  ✓ Weighted interval scheduling (DP, not greedy)
-  ✓ Minimum rooms (sweep line algorithm)
-  ✓ Job scheduling with deadlines
-
-DAY 3: HUFFMAN CODING
-  ✓ Prefix codes and unique decoding
-  ✓ Optimal prefix code problem
-  ✓ Binary tree representation
-  ✓ Variable-length vs fixed-length codes
-  ✓ Huffman algorithm (greedy tree construction)
-  ✓ Correctness proof (exchange + substructure)
-  ✓ Real-world applications (ZIP, JPEG, MPEG, MP3)
-
-DAY 4: KNAPSACK & SCHEDULING
-  ✓ Knapsack problem family (unbounded, fractional, 0-1)
-  ✓ Fractional knapsack (greedy by ratio works)
-  ✓ 0-1 knapsack (DP needed, greedy fails)
-  ✓ Job scheduling with deadlines (greedy by profit)
-  ✓ Proof: greedy optimal via exchange argument
-  ✓ Complexity analysis and comparisons
-
-DAY 5: ADVANCED TOPICS
-  ✓ Minimum spanning tree (Kruskal greedy)
-  ✓ Prim's algorithm (alternative greedy MST)
-  ✓ Caching and LRU policy
-  ✓ Approximation algorithms (NP-hard)
-  ✓ Greedy set cover (O(log n) approximation)
-  ✓ When greedy fails: root causes
-  ✓ Checklist: will greedy work?
-```
-
-## 🎯 Key Insights
-
-```
-INSIGHT 1: GREEDY IS NOT UNIVERSAL
-  - Only works for specific problem structures
-  - Must have optimal substructure AND greedy choice property
-  - Many problems require DP or other approaches
-
-INSIGHT 2: PROOF IS ESSENTIAL
-  - Never assume greedy works without proof
-  - Exchange argument is most common proof technique
-  - Induction completes the argument
-
-INSIGHT 3: SORTING DETERMINES EVERYTHING
-  - Correct sort criterion is THE critical choice
-  - Wrong sort = wrong algorithm
-  - Activity selection: by finish time ✓
-  - Job scheduling: by profit ✓
-  - Huffman: by frequency ✓
-
-INSIGHT 4: OPTIMAL SUBSTRUCTURE IS KEY
-  - After greedy choice, subproblem must be optimal
-  - Subproblem same structure as original
-  - Allows recursive/inductive reasoning
-
-INSIGHT 5: GREEDY VS DP DECISION
-  - Fractional items → Greedy (can fill exactly)
-  - Discrete items → DP (can't split)
-  - Weighted→DP, unweighted→ Greedy often
-  - Small capacity → DP, large → Greedy
-
-INSIGHT 6: APPROXIMATION IS OK SOMETIMES
-  - NP-hard problems don't need exact solutions
-  - O(log n) approximation better than no solution
-  - Greedy often practical even if not optimal
-  - Set cover: 20% worse than optimal typical
-  - LRU cache: reasonable in practice
-
-INSIGHT 7: FAILURES ARE INSTRUCTIVE
-  - 0-1 knapsack shows why discrete breaks greedy
-  - TSP shows why no greedy choice property
-  - Graph coloring shows order dependence
-  - Understand failures → understand prerequisites
-```
-
-## 💡 Problem-Solving Checklist
-
-```
-FOR ANY PROBLEM, ASK:
-
-1. STRUCTURE ANALYSIS
-   □ What is being maximized/minimized?
-   □ Are choices independent or linked?
-   □ Can I verify optimal substructure?
-
-2. GREEDY FEASIBILITY
-   □ Is there obvious "best" choice?
-   □ Does choice belong in all optima?
-   □ Can I exchange to prove greedy choice?
-
-3. PROOF STRATEGY
-   □ Identify optimal substructure
-   □ Prove greedy choice property (exchange arg)
-   □ Show inductive structure
-   □ Complete induction proof
-
-4. IMPLEMENTATION
-   □ Choose sort criterion
-   □ Implement template
-   □ Add feasibility checks
-   □ Verify on examples
-
-5. VALIDATION
-   □ Test on provided examples
-   □ Test on edge cases
-   □ Trace execution
-   □ Compare to known solutions
-
-RESULT:
-  ✓ If all confirmed → Greedy likely works
-  ✗ If any fails → Try DP or exhaustive search
-```
+## 🎯 Key Takeaways for Interviews
+1. **Greedy is not universal:** Only use it when you can verify both **Optimal Substructure** and the **Greedy Choice Property**.
+2. **Sorting is the critical decision:** Activity selection sorts by finish time, Huffman by minimum frequency, Fractional Knapsack by `value / weight`, and Job Sequencing by profit.
+3. **Always try a 3-item counterexample first:** Testing a small skewed case (like `W=10` for 0-1 Knapsack or `{1, 3, 4}` for Coin Change) catches greedy traps in 30 seconds.
+4. **Separate your space bounds:** Distinguish auxiliary working memory from output space when discussing complexity with your interviewer.
 
 ---
 
 # 🎓 WEEK 12 LEARNING OUTCOMES
 
-By end of Week 12, you should be able to:
-
-### Conceptual Mastery
-```
-✓ Define greedy algorithm precisely
-✓ Explain optimal substructure and greedy choice property
-✓ Recognize when problem is amenable to greedy
-✓ Understand exchange argument proof technique
-✓ Explain "greedy stays ahead" reasoning
-✓ Compare greedy to dynamic programming
-✓ Understand approximation algorithms
-✓ Know when and why greedy fails
-```
-
-### Problem-Solving Skills
-```
-✓ Identify optimal substructure in problem
-✓ Design greedy solution for structured problems
-✓ Choose correct sorting criterion
-✓ Implement greedy template efficiently
-✓ Prove correctness via exchange argument
-✓ Analyze time and space complexity
-✓ Verify solution on examples
-✓ Recognize when greedy won't work
-```
-
-### Specific Algorithms
-```
-✓ Activity selection: greedy by finish time
-✓ Huffman coding: greedy by frequency
-✓ Fractional knapsack: greedy by value/weight
-✓ Job scheduling: greedy by profit
-✓ Kruskal's MST: greedy by edge weight
-✓ Prim's MST: greedy by minimum edge to tree
-✓ LRU caching: greedy by recency
-✓ Set cover approximation: greedy by cost-effectiveness
-```
-
-### Transfer Skills
-```
-✓ Recognize problem structure in new problems
-✓ Apply greedy template to new domains
-✓ Adapt existing algorithms to variations
-✓ Combine greedy with other techniques
-✓ Estimate approximation quality
-✓ Choose appropriate algorithm paradigm
-```
-
----
-
-
-**Generate Week 13 in next prompt**
+By the end of Week 12, you should be able to:
+- **Prove correctness** using the Exchange Argument and Greedy Stays Ahead techniques.
+- **Implement** Activity Selection, Minimum Meeting Rooms, Fractional Knapsack, Job Sequencing, and Huffman Coding cleanly in C# and Python.
+- **Recognize greedy failures** immediately and pivot to Dynamic Programming when discrete or multi-constraint choices break the greedy invariant.
 
 ---
 
