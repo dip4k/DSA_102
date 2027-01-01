@@ -21,23 +21,24 @@ flowchart TD
 ```
 
 ### 1. Encapsulation: Protecting Business Invariants
-- **Intuition:** Think of an ATM machine or a medical prescription capsule. You cannot reach inside the machine and grab banknotes; you interact through authenticated, guarded operations that ensure the machine's balance matches its ledger.
-- **Senior Distinction:** Encapsulation is **NOT** just making variables `private` and generating public `get` and `set` methods. If every private field has a public setter, there is zero encapsulation—any external caller can set an account balance to `-99999` or transition an order from `Created` directly to `Delivered`.
-- **Core Goal:** Guarantee that an object never enters an invalid state at any point in its lifecycle.
+- **Intuition:** Think of an ATM machine or a medical prescription capsule. You cannot reach inside the machine and grab banknotes directly; instead, you interact through authenticated, guarded operations that ensure the machine's cash balance always matches its ledger.
+- **Senior Distinction:** Encapsulation is **NOT** just making variables `private` and generating public `get` and `set` methods. When every private field has an unrestricted public setter, callers can set an account balance to `-99999` or jump an order straight from `Created` to `Delivered`, leaving the class with zero real invariant protection.
+- **Core Goal:** By funneling every state change through validated methods, the object guarantees it can never enter an invalid state at any point in its lifecycle.
 
 ### 2. Abstraction: Exposing Intent While Hiding Mechanics
-- **Intuition:** When you drive a car, you press the gas pedal (`Accelerate()`). You do not manually manage the electronic fuel injection, cylinder combustion timing, or transmission gear hydraulic pressure.
-- **Senior Distinction:** Abstraction isolates the caller from volatile implementation details. If the underlying payment provider switches from Stripe to Adyen, the checkout service calling `IPaymentGateway.ChargeAsync()` remains 100% unchanged.
+- **Intuition:** When you drive a car, you press the gas pedal (`Accelerate()`) to express intent. You do not manually coordinate electronic fuel injection, cylinder combustion timing, or transmission hydraulic pressure just to speed up.
+- **Senior Distinction:** Abstraction isolates callers from volatile implementation details so changes stay localized. If the underlying payment provider switches from Stripe to Adyen, the checkout service calling `IPaymentGateway.ChargeAsync()` remains completely unchanged because it depends on what needs to happen rather than how it happens.
 
 ### 3. Inheritance vs. Composition: The "Is-A" vs. "Has-A" Trap
-- **The Trap:** Inheritance creates rigid, compile-time coupling. If class `ElectricFlyingCar` inherits from `Car`, what happens when you need flight capabilities? C# and many languages forbid multiple class inheritance, and deep inheritance trees lead to fragile base class problems.
-- **The Rule:**
-  - Use **Inheritance** strictly for polymorphic substitutability ("is-a"), never for code reuse.
-  - Use **Composition** ("has-a" / "uses-a") to assemble capabilities dynamically at runtime.
+- **The Trap:** Inheritance creates rigid, compile-time coupling that becomes brittle as requirements grow along multiple axes. If `ElectricFlyingCar` inherits from `Car` and later needs flight or autonomous behaviors, single-inheritance languages like C# block multiple base classes, and deep hierarchies turn small base-class changes into cascading regressions.
+- **The Rule:** Reserve **Inheritance** strictly for genuine polymorphic substitutability ("is-a") where every subtype honors the base contract, rather than using it as a shortcut for code reuse. Reach for **Composition** ("has-a" / "uses-a") whenever you want to assemble or swap capabilities dynamically at runtime without exploding your class hierarchy.
 
 ### 4. Polymorphism: The Foundation of Extensibility
-- **Intuition:** A universal television remote has a `Power` button. Whether it transmits infrared signals to a Sony TV, an LG OLED, or an Apple TV box, the caller simply invokes `PressPower()`.
-- **Senior Distinction:** Polymorphism enables the **Open/Closed Principle**. You introduce new behavior by adding new classes that implement an existing interface, rather than editing existing methods with expanding `switch` statements.
+- **Intuition:** A universal television remote exposes a single `Power` button. Whether it sends signals to a Sony TV, an LG OLED, or an Apple TV box, the caller simply invokes `PressPower()` and lets the receiving device decide how to respond.
+- **Senior Distinction:** Polymorphism powers the **Open/Closed Principle** in production codebases. Because dispatch happens through a shared interface, you introduce new behavior by adding a new class rather than repeatedly editing existing methods with ever-growing `switch` statements.
+
+> **Interview Talk Track (4 Pillars Curveball):** *"Doesn't heavy encapsulation make unit testing harder because you can't inspect private fields?"*
+> Strong answer: *"No—good encapsulation improves test quality by forcing tests to assert observable behavior and public contracts rather than brittle internal state. If a test must reach into a private field to verify correctness, that usually signals a missing domain query, a side effect that should be behind an injected abstraction, or a class carrying too many responsibilities."*
 
 ---
 
@@ -61,8 +62,8 @@ flowchart LR
 ```
 
 ### 1. Dependency ("uses transiently")
-- **Definition:** The weakest relationship. Class A receives Class B as a method parameter or instantiates it locally within a method. Class A does **not** store a persistent reference to Class B.
-- **UML Notation:** Dashed arrow `..>`
+- **Definition:** Dependency is the weakest relationship because Class A only borrows Class B for the duration of a single method call—either as a parameter or as a local variable—and never keeps a field reference to it. Once the method returns, the two objects have no ongoing link.
+- **UML Notation:** Dashed arrow (`..>`), signaling transient usage rather than long-term ownership.
 
 #### C# Implementation
 ```csharp
@@ -98,8 +99,8 @@ class OrderCheckoutService:
 ---
 
 ### 2. Association ("knows-a" / peer relationship)
-- **Definition:** Two independent objects know about each other, but neither owns the lifecycle of the other. Both objects can exist independently.
-- **UML Notation:** Solid arrow `-->`
+- **Definition:** Two independent objects collaborate with each other as peers, but neither owns the other's lifecycle. Because either object can be created, replaced, or destroyed without invalidating the other, changes stay loosely coupled.
+- **UML Notation:** Solid arrow (`-->`), showing a peer collaboration link.
 
 #### C# Implementation
 ```csharp
@@ -144,8 +145,8 @@ class Driver:
 ---
 
 ### 3. Aggregation ("has-a" — weak ownership)
-- **Definition:** Object A contains Object B, but Object B **exists independently** of Object A. If Object A is destroyed, Object B continues to exist. Object B is typically passed into Object A via constructor injection.
-- **UML Notation:** Hollow diamond `o--`
+- **Definition:** Object A holds a collection or reference to Object B, yet Object B continues to exist independently outside Object A. Because Object B is typically constructed externally and injected into Object A, closing a department does not delete its employees.
+- **UML Notation:** Hollow diamond (`o--`) attached to the container side.
 
 #### C# Implementation
 ```csharp
@@ -194,8 +195,8 @@ class Department:
 ---
 
 ### 4. Composition ("owns-a" — strong ownership / whole-part)
-- **Definition:** Object A strictly owns Object B. Object B **cannot exist without** Object A. If Object A is deleted, Object B is automatically destroyed. Object A manages the creation, modification, and lifetime of Object B.
-- **UML Notation:** Filled diamond `*--`
+- **Definition:** Object A strictly owns Object B, meaning Object B has no meaningful existence outside its parent. Because Object A creates, guards, and tears down Object B, deleting an order automatically destroys its line items with it.
+- **UML Notation:** Filled diamond (`*--`) attached to the owning whole.
 
 #### C# Implementation
 ```csharp
@@ -260,6 +261,15 @@ class Order:
 | **Aggregation** | Moderate | `o--` (hollow diamond) | Independent (injected) | `Department` contains `Employee` |
 | **Composition** | Tight | `*--` (filled diamond) | Co-dependent (owned) | `Order` owns `OrderItem` |
 
+> [!WARNING]
+> **Edge Case — Memory & Lifetime Leaks in Composition vs. Aggregation:** Getting ownership wrong is a common source of production memory and resource leaks:
+> - **C# `IDisposable` Ownership:** In **Composition**, if a parent creates and owns a child that holds unmanaged resources (such as `FileStream`, `HttpClient` handler, or `ReaderWriterLockSlim`), the parent *must* implement `IDisposable` and dispose that child to prevent handle leaks. In **Aggregation**, an injected dependency is owned by the caller or DI container—disposing it inside the consumer causes `ObjectDisposedException` for other active callers.
+> - **C# Dangling Event Handlers:** Subscribing a short-lived child to a long-lived publisher's event (`publisher.Changed += child.OnChanged`) creates a strong root reference from the publisher to the child. Even if the parent drops the child, the garbage collector cannot reclaim it until you explicitly unsubscribe (`-=`) in `Dispose()` or use weak event patterns.
+> - **Python Cyclic References:** When a composed child also holds a back-reference to its parent (`child.parent = parent`), reference counting alone can never drop either object's count to zero. They stay alive in memory until Python's cyclic garbage collector runs—or delay cleanup of external resources—so break cycles using `weakref.ref` / `weakref.proxy` and deterministic context managers (`with`).
+
+> **Interview Talk Track (Relationship Curveball):** *"In an e-commerce system, is `OrderItem` composed of a `Product` or referencing it?"*
+> Strong answer: *"It should be a Composition snapshot of the product's price, SKU, and title at purchase time—not a live Aggregation link to `Product`. If you link directly to the live `Product` entity, a later catalog price change or product deletion silently corrupts historical invoices and breaks auditability."*
+
 ---
 
 ## 💡 Practical Design Principles: DRY, YAGNI & KISS
@@ -267,19 +277,22 @@ class Order:
 Alongside SOLID, top-tier interviewers evaluate your pragmatism using these three fundamental principles:
 
 ### 1. DRY (Don't Repeat Yourself)
-- **Principle:** Every piece of domain knowledge or business policy must have a single, unambiguous representation in the system.
-- **Anti-Pattern:** Calculating surge pricing with slightly different copy-pasted formulas inside `RideBookingService`, `EstimateService`, and `BillingService`.
-- **Production Solution:** Extract an `ISurgePricingCalculator` service and inject it across all consumers.
+- **Principle:** Every piece of domain knowledge or business policy should have a single, unambiguous representation so that a rule change only ever needs to be made in one place.
+- **Anti-Pattern:** Copy-pasting surge-pricing math across `RideBookingService`, `EstimateService`, and `BillingService` causes those formulas to drift apart quietly whenever one service is updated and the others are missed.
+- **Production Solution:** Extracting an `ISurgePricingCalculator` service and injecting it across all consumers guarantees consistent quotes and charges from a single source of truth.
+
+> **Interview Talk Track (DRY Curveball):** *"When does DRY hurt readability?"*
+> Strong answer: *"DRY hurts when you merge **incidental duplication**—two pieces of code that happen to look alike today but evolve for different business reasons. Forcing them into one shared helper loaded with boolean flags (`isAdmin`, `skipTax`, `useLegacyFormat`) couples unrelated workflows and destroys readability. Apply the **Rule of Three**: wait until a rule genuinely repeats across three places and changes for the exact same reason before abstracting it."*
 
 ### 2. YAGNI (You Aren't Gonna Need It)
-- **Principle:** Implement features and abstractions only when you actually need them, never when you foresee that you *might* need them in some hypothetical future.
-- **Anti-Pattern:** Building a dynamic multi-currency plugin system with distributed consensus for a local in-memory locker kiosk interview prompt.
-- **Production Solution:** Solve the stated requirements cleanly with sensible extension points; do not write speculative code.
+- **Principle:** Implement features and abstractions only when current requirements demand them, because speculative flexibility adds real maintenance cost while rarely matching how requirements actually evolve.
+- **Anti-Pattern:** Building a dynamic multi-currency plugin system with distributed consensus for a local in-memory locker kiosk prompt wastes time on unused machinery and obscures the core logic.
+- **Production Solution:** Solving the stated requirements cleanly with thin, obvious extension points keeps today's code easy to read and leaves room to refactor once concrete future requirements arrive.
 
 ### 3. KISS (Keep It Simple, Stupid)
-- **Principle:** Simplicity is a prerequisite for reliability. Avoid unnecessary layers of indirection.
-- **Anti-Pattern:** Creating an `AbstractFactoryProviderRegistryDecorator` when a simple `Dictionary<SpotType, IParkingStrategy>` solves the problem cleanly in 5 lines.
-- **Production Solution:** Choose the simplest design that satisfies the functional and non-functional requirements.
+- **Principle:** Simplicity is a prerequisite for reliability, because every extra layer of indirection increases the cognitive load required to debug an incident at 2 AM.
+- **Anti-Pattern:** Introducing an `AbstractFactoryProviderRegistryDecorator` when a straightforward `Dictionary<SpotType, IParkingStrategy>` solves the dispatch problem clearly in five lines hides simple behavior behind unnecessary ceremony.
+- **Production Solution:** Choosing the simplest design that satisfies both functional and non-functional requirements keeps onboarding fast and reduces the surface area for bugs.
 
 ---
 
@@ -309,6 +322,9 @@ The entity protects its own invariants. State changes occur strictly through exp
 
 > [!IMPORTANT]
 > **Concurrency & Encapsulation:** In multi-threaded services (such as an API handling concurrent withdrawals), checking `if (amount > Balance)` and then subtracting `Balance -= amount` without synchronization creates a **check-then-act race condition** that can overdraw the account. By keeping the synchronization primitive (`ReaderWriterLockSlim` in C#, `threading.Lock` in Python) **private inside the entity**, callers cannot bypass the lock—preserving both encapsulation and SOLID boundaries (the entity owns its internal state invariants, while cross-entity coordination belongs in a higher-level orchestrator).
+
+> **Interview Talk Track (API Boundary Curveball):** *"When is an anemic DTO better than a rich domain model at an API boundary?"*
+> Strong answer: *"Anemic DTOs are *ideal* at serialization boundaries—HTTP request/response payloads, message bus events, and CQRS read projections. External contracts need flat, immutable, behavior-free shapes so JSON serialization stays predictable and API versions can evolve without exposing internal locks or domain methods. Use anemic DTOs to transport data across the boundary, validate and map them into rich domain entities inside the application layer, and keep invariants strictly inside the domain model."*
 
 #### C# (.NET 8/9)
 ```csharp
@@ -643,6 +659,9 @@ class UserRegistrationCoordinator:
         await self._emailer.send_welcome_email(email)
 ```
 
+> **Interview Talk Track (SRP Curveball):** *"How do you refactor a God Class incrementally without halting feature delivery?"*
+> Strong answer: *"I never do a big-bang rewrite on a live branch. First, I add characterization tests around existing entry points to lock down current behavior as a safety net. Next, I carve out pure, stateless helpers and leaf collaborators (like hashing, validation, or email formatting) behind thin interfaces one small PR at a time, leaving the original class as a temporary facade so callers never break. Finally, I route all new features directly into the extracted services and delete dead paths from the legacy class until it shrinks into a clean coordinator or disappears completely."*
+
 ---
 
 ### 2. Open/Closed Principle (OCP)
@@ -789,6 +808,9 @@ class DiscountCalculator:
         return strategy.calculate_discount(total_amount)
 ```
 
+> **Interview Talk Track (OCP Cue):** *"How do you apply OCP without over-engineering simple `if` statements?"*
+> Strong answer: *"Start with a simple conditional when there is only one fixed rule. Introduce a Strategy interface once you see a second or third distinct variation—or a known business axis that changes frequently, such as pricing tiers, payment gateways, or tax rules. That way OCP pays for itself immediately instead of adding speculative indirection."*
+
 ---
 
 ### 3. Liskov Substitution Principle (LSP)
@@ -918,6 +940,9 @@ class ReadOnlyAuditLogRepository:
         return list(self._store.values())
 ```
 
+> **Interview Talk Track (LSP Cue):** *"What red flags immediately reveal an LSP violation in a code review?"*
+> Strong answer: *"Look for overridden methods that throw `NotSupportedException` / `NotImplementedError`, silently no-op, demand stricter inputs than the base contract, or return weaker guarantees (like returning `null` when the base type promises a valid object). Those smells tell you the inheritance hierarchy is modeling the wrong abstraction and should be split into separate contracts."*
+
 ---
 
 ### 4. Interface Segregation Principle (ISP)
@@ -1006,6 +1031,9 @@ class Seaplane:
     def sail(self) -> None:
         print("Floating on water.")
 ```
+
+> **Interview Talk Track (ISP Cue):** *"Who should define the shape of an interface—the provider or the consumer?"*
+> Strong answer: *"Always the **consumer** (role-based interfaces). If a billing job only needs `ChargeAsync()`, giving it an entire `IPaymentPlatform` interface with refund, dispute, and payout methods forces unnecessary coupling and bloated test mocks. Keep interfaces narrow and focused on the exact capability each caller uses."*
 
 ---
 
@@ -1113,6 +1141,9 @@ class OrderService:
 
         await self._repo.update_status(order_id, OrderStatus.COMPLETED)
 ```
+
+> **Interview Talk Track (DIP Cue):** *"If high-level code cannot `new` up concrete dependencies, where do concrete types actually get created?"*
+> Strong answer: *"At the **Composition Root**—the application's startup wiring layer (such as `Program.cs` in ASP.NET Core or `main.py` in Python). Pushing object graph assembly to the outermost edge keeps core business logic completely decoupled from infrastructure and makes swapping SQL, MongoDB, or in-memory test fakes a one-line registration change."*
 
 ---
 

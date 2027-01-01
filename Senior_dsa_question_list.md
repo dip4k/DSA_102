@@ -10,21 +10,21 @@
 ## 🧭 Legend
 
 ### 🚥 Difficulty Levels
-- 🟢 **Easy** — Syntax fluency, baseline data structure manipulation, and warmup variations.
-- 🟡 **Medium** — The core staple of Senior/Lead interviews (~70% of questions). Tests invariant identification, optimization, and edge-case handling.
-- 🔴 **Hard** — Multi-pattern synthesis, subtle invariant proofs, or advanced state-space DP.
+- 🟢 **Easy** — These problems build syntax fluency, basic data structure manipulation, and warmup confidence before you tackle harder invariants.
+- 🟡 **Medium** — Medium problems make up roughly 70% of Senior and Lead interviews. They test your ability to identify core invariants, optimize brute-force bottlenecks, and defend edge cases.
+- 🔴 **Hard** — Hard problems combine multiple patterns, subtle boundary invariants, or multi-dimensional DP state transitions. Mastering one hard anchor per pattern makes simpler variations feel straightforward.
 
 ### 🎯 Priority Ratings
-- ⭐ **Core** — Must master first. Fundamental anchor problems representing universal patterns.
-- 🔥 **High** — Strongly recommended. Essential variants frequently tested at top tech companies.
-- 💡 **Advanced** — Deepens algorithmic maturity and teaches multi-pattern composition.
-- ⚪ **Reinforcement** — Targeted practice to solidify mechanics and speed without cognitive overload.
+- ⭐ **Core** — Master these first because they represent universal anchor patterns that unlock dozens of interview variations.
+- 🔥 **High** — Prioritize these next to practice the most frequently asked twists at top product companies.
+- 💡 **Advanced** — Use these problems to sharpen multi-pattern composition and senior-level algorithmic maturity.
+- ⚪ **Reinforcement** — Treat these as targeted drills that lock in coding mechanics and speed without adding cognitive overload.
 
 ### 🏷️ Pattern Tag Taxonomy
-Tags are standardized into three distinct tiers for precision:
-1. **Algorithmic Family:** `#two-pointers`, `#sliding-window`, `#prefix-sum`, `#binary-search`, `#monotonic-stack`, `#monotonic-queue`, `#heap`, `#intervals`, `#graph-traversal`, `#topological-sort`, `#union-find`, `#shortest-path`, `#mst`, `#greedy`, `#1d-dp`, `#2d-dp`, `#knapsack`, `#state-machine-dp`, `#interval-dp`, `#backtracking`, `#trie`.
-2. **Technique & Invariant:** `#boundary-invariant`, `#complement-lookup`, `#canonical-representation`, `#fast-slow-pointers`, `#floyd-tortoise-hare`, `#expand-around-center`, `#k-way-merge`, `#patience-sorting`, `#running-deficit-invariant`, `#in-place-write`, `#sweep-line`, `#pruning`.
-3. **Data Structure:** `#hash-map`, `#hash-set`, `#monotonic-stack`, `#min-heap`, `#max-heap`, `#two-heaps`, `#deque`, `#trie`, `#sentinel-node`.
+Tags are organized into three distinct tiers so you can quickly identify what a problem is really testing:
+1. **Algorithmic Family:** Identifies the primary problem-solving engine, such as `#two-pointers`, `#sliding-window`, `#prefix-sum`, `#binary-search`, `#monotonic-stack`, `#monotonic-queue`, `#heap`, `#intervals`, `#graph-traversal`, `#topological-sort`, `#union-find`, `#shortest-path`, `#mst`, `#greedy`, `#1d-dp`, `#2d-dp`, `#knapsack`, `#state-machine-dp`, `#interval-dp`, `#backtracking`, and `#trie`.
+2. **Technique & Invariant:** Captures the exact rule that makes the optimization safe, such as `#boundary-invariant`, `#complement-lookup`, `#canonical-representation`, `#fast-slow-pointers`, `#floyd-tortoise-hare`, `#expand-around-center`, `#k-way-merge`, `#patience-sorting`, `#running-deficit-invariant`, `#in-place-write`, `#sweep-line`, and `#pruning`.
+3. **Data Structure:** Names the concrete structure that enables your target Big-O bound, such as `#hash-map`, `#hash-set`, `#monotonic-stack`, `#min-heap`, `#max-heap`, `#two-heaps`, `#deque`, `#trie`, and `#sentinel-node`.
 
 ---
 
@@ -61,18 +61,19 @@ Tags are standardized into three distinct tiers for precision:
 > 4. **Level 4 (Timed Mock & Verbal Delivery):** Rehearse the 45-minute live interview talk track.
 
 ### 📅 Progressive 5-Day Sprint Architecture
-```text
-Day 1 (Warm-Up & Physical Metaphor)  -> Internalize the intuition on a clean 1-variable problem.
-Day 2 (Core FAANG Medium Staple)     -> Master the primary pattern tested at top product companies.
-Day 3 (Pattern Disguise & Variant)   -> Recognize the pattern in composite problem statements.
-Day 4 (Hard Anchor Synthesis)        -> Attack the Hard anchor with established intuition.
-Day 5 (Timed Mock & Review)          -> Rehearse 45-minute verbal narration and edge-case testing.
-```
+Each ROI Sprint follows the same five-day progression so you build intuition before tackling hard synthesis:
+1. **Day 1 (Warm-Up & Physical Metaphor):** Internalize the core intuition on a clean, single-variable problem.
+2. **Day 2 (Core FAANG Medium Staple):** Master the primary pattern that appears most often in live product-company interviews.
+3. **Day 3 (Pattern Disguise & Variant):** Practice spotting the exact same invariant when it is wrapped in unfamiliar wording.
+4. **Day 4 (Hard Anchor Synthesis):** Attack the signature Hard anchor using the mental model you already built on Days 1–3.
+5. **Day 5 (Timed Mock & Review):** Rehearse a full 45-minute verbal narration, including complexity trade-offs and edge-case testing.
 
 ---
 
 ### 🏁 Sprint 1 — Two Pointers (ROI Rank #1)
 
+Start here when working with sorted arrays or boundary-constrained pairs. Full worked derivations and C# / Python solutions live in [02_Two_Pointers.md](Senior_problem_solution/02_Two_Pointers.md).
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
@@ -80,29 +81,34 @@ flowchart TD
     classDef midNode fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
     classDef hardNode fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 
-    A["🟢 Day 1:<br/>Two Sum II<br/>(LC 167)<br/>👉 Calipers<br/>squeeze inward"]:::startNode
-    B["🟡 Day 2:<br/>Container Most<br/>Water (LC 11)<br/>👈 Greedy<br/>shorter<br/>wall move"]:::midNode
-    C["🟡 Day 3:<br/>3Sum (LC 15)<br/>📦 Fix one +<br/>Two-pointer scan"]:::midNode
-    D["🔴 Day 4:<br/>Trapping Rain<br/>Water (LC 42)<br/>🧱 LeftMax &<br/>RightMax walls"]:::hardNode
-    E["🟡 Day 5:<br/>4Sum (LC 18)<br/>🎯 Generalize<br/>to K-Sum"]:::midNode
+    A["🟢 Day 1: Two Sum II<br/>(LC 167)<br/>👉 Calipers squeeze inward"]:::startNode
+    B["🟡 Day 2: Container Most<br/>Water (LC 11)<br/>👈 Move shorter wall"]:::midNode
+    C["🟡 Day 3: 3Sum (LC 15)<br/>📦 Fix one + inner scan"]:::midNode
+    D["🔴 Day 4: Trapping Rain<br/>Water (LC 42)<br/>🧱 Track leftMax & rightMax"]:::hardNode
+    E["🟡 Day 5: 4Sum (LC 18)<br/>🎯 Generalize to K-Sum"]:::midNode
 
     A --> B --> C --> D --> E
 ```
 
 | Day | Level | Problem | LC# | Key Intuitive Focus |
 |:---:|:---:|:---|:---:|:---|
-| **1** | 🟢 Warm-Up | [Two Sum II (Sorted)](https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/) | 167 | Opposing pointers squeeze inward; sum comparison eliminates half the search space. |
-| **2** | 🟡 Medium | [Container With Most Water](https://leetcode.com/problems/container-with-most-water/) | 11 | Greedy movement: only advancing the shorter pointer can potentially increase trapped area. |
-| **3** | 🟡 Medium | [3Sum](https://leetcode.com/problems/3sum/) | 15 | Fix outer pivot, run Two Sum II on the remaining subarray, skip duplicate values cleanly. |
-| **4** | 🔴 Hard | [Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/) | 42 | Dual boundary invariant: lower wall determines water height without needing full interior scan. |
-| **5** | 🟡 Medium | [4Sum](https://leetcode.com/problems/4sum/) | 18 | Generalize two-pointer decomposition to K-Sum via recursive branch reduction. |
+| **1** | 🟢 Warm-Up | [Two Sum II (Sorted)](https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/) | 167 | Opposing pointers squeeze inward so each sum comparison eliminates an entire row or column of pairs. |
+| **2** | 🟡 Medium | [Container With Most Water](https://leetcode.com/problems/container-with-most-water/) | 11 | Move only the shorter wall inward because moving the taller wall shrinks width without raising the water level. |
+| **3** | 🟡 Medium | [3Sum](https://leetcode.com/problems/3sum/) | 15 | Fix one outer pivot, run Two Sum II on the remainder, and skip adjacent duplicates cleanly. |
+| **4** | 🔴 Hard | [Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/) | 42 | Track running `leftMax` and `rightMax` walls so the lower side always determines trapped water in one pass. |
+| **5** | 🟡 Medium | [4Sum](https://leetcode.com/problems/4sum/) | 18 | Generalize the sorted two-pointer core into a recursive K-Sum solver with early bounds pruning. |
 
-**Pattern Unlocked:** Problems on ordered sequences with pair/triplet constraints collapse from `O(N^2)` to `O(N)` via coordinated pointer movement with `O(1)` auxiliary memory.
+- **Pattern Unlocked:** Problems on ordered sequences with pair or triplet constraints drop from `O(N^2)` to `O(N)` via coordinated pointer movement. Because the pointers only traverse indices, you achieve this speedup with `O(1)` auxiliary memory.
+- **How to Recognize the Trigger in 30 Seconds:** Look for a sorted array, a request for pairs/triplets/quadruplets, or an area/water objective bounded by two opposing indices `L` and `R`.
+- **Common Edge-Case Trap:** Forgetting to skip duplicate values in *both* the outer anchor loop and the inner pointer loops (LC 15 / LC 18), or using 32-bit `int` sums that overflow in LC 18.
+- **Deep Dive Reference:** [Senior_problem_solution/02_Two_Pointers.md](Senior_problem_solution/02_Two_Pointers.md)
 
 ---
 
 ### 🏁 Sprint 2 — Sliding Window (ROI Rank #1)
 
+This sprint trains you to maintain a live window over contiguous arrays or strings without ever rescanning elements from scratch. Full derivations live in [03_Sliding_Window.md](Senior_problem_solution/03_Sliding_Window.md).
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
@@ -110,29 +116,34 @@ flowchart TD
     classDef midNode fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
     classDef hardNode fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 
-    A["🟢 Day 1:<br/>Max Average<br/>Subarray<br/>(LC 643)<br/>🔍 Fixed<br/>rolling<br/>window"]:::startNode
-    B["🟡 Day 2:<br/>Longest Unique<br/>Substr (LC 3)<br/>⚡ Variable<br/>window<br/>+ last-seen map"]:::midNode
-    C["🟡 Day 3:<br/>Char Replacement<br/>(LC 424)<br/>📦 Window<br/>invariant:<br/>len - maxFreq"]:::midNode
-    D["🔴 Day 4:<br/>Min Window<br/>Substr (LC 76)<br/>🎯 Dual maps +<br/>match counter"]:::hardNode
-    E["🟡 Day 5:<br/>Permutation in<br/>String (LC 567)<br/>✅ Frequency map<br/>match check"]:::midNode
+    A["🟢 Day 1: Max Average<br/>Subarray (LC 643)<br/>🔍 Fixed rolling window"]:::startNode
+    B["🟡 Day 2: Longest Unique<br/>Substr (LC 3)<br/>⚡ Variable window + map"]:::midNode
+    C["🟡 Day 3: Char Replacement<br/>(LC 424)<br/>📦 len - maxFreq <= k"]:::midNode
+    D["🔴 Day 4: Min Window<br/>Substr (LC 76)<br/>🎯 Dual maps + match count"]:::hardNode
+    E["🟡 Day 5: Permutation in<br/>String (LC 567)<br/>✅ Exact frequency match"]:::midNode
 
     A --> B --> C --> D --> E
 ```
 
 | Day | Level | Problem | LC# | Key Intuitive Focus |
 |:---:|:---:|:---|:---:|:---|
-| **1** | 🟢 Warm-Up | [Maximum Average Subarray I](https://leetcode.com/problems/maximum-average-subarray-i/) | 643 | Fixed-size window: slide right by adding incoming element and subtracting outgoing element. |
-| **2** | 🟡 Medium | [Longest Substring Without Repeating Characters](https://leetcode.com/problems/longest-substring-without-repeating-characters/) | 3 | Variable window: expand `right`, jump `left` past previously seen duplicate via index map. |
-| **3** | 🟡 Medium | [Longest Repeating Character Replacement](https://leetcode.com/problems/longest-repeating-character-replacement/) | 424 | Window rule: `(windowLength - maxFrequency) <= k`. Shrink left only when invalid. |
-| **4** | 🔴 Hard | [Minimum Window Substring](https://leetcode.com/problems/minimum-window-substring/) | 76 | Expand `right` until valid, contract `left` while maintaining `formedMatches == requiredMatches`. |
-| **5** | 🟡 Medium | [Permutation in String](https://leetcode.com/problems/permutation-in-string/) | 567 | Fixed-size window of length `s1.Length`: maintain exact character frequency equality. |
+| **1** | 🟢 Warm-Up | [Maximum Average Subarray I](https://leetcode.com/problems/maximum-average-subarray-i/) | 643 | Slide a fixed-width window right by adding the incoming element and subtracting the outgoing element. |
+| **2** | 🟡 Medium | [Longest Substring Without Repeating Characters](https://leetcode.com/problems/longest-substring-without-repeating-characters/) | 3 | Expand `right`, then jump `left` directly past the previous occurrence of any duplicate via a last-seen index map. |
+| **3** | 🟡 Medium | [Longest Repeating Character Replacement](https://leetcode.com/problems/longest-repeating-character-replacement/) | 424 | Enforce `(windowLength - maxFrequency) <= k` and shrink `left` whenever the window requires too many replacements. |
+| **4** | 🔴 Hard | [Minimum Window Substring](https://leetcode.com/problems/minimum-window-substring/) | 76 | Expand `right` until every target character is covered, then contract `left` while `formedMatches == requiredMatches`. |
+| **5** | 🟡 Medium | [Permutation in String](https://leetcode.com/problems/permutation-in-string/) | 567 | Slide a fixed window of length `s1.Length` and verify exact character frequency equality in `O(1)` per step. |
 
-**Pattern Unlocked:** Any "contiguous subarray/substring satisfying condition" problem is a sliding window: expand `right` to explore, contract `left` to restore validity.
+- **Pattern Unlocked:** Almost every "find the longest, shortest, or valid contiguous subarray/substring" prompt maps to a sliding window. Expand `right` to explore new candidates, and contract `left` only when the window rule is broken (or already valid for minimum-length problems).
+- **How to Recognize the Trigger in 30 Seconds:** Watch for the words *contiguous*, *subarray*, or *substring* paired with a monotonic condition like *at most K distinct*, *no repeats*, or *covers all target characters*.
+- **Common Edge-Case Trap:** Jumping `left` *backward* on a stale duplicate seen before the current window start in LC 3; always guard with `left = Math.Max(left, lastSeen[ch] + 1)`.
+- **Deep Dive Reference:** [Senior_problem_solution/03_Sliding_Window.md](Senior_problem_solution/03_Sliding_Window.md)
 
 ---
 
 ### 🏁 Sprint 3 — Monotonic Stack & Queue (ROI Rank #2)
 
+Master monotonic structures to answer nearest-greater, nearest-smaller, and sliding-window extremum queries in linear time. Reference guides live in [07_Stack_Monotonic_Stack.md](Senior_problem_solution/07_Stack_Monotonic_Stack.md) and [20_Advanced_Senior_Patterns.md](Senior_problem_solution/20_Advanced_Senior_Patterns.md).
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
@@ -140,29 +151,34 @@ flowchart TD
     classDef midNode fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
     classDef hardNode fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 
-    A["🟡 Day 1:<br/>Daily Temps<br/>(LC 739)<br/>📉 Monotonic<br/>decreasing stack"]:::midNode
-    B["🟡 Day 2:<br/>Online Stock<br/>Span (LC 901)<br/>📦 Consecutive<br/>smaller collapse"]:::midNode
-    C["🟡 Day 3:<br/>Remove K Digits<br/>(LC 402)<br/>⚡ Greedy<br/>lexicographic pop"]:::midNode
-    D["🔴 Day 4:<br/>Largest Rectangle<br/>(LC 84)<br/>🧱 Next & prev<br/>smaller bounds"]:::hardNode
-    E["🔴 Day 5:<br/>Sliding Window<br/>Max (LC 239)<br/>🔍 Monotonic<br/>decreasing deque"]:::hardNode
+    A["🟡 Day 1: Daily Temps<br/>(LC 739)<br/>📉 Decreasing stack"]:::midNode
+    B["🟡 Day 2: Online Stock<br/>Span (LC 901)<br/>📦 Collapse smaller spans"]:::midNode
+    C["🟡 Day 3: Remove K Digits<br/>(LC 402)<br/>⚡ Greedy digit pop"]:::midNode
+    D["🔴 Day 4: Largest Rectangle<br/>(LC 84)<br/>🧱 Left & right bounds"]:::hardNode
+    E["🔴 Day 5: Sliding Window<br/>Max (LC 239)<br/>🔍 Monotonic deque"]:::hardNode
 
     A --> B --> C --> D --> E
 ```
 
 | Day | Level | Problem | LC# | Key Intuitive Focus |
 |:---:|:---:|:---|:---:|:---|
-| **1** | 🟡 Medium | [Daily Temperatures](https://leetcode.com/problems/daily-temperatures/) | 739 | Maintain decreasing stack of indices; pop and record days difference when a warmer day arrives. |
-| **2** | 🟡 Medium | [Online Stock Span](https://leetcode.com/problems/online-stock-span/) | 901 | Store `(price, span)` pairs; merge spans of smaller prices in `O(1)` amortized time. |
-| **3** | 🟡 Medium | [Remove K Digits](https://leetcode.com/problems/remove-k-digits/) | 402 | Greedy stack: pop preceding larger digits whenever incoming digit is smaller and removals remain. |
-| **4** | 🔴 Hard | [Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/) | 84 | Increasing stack: popping bar index determines both left and right boundaries in `O(N)` time. |
-| **5** | 🔴 Hard | [Sliding Window Maximum](https://leetcode.com/problems/sliding-window-maximum/) | 239 | Monotonic deque: evict smaller elements from tail, discard out-of-window indices from head. |
+| **1** | 🟡 Medium | [Daily Temperatures](https://leetcode.com/problems/daily-temperatures/) | 739 | Maintain a decreasing stack of indices so each warmer day resolves all cooler waiting days in one pop loop. |
+| **2** | 🟡 Medium | [Online Stock Span](https://leetcode.com/problems/online-stock-span/) | 901 | Store `(price, span)` pairs so consecutive smaller prices collapse into a single `O(1)` amortized push. |
+| **3** | 🟡 Medium | [Remove K Digits](https://leetcode.com/problems/remove-k-digits/) | 402 | Pop larger preceding digits whenever a smaller digit arrives and your removal budget `k` is still positive. |
+| **4** | 🔴 Hard | [Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/) | 84 | Use an increasing stack so popping a bar reveals both its left and right smaller boundaries in `O(N)` total time. |
+| **5** | 🔴 Hard | [Sliding Window Maximum](https://leetcode.com/problems/sliding-window-maximum/) | 239 | Maintain a decreasing deque by evicting smaller elements from the tail and expired indices from the head. |
 
-**Pattern Unlocked:** Nearest greater/smaller element queries run in `O(N)` amortized time with a monotonic stack. Window extremum queries run in `O(N)` amortized time with a monotonic deque.
+- **Pattern Unlocked:** Nearest greater or smaller element queries run in `O(N)` amortized time with a monotonic stack because every index is pushed and popped at most once. When those same extremum queries must respect a sliding window expiration, swap the stack for a double-ended monotonic queue (`Deque`).
+- **How to Recognize the Trigger in 30 Seconds:** Spot phrases like *next warmer day*, *previous smaller bar*, *span of consecutive elements*, or *maximum/minimum inside every window of size K*.
+- **Common Edge-Case Trap:** Forgetting to flush remaining bars at the end of a histogram scan in LC 84 (append a sentinel height of `0`), or storing *values* instead of *indices* when width/distance calculations are required.
+- **Deep Dive Reference:** [Senior_problem_solution/07_Stack_Monotonic_Stack.md](Senior_problem_solution/07_Stack_Monotonic_Stack.md) | [Senior_problem_solution/20_Advanced_Senior_Patterns.md](Senior_problem_solution/20_Advanced_Senior_Patterns.md)
 
 ---
 
 ### 🏁 Sprint 4 — Dynamic Programming: 1D -> 2D -> State Machine (ROI Rank #2)
 
+Build DP fluency systematically by moving from single-index decisions to two-string alignment grids. Full worked guides live in [15_Dynamic_Programming_Fundamentals.md](Senior_problem_solution/15_Dynamic_Programming_Fundamentals.md) and [16_Advanced_Dynamic_Programming.md](Senior_problem_solution/16_Advanced_Dynamic_Programming.md).
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
@@ -170,29 +186,34 @@ flowchart TD
     classDef midNode fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
     classDef hardNode fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 
-    A["🟡 Day 1:<br/>House Robber<br/>(LC 198)<br/>📦 1D choice:<br/>rob vs skip"]:::midNode
-    B["🟡 Day 2:<br/>Coin Change<br/>(LC 322)<br/>💰 Unbounded<br/>knapsack forward"]:::midNode
-    C["🟡 Day 3:<br/>Longest Common<br/>Subseq (LC 1143)<br/>📐 2D grid char<br/>alignment"]:::midNode
-    D["🔴 Day 4:<br/>Edit Distance<br/>(LC 72)<br/>⚡ 3-way branch:<br/>ins, del, rep"]:::hardNode
-    E["🟡 Day 5:<br/>Longest Incr<br/>Subseq (LC 300)<br/>🎯 O(N log N)<br/>patience sort"]:::midNode
+    A["🟡 Day 1: House Robber<br/>(LC 198)<br/>📦 1D rob vs skip"]:::midNode
+    B["🟡 Day 2: Coin Change<br/>(LC 322)<br/>💰 Unbounded knapsack"]:::midNode
+    C["🟡 Day 3: Longest Common<br/>Subseq (LC 1143)<br/>📐 2D char alignment"]:::midNode
+    D["🔴 Day 4: Edit Distance<br/>(LC 72)<br/>⚡ Ins / Del / Replace"]:::hardNode
+    E["🟡 Day 5: Longest Incr<br/>Subseq (LC 300)<br/>🎯 Patience sort O(N log N)"]:::midNode
 
     A --> B --> C --> D --> E
 ```
 
 | Day | Level | Problem | LC# | Key Intuitive Focus |
 |:---:|:---:|:---|:---:|:---|
-| **1** | 🟡 Medium | [House Robber](https://leetcode.com/problems/house-robber/) | 198 | 1D recurrence: `dp[i] = max(dp[i-1], dp[i-2] + nums[i])`; optimize to `O(1)` space using 2 variables. |
-| **2** | 🟡 Medium | [Coin Change](https://leetcode.com/problems/coin-change/) | 322 | Unbounded knapsack: bottom-up tabulation from `1 ... amount`; `dp[a] = min(dp[a - c] + 1)`. |
-| **3** | 🟡 Medium | [Longest Common Subsequence](https://leetcode.com/problems/longest-common-subsequence/) | 1143 | 2D prefix grid: character match adds 1 to diagonal; mismatch takes max of adjacent cells. |
-| **4** | 🔴 Hard | [Edit Distance](https://leetcode.com/problems/edit-distance/) | 72 | 3-way decision tree: match copies diagonal; mismatch adds 1 to minimum of Insert, Delete, or Replace. |
-| **5** | 🟡 Medium | [Longest Increasing Subsequence](https://leetcode.com/problems/longest-increasing-subsequence/) | 300 | Transition from `O(N^2)` table to optimal `O(N log N)` patience sort using binary search. |
+| **1** | 🟡 Medium | [House Robber](https://leetcode.com/problems/house-robber/) | 198 | Apply the 1D recurrence `dp[i] = max(dp[i-1], dp[i-2] + nums[i])`, then compress memory to two rolling variables. |
+| **2** | 🟡 Medium | [Coin Change](https://leetcode.com/problems/coin-change/) | 322 | Build bottom-up unbounded knapsack states from `1 ... amount` using `dp[a] = min(dp[a], dp[a - c] + 1)`. |
+| **3** | 🟡 Medium | [Longest Common Subsequence](https://leetcode.com/problems/longest-common-subsequence/) | 1143 | Align prefixes on a 2D grid where matches add 1 to the diagonal and mismatches take the best neighbor. |
+| **4** | 🔴 Hard | [Edit Distance](https://leetcode.com/problems/edit-distance/) | 72 | Copy the diagonal on matching characters; otherwise take `1 + min(Insert, Delete, Replace)`. |
+| **5** | 🟡 Medium | [Longest Increasing Subsequence](https://leetcode.com/problems/longest-increasing-subsequence/) | 300 | Upgrade from an `O(N^2)` table to `O(N log N)` patience sorting with binary search on smallest tails. |
 
-**Pattern Unlocked:** DP decomposes into: (1) state definition, (2) base cases, (3) recurrence transition, (4) space compression via rolling variables.
+- **Pattern Unlocked:** Every DP solution follows the same four-step checklist: define what a state represents, seed the base cases, write the recurrence transition, and compress redundant dimensions with rolling variables. Once you can explain those four steps out loud, even intimidating Hard DP tables become manageable.
+- **How to Recognize the Trigger in 30 Seconds:** Look for optimization prompts (*minimum cost*, *maximum profit*, *number of ways*) where brute-force recursion repeats identical subproblems.
+- **Common Edge-Case Trap:** Using `int.MaxValue` as the "impossible" sentinel in LC 322 and accidentally overflowing when adding `+ 1`; initialize with `amount + 1` instead.
+- **Deep Dive Reference:** [Senior_problem_solution/15_Dynamic_Programming_Fundamentals.md](Senior_problem_solution/15_Dynamic_Programming_Fundamentals.md) | [Senior_problem_solution/16_Advanced_Dynamic_Programming.md](Senior_problem_solution/16_Advanced_Dynamic_Programming.md)
 
 ---
 
 ### 🏁 Sprint 5 — Binary Search on Monotonic Answer Space (ROI Rank #3)
 
+Move beyond searching sorted arrays and learn to binary search directly over feasible numeric answers. See [08_Binary_Search.md](Senior_problem_solution/08_Binary_Search.md) for complete templates and invariant proofs.
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
@@ -200,29 +221,34 @@ flowchart TD
     classDef midNode fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
     classDef hardNode fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 
-    A["🟢 Day 1:<br/>Binary Search<br/>Insert (LC 35)<br/>🔍 Core<br/>template"]:::startNode
-    B["🟡 Day 2:<br/>Koko Bananas<br/>(LC 875)<br/>🍌 Feasibility:<br/>CanFinish(spd)"]:::midNode
-    C["🟡 Day 3:<br/>Ship Packages<br/>(LC 1011)<br/>🚢 Feasibility:<br/>CanShip(cap)"]:::midNode
-    D["🔴 Day 4:<br/>Median of Two<br/>Arrays (LC 4)<br/>⚖️ Balanced<br/>partition cut"]:::hardNode
-    E["🔴 Day 5:<br/>Split Array Max<br/>Sum (LC 410)<br/>🎯 Min-max<br/>partition search"]:::hardNode
+    A["🟢 Day 1: Search Insert<br/>(LC 35)<br/>🔍 Core template"]:::startNode
+    B["🟡 Day 2: Koko Bananas<br/>(LC 875)<br/>🍌 CanFinish(speed)"]:::midNode
+    C["🟡 Day 3: Ship Packages<br/>(LC 1011)<br/>🚢 CanShip(capacity)"]:::midNode
+    D["🔴 Day 4: Median of Two<br/>Arrays (LC 4)<br/>⚖️ Partition cut"]:::hardNode
+    E["🔴 Day 5: Split Array Max<br/>Sum (LC 410)<br/>🎯 Min-max search"]:::hardNode
 
     A --> B --> C --> D --> E
 ```
 
 | Day | Level | Problem | LC# | Key Intuitive Focus |
 |:---:|:---:|:---|:---:|:---|
-| **1** | 🟢 Warm-Up | [Search Insert Position](https://leetcode.com/problems/search-insert-position/) | 35 | Master standard boundary template: `low <= high` and `mid = low + (high - low) / 2`. |
-| **2** | 🟡 Medium | [Koko Eating Bananas](https://leetcode.com/problems/koko-eating-bananas/) | 875 | Answer space is monotonic: binary search speed in `[1, max(piles)]` with `CanFinish(speed)` check. |
-| **3** | 🟡 Medium | [Capacity to Ship Packages Within D Days](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/) | 1011 | Binary search capacity in `[max(weights), sum(weights)]` using a greedy allocation predicate. |
-| **4** | 🔴 Hard | [Median of Two Sorted Arrays](https://leetcode.com/problems/median-of-two-sorted-arrays/) | 4 | Binary search smaller array to partition both sets such that all left elements are <= all right elements. |
-| **5** | 🔴 Hard | [Split Array Largest Sum](https://leetcode.com/problems/split-array-largest-sum/) | 410 | Minimize maximum subarray sum via binary search over answer range combined with greedy partitioning. |
+| **1** | 🟢 Warm-Up | [Search Insert Position](https://leetcode.com/problems/search-insert-position/) | 35 | Lock in the overflow-safe template: `low <= high` and `mid = low + (high - low) / 2`. |
+| **2** | 🟡 Medium | [Koko Eating Bananas](https://leetcode.com/problems/koko-eating-bananas/) | 875 | Binary search eating speed across `[1, max(piles)]` using a monotonic `CanFinish(speed)` predicate. |
+| **3** | 🟡 Medium | [Capacity to Ship Packages Within D Days](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/) | 1011 | Binary search ship capacity across `[max(weights), sum(weights)]` with a greedy day-packing check. |
+| **4** | 🔴 Hard | [Median of Two Sorted Arrays](https://leetcode.com/problems/median-of-two-sorted-arrays/) | 4 | Binary search the smaller array to place a partition cut where every left value is `<=` every right value. |
+| **5** | 🔴 Hard | [Split Array Largest Sum](https://leetcode.com/problems/split-array-largest-sum/) | 410 | Minimize the maximum subarray sum by combining answer-space binary search with greedy partitioning. |
 
-**Pattern Unlocked:** Whenever a problem asks to "minimize maximum" or "maximize minimum" with monotonic feasibility, binary search directly on the answer space.
+- **Pattern Unlocked:** Whenever a problem asks you to "minimize the maximum" or "maximize the minimum," check if validity flips monotonically from `false` to `true` (or vice versa). If it does, binary search directly on the answer range instead of searching input indices.
+- **How to Recognize the Trigger in 30 Seconds:** Spot phrases like *minimum speed/capacity to finish within D days* or *minimize the largest chunk sum* combined with a greedy feasibility check.
+- **Common Edge-Case Trap:** Setting the lower bound too small (e.g., `low = 1` instead of `low = max(weights)` in LC 1011), or forgetting `int` overflow in `mid = (low + high) / 2` and hour summations in LC 875.
+- **Deep Dive Reference:** [Senior_problem_solution/08_Binary_Search.md](Senior_problem_solution/08_Binary_Search.md)
 
 ---
 
 ### 🏁 Sprint 6 — Heap & Two Heaps: Streaming Data (ROI Rank #5)
 
+Learn to maintain partial ordering on live data streams without paying `O(N log N)` for a full sort on every update. Worked C# and Python implementations live in [10_Heap_Priority_Queue.md](Senior_problem_solution/10_Heap_Priority_Queue.md) and [11_Intervals.md](Senior_problem_solution/11_Intervals.md).
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
@@ -230,29 +256,34 @@ flowchart TD
     classDef midNode fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
     classDef hardNode fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 
-    A["🟡 Day 1:<br/>Kth Largest<br/>(LC 215)<br/>📦 Min-Heap of<br/>size K"]:::midNode
-    B["🟡 Day 2:<br/>Top K Frequent<br/>(LC 347)<br/>⚡ Freq map +<br/>Min-Heap bucket"]:::midNode
-    C["🟡 Day 3:<br/>Meeting Rooms<br/>II (LC 253)<br/>⏰ Min-Heap of<br/>room end times"]:::midNode
-    D["🔴 Day 4:<br/>Find Median<br/>Stream (LC 295)<br/>⚖️ Two balanced<br/>heaps"]:::hardNode
-    E["🔴 Day 5:<br/>Merge K Sorted<br/>Lists (LC 23)<br/>🎯 K-way merge<br/>with Min-Heap"]:::hardNode
+    A["🟡 Day 1: Kth Largest<br/>(LC 215)<br/>📦 Min-Heap of size K"]:::midNode
+    B["🟡 Day 2: Top K Frequent<br/>(LC 347)<br/>⚡ Freq map + heap"]:::midNode
+    C["🟡 Day 3: Meeting Rooms<br/>II (LC 253)<br/>⏰ Heap of end times"]:::midNode
+    D["🔴 Day 4: Find Median<br/>Stream (LC 295)<br/>⚖️ Two balanced heaps"]:::hardNode
+    E["🔴 Day 5: Merge K Sorted<br/>Lists (LC 23)<br/>🎯 K-way heap merge"]:::hardNode
 
     A --> B --> C --> D --> E
 ```
 
 | Day | Level | Problem | LC# | Key Intuitive Focus |
 |:---:|:---:|:---|:---:|:---|
-| **1** | 🟡 Medium | [Kth Largest Element in an Array](https://leetcode.com/problems/kth-largest-element-in-an-array/) | 215 | Maintain Min-Heap of size K: heap top always holds the Kth largest element in `O(N log K)` time. |
-| **2** | 🟡 Medium | [Top K Frequent Elements](https://leetcode.com/problems/top-k-frequent-elements/) | 347 | Hash map frequency count followed by Min-Heap of size K or `O(N)` bucket sort by frequency. |
-| **3** | 🟡 Medium | [Meeting Rooms II](https://leetcode.com/problems/meeting-rooms-ii/) | 253 | Sort intervals by start time; maintain Min-Heap of ongoing meeting end times to reuse rooms. |
-| **4** | 🔴 Hard | [Find Median from Data Stream](https://leetcode.com/problems/find-median-from-data-stream/) | 295 | Maintain two balanced heaps (Max-Heap for lower half, Min-Heap for upper half) with size difference <= 1. |
-| **5** | 🔴 Hard | [Merge K Sorted Lists](https://leetcode.com/problems/merge-k-sorted-lists/) | 23 | Enqueue head of each list into Min-Heap of size K; pop minimum node and enqueue its next pointer. |
+| **1** | 🟡 Medium | [Kth Largest Element in an Array](https://leetcode.com/problems/kth-largest-element-in-an-array/) | 215 | Keep a Min-Heap capped at size `K` so the top element always holds the Kth largest value in `O(N log K)` time. |
+| **2** | 🟡 Medium | [Top K Frequent Elements](https://leetcode.com/problems/top-k-frequent-elements/) | 347 | Count frequencies in a hash map, then select the top `K` with either a size-`K` Min-Heap or `O(N)` bucket sort. |
+| **3** | 🟡 Medium | [Meeting Rooms II](https://leetcode.com/problems/meeting-rooms-ii/) | 253 | Sort intervals by start time and keep a Min-Heap of ongoing end times to reuse the earliest-freed room. |
+| **4** | 🔴 Hard | [Find Median from Data Stream](https://leetcode.com/problems/find-median-from-data-stream/) | 295 | Balance a Max-Heap for the lower half and a Min-Heap for the upper half so their sizes differ by at most 1. |
+| **5** | 🔴 Hard | [Merge K Sorted Lists](https://leetcode.com/problems/merge-k-sorted-lists/) | 23 | Enqueue the head of each non-empty list into a Min-Heap, pop the smallest node, and push its `next` node. |
 
-**Pattern Unlocked:** Streaming top-K tracking requires a heap of size K (`O(log K)` step). Running median requires two balanced heaps (`O(1)` query, `O(log N)` insert).
+- **Pattern Unlocked:** Streaming top-K problems only need a heap of size `K`, which keeps each update at `O(log K)` instead of re-sorting everything. Running medians pair a Max-Heap and Min-Heap to deliver `O(1)` queries with `O(log N)` insertions.
+- **How to Recognize the Trigger in 30 Seconds:** Listen for *top K*, *Kth largest/smallest*, *continuous stream*, *merge K sorted sequences*, or *minimum concurrent rooms/resources*.
+- **Common Edge-Case Trap:** Using a Max-Heap when you want the *Kth largest* (which wastes `O(N)` space) or forgetting to handle even vs. odd total counts when reading the median in LC 295.
+- **Deep Dive Reference:** [Senior_problem_solution/10_Heap_Priority_Queue.md](Senior_problem_solution/10_Heap_Priority_Queue.md) | [Senior_problem_solution/11_Intervals.md](Senior_problem_solution/11_Intervals.md)
 
 ---
 
 ### 🏁 Sprint 7 — Graph BFS, DFS & Topological Sort (ROI Rank #4)
 
+This sprint covers grids, multi-source waves, dependency ordering, and dynamic connectivity. See [12_Graph_Traversal.md](Senior_problem_solution/12_Graph_Traversal.md) and [19_Union_Find_Disjoint_Set.md](Senior_problem_solution/19_Union_Find_Disjoint_Set.md) for complete reference code.
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
@@ -260,29 +291,34 @@ flowchart TD
     classDef midNode fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
     classDef hardNode fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 
-    A["🟡 Day 1:<br/>Number of<br/>Islands (LC 200)<br/>🌊 Grid DFS/BFS<br/>sink land"]:::midNode
-    B["🟡 Day 2:<br/>Rotting Oranges<br/>(LC 994)<br/>⚡ Multi-source<br/>BFS time layers"]:::midNode
-    C["🟡 Day 3:<br/>Course Schedule<br/>(LC 207)<br/>🎓 Kahn topo<br/>sort<br/>+ cycle detect"]:::midNode
-    D["🔴 Day 4:<br/>Word Ladder<br/>(LC 127)<br/>🎯 Shortest<br/>word<br/>transformation"]:::hardNode
-    E["🟡 Day 5:<br/>Redundant Conn<br/>(LC 684)<br/>🔗 Union-Find<br/>cycle detection"]:::midNode
+    A["🟡 Day 1: Number of<br/>Islands (LC 200)<br/>🌊 Grid DFS/BFS"]:::midNode
+    B["🟡 Day 2: Rotting Oranges<br/>(LC 994)<br/>⚡ Multi-source BFS"]:::midNode
+    C["🟡 Day 3: Course Schedule<br/>(LC 207)<br/>🎓 Kahn topo sort"]:::midNode
+    D["🔴 Day 4: Word Ladder<br/>(LC 127)<br/>🎯 Shortest edit path"]:::hardNode
+    E["🟡 Day 5: Redundant Conn<br/>(LC 684)<br/>🔗 Union-Find cycle"]:::midNode
 
     A --> B --> C --> D --> E
 ```
 
 | Day | Level | Problem | LC# | Key Intuitive Focus |
 |:---:|:---:|:---|:---:|:---|
-| **1** | 🟡 Medium | [Number of Islands](https://leetcode.com/problems/number-of-islands/) | 200 | Grid connected components: upon encountering `'1'`, trigger DFS/BFS to sink adjacent land to `'0'`. |
-| **2** | 🟡 Medium | [Rotting Oranges](https://leetcode.com/problems/rotting-oranges/) | 994 | Multi-source BFS: enqueue all rotten oranges simultaneously; elapsed minutes equal BFS layer depth. |
-| **3** | 🟡 Medium | [Course Schedule](https://leetcode.com/problems/course-schedule/) | 207 | Directed cycle detection via Kahn's algorithm (indegree table + queue); cycle exists if processed < V. |
-| **4** | 🔴 Hard | [Word Ladder](https://leetcode.com/problems/word-ladder/) | 127 | Unweighted shortest path on implicit graph: wildcard word bucketing; BFS guarantees minimal edits. |
-| **5** | 🟡 Medium | [Redundant Connection](https://leetcode.com/problems/redundant-connection/) | 684 | Dynamic undirected connectivity: Disjoint Set Union (Union-Find) with path compression identifies cycle edge. |
+| **1** | 🟡 Medium | [Number of Islands](https://leetcode.com/problems/number-of-islands/) | 200 | Treat each grid cell as a graph node; when you hit `'1'`, run DFS or BFS to sink the entire connected island. |
+| **2** | 🟡 Medium | [Rotting Oranges](https://leetcode.com/problems/rotting-oranges/) | 994 | Seed the BFS queue with all initial rotten oranges at once so each layer equals exactly one elapsed minute. |
+| **3** | 🟡 Medium | [Course Schedule](https://leetcode.com/problems/course-schedule/) | 207 | Run Kahn's algorithm with an indegree table and queue; a cycle exists if processed nodes are fewer than `V`. |
+| **4** | 🔴 Hard | [Word Ladder](https://leetcode.com/problems/word-ladder/) | 127 | Model one-letter edits as unweighted graph edges via wildcard buckets so BFS finds the shortest path. |
+| **5** | 🟡 Medium | [Redundant Connection](https://leetcode.com/problems/redundant-connection/) | 684 | Use Union-Find with path compression to spot the first edge whose endpoints already share a root. |
 
-**Pattern Unlocked:** Unweighted shortest path -> BFS. Connected components & reachable states -> DFS. Dependency ordering & directed cycle detection -> Kahn's Topological Sort.
+- **Pattern Unlocked:** Pick BFS whenever you need the shortest path in an unweighted graph or level-by-level time waves. Use DFS for connected components, and switch to Kahn's Topological Sort when tasks carry directed prerequisite edges.
+- **How to Recognize the Trigger in 30 Seconds:** Spot *2D grids*, *prerequisites / build order*, *minimum transformations/minutes*, or *detecting a redundant edge that creates a cycle*.
+- **Common Edge-Case Trap:** Marking nodes as visited *after* popping them from the BFS queue (causing duplicate enqueues and TLE) instead of marking them immediately upon enqueueing.
+- **Deep Dive Reference:** [Senior_problem_solution/12_Graph_Traversal.md](Senior_problem_solution/12_Graph_Traversal.md) | [Senior_problem_solution/19_Union_Find_Disjoint_Set.md](Senior_problem_solution/19_Union_Find_Disjoint_Set.md)
 
 ---
 
 ### 🏁 Sprint 8 — Backtracking & Decision Trees (ROI Rank #6)
 
+Learn to systematically explore decision trees while pruning impossible branches before they explode exponentially. Full walkthroughs live in [17_Backtracking.md](Senior_problem_solution/17_Backtracking.md) and [18_Trie_String_Search.md](Senior_problem_solution/18_Trie_String_Search.md).
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
@@ -290,29 +326,34 @@ flowchart TD
     classDef midNode fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
     classDef hardNode fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 
-    A["🟡 Day 1:<br/>Subsets (LC 78)<br/>🌿 Include or<br/>exclude choices"]:::midNode
-    B["🟡 Day 2:<br/>Combination Sum<br/>(LC 39)<br/>💰 Unbounded<br/>reuse<br/>+ sum pruning"]:::midNode
-    C["🟡 Day 3:<br/>Word Search<br/>(LC 79)<br/>🔍 2D grid DFS<br/>in-place mark"]:::midNode
-    D["🔴 Day 4:<br/>N-Queens (LC 51)<br/>👑 Diagonal<br/>constraint bitsets"]:::hardNode
-    E["🔴 Day 5:<br/>Word Search II<br/>(LC 212)<br/>🎯 Trie prefix<br/>+ Grid DFS"]:::hardNode
+    A["🟡 Day 1: Subsets (LC 78)<br/>🌿 Include or exclude"]:::midNode
+    B["🟡 Day 2: Combination Sum<br/>(LC 39)<br/>💰 Reuse + sum prune"]:::midNode
+    C["🟡 Day 3: Word Search<br/>(LC 79)<br/>🔍 Grid DFS undo"]:::midNode
+    D["🔴 Day 4: N-Queens (LC 51)<br/>👑 Diagonal bitsets"]:::hardNode
+    E["🔴 Day 5: Word Search II<br/>(LC 212)<br/>🎯 Trie + Grid DFS"]:::hardNode
 
     A --> B --> C --> D --> E
 ```
 
 | Day | Level | Problem | LC# | Key Intuitive Focus |
 |:---:|:---:|:---|:---:|:---|
-| **1** | 🟡 Medium | [Subsets](https://leetcode.com/problems/subsets/) | 78 | Binary decision tree: at index `i`, branch into either including `nums[i]` or excluding it. |
-| **2** | 🟡 Medium | [Combination Sum](https://leetcode.com/problems/combination-sum/) | 39 | Unbounded choice tree: sort candidates, break early when candidate > remaining target, pass start index. |
-| **3** | 🟡 Medium | [Word Search](https://leetcode.com/problems/word-search/) | 79 | Grid DFS backtracking: temporarily mark `board[r][c] = '#'`, recurse, restore character on return. |
-| **4** | 🔴 Hard | [N-Queens](https://leetcode.com/problems/n-queens/) | 51 | Row-by-row placement: propagate column and diagonal conflicts via hash sets or bitmasks. |
-| **5** | 🔴 Hard | [Word Search II](https://leetcode.com/problems/word-search-ii/) | 212 | Insert dictionary words into a Trie; DFS grid searches only along active Trie branches, pruning dead ends. |
+| **1** | 🟡 Medium | [Subsets](https://leetcode.com/problems/subsets/) | 78 | Walk a binary decision tree where each index branches into either including or excluding `nums[i]`. |
+| **2** | 🟡 Medium | [Combination Sum](https://leetcode.com/problems/combination-sum/) | 39 | Sort candidates so you can break early once a number exceeds the remaining target, reusing the current index. |
+| **3** | 🟡 Medium | [Word Search](https://leetcode.com/problems/word-search/) | 79 | Mark `board[r][c] = '#'` in place during recursion, then restore the original letter on the way back out. |
+| **4** | 🔴 Hard | [N-Queens](https://leetcode.com/problems/n-queens/) | 51 | Place one queen per row while tracking occupied columns and both diagonals in `O(1)` lookup sets. |
+| **5** | 🔴 Hard | [Word Search II](https://leetcode.com/problems/word-search-ii/) | 212 | Index all dictionary words in a Trie so grid DFS immediately abandons prefixes that match no word. |
 
-**Pattern Unlocked:** Backtracking formula = Choose -> Recurse -> Undo. Early pruning prevents exponential explosion across search spaces.
+- **Pattern Unlocked:** Every backtracking solution boils down to three repeatable actions: Choose, Recurse, and Undo. Combining that loop with early constraint pruning keeps exponential search spaces fast in practice.
+- **How to Recognize the Trigger in 30 Seconds:** Look for prompts asking you to *generate all* subsets, permutations, combinations, or valid board placements with small input bounds (`N <= 20`).
+- **Common Edge-Case Trap:** Adding the mutable `currentPath` list directly to the results list instead of a *copy* (leaving every entry empty at the end), or forgetting to restore board markers on early return.
+- **Deep Dive Reference:** [Senior_problem_solution/17_Backtracking.md](Senior_problem_solution/17_Backtracking.md) | [Senior_problem_solution/18_Trie_String_Search.md](Senior_problem_solution/18_Trie_String_Search.md)
 
 ---
 
 ### 🏁 Sprint 9 — Tree DFS: Bottom-Up Subtree DP (ROI Rank #10)
 
+Train yourself to separate what a subtree computes locally from what it returns upward to its parent. Complete worked solutions live in [09_Binary_Trees.md](Senior_problem_solution/09_Binary_Trees.md).
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
@@ -320,29 +361,34 @@ flowchart TD
     classDef midNode fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
     classDef hardNode fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 
-    A["🟢 Day 1:<br/>Max Depth<br/>(LC 104)<br/>🌲 Bottom-up<br/>height recurrence"]:::startNode
-    B["🟢 Day 2:<br/>Diameter of<br/>Tree (LC 543)<br/>📏 Subtree<br/>height<br/>+ global max"]:::startNode
-    C["🟡 Day 3:<br/>Lowest Common<br/>Ancestor (LC 236)<br/>👥 Post-order<br/>node bubbling"]:::midNode
-    D["🔴 Day 4:<br/>Max Path Sum<br/>(LC 124)<br/>⚡ Best gain<br/>return + update"]:::hardNode
-    E["🔴 Day 5:<br/>Serialize Tree<br/>(LC 297)<br/>📦 Pre-order<br/>DFS<br/>encoding"]:::hardNode
+    A["🟢 Day 1: Max Depth<br/>(LC 104)<br/>🌲 Height recurrence"]:::startNode
+    B["🟢 Day 2: Diameter of<br/>Tree (LC 543)<br/>📏 Height + global max"]:::startNode
+    C["🟡 Day 3: Lowest Common<br/>Ancestor (LC 236)<br/>👥 Post-order bubble"]:::midNode
+    D["🔴 Day 4: Max Path Sum<br/>(LC 124)<br/>⚡ Best gain return"]:::hardNode
+    E["🔴 Day 5: Serialize Tree<br/>(LC 297)<br/>📦 Pre-order encoding"]:::hardNode
 
     A --> B --> C --> D --> E
 ```
 
 | Day | Level | Problem | LC# | Key Intuitive Focus |
 |:---:|:---:|:---|:---:|:---|
-| **1** | 🟢 Warm-Up | [Maximum Depth of Binary Tree](https://leetcode.com/problems/maximum-depth-of-binary-tree/) | 104 | Base post-order recursion: `depth(node) = 1 + max(depth(left), depth(right))`. |
-| **2** | 🟢 Warm-Up | [Diameter of Binary Tree](https://leetcode.com/problems/diameter-of-binary-tree/) | 543 | Subtree returns height to parent, but updates global maximum diameter `L + R` concurrently. |
-| **3** | 🟡 Medium | [Lowest Common Ancestor](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/) | 236 | Post-order traversal: if both left and right return non-null, current node is the LCA. |
-| **4** | 🔴 Hard | [Binary Tree Maximum Path Sum](https://leetcode.com/problems/binary-tree-maximum-path-sum/) | 124 | Subtree returns `max(0, L, R) + val` to parent, while updating global maximum `L + R + val`. |
-| **5** | 🔴 Hard | [Serialize and Deserialize Binary Tree](https://leetcode.com/problems/serialize-and-deserialize-binary-tree/) | 297 | Pre-order DFS with null delimiters generates a unique string representation reconstructible via queue. |
+| **1** | 🟢 Warm-Up | [Maximum Depth of Binary Tree](https://leetcode.com/problems/maximum-depth-of-binary-tree/) | 104 | Practice the base post-order recurrence: `depth(node) = 1 + max(depth(left), depth(right))`. |
+| **2** | 🟢 Warm-Up | [Diameter of Binary Tree](https://leetcode.com/problems/diameter-of-binary-tree/) | 543 | Return subtree height to the parent while updating a global maximum diameter with `L + R`. |
+| **3** | 🟡 Medium | [Lowest Common Ancestor](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/) | 236 | Return the matching node from post-order DFS; if both sides are non-null, the current node is the LCA. |
+| **4** | 🔴 Hard | [Binary Tree Maximum Path Sum](https://leetcode.com/problems/binary-tree-maximum-path-sum/) | 124 | Clamp negative branches to `0`, return the best single-branch gain upward, and update global max with `L + R + val`. |
+| **5** | 🔴 Hard | [Serialize and Deserialize Binary Tree](https://leetcode.com/problems/serialize-and-deserialize-binary-tree/) | 297 | Emit a pre-order DFS stream with explicit null markers so deserialization rebuilds the exact tree via a queue. |
 
-**Pattern Unlocked:** Tree DFS solves by answering one core question: *"What metric does a subtree compute for itself versus what does it pass upwards to its parent?"*
+- **Pattern Unlocked:** You can solve nearly every binary tree DFS problem by answering one question before coding: *"What metric does this subtree compute for the global answer, versus what single value does it pass upward to its parent?"* Separating those two responsibilities eliminates awkward hacks.
+- **How to Recognize the Trigger in 30 Seconds:** Watch for path lengths, path sums, tree balance checks, or ancestry queries where a parent's answer depends directly on its left and right subtrees.
+- **Common Edge-Case Trap:** Initializing `maxSum = 0` in LC 124 when all node values are negative; always initialize the global maximum to `int.MinValue` (or `root.val`).
+- **Deep Dive Reference:** [Senior_problem_solution/09_Binary_Trees.md](Senior_problem_solution/09_Binary_Trees.md)
 
 ---
 
 ### 🏁 Sprint 10 — Linked List: Multi-Step Pointer Transformations (ROI Rank #7)
 
+Compose simple pointer primitives into rock-solid, zero-extra-space list transformations. Full code and trace tables live in [06_Linked_Lists.md](Senior_problem_solution/06_Linked_Lists.md).
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
@@ -350,29 +396,34 @@ flowchart TD
     classDef midNode fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
     classDef hardNode fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 
-    A["🟢 Day 1:<br/>Reverse List<br/>(LC 206)<br/>🔄<br/>Three-pointer<br/>reversal"]:::startNode
-    B["🟡 Day 2:<br/>Remove Nth from<br/>End (LC 19)<br/>⚡ Gap-of-N<br/>+ dummy head"]:::midNode
-    C["🟡 Day 3:<br/>Reorder List<br/>(LC 143)<br/>📦 Split mid +<br/>rev + interleave"]:::midNode
-    D["🔴 Day 4:<br/>Reverse Nodes<br/>in K-Group (LC 25)<br/>🧱 Segment rev<br/>+ reconnect"]:::hardNode
-    E["🔴 Day 5:<br/>Merge K Sorted<br/>Lists (LC 23)<br/>🎯 Min-Heap<br/>list<br/>heads merge"]:::hardNode
+    A["🟢 Day 1: Reverse List<br/>(LC 206)<br/>🔄 3-pointer flip"]:::startNode
+    B["🟡 Day 2: Remove Nth from<br/>End (LC 19)<br/>⚡ Gap-of-N + dummy"]:::midNode
+    C["🟡 Day 3: Reorder List<br/>(LC 143)<br/>📦 Split + rev + merge"]:::midNode
+    D["🔴 Day 4: Reverse Nodes<br/>in K-Group (LC 25)<br/>🧱 Segment reconnect"]:::hardNode
+    E["🔴 Day 5: Merge K Sorted<br/>Lists (LC 23)<br/>🎯 Min-Heap merge"]:::hardNode
 
     A --> B --> C --> D --> E
 ```
 
 | Day | Level | Problem | LC# | Key Intuitive Focus |
 |:---:|:---:|:---|:---:|:---|
-| **1** | 🟢 Warm-Up | [Reverse Linked List](https://leetcode.com/problems/reverse-linked-list/) | 206 | Classic three-pointer manipulation: `prev`, `curr`, `next` with `O(1)` memory. |
-| **2** | 🟡 Medium | [Remove Nth Node From End of List](https://leetcode.com/problems/remove-nth-node-from-end-of-list/) | 19 | Advance fast pointer N steps ahead with dummy sentinel head; advance both until fast reaches end. |
-| **3** | 🟡 Medium | [Reorder List](https://leetcode.com/problems/reorder-list/) | 143 | Composite sequence: (1) Find middle via fast/slow, (2) reverse second half, (3) interleave merge. |
-| **4** | 🔴 Hard | [Reverse Nodes in k-Group](https://leetcode.com/problems/reverse-nodes-in-k-group/) | 25 | Count K nodes, reverse isolated K segment, reconnect segment tail to recursive call result. |
-| **5** | 🔴 Hard | [Merge K Sorted Lists](https://leetcode.com/problems/merge-k-sorted-lists/) | 23 | Maintain Min-Heap of list heads; pop smallest node, append to result, and enqueue next node. |
+| **1** | 🟢 Warm-Up | [Reverse Linked List](https://leetcode.com/problems/reverse-linked-list/) | 206 | Master the three-pointer flip (`prev`, `curr`, `next`) so you can reverse any segment in `O(1)` memory. |
+| **2** | 🟡 Medium | [Remove Nth Node From End of List](https://leetcode.com/problems/remove-nth-node-from-end-of-list/) | 19 | Attach a dummy head, advance `fast` by `N` steps, then walk both pointers together until `fast` hits the tail. |
+| **3** | 🟡 Medium | [Reorder List](https://leetcode.com/problems/reorder-list/) | 143 | Chain three clean primitives: find the midpoint with fast/slow pointers, reverse the second half, and interleave. |
+| **4** | 🔴 Hard | [Reverse Nodes in k-Group](https://leetcode.com/problems/reverse-nodes-in-k-group/) | 25 | Verify `K` nodes exist, reverse only that isolated segment, and stitch the segment tail to the next group. |
+| **5** | 🔴 Hard | [Merge K Sorted Lists](https://leetcode.com/problems/merge-k-sorted-lists/) | 23 | Keep all active list heads in a Min-Heap so appending the smallest node takes `O(log K)` per step. |
 
-**Pattern Unlocked:** Linked list transformations compose three universal primitives: sentinel dummy node, fast & slow mid/cycle detection, and in-place segment reversal.
+- **Pattern Unlocked:** Complex linked list problems rarely invent new tricks; they compose three universal primitives. Master the dummy sentinel head, fast-and-slow midpoint/cycle detection, and in-place segment reversal, and every Hard list problem becomes a clean sequence of helper calls.
+- **How to Recognize the Trigger in 30 Seconds:** Spot *O(1) extra space*, *in-place rewiring*, *remove from the end*, or *rearrange/reverse in groups of K*.
+- **Common Edge-Case Trap:** Losing the rest of the list by forgetting to save `next = curr.next` before rewiring pointers, or crashing when the `head` node itself is removed or modified.
+- **Deep Dive Reference:** [Senior_problem_solution/06_Linked_Lists.md](Senior_problem_solution/06_Linked_Lists.md)
 
 ---
 
 ### 🏁 Sprint 11 — Data Structure Design Specialist (ROI Rank #6)
 
+Combine complementary data structures to hit strict `O(1)` or `O(log N)` targets for competing operations. Full implementations live in [21_System_Design_Data_Structures.md](Senior_problem_solution/21_System_Design_Data_Structures.md).
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
@@ -380,24 +431,27 @@ flowchart TD
     classDef midNode fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
     classDef hardNode fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
 
-    A["🟡 Day 1:<br/>RandomizedSet<br/>(LC 380)<br/>📦 Array + Map<br/>swap deletion"]:::midNode
-    B["🟡 Day 2:<br/>Time-Based KV<br/>(LC 981)<br/>🔍 Map +<br/>Timestamp<br/>Binary Search"]:::midNode
-    C["🟡 Day 3:<br/>LRU Cache<br/>(LC 146)<br/>⚡ HashMap +<br/>Doubly Linked"]:::midNode
-    D["🔴 Day 4:<br/>LFU Cache<br/>(LC 460)<br/>🧱 Freq buckets<br/>+ minFreq"]:::hardNode
-    E["🔴 Day 5:<br/>Autocomplete<br/>(LC 642)<br/>🎯 Trie + Top-K<br/>query cache"]:::hardNode
+    A["🟡 Day 1: RandomizedSet<br/>(LC 380)<br/>📦 Array + Map swap"]:::midNode
+    B["🟡 Day 2: Time-Based KV<br/>(LC 981)<br/>🔍 Map + Binary Search"]:::midNode
+    C["🟡 Day 3: LRU Cache<br/>(LC 146)<br/>⚡ Map + Doubly Linked"]:::midNode
+    D["🔴 Day 4: LFU Cache<br/>(LC 460)<br/>🧱 Freq buckets + minFreq"]:::hardNode
+    E["🔴 Day 5: Autocomplete<br/>(LC 642)<br/>🎯 Trie + Top-K cache"]:::hardNode
 
     A --> B --> C --> D --> E
 ```
 
 | Day | Level | Problem | LC# | Key Intuitive Focus |
 |:---:|:---:|:---|:---:|:---|
-| **1** | 🟡 Medium | [Insert Delete GetRandom O(1)](https://leetcode.com/problems/insert-delete-getrandom-o1/) | 380 | Hash map stores index; delete swaps target element with array tail to achieve strict `O(1)` deletion. |
-| **2** | 🟡 Medium | [Time Based Key-Value Store](https://leetcode.com/problems/time-based-key-value-store/) | 981 | Hash map maps key to sorted list of `(timestamp, value)`; binary search rightmost timestamp `<= query`. |
-| **3** | 🟡 Medium | [LRU Cache](https://leetcode.com/problems/lru-cache/) | 146 | Hash map provides `O(1)` lookup; doubly linked list maintains temporal recency order with dummy sentinels. |
-| **4** | 🔴 Hard | [LFU Cache](https://leetcode.com/problems/lfu-cache/) | 460 | Dual hash maps: `key -> node` and `freq -> DLL of nodes`. Scalar `minFreq` tracks lowest bucket for eviction. |
-| **5** | 🔴 Hard | [Design Search Autocomplete System](https://leetcode.com/problems/design-search-autocomplete-system/) | 642 | Trie stores sentence frequencies; nodes cache top-3 historical suggestions to avoid full subtree traversal. |
+| **1** | 🟡 Medium | [Insert Delete GetRandom O(1)](https://leetcode.com/problems/insert-delete-getrandom-o1/) | 380 | Store indices in a hash map and swap any deleted item with the array tail to preserve `O(1)` deletion. |
+| **2** | 🟡 Medium | [Time Based Key-Value Store](https://leetcode.com/problems/time-based-key-value-store/) | 981 | Map each key to an append-only list of `(timestamp, value)` pairs and binary search the rightmost timestamp `<= query`. |
+| **3** | 🟡 Medium | [LRU Cache](https://leetcode.com/problems/lru-cache/) | 146 | Pair a hash map for `O(1)` key lookup with a doubly linked list and sentinel nodes for `O(1)` recency updates. |
+| **4** | 🔴 Hard | [LFU Cache](https://leetcode.com/problems/lfu-cache/) | 460 | Maintain two maps (`key -> node` and `freq -> DLL`) plus a `minFreq` counter so eviction stays strictly `O(1)`. |
+| **5** | 🔴 Hard | [Design Search Autocomplete System](https://leetcode.com/problems/design-search-autocomplete-system/) | 642 | Cache top-3 hot queries directly on each Trie node so live keystrokes never rescan an entire subtree. |
 
-**Pattern Unlocked:** Complex system data structures combine multiple distinct primitives (e.g., Array + Map, Map + DLL, Map + Trie) to satisfy mutually conflicting `O(1)` operations.
+- **Pattern Unlocked:** No single container gives you fast random access, fast arbitrary deletion, and ordered eviction all at once. Senior design questions reward pairing two simple primitives—such as Array + Map, Map + DLL, or Map + Trie—so each covers the other's weakness.
+- **How to Recognize the Trigger in 30 Seconds:** Look for class-design prompts specifying multiple methods that all demand `O(1)` or `O(log N)` worst-case latency (e.g., *cache*, *rate limiter*, *time-series store*, *autocomplete*).
+- **Common Edge-Case Trap:** Updating a value for an existing key in LRU/LFU cache without promoting its recency/frequency, or forgetting to update the swapped tail element's index in the map in LC 380.
+- **Deep Dive Reference:** [Senior_problem_solution/21_System_Design_Data_Structures.md](Senior_problem_solution/21_System_Design_Data_Structures.md)
 
 ---
 
@@ -463,10 +517,10 @@ flowchart TD
 | 7 | [Product of Array Except Self](https://leetcode.com/problems/product-of-array-except-self/) | 238 | 🟡 Medium | ⭐ Core | `#prefix-suffix-product` `#array` `#space-optimization` |
 
 ### 💡 Pattern Milestone
-You should be able to recognize:
-- **Need fast existence lookup** ➔ `HashSet<T>`
-- **Need key → count/value lookup** ➔ `Dictionary<TKey, TValue>`
-- **Need grouping by equivalence class** ➔ Canonical representation + `Dictionary`
+By the end of this phase, you should recognize three core lookup triggers right away:
+- When you need fast existence checks, reach for a `HashSet<T>` so membership tests stay `O(1)`.
+- When you need to map a key to a count, index, or complement value, reach for a `Dictionary<TKey, TValue>`.
+- When you need to group items by equivalence, build a canonical key and store matching items inside a `Dictionary`.
 
 ---
 
@@ -484,8 +538,8 @@ You should be able to recognize:
 | 13 | [Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/) | 42 | 🔴 Hard | ⭐ Core | `#two-pointers` `#prefix-suffix-max` `#boundary-invariant` |
 
 ### 💡 Pattern Milestone
-Understand this deeply:
-> *"If the search space is ordered, can I eliminate a whole class of candidate pairs/triplets by moving one boundary inward?"*
+Keep this core recognition question in mind on every linear-scan problem:
+> *"Because this search space is ordered, can I safely rule out an entire batch of candidate pairs or triplets by moving one boundary inward?"*
 
 ---
 
@@ -502,8 +556,8 @@ Understand this deeply:
 | 18 | [Minimum Window Substring](https://leetcode.com/problems/minimum-window-substring/) | 76 | 🔴 Hard | ⭐ Core | `#sliding-window` `#variable-size` `#frequency-map` `#match-counter` |
 
 ### 💡 Pattern Milestone
-Recognize:
-- **Contiguous range + Find longest/shortest/valid range** ➔ Sliding Window (Maintain window invariant while expanding right, then contract left when violated).
+Train yourself to spot this pattern trigger immediately:
+- Whenever a prompt asks for the longest, shortest, or any valid contiguous range, start with a sliding window. Expand the right boundary to explore new elements, and shrink the left boundary only to restore validity.
 
 ---
 
@@ -520,9 +574,9 @@ Recognize:
 | 23 | [Range Sum Query — Immutable](https://leetcode.com/problems/range-sum-query-immutable/) | 303 | 🟢 Easy | ⚪ Reinforcement | `#prefix-sum` `#range-queries` `#precomputation` |
 
 ### 💡 Pattern Milestone
-Understand:
-- `prefix[j] - prefix[i] == sum(nums[i..j-1])` ➔ Subarray sum reduction.
-- **Need count/existence of subarrays with target sum** ➔ Prefix Sum + `Dictionary<int, int>` (storing frequency of prefix sums).
+Lock in these two prefix-sum habits:
+- Remember that `prefix[j] - prefix[i]` gives you the sum of `nums[i..j-1]` in `O(1)` time after a single linear pass.
+- Whenever negative numbers break a sliding window and you need to count subarrays hitting a target sum, pair prefix sums with a `Dictionary<int, int>` that tracks how often each sum has appeared.
 
 ---
 
@@ -555,10 +609,10 @@ Understand:
 | 35 | [Reverse Nodes in K-Group](https://leetcode.com/problems/reverse-nodes-in-k-group/) | 25 | 🔴 Hard | 🔥 High | `#linked-list` `#k-group-reversal` `#subsegment-reversal` |
 
 ### 💡 Pattern Milestone
-Recognize:
-- **Linked list + position from end / middle** ➔ Fast/slow pointers
-- **Linked list + cycle detection** ➔ Floyd's Tortoise and Hare
-- **Linked list + reverse sections** ➔ Three-pointer reversal (`prev`, `curr`, `next`) with sentinel dummy head
+Almost every linked-list interview question combines three reliable building blocks:
+- Use fast and slow pointers whenever you need the middle node or the Nth node from the end in one pass.
+- Use Floyd's Tortoise and Hare algorithm to detect cycles in `O(1)` extra memory without mutating nodes.
+- Pair a dummy sentinel head with three-pointer reversal (`prev`, `curr`, `next`) so edge cases at the head node disappear.
 
 ---
 
@@ -575,9 +629,9 @@ Recognize:
 | 40 | [Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/) | 84 | 🔴 Hard | ⭐ Core | `#monotonic-stack` `#previous-next-smaller` `#boundary-expansion` |
 
 ### 💡 Pattern Milestone
-Understand:
-- **Need nearest greater/smaller element in O(N)** ➔ Monotonic Stack
-- **For each element: determine maximum contiguous valid span** ➔ Previous smaller index + next smaller index
+Memorize these two monotonic-stack triggers:
+- Reach for a monotonic stack whenever you need the nearest greater or smaller element for every index in `O(N)` time.
+- When a problem asks for the widest valid rectangle or span around each bar, track both the previous smaller index and the next smaller index as elements pop.
 
 ---
 
@@ -596,9 +650,9 @@ Understand:
 | 47 | [Search a 2D Matrix](https://leetcode.com/problems/search-a-2d-matrix/) | 74 | 🟡 Medium | 🔥 High | `#binary-search` `#virtual-flattening` `#matrix-coordinate-mapping` |
 
 ### 💡 Pattern Milestone
-Distinguish:
-- **Search a sorted collection** ➔ Binary Search on Indices
-- **Minimize the maximum / Maximize the minimum over a monotonic range** ➔ Binary Search on Answer Space (Predicate function `CanComplete(speed)`)
+Separate these two binary search shapes early in the interview:
+- When you are locating a value or boundary inside a sorted collection, binary search directly over the input indices.
+- When a problem asks you to minimize a maximum or maximize a minimum, binary search over the numeric answer range using a monotonic helper like `CanComplete(speed)`.
 
 ---
 
@@ -618,9 +672,9 @@ Distinguish:
 | 55 | [Kth Smallest Element in a BST](https://leetcode.com/problems/kth-smallest-element-in-a-bst/) | 230 | 🟡 Medium | 🔥 High | `#bst` `#inorder-traversal` `#stack` `#early-stopping` |
 
 ### 💡 Pattern Milestone
-For every tree problem, explicitly formulate:
-> *"What information must my subtree compute and return to its parent?"*  
-> (Bottom-up post-order returns depth/state; global optimum updated via reference variable).
+Before writing a single line of tree code, pause and ask this guiding question:
+> *"What information must each subtree compute and pass upward to its parent?"*  
+> Bottom-up post-order calls return a single metric like height or gain, while the global optimum (such as diameter or max path sum) is updated through a shared variable.
 
 ---
 
@@ -636,9 +690,9 @@ For every tree problem, explicitly formulate:
 | 59 | [Find Median from Data Stream](https://leetcode.com/problems/find-median-from-data-stream/) | 295 | 🔴 Hard | ⭐ Core | `#two-heaps` `#min-max-heap-balance` `#streaming-median` |
 
 ### 💡 Pattern Milestone
-Recognize:
-- **Need Top/Bottom K elements** ➔ Min-Heap of size K (keeps largest K) or Quickselect
-- **Need dynamic median in streaming data** ➔ Two Heaps (Max-Heap for lower half, Min-Heap for upper half, balanced within size difference <= 1)
+Match your heap strategy directly to the query requirement:
+- To keep the top or bottom `K` elements without sorting the full input, maintain a Min-Heap of size `K` or run Quickselect.
+- To compute a running median over a live stream, balance a Max-Heap for the lower half and a Min-Heap for the upper half so their sizes stay within 1 of each other.
 
 ---
 
@@ -654,9 +708,9 @@ Recognize:
 | 63 | [Meeting Rooms II](https://leetcode.com/problems/meeting-rooms-ii/) | 253 | 🟡 Medium | ⭐ Core | `#intervals` `#min-heap` `#sweep-line` `#two-pointers-events` |
 
 ### 💡 Pattern Milestone
-Usually:
-- **Interval overlaps/merging** ➔ Sort by `start` time ➔ Iterate comparing `curr.start <= prev.end`.
-- **Concurrency / Minimum resources needed** ➔ Min-Heap of end times OR Sweep-Line event sorting (`+1` at start, `-1` at end).
+Start interval problems by picking the right sorting key:
+- When you need to detect overlaps or merge ranges, sort by `start` time and check whether `curr.start <= prev.end`.
+- When you need peak concurrency or the minimum number of rooms, track end times with a Min-Heap or run a sweep-line sort with `+1` at start and `-1` at end.
 
 ---
 
@@ -928,95 +982,56 @@ The objective is not to memorize 164 individual solutions. The objective is to m
 
 ## 🗺️ Recommended Learning Order
 
-Do not simply solve sequentially #1 → #164. Follow this dependency-driven progression:
+Do not simply solve sequentially #1 -> #164. Follow this two-stage dependency-driven progression to see how foundational patterns feed into composite interview problems.
+
+### Stage 1: Linear & Hierarchical Foundations -> Graphs
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
-graph TD
-    DSA["Data Structures &<br/>Algorithms Mastery"]
-    
-    DSA --> Arrays["1. Arrays &<br/>Hashing"]
-    DSA --> Lists["2. Linked Lists"]
-    DSA --> Trees["3. Trees & BST"]
-    
-    Arrays --> TwoPointers["Two Pointers"]
-    TwoPointers --> SlidingWindow["Sliding Window"]
-    SlidingWindow --> PrefixSum["Prefix Sum"]
-    
-    Lists --> FastSlow["Fast & Slow<br/>Pointers"]
-    FastSlow --> Stacks["Stacks & Monotonic<br/>Stack"]
-    
-    Trees --> TreeDFS["Tree DFS &<br/>Recursion"]
-    TreeDFS --> TreeBFS["Tree BFS & Queues"]
-    TreeBFS --> Heaps["Heaps & Priority<br/>Queues"]
-    Heaps --> Intervals["Intervals &<br/>Scheduling"]
-    
-    PrefixSum --> Graphs["4. Graphs"]
-    Stacks --> Graphs
-    Intervals --> Graphs
-    
-    Graphs --> GraphBFS["Graph BFS /<br/>Islands"]
-    Graphs --> GraphDFS["Graph DFS / Cycles"]
-    Graphs --> UnionFind["Union-Find /<br/>Disjoint<br/>Sets"]
-    
-    GraphBFS --> Topo["Topological Sort<br/>(DAG)"]
-    GraphDFS --> ShortestPath["Dijkstra /<br/>Shortest Path"]
-    UnionFind --> MST["Minimum Spanning<br/>Tree"]
-    
-    Topo --> DP["5. Dynamic<br/>Programming"]
-    ShortestPath --> DP
-    MST --> DP
-    
-    DP --> DP1D["1D DP (House<br/>Robber, Coin<br/>Change)"]
-    DP --> DP2D["2D DP & String<br/>Alignment<br/>(LCS, Edit<br/>Distance)"]
-    DP1D --> Knapsack["Knapsack & State<br/>Machines"]
-    DP2D --> IntervalDP["Interval DP"]
-    
-    Knapsack --> Backtracking["6. Backtracking &<br/>Constraint<br/>Satisfaction"]
-    IntervalDP --> Backtracking
-    
-    Backtracking --> Trie["7. Trie & Advanced<br/>Synthesis"]
+flowchart TD
+    classDef core fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    classDef mid fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100
+    classDef hub fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+
+    A["📦 Arrays & Hashing"]:::core --> TP["👉 Two Pointers"]:::mid
+    TP --> SW["🔍 Sliding Window"]:::mid
+    SW --> PS["📊 Prefix Sum"]:::mid
+
+    L["🔗 Linked Lists"]:::core --> FS["🐢 Fast & Slow<br/>Pointers"]:::mid
+    FS --> ST["📚 Stack &<br/>Monotonic Stack"]:::mid
+
+    T["🌲 Trees & BST<br/>(DFS / BFS)"]:::core --> HP["⚖️ Heaps &<br/>Priority Queues"]:::mid
+    HP --> IV["📅 Intervals &<br/>Scheduling"]:::mid
+
+    PS --> G["🌐 Graphs &<br/>Composite Problems"]:::hub
+    ST --> G
+    IV --> G
 ```
 
-### Text Representation of Dependency Flow
+### Stage 2: Graphs -> Dynamic Programming, Backtracking & Trie
 
-```text
-                    DSA
-                     │
-       ┌─────────────┼─────────────┐
-       │             │             │
-    Arrays         Lists         Trees
-       │             │             │
- Hashing         Pointers       DFS/BFS
-       │             │             │
-Two Pointers   Fast/Slow       BST
-       │             │             │
-Sliding Window   Stack          Heap
-       │             │             │
-Prefix Sum           │        Intervals
-       └─────────────┼─────────────┘
-                     │
-                   Graphs
-                     │
-        ┌────────────┼────────────┐
-        │            │            │
-       BFS          DFS       Union-Find
-        │            │            │
-       DAG        Shortest       MST
-                     │
-                   DP
-                     │
-          ┌──────────┴──────────┐
-          │                     │
-       1D DP                  2D DP
-          │                     │
-      Knapsack             String DP
-          │                     │
-          └──────────┬──────────┘
-                     │
-                Backtracking
-                     │
-                   Trie
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef hub fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    classDef graph fill:#ede7f6,stroke:#5e35b1,stroke-width:2px,color:#311b92
+    classDef dp fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
+    classDef adv fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#e65100
+
+    G["🌐 Graphs"]:::hub --> BFS["🌊 BFS & Topo Sort<br/>(DAG)"]:::graph
+    G --> DFS["🎯 DFS & Dijkstra<br/>(Shortest Path)"]:::graph
+    G --> UF["🔗 Union-Find<br/>(MST)"]:::graph
+
+    BFS --> DP["⚡ Dynamic<br/>Programming"]:::dp
+    DFS --> DP
+    UF --> DP
+
+    DP --> DP1["📦 1D DP, Knapsack<br/>& State Machines"]:::dp
+    DP --> DP2["📐 2D DP &<br/>Interval DP"]:::dp
+
+    DP1 --> BT["🌿 Backtracking &<br/>Constraints"]:::adv
+    DP2 --> BT
+    BT --> TR["🔤 Trie &<br/>Prefix Synthesis"]:::adv
 ```
 
 ---
@@ -1036,11 +1051,11 @@ flowchart TD
     D -->|Simplify to Sorted Pairs| E["Two Sum II<br/>🟡 (LC 167)"]
 ```
 
-- **Step 1:** [Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/) 🔴 ➔ Understand how `left_max` and `right_max` boundaries decide trapped water without knowing internal heights.
-- **Step 2:** [Container With Most Water](https://leetcode.com/problems/container-with-most-water/) 🟡 ➔ Prove why moving the shorter pointer is the only action that could increase area.
-- **Step 3:** [3Sum](https://leetcode.com/problems/3sum/) 🟡 ➔ Fix first element, apply two-pointer elimination, manage duplicates.
-- **Step 4:** [4Sum](https://leetcode.com/problems/4sum/) 🟡 ➔ Generalize to K-Sum via recursion and pruning.
-- **Step 5:** [Two Sum II](https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/) 🟡 ➔ Classic baseline.
+- **Step 1:** [Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/) 🔴 — Start here to see how `leftMax` and `rightMax` determine trapped water without scanning the interior array.
+- **Step 2:** [Container With Most Water](https://leetcode.com/problems/container-with-most-water/) 🟡 — Practice proving why moving the shorter boundary is the only move that can ever increase the area.
+- **Step 3:** [3Sum](https://leetcode.com/problems/3sum/) 🟡 — Fix one anchor element, run a two-pointer scan on the remainder, and skip duplicate triplets cleanly.
+- **Step 4:** [4Sum](https://leetcode.com/problems/4sum/) 🟡 — Generalize the same sorted core into a recursive K-Sum pattern with early pruning.
+- **Step 5:** [Two Sum II](https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/) 🟡 — Use this classic baseline to verify your speed and muscle memory.
 
 ---
 
@@ -1054,10 +1069,10 @@ flowchart TD
     C -->|Last-seen Index Map Optimization| D["Fixed-size Window:<br/>Permutation in<br/>String 🟡<br/>(LC 567)"]
 ```
 
-- **Step 1:** [Minimum Window Substring](https://leetcode.com/problems/minimum-window-substring/) 🔴 ➔ Master tracking remaining target characters with `matchCount` and sliding boundaries.
-- **Step 2:** [Longest Repeating Character Replacement](https://leetcode.com/problems/longest-repeating-character-replacement/) 🟡 ➔ Maintain window invariant `(windowLength - maxFrequency) <= k`.
-- **Step 3:** [Longest Substring Without Repeating Characters](https://leetcode.com/problems/longest-substring-without-repeating-characters/) 🟡 ➔ Fast shrink via last-seen index map.
-- **Step 4:** Fixed-size window problems ([Permutation in String](https://leetcode.com/problems/permutation-in-string/) 🟡) ➔ Slide with constant window width.
+- **Step 1:** [Minimum Window Substring](https://leetcode.com/problems/minimum-window-substring/) 🔴 — Master tracking target coverage with a scalar `formedMatches` counter so validity checks stay `O(1)`.
+- **Step 2:** [Longest Repeating Character Replacement](https://leetcode.com/problems/longest-repeating-character-replacement/) 🟡 — Practice holding the window rule `(windowLength - maxFrequency) <= k` while expanding right.
+- **Step 3:** [Longest Substring Without Repeating Characters](https://leetcode.com/problems/longest-substring-without-repeating-characters/) 🟡 — Use a last-seen index map so the left pointer jumps straight past duplicates in one step.
+- **Step 4:** Fixed-size window problems ([Permutation in String](https://leetcode.com/problems/permutation-in-string/) 🟡) — Slide a constant-width frame while adding the incoming character and dropping the outgoing character.
 
 ---
 
@@ -1070,9 +1085,9 @@ flowchart TD
     B -->|Single-side Next Greater Element| C["Nearest Smaller /<br/>Greater<br/>Core Problems<br/>🟢"]
 ```
 
-- **Step 1:** [Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/) 🔴 ➔ For every bar, find how far it extends left and right using a strictly increasing stack.
-- **Step 2:** [Daily Temperatures](https://leetcode.com/problems/daily-temperatures/) 🟡 ➔ Simpler one-directional Next Greater Element.
-- **Step 3:** General nearest element queries.
+- **Step 1:** [Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/) 🔴 — Use a strictly increasing stack so popping any bar immediately reveals both its left and right width limits.
+- **Step 2:** [Daily Temperatures](https://leetcode.com/problems/daily-temperatures/) 🟡 — Simplify the same mechanic to a one-directional Next Greater Element query.
+- **Step 3:** General nearest-element queries — Apply the exact same push/pop template to spans, prices, and subarray contribution problems.
 
 ---
 
@@ -1091,13 +1106,13 @@ flowchart TD
     ED --> SM["Stock with<br/>Cooldown<br/>(Finite State<br/>Machine)"]
 ```
 
-1. [House Robber](https://leetcode.com/problems/house-robber/) ➔ 1D Include/Exclude decision.
-2. [Coin Change](https://leetcode.com/problems/coin-change/) ➔ Unbounded knapsack (infinite supply).
-3. [Partition Equal Subset Sum](https://leetcode.com/problems/partition-equal-subset-sum/) ➔ 0-1 Knapsack (single item usage).
-4. [Longest Increasing Subsequence](https://leetcode.com/problems/longest-increasing-subsequence/) ➔ O(N^2) DP transitioned into O(N log N) patience sorting.
-5. [Longest Common Subsequence](https://leetcode.com/problems/longest-common-subsequence/) ➔ 2D Grid DP matching prefixes.
-6. [Edit Distance](https://leetcode.com/problems/edit-distance/) ➔ 3-way branch (Insert, Delete, Replace).
-7. [Best Time to Buy and Sell Stock with Cooldown](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/) ➔ State machine with explicit states (`Held`, `Sold`, `Reset`).
+1. [House Robber](https://leetcode.com/problems/house-robber/) — Builds your intuition for a 1D include-or-exclude recurrence that compresses to two variables.
+2. [Coin Change](https://leetcode.com/problems/coin-change/) — Introduces unbounded knapsack transitions where each item can be reused freely.
+3. [Partition Equal Subset Sum](https://leetcode.com/problems/partition-equal-subset-sum/) — Teaches 0-1 knapsack, where each element can be chosen at most once.
+4. [Longest Increasing Subsequence](https://leetcode.com/problems/longest-increasing-subsequence/) — Bridges the gap from an `O(N^2)` table to `O(N log N)` patience sorting with binary search.
+5. [Longest Common Subsequence](https://leetcode.com/problems/longest-common-subsequence/) — Trains your eye on 2D prefix-alignment grids for two strings.
+6. [Edit Distance](https://leetcode.com/problems/edit-distance/) — Extends 2D string DP to a three-way choice between Insert, Delete, and Replace.
+7. [Best Time to Buy and Sell Stock with Cooldown](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/) — Shows how explicit finite states (`Held`, `Sold`, `Reset`) turn messy rules into clean transitions.
 
 ---
 

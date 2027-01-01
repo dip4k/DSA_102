@@ -3,6 +3,9 @@
 > **Category:** Social & Feeds | **Difficulty:** Medium | **Timebox:** 45 Minutes
 > **Primary Patterns:** Scaling Reads, Fan-out on Write vs. Read, Hot Keys, Caching
 
+> [!TIP] Everyday Analogy
+> Think of Twitter's hybrid news feed like a **neighborhood newspaper delivery route**. When a regular friend writes a note, it gets dropped directly into each subscriber's mailbox right away so reading takes zero effort (fan-out on write). When a mega-celebrity publishes a front-page story, stuffing millions of mailboxes would jam the postal trucks, so they place one stack at the town kiosk that readers grab whenever they walk by (fan-out on read).
+
 ---
 
 ## 1. Requirements (~5 minutes)
@@ -26,6 +29,9 @@
 | **Durability** | Zero data loss for published posts; timeline caches are rebuildable | Durable post storage is the source of truth, whereas Redis timelines can be lazily reconstructed on a cache miss. |
 
 ### Back-of-the-Envelope Estimation (Only What Drives Design)
+
+Before picking specific databases or cache layouts, let's translate those product targets into rough traffic and memory numbers. Doing this quick math confirms just how lopsided our read-to-write workload is and tells us whether a pre-computed timeline cache can realistically fit in RAM. It also gives us concrete throughput ceilings to test our design against when we evolve the architecture later.
+
 - **Write QPS (Posts):** Assuming 300M daily active users publish an average of 2 posts per day, we handle `600M` posts/day. That averages out to `600M / 86,400 ~= 7,000 writes/sec`, with peak traffic (`2x–3x`) reaching `15,000–20,000 writes/sec`.
 - **Read QPS (Home Timeline):** With a 100:1 read-to-write ratio (around 200 timeline loads per user per day, or `60B` reads/day), average read traffic is `~700,000 reads/sec`, spiking past `1.5M reads/sec` during major live events.
 - **Storage & Cache Memory:** At roughly 500 bytes of metadata per post, `600M` daily posts consume `300 GB/day` (`~110 TB/year`), excluding media blobs stored in S3/CDN. For the timeline cache, storing 800 64-bit Snowflake `post_id`s per active user takes `800 * 8 bytes = 6.4 KB/user`. Across 300M active users, raw IDs require `~1.92 TB` of RAM (`~3–4 TB` with Redis overhead), which fits comfortably across a distributed Redis cluster when inactive users (>30 days) are evicted.
@@ -45,6 +51,11 @@
 | **`TimelineCache`** | `feed:{user_id}` (`ZSET` of `post_id`), `celeb_posts:{user_id}` | Pre-computed Redis sorted sets storing only `post_id`s scored by timestamp/Snowflake ID, capped at 800 items per user. |
 
 ### Concrete Schema & Indexes
+
+Because our feed combines push and pull paths, the database schema has to answer two opposite graph questions quickly without full-table scans. The `follows` table uses a composite primary key alongside a reversed secondary index so we can look up both who a user follows and who follows a given author in constant-ish index time. Meanwhile, `posts` relies on time-ordered keys so profile timelines and celebrity lookups always return the newest posts first without an expensive sort step.
+
+Every post is assigned a **64-bit Snowflake ID** packing a timestamp, worker/datacenter identifier, and per-millisecond sequence number into one integer, which lets independent servers generate globally unique, naturally time-sortable IDs without central database locking. Storing only these compact 8-byte `post_id`s inside each Redis `feed:{user_id}` sorted set—rather than duplicating full 500-byte tweet payloads across millions of followers—keeps the entire 300M-user timeline cache within `~3–4 TB` of RAM.
+
 ```sql
 -- Users Table (Relational / Sharded by user_id)
 CREATE TABLE users (
@@ -116,6 +127,9 @@ Content-Type: application/json
 - **Edge Status Codes:** `400 Bad Request` (empty content or exceeds 280 characters), `409 Conflict` (duplicate `Idempotency-Key` in flight or mismatched payload), `413 Payload Too Large` (oversized request body), `429 Too Many Requests` (rate limit or spam protection triggered).
 
 ### Endpoint 2: Fetch Home Timeline
+
+Because new tweets constantly arrive while a user scrolls, we use cursor-based pagination anchored to the last `post_id` instead of SQL `OFFSET`, preventing skipped or duplicated posts mid-scroll.
+
 ```http
 GET /v1/feed/home?cursor=MTg3NDkyMDE5Mzg0NzI5MTkwNA==&limit=20
 Authorization: Bearer <token>
@@ -157,6 +171,8 @@ Authorization: Bearer <token>
 
 > 💭 **Thinking Out Loud:**
 > *"Let's evolve the architecture in three stages. First, we'll build a simple baseline to prove correctness. Second, we'll introduce hybrid fan-out with Kafka and Redis to handle 700,000 read QPS without melting down on celebrity posts. Third, we'll harden the system for production with L1 local caches, a media CDN, and circuit breakers."*
+
+Because read traffic outweighs writes by roughly 100 to 1, jumping straight to a sprawling microservice diagram makes it harder to justify why each component exists. Walking from Version 1 through Version 3 lets us start with the simplest working baseline, expose the exact read-time bottleneck that breaks it, and earn each layer—asynchronous Kafka fan-out, Redis hybrid timelines, and L1 hot-key defenses—one trade-off at a time.
 
 ### Version 1: Simple (Baseline MVP)
 ```mermaid

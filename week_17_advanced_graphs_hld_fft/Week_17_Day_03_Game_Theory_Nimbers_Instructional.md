@@ -2,7 +2,7 @@
 
 > 🧭 **Navigation:** [← Previous Day: Slope Trick](Week_17_Day_02_Slope_Trick_Instructional.md) • [🏠 Week Overview](README.md) • [📘 Curriculum Syllabus](../COMPLETE_SYLLABUS.md) • [Next Day: Combinatorics & Counting →](Week_17_Day_04_Combinatorics_And_Counting_Instructional.md)
 > 
-> 💡 **Instructor Note:** *Combinatorial Game Theory often seems like black magic to junior engineers because two players taking turns with piles of stones can look like an intractable minimax decision tree of O(2^N) states. But through Charles Bouton's discovery and the Sprague-Grundy Theorem, every impartial turn-based game under normal play is isomorphic to a game of Nim, solved in O(1) or O(N) using bitwise XOR! Today, we master Nim-Sums and the MEX operator.*
+> 💡 **Instructor Note:** *Combinatorial Game Theory often seems like black magic to junior engineers because two players taking turns with piles of stones can look like an intractable minimax decision tree of O(2^N) states. But through Charles Bouton's discovery and the Sprague-Grundy Theorem, every impartial turn-based game under normal play is mathematically identical in structure to a game of Nim — solved in O(1) or O(N) using bitwise XOR! Today, we master Nim-Sums and the MEX operator.*
 
 ---
 
@@ -189,24 +189,12 @@ flowchart TD
 
 Speak these exact three sentences before writing code:
 
-```text
-+--------------------------------------------------------------------------------------------------+
-|                              THE SENIOR GAME THEORY TALK TRACK                                    |
-+--------------------------------------------------------------------------------------------------+
-| 1. The Game Characterization:                                                                    |
-|    "Because both players have identical legal moves from any state, this is an impartial game    |
-|    under normal play, which can be modeled as a Directed Acyclic Graph of game states."          |
-|                                                                                                  |
-| 2. The Sprague-Grundy Invariant:                                                                 |
-|    "By the Sprague-Grundy Theorem, each independent sub-game is isomorphic to a single Nim pile  |
-|    whose size equals the MEX of the Grundy values of all reachable next states."                 |
-|                                                                                                  |
-| 3. The Nim-Sum Synthesis:                                                                        |
-|    "The composite game is won by Player 1 if and only if the bitwise XOR sum of all sub-game     |
-|    Grundy values is non-zero, allowing us to determine the winning strategy in O(N) instead     |
-|    of exponential minimax search."                                                               |
-+--------------------------------------------------------------------------------------------------+
-```
+> [!TIP]
+> **The Senior Game Theory Talk Track**
+>
+> 1. **The Game Characterization:** "Because both players have identical legal moves from any state, this is an impartial game under normal play, which can be modeled as a Directed Acyclic Graph of game states."
+> 2. **The Sprague-Grundy Invariant:** "By the Sprague-Grundy Theorem, each independent sub-game behaves exactly like a single Nim pile whose size equals the MEX of the Grundy values of all reachable next states."
+> 3. **The Nim-Sum Synthesis:** "The composite game is won by Player 1 if and only if the bitwise XOR sum of all sub-game Grundy values is non-zero, allowing us to determine the winning strategy in `O(N)` instead of exponential minimax search."
 
 ---
 
@@ -252,6 +240,10 @@ public static class GameTheorySolver
 
         if (xorSum == 0) return null; // Losing state (P-position); no guaranteed winning move
 
+        // Highest set bit guarantee: when xorSum != 0, its most significant 1-bit must
+        // come from an odd number of piles (so at least one pile has a 1 in that position).
+        // XORing that pile with xorSum flips its highest differing bit from 1 to 0,
+        // guaranteeing targetSize < piles[i] (a valid reduction) and making the new XOR sum 0.
         for (int i = 0; i < piles.Length; i++)
         {
             int targetSize = piles[i] ^ xorSum;
@@ -270,6 +262,10 @@ public static class GameTheorySolver
     /// </summary>
     public static int ComputeGrundy(int n, int[] allowedMoves, int[] memo)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(n);
+        ArgumentNullException.ThrowIfNull(allowedMoves);
+        ArgumentNullException.ThrowIfNull(memo);
+
         if (n == 0) return 0;
         if (memo[n] != -1) return memo[n];
 
@@ -382,6 +378,7 @@ class GameTheorySolver:
 | **Two Equal Piles** | `piles = [7, 7]` | Returns `false` (`7 ^ 7 == 0`). | Symmetric copycat strategy guarantees Player 2 wins. |
 | **MEX with Missing Zero** | Reachable Grundy values = `{1, 2, 3}` | Returns `0`. | `0` is the smallest missing non-negative integer. |
 | **Unbounded Pile Sizes** | `piles[i] = 10^9` | Evaluates XOR in `O(1)` without overflow. | 32-bit and 64-bit integer XOR holds safely. |
+| **Misère Play Transition (Follow-Up Curveball)** | `piles = [1, 1, 2]` (last stone loses) | Reduce pile `2` to `1` (leave **odd** number of size-1 piles). | Play identical to Normal Nim until your move would leave only piles of size `1`. At that exact transition, override the XOR rule and leave an **odd** count of size-1 piles so your opponent is forced to take the last stone (if all piles are already size `1`, an even count wins and an odd count loses). |
 
 ---
 

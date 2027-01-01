@@ -61,6 +61,21 @@ Saying *"Postgres is slower at writes than Cassandra"* is a mid-level answer. Ex
 > **🧠 Mental Model — Library Filing Cabinet vs. Append-Only Shipping Dock:**
 > A **B-Tree** is like a meticulously alphabetized filing cabinet: finding any folder takes 3–4 quick hops, but inserting a new folder into a full drawer forces you to split the drawer and rearrange neighboring folders (random I/O). An **LSM-Tree** is like a busy shipping dock: incoming boxes are stacked sequentially onto pallets as fast as trucks arrive, and a night crew later merges and deduplicates the pallets in the background (sequential I/O, but reads must check multiple stacks).
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}}}%%
+flowchart LR
+    W["📊 Access Pattern"] -->|"ACID & Point Reads"| BT["🌳 B+ Tree<br/>(PostgreSQL / MySQL)"]
+    W -->|"50k+ WPS Append Logs"| LSM["📚 LSM-Tree<br/>(Cassandra / RocksDB)"]
+    W -->|"Aggregates & Rollups"| COL["📊 Columnar / MergeTree<br/>(ClickHouse / Timescale)"]
+    W -->|"Sub-ms Hot State"| RAM["⚡ In-Memory<br/>(Redis)"]
+
+    style W fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style BT fill:#e8f5e9,stroke:#15803d,color:#14532d
+    style LSM fill:#f3e5f5,stroke:#7e22ce,color:#581c87
+    style COL fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+    style RAM fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+```
+
 #### B-Tree / B+ Tree Internals (PostgreSQL, MySQL InnoDB, SQLite)
 - **Page Layout & Depth:** Data is organized into fixed-size **pages** (`4 KB` to `16 KB`, with `8 KB` as the PostgreSQL default). Even across billions of rows, a balanced B+ Tree is typically only `3–4` levels deep (`O(log N)`), meaning point lookups require at most 3–4 page reads (most of which sit in RAM).
 - **The Write Path & Write Amplification:** Every mutation first appends to a sequential **Write-Ahead Log (WAL)** for crash durability, then modifies the target page **in-place** inside the buffer pool (`shared_buffers`), and flushes dirty pages to disk asynchronously. When a page fills up, it triggers a **page split**, causing random disk I/O and **~10x–30x write amplification** (updating a 100-byte row can dirty an entire 8 KB page plus WAL and index pages).
@@ -106,6 +121,23 @@ Use these concrete numbers in interviews to justify *when* you stay on a single 
 | **Redis** (In-Memory) | `~100k+` ops/sec per shard | `~100k+` ops/sec per shard | p50 `< 0.5 ms` / p99 `< 1–2 ms` | RAM-bound (`10s–100s GB` max practical) | Dataset exceeds RAM budget (`> 100s GB`), or requires durable source-of-truth guarantees without RDB/AOF loss window. |
 | **Elasticsearch** (Lucene) | `~5k–20k` docs/sec/node (`_bulk`) | `~1k–10k` search QPS/node | p50 `5–20 ms` / p99 `50–150 ms` | `~30–50 GB` max per shard; `<= 32 GB` JVM heap | Used as primary source-of-truth (no ACID, NRT `1s` lag, segment merge overhead). |
 | **ClickHouse** (`MergeTree`) | `100k–1M+` rows/sec (batched) | `100–1,000+` analytical QPS | Sub-second (`10–200 ms`) across billions of rows | Petabyte-scale (`10x–15x+` compression) | High-frequency single-row OLTP updates/deletes or point-lookup ACID transactions. |
+
+### 📈 Read & Write Scaling Progression (Before Sharding)
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}}}%%
+flowchart LR
+    S1["1️⃣ Single Primary<br/>(Indexes + ACID)"] -->|"Reads > 10k QPS"| S2["2️⃣ Read Replicas<br/>+ Redis Cache"]
+    S1 -->|"Conns > 300"| S3["3️⃣ PgBouncer<br/>(Tx Pooling)"]
+    S2 -->|"Table > 5-10 TB"| S4["4️⃣ Partitioning<br/>(By Time / Tenant)"]
+    S3 -->|"Writes > 10k-20k WPS"| S5["5️⃣ Shard / Offload<br/>(NoSQL / Kafka)"]
+
+    style S1 fill:#e8f5e9,stroke:#15803d,color:#14532d
+    style S2 fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style S3 fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+    style S4 fill:#f3e5f5,stroke:#7e22ce,color:#581c87
+    style S5 fill:#f3e5f5,stroke:#7e22ce,color:#581c87
+```
 
 ---
 

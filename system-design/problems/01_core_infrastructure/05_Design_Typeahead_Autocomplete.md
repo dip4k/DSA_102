@@ -29,6 +29,8 @@
 - **Write QPS:** `5B` completed searches/day = `~58K` avg / `~150K` peak analytics events/sec into Kafka (not directly into the Trie!).
 - **Trie RAM Footprint:** Assume `50M` unique popular query strings (long-tail 1-off queries are pruned), average `20` chars (`20 bytes`). A compressed Radix/Patricia Trie storing Top-10 query references per node takes roughly **`10–30 GB` of RAM**—small enough to fit on a single high-memory node, or cleanly **sharded by prefix** (`a–z`) across `4–8` shards for QPS and fault isolation.
 
+Because humans tap a new key every 150 to 200 milliseconds, any autocomplete service that touches disk or scans millions of rows under a 500K+ peak QPS burst will immediately fall behind the user's fingers. Notice how those two numbers—the strict sub-50 ms server latency target and the massive read-to-write asymmetry—force a foundational architectural choice before we even draw a box. We cannot store raw analytics events and serve live prefix suggestions from the same mutable database table. Instead, we need a clean split in our data model: an append-only event stream that absorbs completed searches asynchronously, and a read-optimized, immutable in-memory structure designed solely for fast prefix lookups.
+
 ---
 
 ## 2. Core Entities (~4 minutes)
@@ -58,6 +60,8 @@ CREATE INDEX idx_query_freq_score ON query_frequencies (decayed_score DESC)
     WHERE is_blocked = FALSE;
 ```
 - **In-Memory Trie Node Layout:** Each node stores `top_k: List<(string, int)>` (max `10` items), turning prefix lookup into `O(L)` pointer hops with zero subtree traversal.
+
+To picture why a precomputed Top-K Trie feels almost instantaneous, think of a thumb-indexed dictionary where every letter tab already has a sticky note listing the Top 10 most-asked words underneath it. When someone asks for suggestions starting with `"sys"`, you do not flip through thousands of pages under the `"S"` section and tally them up on the spot—you jump straight to the `"s" -> "y" -> "s"` tab and read the sticky note sitting right there. The trade-off is that keeping those sticky notes fresh happens behind the scenes in batch and streaming jobs rather than on the user's critical path. With this split data model clear, we can define a minimal API contract that keeps reads aggressively cacheable and writes completely fire-and-forget.
 
 ---
 
@@ -106,6 +110,8 @@ Content-Type: application/json
 > 💭 **Thinking Out Loud:**
 > *"Let's evolve this from a naive database query into a decoupled read/write architecture: V1 shows why SQL `LIKE` fails, V2 introduces the precomputed Top-K Trie with an offline Kafka/Spark builder, and V3 adds prefix sharding, CDN edge caching for short prefixes, and a real-time Redis trending layer."*
 
+In a real interview, jumping straight to a sprawling diagram full of caches, shards, and stream processors makes it hard for the interviewer to follow your reasoning. Instead, we will walk through three progressive versions that earn every new component only after exposing a concrete bottleneck. Version 1 proves why a straightforward relational query collapses under typing bursts, Version 2 introduces our decoupled offline builder and precomputed Top-K Trie to achieve sub-millisecond reads, and Version 3 layers on edge caching, traffic-aware sharding, and a real-time trending merge so the system survives global peak traffic while still surfacing breaking news within minutes.
+
 ### Version 1: Simple (Baseline MVP)
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
@@ -126,6 +132,9 @@ flowchart LR
 - **Where V1 Breaks:** Even with a B-Tree index, scanning and sorting millions of matching rows for a 1–2 character prefix like `'s%'` takes hundreds of milliseconds, and `500K` QPS immediately melts PostgreSQL.
 
 ### Version 2: Better (Precomputed Top-K Trie + Offline Pipeline)
+
+> 🗣️ **Transition Cue:** *"Notice the biggest reliability win here: if we mutated the live Trie on every search query, writers would fight readers for locks during peak 500K+ QPS typing bursts and blow past our latency budget. By keeping the serving Trie completely read-only and rebuilding new snapshots offline through Kafka and Spark, we eliminate write-lock contention entirely."*
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
 flowchart LR
@@ -194,6 +203,8 @@ flowchart LR
 
 > 💭 **Thinking Out Loud:**
 > *"Let's dig into the three areas interviewers always probe on Typeahead: how we shrink the Trie in RAM, how we shard without creating hot spots, and how we cut QPS before it ever hits our origin."*
+
+Once the high-level V3 design is on the board, interviewers typically shift from macro boxes to the practical engineering hazards that break naive implementations in production. Holding tens of millions of prefixes in memory demands careful compression and zero-stall reload mechanics, splitting keys alphabetically invites severe hot spots on common starting letters, and sending every single raw keystroke to your backend wastes enormous compute. The three deep dives below tackle each of those risks directly.
 
 ### Deep Dive 1: Trie Memory Optimization & Safe Reloads
 - **Radix / Patricia Compression:** Merge single-child chains (e.g., `"systemdesig"` -> `"n"`) into one edge, cutting node count by `50–70%`.

@@ -53,11 +53,13 @@ flowchart LR
 ```
 
 ### The "No Regrets" Sanity Check
-In academic papers, you will see dense terms like *"Exchange Argument Proof"* and *"Matroid Theory"*. Here is what they mean in plain English:
+In textbooks and academic lectures, you might hear this rule dressed up with fancy terms like **Matroid Theory** or the **Exchange Argument**. Don't let those names intimidate you—in plain English, **Matroid Theory** is just the formal math framework that tells you when picking the best available option one step at a time is guaranteed to build the best overall answer without ever needing to backtrack.
 
-> *"If I make this greedy choice right now, can I prove that no other choice could possibly have opened up a better future for me?"*
-> 
-> If swapping your greedy choice with any alternative either keeps the result the same or makes it worse, you have **zero regret**. That means being greedy is 100% safe!
+In real interviews, proving a greedy strategy works boils down to a simple **swap test** (what textbooks call an *exchange argument*). Ask yourself one plain-English question:
+
+> *"If I make this greedy choice right now, could trading it for any other choice open up a better future for me?"*
+>
+> If swapping your greedy choice with any alternative either keeps the final result the same or makes it worse, you have **zero regret**. That means committing to the greedy pick is completely safe!
 
 ---
 
@@ -181,6 +183,8 @@ def max_non_overlapping(intervals: List[Tuple[int, int]]) -> int:
 
     return count
 ```
+
+- **Interview Curveball (Weighted Intervals):** If each meeting now carries a profit/weight (like Weighted Job Scheduling, LeetCode 1235), greedy earliest-finish breaks because one long, high-value meeting can outearn two short ones. To extend cleanly, keep the end-time sort and pivot from greedy scanning to Dynamic Programming paired with binary search (`O(N log N)`) to find the latest compatible prior meeting.
 
 ---
 
@@ -306,6 +310,8 @@ def min_meeting_rooms(intervals: List[List[int]]) -> int:
     return rooms_needed
 ```
 
+- **Interview Curveball (Actual Room Assignments & Capacity Tiers):** If the interviewer asks *which* room each meeting gets—or adds room capacities/maintenance windows—decoupling `starts` and `ends` drops the meeting-to-room identity. Swap the two-pointer counter for a Min-Heap keyed by `(endTime, roomId)` (or a Strategy-based room allocator) so you can return concrete assignments in `O(N log N)` time.
+
 ---
 
 ## 🦘 Variation 3: Jump Game (Farthest Reach Boundary)
@@ -419,6 +425,8 @@ def min_jumps(nums: List[int]) -> int:
     return jumps
 ```
 
+- **Interview Curveball (Backward Jumps or Jump Costs):** If each stone has a variable cost or allows jumping backward as well as forward, the greedy "farthest reach" window breaks because hitting the farthest index no longer guarantees the cheapest or shortest path. Pivot to 0/1 BFS (for unit-cost graphs with backward edges) or Dijkstra's algorithm / DP (for weighted jump costs).
+
 ---
 
 ## ⛽ Variation 4: Gas Station (Running Balance & Reset)
@@ -528,12 +536,14 @@ def can_complete_circuit(gas: List[int], cost: List[int]) -> int:
     return start_station if total_surplus >= 0 else -1
 ```
 
+- **Interview Curveball (Bounded Tank Capacity or Non-Unique Starts):** If the car has a fixed maximum tank size (`maxTank`), arriving at an intermediate station no longer preserves unlimited surplus, so resetting straight to `i + 1` needs careful capping (`currentTank = min(maxTank, currentTank + gas[i])`) and a full-circle verification pass. Similarly, if multiple valid starts exist and the interviewer asks for *all* of them, locate the minimum prefix-sum index rather than stopping at the first surviving candidate.
+
 ---
 
-## 🗜️ Variation 5: Frequency Merging (Huffman Coding & Task Scheduler)
+## 🗜️ Variation 5: Frequency Merging — Task Scheduler (LeetCode 621)
 
 ### The FAANG Problem
-Given characters and their frequencies, build an optimal prefix code (Huffman Coding), or arrange CPU tasks with a cooldown period `n` (Task Scheduler).
+Given a list of CPU tasks and a cooldown period `n`, find the **minimum number of CPU intervals** required to finish all tasks (**Task Scheduler, LeetCode 621**). For the companion frequency-merging pattern that builds optimal prefix-free binary trees, see [`Week_12_Day_03_Huffman_Coding_And_Optimal_Trees_Instructional.md`](../week_12_greedy_and_paradigms/Week_12_Day_03_Huffman_Coding_And_Optimal_Trees_Instructional.md).
 
 ### Clarifying Bounds & Contracts
 - **Input Size:** `1 <= tasks.Length <= 10^4`; tasks are uppercase English letters `'A'`–`'Z'` (`K <= 26` distinct types).
@@ -633,6 +643,8 @@ def least_interval(tasks: List[str], n: int) -> int:
     # If total tasks exceed scheduled_slots, no idle slots remain so len(tasks) is the exact answer
     return max(len(tasks), scheduled_slots)
 ```
+
+- **Interview Curveball (Negative/Arbitrary Cooldowns & Concrete Schedules):** Guard against invalid negative cooldown inputs (clamp `n = Math.Max(0, n)` or reject per API contract) so `(n + 1)` never shrinks or negates frame math. If the interviewer changes the requirement from "minimum time" to "output the actual execution schedule" or introduces per-task cooldown lengths, frame math cannot emit the ordering—pivot to a Max-Heap paired with a cooldown FIFO queue (`O(N log K)`).
 
 ---
 

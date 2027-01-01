@@ -17,9 +17,12 @@
 4. **Priority Tiers & Bulk Campaigns:** The platform must support immediate, critical transactional alerts (OTPs, 2FA codes, fraud warnings) alongside scheduled or bulk marketing campaigns targeting millions of users.
 5. **Delivery Tracking & Audit Trail:** The system must record notification lifecycle states (`QUEUED`, `SENT`, `DELIVERED`, `FAILED`, `SUPPRESSED`) using provider webhooks and expose endpoints for users to read their in-app inbox.
 
-- **Out of Scope:** Building our own telecom SMS gateway or email SMTP server (we integrate with third-party providers like Twilio, SES, APNs, and FCM), user authentication/IAM, billing/invoicing, and full-featured marketing campaign analytics dashboards (we only emit raw delivery events).
+**Out of Scope:** We are not building our own telecom SMS gateway or email SMTP server, because the platform integrates with third-party providers like Twilio, SES, APNs, and FCM. User authentication/IAM, billing/invoicing, and full-featured marketing analytics dashboards are also outside the scope of this design, though we will emit raw delivery events for downstream analytics.
 
 ### Non-Functional Requirements
+
+Not all notifications carry the same urgency, and treating them identically is the fastest way to break a production messaging platform. A two-factor OTP that takes thirty seconds to arrive breaks the user's login flow, whereas a promotional newsletter sent to ten million subscribers can comfortably drain over an hour as long as it arrives reliably. These divergent latency tiers force us to decouple ingestion from delivery using asynchronous queues and to isolate critical traffic from bulk campaigns from the very beginning of our design.
+
 | Requirement | Target / Expectation | Why It Matters for Design |
 | :--- | :--- | :--- |
 | **Scale** | `100M` DAU; `1B` notifications/day (`~11,600` avg QPS, `~58,000` peak ingestion QPS; `~87,000` peak delivery QPS after `1.5x` channel fan-out) | Synchronous provider calls would exhaust API threads immediately; ingestion must be decoupled via durable async queues. |
@@ -28,13 +31,15 @@
 | **Durability & Semantics** | **At-least-once** delivery to providers paired with **idempotency/deduplication** for an **effectively-once** user experience | Retries are required when networks or providers flake, but duplicate SMS or push notifications degrade user trust. |
 
 ### Back-of-the-Envelope Estimation (Only What Drives Design)
-- **Channel Mix & Fan-Out:** With `100M` DAU receiving `10` notifications per day on average, the system ingests `1B` notification requests per day (`50%` Push = `500M`, `30%` Email = `300M`, `10%` SMS = `100M`, `10%` In-App = `100M`). With an average `1.5x` channel fan-out per event, workers execute `1.5B` delivery attempts per day.
-- **Ingestion & Delivery QPS:** `1B / 86,400 sec` gives `~11,600` average ingestion QPS, and at a `5x` peak-to-average ratio, peak ingestion hits `~58,000 QPS`. Downstream delivery after fan-out averages `~17,400 QPS` and peaks at `~87,000 QPS`.
-- **Bandwidth & Worker Fleet:** At peak, Push (`~29,000 QPS * 1 KB` JSON) consumes `~29 MB/s` outbound, while Email (`~17,500 QPS * 10 KB` HTML) consumes `~175 MB/s`. Assuming a single stateless worker processes `200 msg/sec` over pooled HTTP/2 connections, peak load requires `87,000 / 200 = ~435` concurrent worker instances.
-- **Storage:**
-  - **In-App Inbox (NoSQL):** `100M/day * 500 bytes = 50 GB/day`, or `~4.5 TB` for 90-day active retention.
-  - **Delivery Audit Logs (NoSQL / Object Storage):** `1.5B events/day * 200 bytes = 300 GB/day`, or `~9 TB` of hot storage for 30 days before tiering to S3/Glacier.
-  - **User Preferences & Device Tokens:** `100M users * ~2 KB = ~200 GB`, which fits comfortably on SSDs and allows hot user preferences to be cached in Redis.
+
+These quick numbers help us size our queue partitions, worker fleet, and storage engines before committing to specific technologies.
+
+- **Channel Mix & Fan-Out:** With `100M` DAU receiving `10` notifications per day on average, the system ingests `1B` notification requests per day (`50%` Push = `500M`, `30%` Email = `300M`, `10%` SMS = `100M`, `10%` In-App = `100M`). Because an average event fans out to `1.5` channels, our workers execute roughly `1.5B` delivery attempts every day.
+- **Ingestion & Delivery QPS:** Dividing `1B` requests by `86,400` seconds gives roughly `11,600` average ingestion QPS, and applying a `5x` peak-to-average multiplier pushes peak ingestion to `~58,000 QPS`. Downstream delivery after fan-out averages `~17,400 QPS` and peaks at `~87,000 QPS`.
+- **Bandwidth & Worker Fleet:** At peak load, Push traffic (`~29,000 QPS * 1 KB` JSON) consumes `~29 MB/s` outbound, while Email traffic (`~17,500 QPS * 10 KB` HTML) consumes `~175 MB/s`. Assuming a single stateless worker handles `200 msg/sec` over pooled HTTP/2 connections, peak traffic requires roughly `87,000 / 200 = ~435` concurrent worker instances.
+- **In-App Inbox Storage (NoSQL):** Storing `100M` in-app records per day at `500 bytes` each generates `50 GB/day`, which adds up to `~4.5 TB` over a 90-day active retention window.
+- **Delivery Audit Log Storage (NoSQL / Object Storage):** Writing `1.5B` delivery lifecycle events per day at `200 bytes` each produces `300 GB/day`, requiring `~9 TB` of hot storage for 30 days before older logs are tiered to S3 or Glacier.
+- **User Preferences & Device Tokens:** Maintaining metadata for `100M` users at roughly `2 KB` per user requires only `~200 GB` total, which fits comfortably on SSDs and lets us cache hot user preferences in Redis.
 
 ---
 
@@ -42,6 +47,8 @@
 
 > 💭 **Thinking Out Loud:**
 > *"Our access patterns split cleanly into three categories: relational metadata that changes infrequently (templates and preferences), massive append-heavy logs and inbox feeds (billions of rows per day), and ultra-fast ephemeral coordination state (idempotency keys and rate-limit buckets). I will match each entity to the storage engine built for that access pattern."*
+
+Rather than forcing every table into a single monolithic database, this design uses a polyglot storage strategy where each engine handles the workload it excels at. PostgreSQL guards low-volume configuration data such as localized templates and user preferences where strict schemas and transactional updates prevent bad renders. DynamoDB absorbs billions of daily append-heavy writes for the in-app inbox, device tokens, and delivery audit logs without suffering relational index contention. Sitting in front of both stores, Redis provides sub-millisecond memory access for ephemeral coordination state such as idempotency keys, hot preference caches, and outbound vendor rate-limit buckets.
 
 | Entity | Key Fields | Storage Location & Rationale |
 | :--- | :--- | :--- |
@@ -82,15 +89,9 @@ CREATE TABLE user_preferences (
 ```
 
 #### DynamoDB Key & GSI Design (Device Tokens, In-App Inbox, Delivery Audit Log)
-- **`user_devices` Table:**
-  - **Partition Key (PK):** `user_id` | **Sort Key (SK):** `device_id`
-  - **GSI (`idx_token_lookup`):** PK = `push_token` — enables `O(1)` lookup when APNs or FCM returns an `Unregistered` error so we can immediately mark `is_active = false`.
-- **`in_app_notifications` Table:**
-  - **Partition Key (PK):** `user_id` | **Sort Key (SK):** `created_at_ulid`
-  - **TTL Attribute:** `ttl_epoch` — automatically purges notifications older than 90 days without manual batch deletes.
-- **`notification_deliveries` Table:**
-  - **Partition Key (PK):** `notification_id` | **Sort Key (SK):** `channel#attempt_number`
-  - **GSI (`idx_provider_msg`):** PK = `provider_msg_id` — enables `O(1)` lookup when third-party delivery webhooks (Twilio, SES) report asynchronous `DELIVERED` or `BOUNCED` statuses.
+- **`user_devices` Table:** This table uses `user_id` as the partition key and `device_id` as the sort key so workers can fetch every active device for a user in a single query. A global secondary index (`idx_token_lookup`) keyed by `push_token` lets us perform an `O(1)` lookup and immediately set `is_active = false` whenever APNs or FCM returns an `Unregistered` error.
+- **`in_app_notifications` Table:** This table uses `user_id` as the partition key and `created_at_ulid` as the sort key so mobile clients can paginate chronologically with cursor queries in single-digit milliseconds. It also configures a native `ttl_epoch` attribute to automatically purge notifications older than 90 days without running expensive batch deletes.
+- **`notification_deliveries` Table:** This table uses `notification_id` as the partition key and `channel#attempt_number` as the sort key to record every retry attempt cleanly without overwriting history. A global secondary index (`idx_provider_msg`) keyed by `provider_msg_id` supports `O(1)` lookups when third-party delivery webhooks from Twilio or SES asynchronously report `DELIVERED` or `BOUNCED` statuses.
 
 ---
 
@@ -149,7 +150,7 @@ Idempotency-Key: <campaign-run-id>
   "status": "CHUNKING_STARTED"
 }
 ```
-- **Edge Status Codes:** `409 Conflict` if the campaign run was already triggered; `413 Payload Too Large` if a caller attempts to pass millions of user IDs inline instead of an `s3_audience_uri`.
+- **Edge Status Codes:** The endpoint returns `409 Conflict` if the same campaign run was already triggered, and it returns `413 Payload Too Large` if a caller tries to pass millions of user IDs inline instead of providing an `s3_audience_uri`.
 
 ### Endpoint 3: User In-App Inbox & Preferences
 ```http
@@ -170,7 +171,7 @@ Authorization: Bearer <user-jwt>
   "next_cursor": "01JFK8X9Q2M4V"
 }
 ```
-- Also supported: `PATCH /v1/users/{user_id}/notifications/{notification_id}` (`200 OK` to mark read) and `PUT /v1/users/{user_id}/preferences` (`200 OK` to update channel opt-outs and quiet hours).
+The API also supports `PATCH /v1/users/{user_id}/notifications/{notification_id}` (returning `200 OK` when marking an item read) and `PUT /v1/users/{user_id}/preferences` (returning `200 OK` when updating channel opt-outs and quiet hours).
 
 ### Endpoint 4: Provider Delivery Webhook
 ```http
@@ -195,6 +196,8 @@ X-Provider-Signature: <hmac-sha256>
 > 💭 **Thinking Out Loud:**
 > *"Let's evolve this design in three clear stages. We will start with a synchronous baseline to see why it fails under real traffic, then introduce asynchronous priority queues and Redis idempotency to decouple ingestion from delivery, and finally add production-grade rate limiters, circuit breakers, campaign chunking, and token hygiene."*
 
+Walking through the architecture in three incremental versions keeps every added component justified by a concrete failure mode. Version 1 proves why synchronous delivery collapses the moment a vendor slows down or a bulk campaign runs. Version 2 solves ingestion blocking and traffic starvation by placing Redis idempotency and physically isolated priority queues in between the API and workers. Finally, Version 3 layers in the operational guardrails—chunked campaign fan-out, delayed quiet-hour timers, distributed token buckets, and multi-provider circuit breakers—that keep the platform healthy during real-world traffic spikes and vendor outages.
+
 ### Version 1: Simple (Baseline MVP)
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
@@ -209,12 +212,15 @@ flowchart LR
     style Vendors fill:#fff3e0,stroke:#f57c00,color:#e65100
 ```
 #### Block Explanation (What Each Block Does)
-  - **Load Balancer & Notification Service:** Accepts incoming HTTP requests, queries PostgreSQL for user preferences and templates, and renders the message body.
-  - **PostgreSQL:** Stores templates, user preferences, device tokens, and delivery logs in a single relational database.
-  - **External Vendors (APNs / Twilio / SES):** Called synchronously over HTTP by the Notification Service before returning a response to the caller.
+- **Load Balancer & Notification Service:** The service accepts incoming HTTP requests, queries PostgreSQL for user preferences and localized templates, and renders the message body synchronously inside the request lifecycle.
+- **PostgreSQL:** A single relational database stores templates, user preferences, device tokens, and delivery logs in one place to keep the initial baseline simple.
+- **External Vendors (APNs / Twilio / SES):** The Notification Service calls third-party providers directly over HTTP before returning a response to the upstream caller.
 - **Where It Breaks:** If Twilio or APNs slows down, API threads block and upstream callers time out. A 1M-user marketing campaign saturates database connections and worker threads, starving 2FA OTPs. Furthermore, process crashes mid-request leave no durable retry state, and caller retries cause duplicate messages.
 
 ### Version 2: Better (Async Decoupling + Priority Queues + Idempotency)
+
+Think of priority queue isolation like a **hospital triage desk**. An ambulance carrying a cardiac patient never waits behind fifty people checking in for routine annual physicals—it goes straight down an express emergency lane with dedicated doctors standing by. In the same way, our critical transactional alerts (2FA OTPs, password resets, fraud warnings) travel through dedicated high-priority queues and warm worker pools, while bulk marketing newsletters sit in a completely separate scheduled waiting room so a sudden ten-million-user campaign can never delay a time-sensitive login code.
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
 flowchart LR
@@ -236,10 +242,10 @@ flowchart LR
     style DDB fill:#f3e5f5,stroke:#8e24aa,color:#4a148c
 ```
 #### Block Explanation (What Each Block Adds in V2)
-  - **Redis (Dedup & Hot Cache):** Atomically checks `Idempotency-Key` via `SET NX EX` in under `1 ms` to block duplicate requests, and caches hot `user_preferences` and frequency counters.
-  - **Preference Router & Isolated Queues (Kafka / SQS):** Evaluates opt-outs and routes messages into physically separate priority and channel queues (`sms-critical`, `push-critical`, `push-bulk`, `email-bulk`), immediately returning `202 Accepted`.
-  - **Dedicated Channel Workers & DLQs:** Separate worker pools consume from critical and bulk queues, render templates, apply exponential backoff with jitter on transient errors, and send permanent failures to Dead-Letter Queues (DLQs).
-  - **DynamoDB & Webhook Handler:** Persists the in-app inbox and absorbs high-volume delivery status updates asynchronously when providers send webhook callbacks.
+- **Redis (Dedup & Hot Cache):** Redis atomically checks `Idempotency-Key` values via `SET NX EX` in under `1 ms` to block duplicate requests, while also caching hot `user_preferences` and per-user frequency counters.
+- **Preference Router & Isolated Queues (Kafka / SQS):** The router evaluates opt-outs and places messages into physically separate priority and channel queues (`sms-critical`, `push-critical`, `push-bulk`, `email-bulk`), allowing the API to return `202 Accepted` immediately.
+- **Dedicated Channel Workers & DLQs:** Separate worker pools consume from critical and bulk queues, render templates, apply exponential backoff with jitter on transient failures, and route permanently failed messages to Dead-Letter Queues (DLQs).
+- **DynamoDB & Webhook Handler:** DynamoDB persists the in-app inbox and absorbs high-volume delivery status updates asynchronously as third-party providers emit webhook callbacks.
 
 ### Version 3: Enhanced (Production Resilience, Failover & Scale Fan-Out)
 ```mermaid
@@ -261,11 +267,13 @@ flowchart LR
     style Delay fill:#ede7f6,stroke:#5e35b1,color:#311b92
 ```
 #### Block Explanation (What Each Block Adds in V3)
-  - **Campaign Fan-Out Service (Chunked Batching):** Reads multi-million-user segments from S3/Parquet in `1,000`-user chunks and feeds throttled bulk topics without touching the real-time ingestion API.
-  - **Delayed / Scheduled Queue (Timer Wheel / EventBridge):** Holds quiet-hours-deferred or scheduled notifications until the user's local wake time, applying randomized jitter to prevent a `09:00 AM` thundering herd.
-  - **Distributed Outbound Rate Limiter (Redis Token Bucket):** Paces outbound calls per vendor (`APNs`, `Twilio`, `SES`) so workers never trigger vendor `429` throttling or IP blacklisting.
-  - **Circuit Breakers & Multi-Provider Failover:** When a primary SMS vendor (Twilio) trips the circuit breaker (`> 50%` errors/timeouts), workers automatically fail over critical traffic to a secondary vendor (AWS SNS or MessageBird) while parking bulk traffic.
-  - **Token Hygiene & Async Analytics:** Workers and webhooks mark invalid push tokens (`Unregistered`) as inactive in `user_devices` and stream delivery/open events to Kafka -> S3/ClickHouse for analytics.
+- **Campaign Fan-Out Service (Chunked Batching):** This service reads multi-million-user segments from S3/Parquet in `1,000`-user chunks and feeds throttled bulk topics without touching the real-time ingestion API.
+- **Delayed / Scheduled Queue (Timer Wheel / EventBridge):** This component holds quiet-hours-deferred or scheduled notifications until the user's local wake time, applying randomized jitter to prevent a `09:00 AM` thundering herd.
+- **Distributed Outbound Rate Limiter (Redis Token Bucket):** The rate limiter paces outbound calls per vendor (`APNs`, `Twilio`, `SES`) so scaled-out workers never trigger vendor `429` throttling or IP blacklisting.
+- **Circuit Breakers & Multi-Provider Failover:** When a primary SMS vendor like Twilio trips its circuit breaker (`> 50%` errors or timeouts), workers automatically fail over critical traffic to a secondary vendor such as AWS SNS or MessageBird while pausing bulk traffic.
+- **Token Hygiene & Async Analytics:** Workers and webhook handlers mark invalid push tokens (`Unregistered`) as inactive in `user_devices` and stream delivery or open events through Kafka into S3 and ClickHouse for analytics.
+
+Moving from V1 through V3 illustrates a core distributed-systems principle: isolate failure domains before chasing raw throughput. By pairing physically separated priority queues with backpressure controls at both ingestion (campaign chunking) and egress (token buckets and circuit breakers), a single misbehaving campaign or slow third-party vendor is contained without degrading the user's core experience.
 
 ### HLD Evolution Comparison Table
 | HLD Version | What Changed | Bottleneck Solved | Trade-Off Added |

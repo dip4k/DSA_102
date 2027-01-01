@@ -10,40 +10,48 @@
 
 ## 📌 Problem Context & Motivation
 
-In global e-commerce and quick-commerce platforms (**Amazon, Flipkart, Swiggy, Zepto**), pricing and discount evaluation is one of the most critical and performance-sensitive microservices. The engine must satisfy complex business rules:
-1. **Combinatorial Promo Rules**:
-   - **Percentage Discount with Cap**: e.g., "50% off up to ₹150".
-   - **Flat / Fixed Discount**: e.g., "Flat ₹100 off on cart value >= ₹500".
-   - **Buy X Get Y Free (BxGy)**: e.g., "Buy 2 items in Clothing, get the cheapest 1 item free".
-   - **Tiered / Slab Discount**: e.g., "₹1,000 -> 10%, ₹2,500 -> 20%".
-2. **Dynamic Eligibility Predicates (Specification Pattern)**:
-   - Minimum cart threshold, category-specific items, first-order / VIP customer check, time validity.
-   - Rules can be dynamically combined with boolean algebra (`AND`, `OR`, `NOT`).
-3. **Multi-Stage Evaluation Pipeline**:
-   - Discounts must apply in strict determinism: *Item-Level Promos -> Cart-Level Auto Promos -> Coupon Codes -> Payment Method Cashback*.
-4. **Stackability & Mutual Exclusivity**:
-   - Some coupons cannot be combined with sitewide sales; others permit stacking up to a maximum policy.
-5. **Anti-Fraud & Zero-Loss Invariant**:
-   - Total discounts can **never** exceed the cart subtotal (preventing negative totals).
-   - Distributed race conditions must not allow 10,000 customers to redeem a 100-user flash voucher.
+When a shopper checks out on platforms like Amazon, Flipkart, Swiggy, or Zepto, calculating the final price is one of the highest-stakes steps in the entire system. A single bug in the discount engine can wipe out profit margins in seconds or cause checkout failures during peak sales.
+
+Think of a physical grocery receipt moving down a row of sequential coupon lanes at a supermarket register. Each lane checks whether the receipt qualifies, stamps a discount onto the running total, and passes the updated balance to the next lane—never allowing the final bill to drop below zero.
+
+### Core Rules the Engine Must Support
+
+- **Combining different promo types:** The engine supports percentage discounts with a ceiling cap (such as 50% off up to ₹150), flat discounts (such as ₹100 off carts worth ₹500 or more), and Buy X Get Y Free bundles (such as buying 2 Clothing items and getting the cheapest 1 free). It can also handle tiered slabs where larger carts unlock higher percentage savings.
+- **Eligibility pipeline (reusable AND/OR rule checks):** Every promotion checks conditions such as minimum cart value, category item counts, first-order status, or VIP membership before applying. By composing simple rule objects with `AND`, `OR`, and `NOT`, product teams can build new campaign conditions without rewriting pricing code.
+- **Stackability and deterministic order:** Stacking order matters because discounts are non-commutative—applying 10% off followed by ₹100 off gives a different total than applying ₹100 off followed by 10% off. To keep totals predictable and fair, the pipeline evaluates item-level promos first, then cart-level auto promos, then coupon codes, and finally payment-method cashback, while rejecting exclusive coupons when promotions are already applied.
+- **Zero-loss invariant and flash-sale safety:** Combined discounts must never push the net total below zero, so every stage clamps its discount to the remaining payable balance. Under heavy traffic, the engine must also protect limited voucher quotas atomically so that 10,000 concurrent shoppers cannot oversell a 100-use flash coupon.
 
 ---
 
 ## 🎯 CrackingWalnuts 6-Step Methodology Applied
 
+Before writing code, trace the design through six structured steps from business requirements to production defenses. Each stage narrows down one layer of the problem so that pricing math, eligibility logic, and concurrency stay cleanly separated.
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    A["1. Requirement<br/>Mining<br/>• % with Cap<br/>• Flat & BxGy<br/>• Min Cart Value<br/>• Stackability &<br/>Exclusivity"] --> B["2. Class Discovery<br/>• Cart, CartItem,<br/>Product<br/>• DiscountRule,<br/>Coupon<br/>•<br/>IRuleSpecification<br/>•<br/>IDiscountStrategy"]
-    B --> C["3. Relationship<br/>Modeling<br/>• Composite Specs<br/>(AND/OR)<br/>• DiscountPipeline<br/>(Chain)<br/>• Coupon (1:1)<br/>Rule"]
-    C --> D["4. Pattern<br/>Injection<br/>• Strategy<br/>(Calculation)<br/>• Composite<br/>(Eligibility)<br/>• Pipeline (Staged<br/>Evaluation)"]
-    D --> E["5. Edge Cases &<br/>Safety<br/>• Negative<br/>subtotal clamp<br/>• Non-commutative<br/>stacking<br/>• High-concurrency<br/>quota<br/>locking"]
-    E --> F["6. Production<br/>Defense<br/>• Distributed<br/>Atomic<br/>Decrement<br/>• AST / Expression<br/>Engine"]
+    A["1. Requirements<br/>Caps, BxGy & Stacking"] --> B["2. Domain Classes<br/>Cart, Rule & Coupon"]
+    B --> C["3. Relationships<br/>Composite Rules & Pipeline"]
+    C --> D["4. Design Patterns<br/>Strategy & Specification"]
+    D --> E["5. Safety Guards<br/>Clamp, Order & Quota Lock"]
+    E --> F["6. Scale Defense<br/>Redis Atomic & Rule Tree"]
+
+    style A fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style B fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style C fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style D fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    style E fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style F fill:#e0f7fa,stroke:#00838f,color:#006064
 ```
+
+- **Step 5 safety guard (order matters):** Applying 10% off then ₹100 off produces a different total than ₹100 off then 10% off, so the pipeline enforces a fixed stage order rather than letting promos run arbitrarily.
+- **Step 6 scale defense (reusable rule tree):** Instead of slow external rule engines, production services compile eligibility checks into a reusable in-memory tree of `AND` / `OR` conditions that runs in microseconds.
 
 ---
 
 ## 🏛️ Architecture & Core Design Patterns
+
+Separating *whether* a discount qualifies (`IRuleSpecification`) from *how much* it subtracts (`IDiscountStrategy`) keeps every new campaign small and independently testable. The `DiscountPipeline` coordinates both pieces in a fixed order so that coupons and automatic promotions never step on each other.
 
 ```mermaid
 classDiagram
@@ -134,6 +142,8 @@ classDiagram
 ---
 
 ## 💻 Production-Ready C# Implementation (.NET 8 / C# 12)
+
+This C# implementation models the full coupon lane pipeline with immutable records, composable `AND`/`OR` eligibility checks, negative-subtotal clamping, and lock-free atomic quota redemption. Read through the comments in `Coupon.TryRedeem()` and `CouponCodeStage.Process()` to see how race conditions and exclusivity rules are enforced safely.
 
 ```csharp
 using System;
@@ -334,6 +344,7 @@ public sealed class PercentageDiscountStrategy : IDiscountStrategy
 
     public decimal CalculateDiscount(Cart cart, EvaluationContext context)
     {
+        // Compute against remaining payable so earlier lanes reduce the percentage base
         decimal rawDiscount = (cart.Subtotal - cart.TotalDiscount) * (Percentage / 100.0m);
         if (MaxCap.HasValue)
         {
@@ -359,6 +370,7 @@ public sealed class FlatDiscountStrategy : IDiscountStrategy
 
     public decimal CalculateDiscount(Cart cart, EvaluationContext context)
     {
+        // Zero-loss invariant: never discount more than what the customer still owes
         decimal remainingPayable = cart.Subtotal - cart.TotalDiscount;
         return Math.Min(Amount, remainingPayable);
     }
@@ -462,7 +474,8 @@ public sealed class Coupon
     }
 
     /// <summary>
-    /// Thread-safe atomic quota redemption
+    /// Thread-safe atomic quota redemption using a lock-free Compare-And-Swap loop.
+    /// Prevents concurrent threads from overselling limited flash-sale coupons.
     /// </summary>
     public bool TryRedeem()
     {
@@ -474,6 +487,7 @@ public sealed class Coupon
                 return false; // Quota exhausted
             }
 
+            // Atomically claim one slot only if no other thread modified _redemptionCounter first
             if (Interlocked.CompareExchange(ref _redemptionCounter, current + 1, current) == current)
             {
                 return true; // Successfully claimed
@@ -752,19 +766,26 @@ public static class Program
 
 ## 🐍 Production-Ready Python (3.11+) Secondary Implementation
 
+This Python counterpart mirrors the C# pipeline using `Decimal` for exact currency math, composable `AND`/`OR` rule checks, negative-subtotal clamping, and a thread-safe `Coupon` wrapper guarded by `threading.Lock`. Run the file directly to verify single-cart scenarios and a multi-threaded flash-sale quota test.
+
 ```python
 from __future__ import annotations
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from enum import Enum
+import threading
 from typing import Dict, List, Optional
+
 
 class ProductCategory(Enum):
     ELECTRONICS = "ELECTRONICS"
     CLOTHING = "CLOTHING"
     GROCERY = "GROCERY"
     BOOKS = "BOOKS"
+
 
 @dataclass(frozen=True)
 class CartItem:
@@ -778,11 +799,13 @@ class CartItem:
     def total_price(self) -> Decimal:
         return self.unit_price * Decimal(self.quantity)
 
-@dataclass
+
+@dataclass(frozen=True)
 class DiscountRecord:
     description: str
     amount: Decimal
     is_coupon: bool = False
+
 
 class Cart:
     def __init__(self, user_id: str, is_first_order: bool = False, is_vip: bool = False):
@@ -809,10 +832,11 @@ class Cart:
 
     @property
     def net_total(self) -> Decimal:
+        # Zero-loss clamp guarantees the payable bill never goes negative
         return max(Decimal("0.00"), self.subtotal - self.total_discount)
 
     def apply_discount(self, description: str, amount: Decimal, is_coupon: bool = False) -> None:
-        # Zero-loss clamp: discount cannot exceed remaining payable
+        # Clamp every lane's discount against the remaining payable balance
         effective = min(amount, self.net_total)
         if effective > Decimal("0.00"):
             self._applied_discounts.append(DiscountRecord(description, effective, is_coupon))
@@ -821,7 +845,8 @@ class Cart:
     def applied_discounts(self) -> List[DiscountRecord]:
         return list(self._applied_discounts)
 
-# -------------------- Specification Pattern --------------------
+
+# -------------------- Specification Pattern (Reusable AND/OR Rule Tree) --------------------
 class Specification(ABC):
     @abstractmethod
     def is_satisfied_by(self, cart: Cart) -> bool:
@@ -833,6 +858,7 @@ class Specification(ABC):
     def __or__(self, other: Specification) -> Specification:
         return OrSpecification(self, other)
 
+
 class AndSpecification(Specification):
     def __init__(self, left: Specification, right: Specification):
         self.left = left
@@ -840,6 +866,7 @@ class AndSpecification(Specification):
 
     def is_satisfied_by(self, cart: Cart) -> bool:
         return self.left.is_satisfied_by(cart) and self.right.is_satisfied_by(cart)
+
 
 class OrSpecification(Specification):
     def __init__(self, left: Specification, right: Specification):
@@ -849,6 +876,7 @@ class OrSpecification(Specification):
     def is_satisfied_by(self, cart: Cart) -> bool:
         return self.left.is_satisfied_by(cart) or self.right.is_satisfied_by(cart)
 
+
 class MinCartValueSpecification(Specification):
     def __init__(self, min_val: Decimal):
         self.min_val = min_val
@@ -856,9 +884,11 @@ class MinCartValueSpecification(Specification):
     def is_satisfied_by(self, cart: Cart) -> bool:
         return cart.subtotal >= self.min_val
 
+
 class FirstOrderSpecification(Specification):
     def is_satisfied_by(self, cart: Cart) -> bool:
         return cart.is_first_order
+
 
 class CategoryItemCountSpecification(Specification):
     def __init__(self, category: ProductCategory, min_count: int):
@@ -869,7 +899,8 @@ class CategoryItemCountSpecification(Specification):
         count = sum(i.quantity for i in cart.items if i.category == self.category)
         return count >= self.min_count
 
-# -------------------- Strategy Pattern (Promos) --------------------
+
+# -------------------- Strategy Pattern (Discount Calculations) --------------------
 class PromoStrategy(ABC):
     @property
     @abstractmethod
@@ -881,17 +912,38 @@ class PromoStrategy(ABC):
     def is_coupon(self) -> bool:
         pass
 
+    @property
+    @abstractmethod
+    def is_stackable(self) -> bool:
+        pass
+
+    @abstractmethod
+    def is_eligible(self, cart: Cart) -> bool:
+        pass
+
     @abstractmethod
     def evaluate(self, cart: Cart) -> None:
         pass
 
+
 class PercentagePromo(PromoStrategy):
-    def __init__(self, code: str, percentage: Decimal, max_cap: Decimal, predicate: Specification, is_coupon: bool = False):
+    def __init__(
+        self,
+        code: str,
+        percentage: Decimal,
+        max_cap: Decimal,
+        predicate: Specification,
+        is_coupon: bool = False,
+        is_stackable: bool = True,
+    ):
+        if percentage <= Decimal("0") or percentage > Decimal("100"):
+            raise ValueError("Percentage must be between 1 and 100.")
         self._code = code
         self.percentage = percentage
         self.max_cap = max_cap
         self.predicate = predicate
         self._is_coupon = is_coupon
+        self._is_stackable = is_stackable
 
     @property
     def code(self) -> str:
@@ -901,19 +953,44 @@ class PercentagePromo(PromoStrategy):
     def is_coupon(self) -> bool:
         return self._is_coupon
 
+    @property
+    def is_stackable(self) -> bool:
+        return self._is_stackable
+
+    def is_eligible(self, cart: Cart) -> bool:
+        return self.predicate.is_satisfied_by(cart)
+
     def evaluate(self, cart: Cart) -> None:
-        if not self.predicate.is_satisfied_by(cart):
+        if not self.is_eligible(cart):
             return
-        raw = (cart.net_total * (self.percentage / Decimal("100"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        # Apply percentage to remaining balance so earlier lanes reduce the discount base
+        raw = (cart.net_total * (self.percentage / Decimal("100"))).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
         discount = min(raw, self.max_cap)
-        cart.apply_discount(f"{self._code} ({self.percentage}% off up to ₹{self.max_cap})", discount, self._is_coupon)
+        cart.apply_discount(
+            f"{self._code} ({self.percentage}% off up to ₹{self.max_cap})",
+            discount,
+            self._is_coupon,
+        )
+
 
 class FlatDiscountPromo(PromoStrategy):
-    def __init__(self, code: str, flat_amount: Decimal, predicate: Specification, is_coupon: bool = False):
+    def __init__(
+        self,
+        code: str,
+        flat_amount: Decimal,
+        predicate: Specification,
+        is_coupon: bool = False,
+        is_stackable: bool = True,
+    ):
+        if flat_amount <= Decimal("0"):
+            raise ValueError("Flat amount must be positive.")
         self._code = code
         self.flat_amount = flat_amount
         self.predicate = predicate
         self._is_coupon = is_coupon
+        self._is_stackable = is_stackable
 
     @property
     def code(self) -> str:
@@ -923,44 +1000,215 @@ class FlatDiscountPromo(PromoStrategy):
     def is_coupon(self) -> bool:
         return self._is_coupon
 
+    @property
+    def is_stackable(self) -> bool:
+        return self._is_stackable
+
+    def is_eligible(self, cart: Cart) -> bool:
+        return self.predicate.is_satisfied_by(cart)
+
     def evaluate(self, cart: Cart) -> None:
-        if not self.predicate.is_satisfied_by(cart):
+        if not self.is_eligible(cart):
             return
-        cart.apply_discount(f"{self._code} (Flat ₹{self.flat_amount} off)", self.flat_amount, self._is_coupon)
+        # Cart.apply_discount clamps flat_amount to net_total to prevent negative subtotals
+        cart.apply_discount(
+            f"{self._code} (Flat ₹{self.flat_amount} off)",
+            self.flat_amount,
+            self._is_coupon,
+        )
+
+
+class BuyXGetYFreePromo(PromoStrategy):
+    def __init__(
+        self,
+        code: str,
+        buy_count: int,
+        free_count: int,
+        category: ProductCategory,
+        is_stackable: bool = True,
+    ):
+        if buy_count < 1 or free_count < 1:
+            raise ValueError("Buy and free counts must be at least 1.")
+        self._code = code
+        self.buy_count = buy_count
+        self.free_count = free_count
+        self.category = category
+        self._is_stackable = is_stackable
+        self.predicate = CategoryItemCountSpecification(category, buy_count + free_count)
+
+    @property
+    def code(self) -> str:
+        return self._code
+
+    @property
+    def is_coupon(self) -> bool:
+        return False
+
+    @property
+    def is_stackable(self) -> bool:
+        return self._is_stackable
+
+    def is_eligible(self, cart: Cart) -> bool:
+        return self.predicate.is_satisfied_by(cart)
+
+    def evaluate(self, cart: Cart) -> None:
+        if not self.is_eligible(cart):
+            return
+        # Expand quantities and sort ascending so the cheapest qualifying units become free
+        unit_prices: List[Decimal] = []
+        for item in cart.items:
+            if item.category == self.category:
+                unit_prices.extend([item.unit_price] * item.quantity)
+        unit_prices.sort()
+
+        group_size = self.buy_count + self.free_count
+        free_items = (len(unit_prices) // group_size) * self.free_count
+        if free_items > 0:
+            discount = sum(unit_prices[:free_items], Decimal("0.00"))
+            cart.apply_discount(
+                f"{self._code} (Buy {self.buy_count} Get {self.free_count} Free)",
+                discount,
+                is_coupon=False,
+            )
+
+
+# -------------------- Thread-Safe Coupon Quota Wrapper --------------------
+class Coupon:
+    def __init__(
+        self,
+        code: str,
+        promo: PromoStrategy,
+        max_global_redemptions: int,
+        expiry_date: datetime,
+    ):
+        self.code = code.upper()
+        self.promo = promo
+        self.max_global_redemptions = max_global_redemptions
+        self.expiry_date = expiry_date
+        self._redemption_count = 0
+        # Mutex ensures check-and-increment runs atomically across worker threads
+        self._lock = threading.Lock()
+
+    @property
+    def current_redemptions(self) -> int:
+        with self._lock:
+            return self._redemption_count
+
+    def is_expired(self, now: datetime) -> bool:
+        return now > self.expiry_date
+
+    def try_redeem(self) -> bool:
+        with self._lock:
+            if self._redemption_count >= self.max_global_redemptions:
+                return False  # Quota exhausted
+            self._redemption_count += 1
+            return True
+
 
 # -------------------- Promotion Engine Pipeline --------------------
 class PromotionEngine:
-    def __init__(self):
+    def __init__(self) -> None:
         self.auto_promos: List[PromoStrategy] = []
-        self.coupon_registry: Dict[str, PromoStrategy] = {}
+        self.coupon_registry: Dict[str, Coupon] = {}
 
     def register_auto_promo(self, promo: PromoStrategy) -> None:
         self.auto_promos.append(promo)
 
-    def register_coupon(self, promo: PromoStrategy) -> None:
-        self.coupon_registry[promo.code.upper()] = promo
+    def register_coupon(self, coupon: Coupon) -> None:
+        self.coupon_registry[coupon.code.upper()] = coupon
 
-    def apply_promotions(self, cart: Cart, coupon_code: Optional[str] = None) -> None:
-        # Phase 1: Auto Promos
+    def apply_promotions(
+        self,
+        cart: Cart,
+        coupon_code: Optional[str] = None,
+        now: Optional[datetime] = None,
+    ) -> None:
+        timestamp = now or datetime.now(timezone.utc)
+
+        # Phase 1: Automatic promotions (deterministic registration order)
         for promo in self.auto_promos:
             promo.evaluate(cart)
 
-        # Phase 2: User Coupon Code
-        if coupon_code:
-            code_upper = coupon_code.strip().upper()
-            coupon = self.coupon_registry.get(code_upper)
-            if coupon:
-                coupon.evaluate(cart)
+        # Phase 2: Explicit coupon code with expiry, stackability, and atomic quota guards
+        if not coupon_code:
+            return
+
+        coupon = self.coupon_registry.get(coupon_code.strip().upper())
+        if not coupon:
+            print(f"Coupon '{coupon_code}' does not exist.")
+            return
+        if coupon.is_expired(timestamp):
+            print(f"Coupon '{coupon.code}' has expired.")
+            return
+        if not coupon.promo.is_stackable and cart.applied_discounts:
+            print(f"Coupon '{coupon.code}' cannot be stacked with existing promotions.")
+            return
+        if not coupon.promo.is_eligible(cart):
+            print(f"Cart is not eligible for coupon '{coupon.code}'.")
+            return
+        if not coupon.try_redeem():
+            print(f"Coupon '{coupon.code}' has reached its global quota.")
+            return
+
+        coupon.promo.evaluate(cart)
+
+
+if __name__ == "__main__":
+    engine = PromotionEngine()
+    engine.register_auto_promo(BuyXGetYFreePromo("BXGY_CLOTH", 2, 1, ProductCategory.CLOTHING))
+
+    welcome_promo = PercentagePromo(
+        "WELCOME50",
+        Decimal("50"),
+        Decimal("150"),
+        FirstOrderSpecification() & MinCartValueSpecification(Decimal("300")),
+        is_coupon=True,
+        is_stackable=True,
+    )
+    engine.register_coupon(
+        Coupon("WELCOME50", welcome_promo, 100, datetime.now(timezone.utc) + timedelta(days=30))
+    )
+
+    flash_promo = FlatDiscountPromo(
+        "FLASH500",
+        Decimal("500"),
+        MinCartValueSpecification(Decimal("1000")),
+        is_coupon=True,
+        is_stackable=False,
+    )
+    flash_coupon = Coupon("FLASH500", flash_promo, 2, datetime.now(timezone.utc) + timedelta(days=1))
+    engine.register_coupon(flash_coupon)
+
+    # Scenario 1: Stackable auto BxGy + first-order coupon
+    cart = Cart("user-alice", is_first_order=True)
+    cart.add_item(CartItem("SKU-1", "Polo T-Shirt", ProductCategory.CLOTHING, Decimal("1200"), 1))
+    cart.add_item(CartItem("SKU-2", "Linen Shirt", ProductCategory.CLOTHING, Decimal("1800"), 1))
+    cart.add_item(CartItem("SKU-3", "Denim Jeans", ProductCategory.CLOTHING, Decimal("2500"), 1))
+    engine.apply_promotions(cart, coupon_code="WELCOME50")
+    print(f"Subtotal: ₹{cart.subtotal} | Discount: ₹{cart.total_discount} | Net: ₹{cart.net_total}")
+
+    # Scenario 2: Multi-threaded flash-sale quota test (quota = 2, 10 competing buyers)
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        results = list(pool.map(lambda _: flash_coupon.try_redeem(), range(10)))
+    print(f"Flash quota test: {sum(results)} redeemed, {results.count(False)} rejected (limit=2)")
 ```
 
 ---
 
 ## 🗣️ Senior Interviewer Discussion & Trade-offs (Staff Level)
 
+In a Staff-level interview, the coding round is only half the score—interviewers also probe how your design behaves when thousands of shoppers check out at once or when product teams add tricky rules. Use the table below to anchor each trade-off concisely.
+
 | Question / Follow-up | Senior / Staff Engineering Defense |
 | :--- | :--- |
-| **"Discounts are non-commutative: 100 flat -> 20% off gives a different total than 20% -> 100 flat. How do you resolve this?"** | In production e-commerce (e.g. Amazon), discount order is strictly governed by **Business Priority Pipelines**. The industry standard precedence is: <br>1. **Item / SKU-Level manufacturer discounts** (reduces item base price).<br>2. **Category Bundle Promos** (e.g. BxGy).<br>3. **Cart-Level Percentage Coupons** (computed on current subtotal).<br>4. **Flat / Bank Payment Cashback** (applied last to remaining balance).<br>This deterministic pipeline prevents calculation ambiguities and ensures customer fairness. |
-| **"How do you prevent flash-sale coupon overselling across 50 container replicas?"** | In-memory `Interlocked.CompareExchange` only works on a single server node. In distributed architectures, we use **Redis atomic decrements (`DECRBY`)** or a **Lua script**: <br>```lua if redis.call('get', KEYS[1]) > 0 then return redis.call('decr', KEYS[1]) else return -1 end```.<br>Once the cart transaction is committed in Postgres, a background worker confirms the claim; if the checkout is abandoned within 15 minutes, the reservation is rolled back (`INCRBY`). |
-| **"How do you ensure discounts never cause a negative total or exploit round-trip refunds?"** | Every calculation stage executes an invariant clamp: `Math.Min(discount, remainingPayable)`. Furthermore, during returns/refunds, the refund engine tracks the **net discounted price actually paid per SKU** (`CartItem.FinalPrice`) rather than the original MSRP, preventing customers from refunding a free BxGy item for full retail price. |
-| **"Why not use an external rules engine like Drools or JSON-Rules-Engine?"** | Heavy rule engines introduce high GC pressure, reflection overhead, and unpredictable latency spikes during Diwali flash sales. Top-tier tech companies (Swiggy, Amazon) compile promotional rules into an **in-memory Abstract Syntax Tree (AST)** or native C# expression trees (`System.Linq.Expressions`) compiled to dynamic delegates, achieving microsecond-level execution with zero external I/O. |
-| **"How do you support complex user segmentation (e.g. User has spent > ₹10,000 in past 30 days)?"** | The `EvaluationContext` is enriched with a `UserProfileSnapshot` fetched from an edge cache (Aerospike/Redis) before entering the pipeline. The `IRuleSpecification` inspects these pre-calculated features rather than issuing live SQL queries inside the discount loop. |
+| **"Discounts depend on order: ₹100 flat then 20% off gives a different total than 20% off then ₹100 flat. How do you resolve this?"** | Order matters because stacking is non-commutative. In production e-commerce, precedence is fixed by a **Business Priority Pipeline**: (1) Item/SKU manufacturer discounts reduce the item price first; (2) Category bundles such as BxGy apply next; (3) Cart-level percentage coupons calculate against the updated subtotal; (4) Flat or bank-payment cashback applies last to the remaining balance. |
+| **"How do you prevent flash-sale coupon overselling across 50 container replicas?"** | In-memory `Interlocked.CompareExchange` or `threading.Lock` protects only a single server process. Across replicas, move the counter to **Redis** and run an atomic **Lua script** (`if redis.call('get', KEYS[1]) > 0 then return redis.call('decr', KEYS[1]) else return -1 end`) to reserve a slot before committing checkout in Postgres; if the order is abandoned within 15 minutes, release the slot with `INCRBY`. |
+| **"How do you ensure discounts never cause a negative total or exploit round-trip refunds?"** | Every lane clamps its discount with `Math.Min(discount, remainingPayable)` (or `min(amount, self.net_total)` in Python). During returns, the refund engine credits the **net discounted price actually paid per SKU** (`CartItem.FinalPrice`) rather than the original sticker price, preventing buyers from returning a free BxGy item for full cash. |
+| **"Why not use an external rules engine like Drools or JSON-Rules-Engine?"** | Heavy rule engines add garbage-collection pressure, reflection overhead, and latency spikes during peak sales. Teams at Swiggy and Amazon compile eligibility conditions into an **in-memory reusable tree of AND/OR rule checks** (an Abstract Syntax Tree or compiled C# `System.Linq.Expressions` delegate), achieving microsecond evaluation with zero network I/O. |
+| **"How do you support complex user segmentation (for example, spent over ₹10,000 in the past 30 days)?"** | Enrich `EvaluationContext` with a pre-fetched `UserProfileSnapshot` from an edge cache (such as Redis or Aerospike) before running the pipeline. Each `IRuleSpecification` reads those cached attributes directly rather than firing live SQL queries inside the discount loop. |
+
+### 🎙️ 45-Second Interview Talk Track: Defending Flash-Sale Concurrency
+
+> "On a single server, my `Coupon.TryRedeem()` method prevents race conditions with a lock-free compare-and-swap loop in C# (and a `threading.Lock` in Python). That guarantees two threads can never claim the same last coupon slot.
+>
+> Once we scale horizontally across 50 containers, each node has its own memory, so I move the coupon quota into Redis as a single source of truth. Before committing an order, checkout runs a tiny Redis Lua script that checks if the remaining count is above zero and decrements it in one atomic step. If the shopper's payment fails or times out after 15 minutes, a compensating job increments the counter back so unused flash coupons return to the pool without overselling."

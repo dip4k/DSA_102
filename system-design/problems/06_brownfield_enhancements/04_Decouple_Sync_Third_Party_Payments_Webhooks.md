@@ -20,13 +20,22 @@ flowchart LR
     Mono -->|"Sync 250ms - 30s"| PSP["💳 3rd-Party PSP Gateway"]
     Mono -->|"500 Conns (PgBouncer)"| PrimaryDB[("🗄️ Primary OLTP DB")]
     PrimaryDB -.->|"Underutilized"| Replica[("📖 Read Replica")]
+
+    style Client fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style LB fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Mono fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style PSP fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style PrimaryDB fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    style Replica fill:#eceff1,stroke:#455a64,color:#263238
 ```
 
-- **Block Explanation:**
-  - **Client / Merchant & L7 Load Balancer (ALB / NGINX / Envoy):** Sends `2,500 QPS` at peak into the monolith. Roughly `90%` is fast catalog, browse, and profile reads; `8%` is cart and checkout writes (`~120 TPS` peak checkout calls); and `2%` is merchant or finance admin operations.
-  - **Legacy Monolith (12x 4-vCPU / 16 GB RAM pods):** Runs everything in a single process—catalog reads, order creation, synchronous third-party payment calls (Stripe, Adyen, or a legacy bank gateway), and synchronous CSV/PDF report generation.
-  - **3rd-Party PSP Gateway:** Normally responds in `p50 = 250ms` and `p99 = 1.8s`, but experiences brownout spikes of `15s–30s`. Because the monolith calls it synchronously on the incoming HTTP request thread, every slow PSP response pins a web worker thread and any open database transaction.
-  - **Primary OLTP DB (PostgreSQL 15, `db.r6g.4xlarge`, 16 vCPU, 128 GB RAM, max `500` PgBouncer connections) & Read Replica:** Serves all OLTP reads and writes *plus* `5–15` concurrent merchant/finance report queries that scan `5M–20M` rows across `orders`, `payments`, and `ledger_entries` (`45s–12m` per query). Meanwhile, the existing Read Replica sits largely underutilized.
+Traffic enters through an L7 load balancer (ALB, NGINX, or Envoy) that sends `2,500 QPS` at peak directly into the monolith. Roughly `90%` of those requests are fast catalog, browse, and profile reads, while `8%` are cart and checkout writes (`~120 TPS` peak checkout calls) and the remaining `2%` are merchant or finance admin operations.
+
+The legacy monolith runs as `12` pods (`4 vCPU / 16 GB RAM` each) and bundles every domain into a single process. Catalog lookups, order creation, synchronous third-party payment calls (Stripe, Adyen, or a legacy bank gateway), and synchronous CSV/PDF report generation all compete for the same thread pool and JVM/CLR heap.
+
+The third-party PSP gateway normally responds in `p50 = 250ms` and `p99 = 1.8s`, but it suffers occasional brownout spikes lasting `15s–30s`. Because the monolith calls it synchronously on the incoming HTTP request thread, every slow PSP response pins a web worker thread and holds open any active database transaction until the gateway replies or times out.
+
+At the data layer, a single primary PostgreSQL 15 database (`db.r6g.4xlarge`, `16 vCPU`, `128 GB RAM`, max `500` PgBouncer connections) serves all OLTP reads and writes alongside `5–15` concurrent merchant and finance report queries. Those reports scan `5M–20M` rows across `orders`, `payments`, and `ledger_entries` for `45s–12m` apiece, even though an existing Read Replica sits largely underutilized.
 
 ### Bottleneck Diagnosis & Constraints
 
@@ -61,6 +70,8 @@ flowchart LR
 
 ### Target-State Architecture
 
+Think of the **Transactional Outbox + Bulkhead** design like a busy restaurant kitchen ticket rail. Instead of the cashier walking into the kitchen and standing idle for 20 minutes while a steak cooks, they stamp the order ticket onto the rail in one quick motion and immediately ring up the next customer. Separate grill and pastry stations (bulkheads) then pull tickets at their own pace, so a sudden steak rush never stops desserts from going out.
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 14}}}%%
 flowchart LR
@@ -76,14 +87,27 @@ flowchart LR
 
     PaySvc -->|"Timeouts + Idempotency"| PSP["🏦 3rd-Party PSPs"]
     RepSvc -->|"Cursor Read -> Stream"| S3Rep[("📖 Dedicated Replica + S3")]
+
+    style Client fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style GW fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style Mono fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style PaySvc fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style RepSvc fill:#e0f2f1,stroke:#00695c,color:#004d40
+    style PrimaryDB fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    style Broker fill:#fff8e1,stroke:#f9a825,color:#e65100
+    style PSP fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style S3Rep fill:#eceff1,stroke:#455a64,color:#263238
 ```
 
-- **Block Explanation:**
-  - **API Gateway (Strangler Fig):** Routes core catalog, auth, cart, and checkout requests to the monolith, while routing payment webhooks, payment status checks, and report status/download endpoints directly to the extracted services.
-  - **Monolith (Core + Outbox):** Continues to handle `90%+` of traffic locally. On checkout or report requests, it writes the business record (`orders` or `report_jobs`) and an `outbox_events` row in **one local ACID transaction**, then immediately returns `202 Accepted`—freeing the web worker thread and DB connection in milliseconds.
-  - **Debezium CDC + Kafka / SQS:** Debezium tails PostgreSQL's Write-Ahead Log (`pgoutput` replication slot) for `outbox_events` inserts and publishes versioned domain events (`PaymentInitiated.v1`, `ReportRequested.v1`) to Kafka (partitioned by `order_id` for per-order ordering) or SQS.
-  - **Payment Service (Bulkhead + Circuit Breaker):** Consumes payment commands asynchronously, enforces per-PSP concurrency bulkheads, wraps HTTP calls in Circuit Breakers with strict timeouts (`connect = 1s`, `read = 4s`), passes deterministic `Idempotency-Key` headers to PSPs, and processes inbound webhooks.
-  - **Report Service + Dedicated Read Replica + S3:** Consumes `ReportRequested.v1` jobs, executes cursor-paginated queries (`WHERE id > last_id LIMIT 5000`) against a **dedicated analytical Read Replica** (never the primary DB), streams CSV/PDF bytes directly to **S3** without buffering `1.5GB` in RAM, and returns a short-lived **S3 Presigned URL**.
+The API Gateway acts as a Strangler Fig routing layer at the edge. It continues sending core catalog, auth, cart, and checkout requests to the monolith, while directing payment webhooks, payment status checks, and report status or download endpoints straight to the newly extracted services.
+
+Inside the monolith, `90%+` of traffic stays local and unchanged. When a checkout or report request arrives, the monolith writes the business record (`orders` or `report_jobs`) alongside an `outbox_events` row in **one local ACID transaction**, then immediately returns `202 Accepted`. That single commit frees the web worker thread and database connection in milliseconds instead of waiting on slow external I/O.
+
+Debezium CDC tails PostgreSQL's Write-Ahead Log (`pgoutput` replication slot) for `outbox_events` inserts and publishes versioned domain events (`PaymentInitiated.v1`, `ReportRequested.v1`) to Kafka or SQS. Partitioning Kafka topics by `order_id` preserves per-order event ordering without sacrificing horizontal consumer throughput.
+
+The extracted Payment Service consumes payment commands asynchronously and isolates each gateway behind a dedicated concurrency bulkhead. Every outbound PSP call is wrapped in a Circuit Breaker (`failure_rate >= 50%` or `slow_call_rate >= 60%` over `> 3s`) with hard HTTP timeouts (`connect = 1s`, `read = 4s`) and a deterministic `Idempotency-Key` header, while inbound webhooks update order state cleanly.
+
+Finally, the Report Service consumes `ReportRequested.v1` jobs and runs cursor-paginated queries (`WHERE id > last_id LIMIT 5000`) against a **dedicated analytical Read Replica** so primary OLTP traffic stays completely untouched. Rather than buffering up to `1.5GB` of output in pod memory, it streams CSV/PDF bytes directly to **S3** and returns a short-lived **S3 Presigned URL**.
 
 ### Data Integration Strategy
 
@@ -111,13 +135,19 @@ flowchart LR
     S2 --> S3["3. Parity Check<br/>(&lt; 0.01% Diff)"]
     S3 --> S4["4. Canary Cutover<br/>(1% -> 100%)"]
     S4 --> S5["5. Soak (7-14d) +<br/>Contract Legacy"]
+
+    style S1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style S2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style S3 fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    style S4 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style S5 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
 ### 1. Traffic Migration (Shadow + Canary)
-- **Shadow Traffic (Dark Launch):** While the monolith still executes live payments and reports synchronously, asynchronously mirror a copy of incoming checkout and report requests to the new services.
-  - **Crucial Payment Safety Rule:** Never shadow live mutations against production credit card gateways. Shadow **up to the PSP adapter boundary** (validate payload mapping, idempotency key generation, and state transitions against the PSP's sandbox/deterministic stub).
-  - **Full Shadow for Reports:** Run read-only report shadow jobs against the dedicated Read Replica and write output to a staging S3 bucket prefix, then compare file checksums and row counts against legacy outputs.
-- **Canary Cutover (Strangler Fig Routing):** Once parity reconciliation shows `< 0.01%` unexplained divergence, shift live traffic progressively via API Gateway weights and feature flags: `1% -> 5% -> 25% -> 50% -> 100%`. During canary, the monolith switches from synchronous PSP calls to writing `outbox_events` and returning `202 Accepted` (clients poll `/orders/{id}/status` or listen via SSE/webhook).
+
+During shadow traffic (dark launch), the monolith continues executing live payments and reports synchronously while asynchronously mirroring a copy of incoming requests to the new services. For payments, a strict safety rule applies: never shadow live mutations against production credit card gateways. Instead, shadow only up to the PSP adapter boundary—validating payload mapping, idempotency key generation, and state transitions against the PSP's sandbox or a deterministic stub. Read-only reports can safely run full shadow execution against the dedicated Read Replica, writing output to a staging S3 prefix so you can compare row counts and file checksums directly against legacy results.
+
+Once parity reconciliation shows less than `0.01%` unexplained divergence, canary cutover begins via API Gateway routing weights and feature flags. Live traffic shifts progressively from `1% -> 5% -> 25% -> 50% -> 100%` as the monolith transitions from synchronous PSP calls to writing `outbox_events` and returning `202 Accepted`. Clients track completion by polling `/orders/{id}/status` or listening via SSE or webhook notifications.
 
 ### 2. 4-Step Data Migration (Expand -> Backfill -> Verify -> Cutover -> Contract)
 1. **Step 1 — Expand (Additive Schema + Outbox Creation, Zero Locks):**
@@ -134,7 +164,8 @@ flowchart LR
    - Remove the synchronous PSP SDK and heavy PDF/CSV libraries from the monolith, drop deprecated columns, and manage `outbox_events` retention via daily partitions (`pg_partman` partition drops instead of expensive `DELETE` + `VACUUM` cycles).
 
 ### 3. Backward Compatibility (Expand & Contract)
-- Every schema and API change is additive during Steps 1–3. Legacy REST clients that still hit old endpoints are handled by an **Anti-Corruption Layer** at the API Gateway, and both old and new payment status fields remain readable until the Contract phase.
+
+Every schema and API change stays strictly additive across Steps 1 through 3 so running pods never break during a rolling deployment. An **Anti-Corruption Layer** at the API Gateway shields legacy REST clients that still call older endpoints, while both legacy and new payment status fields remain populated and readable until the final Contract phase retires the old paths.
 
 ---
 
@@ -143,13 +174,11 @@ flowchart LR
 > 💭 **Thinking Out Loud:**
 > *"If anything goes sideways at the 25% canary stage, I need a sub-minute rollback that doesn't lose in-flight payments, strict bulkheads so one flaky PSP can't sink the other, and Golden Signals that page us before customers notice."*
 
-- **Instant Rollback (`< 60s`):**
-  - Flip the API Gateway weight or feature flag back to `0%` for the new async path. Because **Expand & Contract** preserves legacy columns and code paths, the monolith resumes synchronous processing immediately.
-  - **In-Flight Queue Drain:** Pause new `outbox_events` emission on rollback, but let the `Payment Workers` finish draining the existing Kafka/SQS backlog so no `202 Accepted` order is stranded (preventing split-brain).
-- **Blast Radius Control (Bulkheads, Circuit Breakers & Timeouts):**
-  - **Bulkheads:** Isolate `Payment Workers` with dedicated thread/semaphore pools per PSP (e.g., `Stripe: max 40 concurrent`, `Adyen: max 40 concurrent`) so a Stripe outage cannot starve Adyen or webhook ingestion. Isolate `Report Workers` in their own Kubernetes deployment (`HPA` scaling on queue lag) pinned to the **dedicated Read Replica** (`statement_timeout = 10min`, `max_connections = 30`).
-  - **Circuit Breakers:** Wrap each PSP client in a sliding-window Circuit Breaker (`window = 20 calls`, trip if `failure_rate >= 50%` or `slow_call_rate >= 60%` over `> 3s`, `open_duration = 30s`, `half_open_probes = 3`). On open, fail over to a secondary PSP or park the command in a delayed retry queue (`exponential backoff + jitter`) and surface `"Payment processing delayed"`.
-  - **Timeouts & Idempotency:** Enforce hard HTTP timeouts (`connect = 1s`, `read = 4s`) on all PSP calls and pass a deterministic UUIDv4 `Idempotency-Key` enforced by a `UNIQUE` constraint in `Payment DB`.
+An instant rollback completes in under `60` seconds by flipping the API Gateway weight or feature flag back to `0%` for the async path. Because **Expand & Contract** keeps legacy columns and synchronous code paths warm throughout cutover, the monolith resumes handling new requests immediately. At the same time, you pause new `outbox_events` emission while allowing `Payment Workers` to finish draining the existing Kafka/SQS backlog so no `202 Accepted` order is ever stranded or split-brained.
+
+Blast radius control relies on layered isolation across bulkheads, circuit breakers, and strict timeouts. `Payment Workers` use dedicated thread or semaphore pools per PSP (for example, `Stripe: max 40 concurrent` and `Adyen: max 40 concurrent`) so a Stripe outage cannot starve Adyen or webhook ingestion, while `Report Workers` run in a separate Kubernetes deployment pinned to the **dedicated Read Replica** (`statement_timeout = 10min`, `max_connections = 30`) and scale via `HPA` on queue lag.
+
+Each PSP client sits behind a sliding-window Circuit Breaker (`window = 20 calls`) that trips when `failure_rate >= 50%` or `slow_call_rate >= 60%` over `> 3s`, stays open for `30s`, and tests recovery with `3` half-open probes. When the breaker opens, traffic either fails over to a secondary PSP or parks in a delayed retry queue (`exponential backoff + jitter`) while surfacing `"Payment processing delayed"` to the user. Every outbound PSP call enforces hard HTTP timeouts (`connect = 1s`, `read = 4s`) alongside a deterministic UUIDv4 `Idempotency-Key` backed by a `UNIQUE` constraint in `Payment DB`.
 
 ### Observability (Golden Signals Comparison)
 
@@ -169,7 +198,16 @@ flowchart LR
 | **PostgreSQL WAL / Replication Slot Bloat (Debezium Outage)** | If Debezium crashes for hours, Postgres retains WAL segments indefinitely for the inactive replication slot, **filling primary disk to 100% and crashing the monolith DB**. | Set `max_slot_wal_keep_size` (Postgres 13+), alert on `wal_slot_lag_bytes`, and keep a fallback polling mode on `outbox_events` if Debezium stays down. |
 | **Duplicate Payment Execution (At-Least-Once Rebalance)** | Kafka/SQS delivers the same `PaymentInitiated` event twice during a consumer rebalance or visibility timeout, risking a **double charge**. | Enforce an atomic DB state guard (`UPDATE payments SET status='PROCESSING' WHERE id=? AND status='PENDING'`) and send the deterministic `idempotency_key` to the PSP. |
 | **Read Replica Lag Spike / Replication Conflict (Heavy Reports)** | A 12-minute report `SELECT` blocks WAL replay (`max_standby_streaming_delay`), causing stale reads or cancelled queries for other replica consumers. | Isolate reporting onto its **own dedicated analytical replica** (separate from user-facing read replicas), use keyset/cursor pagination (`WHERE id > last_id LIMIT 5000`), and stream rows straight to S3. |
-| **Primary PSP Brownout (30s Timeouts)** | Payment worker bulkhead slots for that PSP fill up if timeouts are too loose, backing up the payment queue. | Hard `4s` read timeout + Circuit Breaker trips at `50%` failure/slow rate, routing eligible transactions to a secondary PSP or delayed retry queue without touching monolith threads. |
+| **Primary PSP Brownout (30s Timeouts)** | Payment worker bulkhead slots for that PSP fill up if timeouts are too loose, backing up the payment queue. | Hard timeouts (`connect = 1s`, `read = 4s`) plus a Circuit Breaker (`failure_rate >= 50%` or `slow_call_rate >= 60%` over `> 3s`) route eligible transactions to a secondary PSP or delayed retry queue without touching monolith threads. |
+
+Before any Payment Worker calls an external PSP, it claims the row using an atomic conditional update so duplicate queue deliveries can never trigger a double charge:
+
+```sql
+UPDATE payments
+SET status = 'PROCESSING', updated_at = NOW()
+WHERE id = ? AND status = 'PENDING';
+-- Proceed to call PSP only if affected_rows = 1 (paired with Idempotency-Key header).
+```
 
 ---
 

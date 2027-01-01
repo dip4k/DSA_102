@@ -2,7 +2,7 @@
 
 > 🧭 **Navigation:** [← Previous Day](Week_12_Day_02_Activity_Selection_And_Interval_Problems_Instructional.md) • [🏠 Week Overview](README.md) • [📘 Curriculum Syllabus](../COMPLETE_SYLLABUS.md) • [Next Day →](Week_12_Day_04_Fractional_Knapsack_And_Scheduling_Instructional.md)
 > 
-> 💡 **Instructor Note:** *Huffman coding is the crown jewel of greedy algorithms. It powers GZIP, JPEG, MP3, and HTTP/2 HPACK compression. In senior FAANG loops, interviewers use Huffman and its isomorphic cousins (like LeetCode 1167 Minimum Cost to Connect Sticks) to test whether you understand how bottom-up priority queue merging provably minimizes weighted tree depth.*
+> 💡 **Instructor Note:** *Huffman coding is the crown jewel of greedy algorithms. It powers GZIP, JPEG, MP3, and HTTP/2 HPACK compression. In senior FAANG loops, interviewers use Huffman and its structurally identical cousins — problems with a different story that share the exact same min-heap merge skeleton, like LeetCode 1167 (Minimum Cost to Connect Sticks) — to test whether you understand how bottom-up priority queue merging reliably minimizes weighted tree depth.*
 
 ---
 
@@ -13,7 +13,7 @@
 - 🎬 **Deconstruct** the Morse Code intuition: why assigning short bitstrings to high-frequency symbols minimizes total payload size.
 - 🌳 **Master** the Prefix-Free Property: why placing characters strictly at binary tree leaves eliminates delimiter tokens and enables instantaneous, backtracking-free streaming decoding.
 - 🪜 **Execute** step-by-step min-heap merge napkin traces and compute exact Weighted Path Lengths (`sum(freq * depth)`).
-- 🎨 **Visualize** greedy tree synthesis using clean ASCII trees and structured Mermaid priority queue merge pipelines.
+- 🎨 **Visualize** greedy tree synthesis using clean Mermaid binary trees, structured heap-merge trace tables, and priority queue merge pipelines.
 - 🛑 **Avoid** fatal rookie traps: non-prefix ambiguous code collisions, the single-character tree degenerating to zero bits, and memory churn from naive string concatenation.
 - 🎙️ **Deliver** the exact 3-sentence verbal talk track before writing code in a FAANG interview.
 - ⚡ **Ship** production-grade, zero-allocation C# (.NET 8/9 `PriorityQueue<HuffmanNode, int>`) and Python (3.11+ `heapq`) encoder-decoder implementations.
@@ -91,14 +91,12 @@ How does the receiving server decode this?
 
 To decode a continuous stream of bits instantly in a single linear pass with **zero backtracking**, your code dictionary must satisfy the **Prefix-Free Property**:
 
-```
-+-------------------------------------------------------------------------------------------+
-|                                 THE PREFIX-FREE INVARIANT                                 |
-+-------------------------------------------------------------------------------------------+
-|  "No valid codeword is allowed to be a prefix (the starting sequence) of any other valid  |
-|   codeword in the dictionary."                                                            |
-+-------------------------------------------------------------------------------------------+
-```
+> [!IMPORTANT]
+> **The Prefix-Free Rule**
+>
+> *"No valid codeword is allowed to be a prefix (the starting sequence) of any other valid codeword in the dictionary."*
+>
+> Because no codeword starts with another codeword, the decoder can emit a character the instant its path reaches a leaf and immediately reset to the root of the tree—with zero backtracking and zero delimiter bytes.
 
 If `'a'` is `0`, then **no other code in the entire dictionary is allowed to start with `0`**! Any other symbol must start with `1`.
 
@@ -115,19 +113,37 @@ Every prefix-free code can be mapped 1-to-1 to a **Full Binary Tree** where:
 2. Internal nodes have exactly two children: Left Branch = bit `0`, Right Branch = bit `1`.
 3. The path from root to leaf defines the symbol's unique bitstring.
 
-```
-Why Characters Must Be At Leaves:
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    R1["🌳 Root"] -->|"0"| A1["❌ 'a' (0) — Internal Collision"]
+    A1 -->|"1"| C1["❌ 'c' (01) — Clashes with 'a'"]
+    R1 -->|"1"| B1["'b' (1)"]
 
-   ❌ AMBIGUOUS TREE (Invalid):                  ✅ PREFIX-FREE TREE (Valid):
-             [ Root ]                                      [ Root ]
-             /      \                                      /      \
-          'a'(0)    [Fork]                              'a'(0)    [Fork]
-                   /      \                                      /      \
-                'b'(01)  'c'(1)                               'b'(10)  'c'(11)
-  
-   Leaf 'a'(0) sits on the path to 'b'(01).        Every character lives at a leaf!
-   '0' is a prefix of '01' -> COLLISION!           '0', '10', '11' -> ZERO PREFIX CLASH!
+    style R1 fill:#ffebee,stroke:#c62828,color:#b71c1c
+    style A1 fill:#ffcdd2,stroke:#b71c1c,color:#b71c1c
+    style C1 fill:#ffcdd2,stroke:#b71c1c,color:#b71c1c
+    style B1 fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
+
+*Invalid (Ambiguous):* Node `'a'` (`0`) sits directly on the prefix path to `'c'` (`01`), causing a decoding collision whenever `01` arrives.
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    R2["🌳 Root"] -->|"0"| A2["✅ 'a' (0) — Leaf"]
+    R2 -->|"1"| F2["Fork"]
+    F2 -->|"0"| B2["✅ 'b' (10) — Leaf"]
+    F2 -->|"1"| C2["✅ 'c' (11) — Leaf"]
+
+    style R2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style A2 fill:#c8e6c9,stroke:#2e7d32,color:#1b5e20
+    style F2 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style B2 fill:#c8e6c9,stroke:#2e7d32,color:#1b5e20
+    style C2 fill:#c8e6c9,stroke:#2e7d32,color:#1b5e20
+```
+
+*Valid (Prefix-Free):* Every character lives exclusively at a leaf (`0`, `10`, `11`), so zero prefix clashes can occur.
 
 ---
 
@@ -151,67 +167,47 @@ Let's build the optimal tree for 6 characters with real frequencies summing to 1
 
 ---
 
-#### Step-by-Step Heap Merging Trace:
+#### Step-by-Step Heap Merging Trace
 
-```
-[Initial Min-Heap]:
-Sorted by Frequency: [ (5, 'f'), (9, 'e'), (12, 'c'), (13, 'b'), (16, 'd'), (45, 'a') ]
+Starting Min-Heap (sorted by frequency): `[(5, 'f'), (9, 'e'), (12, 'c'), (13, 'b'), (16, 'd'), (45, 'a')]`
 
----------------------------------------------------------------------------------------------
-[Step 1]: Extract 2 lowest: 'f' (5) and 'e' (9)
-          Merge into Parent Node N1: Frequency = 5 + 9 = 14
-          Children: Left = 'e'(9), Right = 'f'(5)
-          Push N1(14) back into Heap.
-
-Remaining Heap: [ (12, 'c'), (13, 'b'), (14, N1), (16, 'd'), (45, 'a') ]
-
----------------------------------------------------------------------------------------------
-[Step 2]: Extract 2 lowest: 'c' (12) and 'b' (13)
-          Merge into Parent Node N2: Frequency = 12 + 13 = 25
-          Children: Left = 'c'(12), Right = 'b'(13)
-          Push N2(25) back into Heap.
-
-Remaining Heap: [ (14, N1), (16, 'd'), (25, N2), (45, 'a') ]
-
----------------------------------------------------------------------------------------------
-[Step 3]: Extract 2 lowest: N1 (14) and 'd' (16)
-          Merge into Parent Node N3: Frequency = 14 + 16 = 30
-          Children: Left = N1(14), Right = 'd'(16)
-          Push N3(30) back into Heap.
-
-Remaining Heap: [ (25, N2), (30, N3), (45, 'a') ]
-
----------------------------------------------------------------------------------------------
-[Step 4]: Extract 2 lowest: N2 (25) and N3 (30)
-          Merge into Parent Node N4: Frequency = 25 + 30 = 55
-          Children: Left = N2(25), Right = N3(30)
-          Push N4(55) back into Heap.
-
-Remaining Heap: [ (45, 'a'), (55, N4) ]
-
----------------------------------------------------------------------------------------------
-[Step 5]: Extract 2 lowest: 'a' (45) and N4 (55)
-          Merge into Parent Node N5 (ROOT): Frequency = 45 + 55 = 100
-          Children: Left = 'a'(45), Right = N4(55)
-          Push ROOT(100) back into Heap.
-
-Heap Count == 1: Final Tree Constructed!
-```
+| Step | Extracted Min Pair | Merged Parent | Remaining Heap |
+| :--- | :--- | :--- | :--- |
+| **1** | `'f' (5)`, `'e' (9)` | `N1 (14)` with Left = `'e' (9)`, Right = `'f' (5)` | `[(12, 'c'), (13, 'b'), (14, N1), (16, 'd'), (45, 'a')]` |
+| **2** | `'c' (12)`, `'b' (13)` | `N2 (25)` with Left = `'c' (12)`, Right = `'b' (13)` | `[(14, N1), (16, 'd'), (25, N2), (45, 'a')]` |
+| **3** | `N1 (14)`, `'d' (16)` | `N3 (30)` with Left = `N1 (14)`, Right = `'d' (16)` | `[(25, N2), (30, N3), (45, 'a')]` |
+| **4** | `N2 (25)`, `N3 (30)` | `N4 (55)` with Left = `N2 (25)`, Right = `N3 (30)` | `[(45, 'a'), (55, N4)]` |
+| **5** | `'a' (45)`, `N4 (55)` | `ROOT (100)` with Left = `'a' (45)`, Right = `N4 (55)` | `[(100, ROOT)]` — Heap size is 1, done! |
 
 ---
 
 ### The Resulting Optimal Binary Tree
 
-```
-                                  [ ROOT: 100 ]
-                                 0/           \1
-                              'a'(45)      [ N4: 55 ]
-                                          0/        \1
-                                       [ N2: 25 ]   [ N3: 30 ]
-                                      0/       \1   0/       \1
-                                    'c'(12)  'b'(13)[ N1: 14 ]'d'(16)
-                                                   0/       \1
-                                                 'e'(9)    'f'(5)
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    ROOT["👑 ROOT: 100"] -->|"0"| A["'a' (45)"]
+    ROOT -->|"1"| N4["N4: 55"]
+    N4 -->|"0"| N2["N2: 25"]
+    N4 -->|"1"| N3["N3: 30"]
+    N2 -->|"0"| C["'c' (12)"]
+    N2 -->|"1"| B["'b' (13)"]
+    N3 -->|"0"| N1["N1: 14"]
+    N3 -->|"1"| D["'d' (16)"]
+    N1 -->|"0"| E["'e' (9)"]
+    N1 -->|"1"| F["'f' (5)"]
+
+    style ROOT fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style N4 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N2 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N3 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style A fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style B fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style C fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style D fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style E fill:#fff3e0,stroke:#e65100,color:#bf360c
+    style F fill:#fff3e0,stroke:#e65100,color:#bf360c
 ```
 
 ---
@@ -246,9 +242,9 @@ Heap Count == 1: Final Tree Constructed!
 
 ---
 
-### Step 2: The Isomorphic Cousin — LeetCode 1167 (Minimum Cost to Connect Sticks)
+### Step 2: The Structurally Identical Cousin — LeetCode 1167 (Minimum Cost to Connect Sticks)
 
-Once you understand Huffman's bottom-up greedy merge, you unlock an entire family of FAANG interview problems that use the identical mathematical model.
+Once you understand Huffman's bottom-up greedy merge, you unlock an entire family of FAANG interview problems that tell a different story on the surface yet use the exact same min-heap merge skeleton underneath.
 
 #### Problem:
 You have `n` sticks of varying lengths. You can connect any two sticks of lengths `x` and `y` by paying a cost of `x + y`. You repeat this until only one stick remains. Return the **minimum cost** to connect all sticks.
@@ -301,87 +297,51 @@ flowchart TD
 
 ## 🛑 PILLAR 4: THE ROOKIE TRAP ZONE
 
-```
-=============================================================================================
-                                   THE ROOKIE TRAP ZONE
-=============================================================================================
+> [!WARNING]
+> **Trap 1: The Single-Character Degenerate Loop**
+>
+> If the input text is `"AAAAAA"`, there is only 1 unique character (`'A'`). The min-heap holds 1 node, so `while (heap.Count > 1)` never runs. The root is already a leaf whose DFS path is the empty string `""`. Encoding produces `""`, and the decoder can enter an infinite loop or drop data.
+>
+> **Senior Fix:** Explicitly guard single-character inputs. When heap size is `1`, wrap that lone node under a dummy root so `'A'` is always assigned the 1-bit code `"0"`.
 
-❌ ROOKIE TRAP 1: The Single-Character Degenerate Loop
----------------------------------------------------------------------------------------------
-Problem: If the input text is "AAAAAA", there is only 1 unique character ('A').
-Rookie Mistake: The min-heap has 1 node. The `while (heap.Count > 1)` loop never executes!
-The root is a leaf. Its DFS path from root to itself has length 0 (empty string "").
-Encoding produces "" (empty string), and the decoder enters an infinite loop!
-Senior Architect Fix: Explicitly guard single-character inputs. If heap size == 1, synthesize
-a dummy root with child 'A' assigned code "0".
+> [!WARNING]
+> **Trap 2: Inefficient String Concatenation in DFS**
+>
+> Building binary code strings with `code + "0"` and `code + "1"` at every recursive call creates unnecessary allocation churn on deep trees and large alphabets.
+>
+> **Senior Fix:** Use a reusable `StringBuilder` (in C#) or mutable list buffer during tree traversal, popping the last character as you backtrack.
 
-❌ ROOKIE TRAP 2: Inefficient String Concatenation in DFS
----------------------------------------------------------------------------------------------
-Problem: Building binary code strings using `code + "0"` and `code + "1"` in recursion creates
-O(N^2) garbage collection pressure on large alphabets.
-Senior Architect Fix: Use a reusable `StringBuilder` or mutable buffer during tree traversal,
-popping the last character on backtrack.
+> [!WARNING]
+> **Trap 3: Forgetting the EOF Marker in Streaming Payloads**
+>
+> Compressed bits are packed into physical 8-bit bytes. If the compressed stream ends with 3 bits (`101`), the encoder pads 5 trailing zeros (`10100000`) to finish the byte. Without an end marker, the decoder interprets those padding bits as extra characters and corrupts the output.
+>
+> **Senior Fix:** Either send the exact payload bit/byte length in a 32-bit header upfront, or insert a dedicated Pseudo-EOF symbol with frequency `1` into the Huffman tree.
 
-❌ ROOKIE TRAP 3: Forgetting the EOF Marker in Streaming Payloads
----------------------------------------------------------------------------------------------
-Problem: Compressed bits are packed into physical bytes (8-bit chunks). If the compressed
-stream ends with 3 bits `101`, the encoder must pad 5 trailing zeros `10100000` to complete
-the byte. The decoder reads those 5 trailing zeros as extra characters, corrupting the file!
-Senior Architect Fix: Either transmit the exact payload byte length in a 32-bit header upfront,
-or insert a special Pseudo-EOF token with frequency 1 into the Huffman tree.
-
-❌ ROOKIE TRAP 4: Unstable Heap Tie-Breaking
----------------------------------------------------------------------------------------------
-Problem: When multiple nodes have identical frequencies, language heaps without secondary
-comparators may break ties non-deterministically, leading to different tree shapes across runs.
-Senior Architect Fix: In production canonical compressors (like DEFLATE), symbols at the
-same depth are strictly sorted lexicographically by symbol character code.
-=============================================================================================
-```
+> [!WARNING]
+> **Trap 4: Unstable Heap Tie-Breaking**
+>
+> When multiple nodes share the same frequency, priority queues without a secondary comparator can break ties unpredictably, producing different tree shapes across runs.
+>
+> **Senior Fix:** In production canonical compressors (such as DEFLATE), symbols at the same depth are strictly sorted lexicographically by character code.
 
 ---
 
 ## 🎙️ PILLAR 5: 45-MINUTE INTERVIEW TALK TRACK
 
-When asked to implement Huffman Coding or an optimal merge problem in a FAANG interview, use this structured delivery:
+When asked to implement Huffman Coding or a minimum-cost merge problem in a FAANG interview, walk through these six phases cleanly:
 
-```
-[00:00 - 05:00] Clarifying Requirements & Contracts
-"Let's clarify the scope:
- 1. Are frequencies provided upfront, or should we compute them dynamically from a raw string?
- 2. What character alphabet should we support (ASCII, UTF-8, or generic tokens)?
- 3. Are we implementing just the tree builder, or the full encoder and streaming decoder?
- 4. How should we handle the edge case of a single unique character like 'AAAA'?"
+| Timebox | Phase | What to Say Out Loud |
+| :--- | :--- | :--- |
+| **00:00 – 05:00** | Clarifying Requirements & Contracts | Confirm whether frequencies are given upfront or counted from raw text, what alphabet is supported (ASCII, UTF-8, or generic tokens), whether you need the tree builder alone or a full encoder/decoder, and how to handle single-character inputs like `"AAAA"`. |
+| **05:00 – 10:00** | Core Greedy Principle | Explain that minimizing `sum(frequency * depth)` requires placing frequent symbols closest to the root. Point out that keeping characters strictly at leaves guarantees prefix-free, delimiter-free decoding. State the greedy step: repeatedly pop the two smallest nodes from a min-heap and merge them under their sum—swapping any heavier node deeper can never reduce total cost. |
+| **10:00 – 15:00** | Data Structure Architecture | Lay out four clean components: a `HuffmanNode` class with an `IsLeaf` helper, a `PriorityQueue` min-heap ordered by frequency, a `(K - 1)`-iteration merge loop for `K` unique symbols, and a DFS code-table builder paired with a root-walking decoder. |
+| **15:00 – 35:00** | Coding Implementation | Write clean, production-ready C# or Python with clear guard clauses, null checks, and readable helper names. |
+| **35:00 – 40:00** | Edge-Case Verification & Dry Run | Trace an empty input, a single-character string (`"AAAA"`), tied frequencies, and a normal 4-character string to verify every path terminates cleanly. |
+| **40:00 – 45:00** | Complexity & Systems Scalability | State time complexity `O(K log K + L)` and auxiliary space `O(K)` (where `K` is unique alphabet size and `L` is text length). Mention that production formats like GZIP store Canonical Huffman bit-lengths instead of serialized tree pointers to shrink header overhead. |
 
-[05:00 - 10:00] Explaining the Core Greedy Principle
-"To minimize total bit length sum(frequency * depth), characters that appear most frequently
- MUST have the shortest depth from the root.
- A prefix-free code guarantees instantaneous decoding without delimiters because characters
- reside exclusively at the leaves.
- Huffman's greedy algorithm repeatedly extracts the two lowest-frequency nodes from a min-heap
- and merges them under a parent whose frequency is their sum.
- An exchange argument proves this is optimal: swapping any higher-frequency node with a deeper
- lower-frequency node cannot decrease the total weighted cost."
-
-[10:00 - 15:00] Data Structure Architecture
-"We will structure the solution into 4 clean components:
- 1. HuffmanNode class representing tree nodes (with IsLeaf helper).
- 2. PriorityQueue min-heap ordered by frequency.
- 3. Tree construction loop running (K - 1) times for K unique symbols.
- 4. DFS traversal to populate the encoding dictionary, and root-walking decoder."
-
-[15:00 - 35:00] Coding Implementation
-(Write clean, production C# / Python using guard clauses and structured types.)
-
-[35:00 - 40:00] Edge-Case Verification & Dry Run
-(Dry run on empty string, single-character string 'A', and normal 4-character string.)
-
-[40:00 - 45:00] Complexity & Systems Scalability
-"Time Complexity: O(K log K + L) where K is unique alphabet size and L is text length.
- Space Complexity: O(K) for the tree and lookup tables.
- In production systems like GZIP, we store Canonical Huffman bit-lengths rather than full
- serial trees to minimize file header overhead."
-```
+> [!TIP]
+> Keep your opening summary to three punchy sentences before coding: *"Because characters only sit at leaves, codes are prefix-free and decode in one pass. A min-heap lets us greedily merge the two rarest nodes at each step, which minimizes weighted depth in `O(K log K)` time. I will guard empty and single-symbol inputs explicitly so no character ever receives an empty bitstring."*
 
 ---
 
@@ -644,6 +604,9 @@ def build_code_table(root: HuffmanNode) -> Dict[str, str]:
         if node.is_leaf:
             table[node.symbol] = code if code else "0"
             return
+        # Readability vs. allocation trade-off: `code + "0"` allocates a new string per recursive step,
+        # which keeps Python whiteboard code concise and readable; for very deep trees or high-throughput
+        # production paths, use a reusable mutable buffer (like C#'s StringBuilder with push/pop backtrack).
         dfs(node.left, code + "0")
         dfs(node.right, code + "1")
 
@@ -694,7 +657,7 @@ def huffman_decode(bitstream: str, root: HuffmanNode) -> str:
     return "".join(decoded)
 
 
-# --- Isomorphic Companion: LeetCode 1167 (Minimum Cost to Connect Sticks) ---
+# --- Structurally Identical Companion (same min-heap merge skeleton): LeetCode 1167 ---
 def connect_sticks(sticks: list[int]) -> int:
     """
     Connects sticks with minimum cost using Huffman-style greedy min-heap merges.
@@ -719,6 +682,17 @@ def connect_sticks(sticks: list[int]) -> int:
 
 ---
 
+## 🧪 EDGE-CASE & INVARIANT VERIFICATION TABLE
+
+| Edge Case | What Could Go Wrong | Expected Behavior & Guard |
+| :--- | :--- | :--- |
+| **Empty input (`{}` or `""`)** | Calling `Dequeue()` / `heappop()` on an empty heap throws an index error, or encoding produces undefined output. | Reject empty frequency maps with `ArgumentException` / `ValueError`; return `""` immediately when decoding an empty bitstream. |
+| **Single unique character (`'AAAA'`)** | The merge loop (`heap.Count > 1`) never runs, leaving the root as a leaf whose code path is `""` (0 bits) and breaking the decoder. | Wrap the lone node under a dummy parent node with a 0-frequency sibling so the single symbol always receives the 1-bit code `"0"`. |
+| **Tied frequencies (e.g., `{'a': 2, 'b': 2, 'c': 2}`)** | Different heap tie-break orders yield different tree shapes, which can break deterministic output across runs or machines. | Total weighted path length remains optimal regardless of tie order; add a deterministic secondary key (e.g., character code) or use Canonical Huffman codes when stable output matters. |
+| **Truncated or corrupt bitstream** | Stream stops mid-codeword on an internal node, or contains an invalid bit/missing child branch. | Throw `InvalidOperationException` / `FormatException` (C#) or `ValueError` (Python) on unknown bit characters, null children, or when ending with `current != root`. |
+
+---
+
 ## 🔬 PERFORMANCE & COMPLEXITY DECONSTRUCTION
 
 | Component | Time Complexity | Auxiliary Space | Computational Bottleneck |
@@ -735,7 +709,7 @@ def connect_sticks(sticks: list[int]) -> int:
 
 | # | Problem | Source | Difficulty | Target Paradigm |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | Minimum Cost to Connect Sticks | LeetCode 1167 | Medium | Isomorphic bottom-up heap merge |
+| 1 | Minimum Cost to Connect Sticks | LeetCode 1167 | Medium | Structurally identical bottom-up min-heap merge |
 | 2 | Reduce Array Size to Half | LeetCode 1338 | Medium | Greedy frequency threshold selection |
 | 3 | Huffman Decoding | HackerRank | Easy | Tree walk per bit |
 | 4 | Construct Optimal Binary Search Tree | Classic | Hard | Dynamic programming (when keys have sorted order) |

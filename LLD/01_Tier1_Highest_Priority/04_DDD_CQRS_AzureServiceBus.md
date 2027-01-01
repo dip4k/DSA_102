@@ -2,6 +2,9 @@
 
 In distributed microservices architectures (Microsoft, Amazon, Uber, Stripe), the **Dual-Write Problem** is one of the most critical systems design failure modes. This problem tests whether you can guarantee atomic data consistency across a relational database and an external message broker (Azure Service Bus, Apache Kafka, RabbitMQ) without distributed transactions.
 
+> [!TIP]
+> **Everyday Analogy — The Guest List Notebook:** Imagine updating a wedding guest list notebook in your desk and separately dropping an invitation in the mailbox down the street. If you mail the card and then spill coffee on the notebook (or lose power before writing the name down), the guest arrives uninvited; if you write the name down and faint before reaching the mailbox, they never hear from you. The **Transactional Outbox** solves this by stapling the invitation note *inside* the same notebook page—so a trusted courier only picks it up and mails it after the notebook entry is safely saved.
+
 ---
 
 ## 🏛️ The 6-Phase Architectural Arc
@@ -229,6 +232,10 @@ public class OutboxDispatcherWorker : BackgroundService
         using var scope = _serviceProvider.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
+        // Multi-instance safety: when multiple worker pods run concurrently, a plain SELECT
+        // lets two pods grab and publish the same rows. In production, wrap this batch claim
+        // in a transaction using row-level locking hints (SQL Server: WITH (UPDLOCK, READPAST)
+        // or PostgreSQL: FOR UPDATE SKIP LOCKED) so each pod claims a disjoint set of messages.
         var pendingMessages = await dbContext.Set<OutboxMessage>()
             .Where(m => m.ProcessedOnUtc == null && m.RetryCount < 5)
             .OrderBy(m => m.OccurredOnUtc)
@@ -363,3 +370,6 @@ class OutboxWorker:
     INSERT INTO ProcessedMessages (MessageId, ProcessedAt) VALUES (@MessageId, NOW());
     ```
   - If a duplicate message arrives, the unique constraint on `MessageId` fails with a conflict error. The subscriber catches the conflict and safely acknowledges the message without re-executing business logic.
+
+> [!NOTE]
+> **What to Say Out Loud:** "I pair the Outbox table with consumer-side idempotency keys because at-least-once delivery is unavoidable across a network boundary. For the relay itself, I start with a simple bounded polling worker to keep operational complexity low, and upgrade to log-based CDC like Debezium only when sub-second latency or polling read load on the primary database justifies running and monitoring the extra connector pipeline."

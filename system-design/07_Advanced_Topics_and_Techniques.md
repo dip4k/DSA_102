@@ -236,6 +236,23 @@ When concurrency limits are reached, **Load Shedding** rejects excess requests a
 * **Token Bucket:** A bucket holds up to `B` tokens and refills at a steady rate of `R` tokens/sec. Each request consumes one token. This permits **controlled bursts** up to `B` immediately while enforcing an average rate of `R`, making it ideal for user-facing APIs.
 * **Leaky Bucket (Metered Queue):** Requests enter a bounded FIFO queue of size `Q` and drain at a **strictly constant rate `R`**. It smooths out all bursts completely, making it ideal for protecting fragile downstream databases or third-party webhooks with strict ingestion ceilings.
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}}}%%
+flowchart LR
+    REQ["📥 Incoming Request"] --> TB["🪣 Edge Token Bucket<br/>(Absorb Bursts, 429)"]
+    TB --> ACL["📏 Adaptive Limit<br/>(Gradient2 RTT Check)"]
+    ACL -->|"Overloaded"| SHED["🛑 LIFO / CoDel Shed<br/>(Drop Stale Requests)"]
+    ACL -->|"Within Budget"| BH["🛡️ Bulkhead Pool<br/>(Isolated Downstream)"]
+    BH --> SVC["⚙️ Target Service"]
+
+    style REQ fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style TB fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+    style ACL fill:#f3e5f5,stroke:#7e22ce,color:#581c87
+    style SHED fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+    style BH fill:#e8f5e9,stroke:#15803d,color:#14532d
+    style SVC fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+```
+
 ### ⚡ Circuit Breakers & Bulkheads
 
 ```mermaid
@@ -357,6 +374,25 @@ The Staff-level solution is a **Cell-Based / Geo-Pinned Active-Active Architectu
 1. Assign every user a **Home Region** (encoded in `user_id` or stored in a lightweight, globally replicated anonymized routing directory).
 2. Route all writes and PII storage for EU users strictly to EU regions (`eu-central-1` paired with `eu-west-1` for HA), and US users strictly to US regions.
 3. For GDPR **Right to Be Forgotten**, propagate tombstone erasures across active replicas and use **crypto-shredding** (deleting the user's regional KMS data encryption key) so immutable backups become permanently unreadable.
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}}}%%
+flowchart LR
+    EU["🇪🇺 EU User"] --> DNS["🌍 Geo-DNS / Anycast<br/>(Home-Region Lookup)"]
+    US["🇺🇸 US User"] --> DNS
+    DNS -->|"EU PII Pinned"| C1["🇪🇺 EU Cell (Primary)<br/>eu-central-1"]
+    DNS -->|"US PII Pinned"| C2["🇺🇸 US Cell (Primary)<br/>us-east-1"]
+    C1 -.->|"Async HA (EU Only)"| R1["🇪🇺 EU Replica<br/>eu-west-1"]
+    C2 -.->|"Async HA (US Only)"| R2["🇺🇸 US Replica<br/>us-west-2"]
+
+    style EU fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style US fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style DNS fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+    style C1 fill:#e8f5e9,stroke:#15803d,color:#14532d
+    style C2 fill:#f3e5f5,stroke:#7e22ce,color:#581c87
+    style R1 fill:#e8f5e9,stroke:#15803d,color:#14532d
+    style R2 fill:#f3e5f5,stroke:#7e22ce,color:#581c87
+```
 
 ### ⚖️ Multi-Region Topology Trade-Offs
 

@@ -5,6 +5,9 @@
 
 ---
 
+> [!TIP] Everyday Analogy
+> Think of a real-time gaming leaderboard like an **arcade cabinet's magnetic high-score board** kept in the back room for instant updates (Redis `ZSET`), backed up by an official match receipt ledger locked in a filing cabinet (PostgreSQL `score_events`). Moving a player's magnet takes a fraction of a second and lets anyone glance at the Top 10 immediately, while the receipt ledger guarantees we can rebuild the entire board from scratch if someone bumps into it and knocks every magnet onto the floor.
+
 ## 1. Requirements (~5 minutes)
 
 > 💭 **Thinking Out Loud:**
@@ -28,6 +31,9 @@
 | **Security & Anti-Tamper** | Only authenticated Game Servers can submit scores | Untrusted Game Clients must never call the score-submission endpoint directly, preventing trivial score-spoofing attacks. |
 
 ### Back-of-the-Envelope Estimation (Only What Drives Design)
+
+Before we draw a single architecture box, a quick napkin calculation keeps us from over-engineering on day one. The biggest surprise in this problem is memory: even with 25 million monthly active players, the entire global leaderboard fits inside roughly 2 to 3 GB of Redis RAM—well within a single modern server. That single number tells us we can start with one clean Redis `ZSET` primary plus read replicas rather than immediately designing a complex distributed sharding layer.
+
 - **Write QPS:** Assuming `5M` DAU play an average of `10` matches per day, the system processes `5,000,000 * 10 = 50M` score updates daily. That averages out to `50,000,000 / 86,400 ~= 580` Write QPS. Applying a `4x - 5x` peak multiplier for evening hours and tournament endings gives `~2,500 - 3,000` peak Write QPS.
 - **Read QPS:** Leaderboards are read-heavy, typically experiencing `5x - 10x` more reads than writes as players check standings between games. This yields `~10,000 - 20,000` peak Read QPS.
 - **Memory Footprint (Redis `ZSET`):** Each `ZSET` entry stores a `user_id`, a 64-bit floating-point `score`, and internal skip-list and hash-table pointers, which consumes roughly `64 bytes` to `100 bytes` per active player. For `25M` MAU, `25,000,000 * 64 bytes ~= 1.6 GB` (or `~2 GB - 3 GB` of total RAM including allocator and dictionary overhead). This is a crucial insight: the entire `25M`-player global leaderboard fits comfortably in RAM on a single modern Redis node (`16 GB - 64 GB` RAM), meaning we do not need complex distributed `ZSET` sharding on day one, though we will still add read replicas for QPS and high availability.
@@ -48,6 +54,8 @@
 | **`user_scores` / Redis `ZSET`** | `leaderboard_id`, `user_id`, `score`, `updated_at` | Authoritative materialized score in PostgreSQL (for cold recovery) paired with the live Redis `ZSET` for `O(log N)` ranking. |
 
 ### Concrete Schema & Indexes
+
+No single database handles both durable auditability and sub-millisecond global ranking equally well, so we deliberately split responsibilities across three layers. PostgreSQL serves as our durable source of truth for player profiles, match history, and recoverable scores, while DynamoDB offers an optional drop-in alternative if raw event writes ever outgrow a single relational writer. Finally, Redis holds the live sorted leaderboard and profile cache purely in RAM so read queries never stall on disk scans.
 
 #### A. Durable Relational Store (PostgreSQL — Source of Truth & Profile Metadata)
 ```sql
@@ -108,6 +116,11 @@ If write volume grows well beyond PostgreSQL single-writer limits, `score_events
 
 > 💭 **Thinking Out Loud:**
 > *"Next, I will define the API contract so every functional requirement maps cleanly to an endpoint. Notice that score submission is strictly an internal machine-to-machine endpoint authenticated via Game Server tokens and protected by an `Idempotency-Key`, while read endpoints are exposed to game clients."*
+
+The four endpoints below separate trusted write traffic from high-volume player reads, allowing us to scale, rate-limit, and secure each path independently. Writes flow through an asynchronous submission endpoint that returns `202 Accepted` immediately, while the three read endpoints map directly to the Top-K, Rank-Around-Me, and Friends screens in the game UI.
+
+> [!IMPORTANT]
+> **Anti-Tamper Talk Track:** `POST /scores` is strictly server-to-server (`m2m_jwt`) rather than exposed to game clients because any client-facing device can be inspected, intercepted, and spoofed with arbitrary score payloads.
 
 ### Endpoint 1: Submit Score (Internal / Game Server Only)
 ```http
@@ -231,6 +244,9 @@ flowchart LR
     style Redis fill:#ffebee,stroke:#c62828,color:#b71c1c
     style PG fill:#eceff1,stroke:#455a64,color:#263238
 ```
+
+Why does Redis `ZSET` beat PostgreSQL by orders of magnitude here? Internally, a `ZSET` pairs a hash table (giving `O(1)` score lookup by `user_id`) with a skip list (a layered sorted linked list that lets Redis jump across millions of players in `O(log N)` steps instead of running full-table SQL `ORDER BY` or `COUNT(*)` scans). That dual structure lets both `Top-K` and `Rank Around Me` finish in under a millisecond even at 25 million entries. To break ties fairly without extra lookups, we tuck an inverted timestamp into the fractional part of the 64-bit floating-point score so whichever player hit that score first naturally floats slightly higher.
+
 - **Block Explanation (What Each Block Adds):**
   - **API Gateway:** Enforces mTLS/JWT authentication (blocking untrusted clients from write routes) and applies rate limiting (`429`).
   - **Kafka & Score Workers:** Buffers bursty match-end traffic (`2,500 - 3,000+` peak Write QPS), decouples ingestion from downstream database writes, and enables replay if a consumer fails.

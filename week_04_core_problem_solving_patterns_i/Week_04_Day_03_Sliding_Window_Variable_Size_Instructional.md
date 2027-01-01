@@ -272,39 +272,42 @@ In contiguous memory, the variable sliding window maintains two index bounds `[L
 
 ### Variable Sliding Window Master Loop Engine
 
-Here is the architectural control flow that powers every variable sliding window algorithm:
+#### Part A: Archetype A — Maximize Window (Expand & Repair)
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start(["🚀 Start: L = 0, R = 0, State = Empty"]) --> LoopInit["👉 For R = 0 to N - 1"]
-    LoopInit --> Ingest["📥 Ingest arr(R) into State<br/>(Update sum, frequency, or count)"]
-    
-    Ingest --> TypeCheck{"🤔 Problem Goal?"}
-    
-    TypeCheck -->|"Archetype A: Maximize Window"| CheckInvalid{"❌ Window Invalid?<br/>(e.g., duplicates, distinct &gt; K)"}
-    CheckInvalid -->|"Yes"| EvictA["📤 Evict arr(L) from State<br/>👉 L++"]
-    EvictA --> CheckInvalid
-    CheckInvalid -->|"No: Valid Again!"| RecordMax["🏆 Record Max Length:<br/>maxLen = Max(maxLen, R - L + 1)"]
-    RecordMax --> NextR["➡️ Increment R"]
-    
-    TypeCheck -->|"Archetype B: Minimize Window"| CheckValid{"✅ Window Valid?<br/>(e.g., sum &ge; target, formed == req)"}
-    CheckValid -->|"Yes: Squeeze Left!"| RecordMin["🏆 Record Min Length:<br/>minLen = Min(minLen, R - L + 1)"]
-    RecordMin --> EvictB["📤 Evict arr(L) from State<br/>👉 L++"]
-    EvictB --> CheckValid
-    CheckValid -->|"No: Needs More Data"| NextR
-    
-    NextR --> LoopInit
-    LoopInit -->|"R == N"| Done(["🏁 Return Optimal Result"])
-
-    classDef default fill:#f9f9f9,stroke:#333,stroke-width:1px
     classDef highlight fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
-    classDef success fill:#e8f5e9,stroke:#388e3c,stroke-width:2px,color:#1b5e20
-    classDef warning fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
-    
-    class LoopInit,Ingest highlight
-    class RecordMax,RecordMin,Done success
-    class CheckInvalid,CheckValid,EvictA,EvictB warning
+    classDef success fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    classDef warning fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#e65100
+
+    Start(["🚀 Start: L = 0, State = Empty"]):::highlight --> LoopInit["👉 For R = 0 to N - 1"]:::highlight
+    LoopInit --> Ingest["📥 Ingest arr(R) into State"]:::highlight
+    Ingest --> CheckInvalid{"❌ Window Invalid?<br/>(duplicates, distinct > K)"}:::warning
+    CheckInvalid -->|"Yes"| EvictA["📤 Evict arr(L), L++"]:::warning
+    EvictA --> CheckInvalid
+    CheckInvalid -->|"No: Valid"| RecordMax["🏆 maxLen = Max(maxLen, R - L + 1)"]:::success
+    RecordMax --> LoopInit
+    LoopInit -->|"R == N"| Done(["🏁 Return maxLen"]):::success
+```
+
+#### Part B: Archetype B — Minimize Window (Expand & Squeeze)
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef highlight fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    classDef success fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    classDef warning fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#e65100
+
+    Start(["🚀 Start: L = 0, State = Empty"]):::highlight --> LoopInit["👉 For R = 0 to N - 1"]:::highlight
+    LoopInit --> Ingest["📥 Ingest arr(R) into State"]:::highlight
+    Ingest --> CheckValid{"✅ Window Valid?<br/>(sum >= target, formed == req)"}:::warning
+    CheckValid -->|"Yes: Squeeze"| RecordMin["🏆 minLen = Min(minLen, R - L + 1)"]:::success
+    RecordMin --> EvictB["📤 Evict arr(L), L++"]:::warning
+    EvictB --> CheckValid
+    CheckValid -->|"No: Need More Data"| LoopInit
+    LoopInit -->|"R == N"| Done(["🏁 Return minLen"]):::success
 ```
 
 ---

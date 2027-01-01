@@ -241,6 +241,26 @@ When you enter Phase 5, reach for the exact mechanism that solves the system's h
 
 Even strong engineers lose track of time when an interviewer asks an unexpected follow-up. Use these exact checkpoints to course-correct in 30 seconds without panicking:
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}}}%%
+flowchart LR
+    M15["⏱️ Min 15<br/>Lock Scope & APIs"] --> M20["⏱️ Min 20<br/>Draw V1 Spine"]
+    M20 --> M28["⏱️ Min 28<br/>Complete Happy Path"]
+    M28 --> M32{"Behind Clock?"}
+    M32 -->|"Yes"| T1["🎯 Triage #1 Bottleneck<br/>(1-2 Deep Dives)"]
+    M32 -->|"No"| T2["🔬 Full Deep Dives<br/>(Scale & Failures)"]
+    T1 --> M40["⏱️ Min 40<br/>Synthesize & Close"]
+    T2 --> M40
+
+    style M15 fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style M20 fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style M28 fill:#e8f5e9,stroke:#15803d,color:#14532d
+    style M32 fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+    style T1 fill:#f3e5f5,stroke:#7e22ce,color:#581c87
+    style T2 fill:#e8f5e9,stroke:#15803d,color:#14532d
+    style M40 fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+```
+
 | ⏰ Checkpoint | 🚨 Warning Sign (You Are Behind) | 🛠️ Immediate Recovery Tactic (Execute in 30 Seconds) |
 | :--- | :--- | :--- |
 | **⏱️ Minute 15** | Still debating NFRs, refining entities, or writing SQL DDL. | **Cut & Commit:** Say *"Let's lock these 3 entities and 3 REST endpoints as-is so we can get boxes on the board."* Jump straight to Phase 4. |

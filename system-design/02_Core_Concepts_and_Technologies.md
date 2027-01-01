@@ -57,6 +57,19 @@ Back-of-the-envelope capacity estimation is only useful when anchored to physica
 
 > 🧠 **Mental Model:** Think of **HTTP/2 over TCP** as a **single-lane convoy** and **HTTP/3 (QUIC)** as a **multi-lane highway**. On a single-lane convoy, one stalled truck (a single dropped TCP packet) blocks every car behind it, even if they are heading to different destinations. On a multi-lane highway, each stream travels in its own independent lane—a breakdown in Lane A never stalls traffic in Lanes B or C.
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 14}}}%%
+flowchart LR
+    classDef warn fill:#fff1f2,stroke:#be123c,color:#881337
+    classDef ok fill:#ecfdf5,stroke:#047857,color:#064e3b
+    classDef neutral fill:#eef4ff,stroke:#2563eb,color:#1e3a8a
+
+    H2["🚗 HTTP/2 (TCP)"]:::neutral --> HoL["🛑 1 Dropped Packet<br/>Blocks Streams A, B & C"]:::warn
+    H3["🛣️ HTTP/3 (QUIC/UDP)"]:::neutral --> S1["🛑 Stream A Pauses"]:::warn
+    H3 --> S2["✅ Stream B Flows"]:::ok
+    H3 --> S3["✅ Stream C Flows"]:::ok
+```
+
 #### Internal Mechanics & Inflection Points
 - **TCP vs. UDP:** TCP provides a reliable, strictly ordered byte stream using a 3-way handshake (1 RTT), sequence numbers, cumulative ACKs, and congestion control (CUBIC or BBR). UDP is a connectionless datagram protocol with zero handshake, ordering, or retransmission guarantees.
 - **HTTP/2 (over TCP):** Multiplexes many logical request/response streams over a single TCP connection using binary framing and HPACK header compression. **Fatal Flaw:** *Transport-layer Head-of-Line (HoL) Blocking*. Because TCP guarantees strict byte-stream ordering to the kernel socket buffer, a single dropped TCP packet stalls **all** multiplexed HTTP/2 streams on that connection until TCP retransmits and recovers the missing segment. This degradation becomes severe when packet loss exceeds ~1–2% (common on mobile cellular networks).
@@ -145,6 +158,20 @@ flowchart LR
 
 > 🧠 **Mental Model:** **PACELC** is **two cashiers with a walkie-talkie**. When the radio dies (**Partition**), you either freeze the register until the radio works again (**CP**) or keep ringing up customers and sort out inventory conflicts tonight (**AP**). When the radio works fine (**Else**), you still have a choice: wait for the other cashier to confirm every single scan (**EC**) or shout the totals over every few minutes so the line moves fast (**EL**).
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 14}}}%%
+flowchart TD
+    classDef dec fill:#eef4ff,stroke:#2563eb,color:#1e3a8a
+    classDef cp fill:#f3e5f5,stroke:#4f46e5,color:#312e81
+    classDef ap fill:#ecfdf5,stroke:#047857,color:#064e3b
+
+    P{"⚡ Network<br/>Partition?"}:::dec
+    P -->|"Yes (P)"| PC["🔒 CP: Reject Stale<br/>(etcd, Spanner, Postgres)"]:::cp
+    P -->|"Yes (P)"| PA["✅ AP: Serve Always<br/>(Cassandra, DynamoDB)"]:::ap
+    P -->|"No (Else)"| EC["🔒 EC: Pay Quorum RTT<br/>(Strong Consistency)"]:::cp
+    P -->|"No (Else)"| EL["⚡ EL: Reply Locally<br/>(Low Latency)"]:::ap
+```
+
 #### Internal Mechanics & Inflection Points
 - **CAP Theorem:** In a distributed system, network partitions (**P**) are a physical inevitability—you cannot opt out of P. When a partition occurs, you must choose between **Consistency (C)** (linearizability: every read returns the most recent write or fails with an error) and **Availability (A)** (every non-failing node returns a non-error response, even if stale).
 - **PACELC Theorem (Abadi):** Extends CAP to normal, unpartitioned operation: *If there is a Partition (P), trade off Availability (A) vs. Consistency (C); Else (E), trade off Latency (L) vs. Consistency (C).*
@@ -163,6 +190,19 @@ flowchart LR
 ---
 
 ### 🔒 1.4 Consistency Models
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 14}}}%%
+flowchart LR
+    classDef strong fill:#f3e5f5,stroke:#4f46e5,color:#312e81
+    classDef mid fill:#eef4ff,stroke:#2563eb,color:#1e3a8a
+    classDef fast fill:#ecfdf5,stroke:#047857,color:#064e3b
+
+    L["🔒 Linearizable<br/>(Highest Latency)"]:::strong --> S["📋 Sequential"]:::strong
+    S --> C["🔗 Causal<br/>(A before B)"]:::mid
+    C --> R["👤 Read-Your-Writes<br/>(LSN / Sticky)"]:::fast
+    R --> E["⚡ Eventual<br/>(Lowest Latency)"]:::fast
+```
 
 #### Hierarchy (Strongest to Weakest)
 1. **Linearizability (External / Strong Consistency):** The system behaves as if there is a **single copy** of the data. Every operation takes effect atomically at a single point in real time between its invocation and its completion. Once a write returns success, *all* subsequent reads globally see that value. Requires consensus (Raft/Paxos) or synchronous single-leader reads.
@@ -263,6 +303,19 @@ flowchart LR
 | **UUIDv4 (Random)** | 128-bit | ❌ Random | ✅ None | Stateless tokens; **avoid** as clustered B-Tree PK (causes page splits) |
 | **UUIDv7 / ULID** | 128-bit | ✅ Millisecond | ✅ None | Sharded DBs where 128-bit UUID compatibility + B-Tree locality matter |
 | **Snowflake ID** | 64-bit | ✅ Millisecond | ⚠️ Worker ID lease | High-throughput distributed systems needing compact 64-bit integers |
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 14}}}%%
+flowchart LR
+    classDef b fill:#eef4ff,stroke:#2563eb,color:#1e3a8a
+    classDef t fill:#ecfdf5,stroke:#047857,color:#064e3b
+    classDef w fill:#fffbeb,stroke:#b45309,color:#78350f
+    classDef s fill:#f3e5f5,stroke:#4f46e5,color:#312e81
+
+    Sign["1 bit<br/>Sign (0)"]:::b --- TS["41 bits<br/>Unix ms (~69 yrs)"]:::t
+    TS --- Worker["10 bits<br/>DC / Worker (1,024)"]:::w
+    Worker --- Seq["12 bits<br/>Seq / ms (4,096)"]:::s
+```
 
 > [!TIP]
 > **Interview Script / Senior Signal:** *"We'll generate primary keys using 64-bit Snowflake IDs so records are globally unique without coordinator round-trips and remain roughly time-sorted for B-Tree locality. For sharding, we'll hash on `tenant_id` across 1,024 fixed logical partitions, and if a mega-tenant creates a hot shard, we can salt its key with a `0..9` suffix on writes and scatter-gather on reads."*
@@ -388,6 +441,21 @@ flowchart TD
 
 > 🧠 **Mental Model:** Redis is a **single world-class chef working at a spotless counter**. Because nobody else touches the knives, there is zero lock contention and the chef plates 100,000+ simple dishes per second. However, if a customer orders a 10-second slow recipe (`KEYS *` or a massive `HGETALL`), every other customer in line freezes until that single dish is finished.
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 14}}}%%
+flowchart LR
+    classDef cli fill:#f4f7fd,stroke:#475569,color:#0f172a
+    classDef core fill:#eef4ff,stroke:#2563eb,color:#1e3a8a
+    classDef mem fill:#ecfdf5,stroke:#047857,color:#064e3b
+    classDef disk fill:#fffbeb,stroke:#b45309,color:#78350f
+
+    C["👥 Clients"]:::cli --> IO["⚡ I/O Threads<br/>(Socket Parse)"]:::core
+    IO --> Loop["🔄 Single-Threaded<br/>Command Loop"]:::core
+    Loop --> RAM["🧠 In-Memory RAM<br/>(dict + SkipList)"]:::mem
+    Loop -.->|"async fsync"| AOF["📝 AOF Tail"]:::disk
+    RAM -.->|"fork() CoW"| RDB["💾 RDB Snapshot"]:::disk
+```
+
 #### Internal Mechanics & Inflection Points
 - **Single-Threaded Reactor Loop:** Redis executes all commands sequentially on a single thread using `epoll`/`kqueue` I/O multiplexing. Zero mutex contention enables **100k+ ops/sec** per instance. *(Redis 6+ offloads socket read/write parsing and `UNLINK` memory deallocation to background I/O threads, but command execution remains strictly single-threaded).*
 - **Persistence:**
@@ -472,6 +540,21 @@ flowchart LR
 ---
 
 ### ☁️ 2.4 Object Storage & Edge Delivery: Amazon S3 + CDN
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 14}}}%%
+flowchart LR
+    classDef cli fill:#f4f7fd,stroke:#475569,color:#0f172a
+    classDef api fill:#eef4ff,stroke:#2563eb,color:#1e3a8a
+    classDef edge fill:#ecfdf5,stroke:#047857,color:#064e3b
+    classDef s3 fill:#fffbeb,stroke:#b45309,color:#78350f
+
+    User["🌐 Client"]:::cli -->|"1. Request URL"| API["⚙️ API Server<br/>(Signs PUT URL)"]:::api
+    User -->|"2. Direct Upload"| S3["☁️ Amazon S3<br/>(Durable Origin)"]:::s3
+    User -->|"Read Asset"| PoP["🚀 CDN Edge PoP<br/>(immutable / SWR)"]:::edge
+    PoP -->|"Miss"| Shield["🛡️ Origin Shield<br/>(Collapses Herd)"]:::api
+    Shield --> S3
+```
 
 #### Internal Mechanics & Inflection Points
 - **Origin vs. Edge Staleness:** Overwriting an object in S3 (`logo.png`) does **not** notify CloudFront or Cloudflare edge PoPs; edges continue serving stale bytes until their cached TTL expires.

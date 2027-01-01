@@ -15,6 +15,8 @@
 > 💭 **Thinking Out Loud:**
 > *"Before proposing any new services or protocols, I want to map the exact current topology, quantify how much of our database and compute capacity is wasted on unchanged polls, and confirm our zero-downtime constraints."*
 
+Think of the difference between HTTP polling and Server-Sent Events (SSE) like waiting for a table at a busy restaurant. With HTTP polling, every guest walks up to the host stand every three seconds to ask, "Is my table ready?"—forcing the host to check the seating chart over and over even when nothing has changed. With SSE push, you hand each guest a buzzer pager that stays quiet until a table actually opens up, vibrating once with the update. Our goal is to replace the constant host-stand chatter with quiet, event-driven pushes without shutting down the dining room.
+
 ### Current-State Architecture
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
@@ -31,12 +33,12 @@ flowchart LR
     style Replicas fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
-- **Block Explanation:**
-  - **120,000 Concurrent SPA Clients:** Browser dashboards (React/Angular) fire `GET /api/v1/dashboard/metrics?orgId={id}&since={ts}` every **3 seconds** using `setInterval` and `fetch`. This generates `40,000 RPS` at steady state (`120,000 / 3s`) and spikes above `75,000+ RPS` during market opens, flash sales, or active incidents when users open multiple tabs.
-  - **AWS ALB & NGINX Reverse Proxy:** Terminates TLS and routes traffic over **HTTP/1.1** with default `60s` idle timeouts and response buffering enabled. Each poll carries ~1.5 KB of HTTP request headers (JWT, Cookies, User-Agent), burning `~60 MB/s` of pure inbound header bandwidth even though **92% of responses return unchanged data** (`304 Not Modified` or identical JSON).
-  - **24x Monolith REST Pods (`.NET 8` / `Node.js` / `Java Spring`):** Stateless instances (4 vCPU / 8 GB RAM each) spend most of their worker threads parsing JWTs, checking Redis for session validity, querying PostgreSQL, and serializing identical JSON payloads.
-  - **Redis 7 Cache:** Currently used strictly for session auth and JWT validation; it performs no event pub/sub or stream caching.
-  - **PostgreSQL 15 Primary + 3 Read Replicas (`db.r6g.2xlarge`):** Each replica is capped at `max_connections = 500`. Every 3-second poll triggers indexed `SELECT` aggregations across `metrics_events` and `orders`, pinning replica CPU at **85–95%**, backing up PgBouncer queues, and degrading p99 API latency from `45ms` to `3,200ms`.
+#### Current Component Breakdown
+- **120,000 Concurrent SPA Clients:** Browser dashboards (React/Angular) fire `GET /api/v1/dashboard/metrics?orgId={id}&since={ts}` every **3 seconds** using `setInterval` and `fetch`. This generates `40,000 RPS` at steady state (`120,000 / 3s`) and spikes above `75,000+ RPS` during market opens, flash sales, or active incidents when users open multiple tabs.
+- **AWS ALB & NGINX Reverse Proxy:** This ingress tier terminates TLS and routes traffic over **HTTP/1.1** with default `60s` idle timeouts and response buffering enabled. Each poll carries ~1.5 KB of HTTP request headers (JWT, Cookies, User-Agent), burning `~60 MB/s` of pure inbound header bandwidth even though **92% of responses return unchanged data** (`304 Not Modified` or identical JSON).
+- **24x Monolith REST Pods (`.NET 8` / `Node.js` / `Java Spring`):** These stateless instances (4 vCPU / 8 GB RAM each) spend most of their worker threads parsing JWTs, checking Redis for session validity, querying PostgreSQL, and serializing identical JSON payloads.
+- **Redis 7 Cache:** The existing Redis cluster is currently used strictly for session authentication and JWT validation, so it performs no event pub/sub or stream caching today.
+- **PostgreSQL 15 Primary + 3 Read Replicas (`db.r6g.2xlarge`):** Each replica is capped at `max_connections = 500`. Every 3-second poll triggers indexed `SELECT` aggregations across `metrics_events` and `orders`, pinning replica CPU at **85–95%**, backing up PgBouncer queues, and degrading p99 API latency from `45ms` to `3,200ms`.
 
 ### Bottleneck Diagnosis & Constraints
 | Dimension | Current Observation / Constraint | Impact |
@@ -46,12 +48,16 @@ flowchart LR
 | **Downtime Constraint** | **Zero-downtime migration required.** | Cannot take the dashboard offline or break core transactional writes (`orders`, `metrics`) in the monolith. |
 | **Stack / Edge Constraint** | Existing AWS ALB + NGINX ingress, PostgreSQL 15, and corporate client firewalls. | Must work over standard HTTPS without breaking corporate proxies and must respect browser HTTP/1.1 connection limits. |
 
+Once you see that 92% of the read-replica traffic is wasted repeating identical answers, the core problem becomes much smaller and clearer. We do not need to re-architect the entire monolith or touch its write path to fix this bottleneck. Instead, we can keep the reliable pieces where they are, tweak the edge proxy to support streaming, and carve out only the long-lived real-time fan-out slice into a dedicated service.
+
 ---
 
 ## 2. Keep vs. Augment vs. Extract (~5 minutes)
 
 > 💭 **Thinking Out Loud:**
 > *"A full rewrite of the monolith is too risky and slow while 120,000 live users are connected. Let's isolate what stays untouched, what we wrap at the edge, and the exact real-time fan-out slice we will extract."*
+
+The table below separates each existing component by risk and return on investment so we can deliver real-time updates quickly without destabilizing checkout or authentication flows.
 
 | Component / Domain | Decision | Concrete Scope & Why (ROI & Risk) |
 | :--- | :--- | :--- |
@@ -61,6 +67,8 @@ flowchart LR
 | **Legacy Polling Endpoint (`GET /metrics`)** | **AUGMENT (Deprecation)** | Add `Cache-Control`, `ETag`, and adaptive `Retry-After` / `X-Poll-Interval` backoff headers, keeping the endpoint alive as a **fallback path** during rollout and circuit-breaker trips. Provides an instant, zero-risk safety net if the real-time gateway degrades. |
 | **Real-Time Push Gateway & Event Fan-Out** | **EXTRACT** | Extract a dedicated, stateless **Real-Time Gateway Service** (Go or .NET Kestrel async I/O) backed by **Redis Cluster Pub/Sub** (live fan-out) and **Redis Streams** (5-minute replay ring buffer). Long-lived connections (120k+ open sockets) have completely different memory, file-descriptor (`ulimit -n`), and scaling profiles than short-lived REST APIs; isolating them prevents socket exhaustion from crashing core APIs (Bulkhead). |
 
+With those boundaries locked in, our next decision is how the new Real-Time Gateway should talk to browsers and receive fresh state changes without ever hammering PostgreSQL directly. For a read-heavy dashboard where data flows almost entirely from server to browser, **Server-Sent Events (SSE) over HTTP/2** gives us the simplest, most firewall-friendly push transport before we wire up the backend event pipeline.
+
 ---
 
 ## 3. Target Design & Data Integration (~10 minutes)
@@ -69,11 +77,8 @@ flowchart LR
 > *"Now let's design the minimal invasive target architecture. First, we need to justify SSE over WebSockets for a unidirectional dashboard, and ensure our new Real-Time Gateway never queries the legacy PostgreSQL database directly."*
 
 ### Protocol Choice: Server-Sent Events (SSE) vs. WebSockets
-- **Primary Choice: Server-Sent Events (SSE) over HTTP/2.**
-  - Dashboards are **unidirectional** (`Server -> Client` telemetry pushes; occasional client filter changes use standard REST `POST`/`PATCH` calls).
-  - SSE runs over standard HTTP/HTTPS, traversing strict corporate proxies and firewalls without `Upgrade: websocket` handshake failures.
-  - The native browser `EventSource` API provides automatic reconnection and `Last-Event-ID` tracking out of the box.
-- **When to Choose WebSockets Instead:** Only if the dashboard evolves to require high-frequency bidirectional messaging (for example, live multiplayer cursor collaboration or inline team chat).
+- **Primary Choice (Server-Sent Events over HTTP/2):** We choose SSE because dashboards are **unidirectional** (`Server -> Client` telemetry pushes, while occasional client filter changes use standard REST `POST`/`PATCH` calls). SSE runs over standard HTTP/HTTPS so it traverses strict corporate proxies and firewalls without `Upgrade: websocket` handshake failures, and the native browser `EventSource` API provides automatic reconnection and `Last-Event-ID` tracking out of the box.
+- **When to Choose WebSockets Instead:** You should switch to WebSockets only if the dashboard evolves to require high-frequency bidirectional messaging, such as live multiplayer cursor collaboration or inline team chat.
 
 ### Target-State Architecture
 ```mermaid
@@ -95,12 +100,12 @@ flowchart LR
     style Projector fill:#ede7f6,stroke:#5e35b1,color:#311b92
 ```
 
-- **Block Explanation:**
-  - **HTTP/2 ALB & NGINX Edge:** Multiplexes multiple browser tabs and SSE streams over a single TCP connection per client. Proxy buffering is explicitly disabled (`proxy_buffering off;`) so every event frame flushes to the browser in sub-second time.
-  - **Monolith API (Preserved):** Handles transactional writes to PostgreSQL Primary, JWT authentication, and `GET /api/v1/dashboard/snapshot` for initial page hydration. Polling traffic on `/api/v1/dashboard/metrics` drops by over 90% as clients move to SSE, immediately relieving the 3 read replicas.
-  - **Debezium CDC -> Kafka -> Stream Projector (ACL):** Debezium tails PostgreSQL's Write-Ahead Log (WAL) passively with zero code changes to the monolith. The **Stream Projector** acts as an Anti-Corruption Layer (ACL): it filters noise, coalesces rapid updates into clean `100ms–250ms` micro-batches, enriches canonical domain events with monotonic sequence IDs, and writes them downstream.
-  - **Redis Pub/Sub + Redis Streams (Dedicated Cluster):** Redis Pub/Sub handles ultra-low-latency live fan-out to subscribed Gateway pods, while a bounded **Redis Streams** ring buffer retains the last 5 minutes of events per `orgId` to serve `Last-Event-ID` replays on brief disconnects.
-  - **Stateless Real-Time Gateway Pods:** Built with async I/O (Go or .NET Kestrel) tuned for high file-descriptor limits (`ulimit -n`). Each pod holds ~20–50 KB per open socket, sends `: ping\n\n` heartbeats every `15–30s` to keep NAT/ALB connections alive, and subscribes only to the `orgId` channels of its currently connected clients.
+#### Target Component Breakdown
+- **HTTP/2 ALB & NGINX Edge:** This edge layer multiplexes multiple browser tabs and SSE streams over a single TCP connection per client. Proxy buffering is explicitly disabled (`proxy_buffering off;`) so every event frame flushes to the browser in sub-second time.
+- **Monolith API (Preserved):** The monolith continues handling transactional writes to PostgreSQL Primary, JWT authentication, and `GET /api/v1/dashboard/snapshot` for initial page hydration. Polling traffic on `/api/v1/dashboard/metrics` drops by over 90% as clients move to SSE, immediately relieving the 3 read replicas.
+- **Debezium CDC -> Kafka -> Stream Projector (ACL):** Debezium tails PostgreSQL's Write-Ahead Log (WAL) passively with zero code changes to the monolith. The **Stream Projector** acts as an Anti-Corruption Layer (ACL): it filters noise, coalesces rapid updates into clean `100ms–250ms` micro-batches, enriches canonical domain events with monotonic sequence IDs, and writes them downstream.
+- **Redis Pub/Sub + Redis Streams (Dedicated Cluster):** Redis Pub/Sub handles ultra-low-latency live fan-out to subscribed Gateway pods, while a bounded **Redis Streams** ring buffer retains the last 5 minutes of events per `orgId` to serve `Last-Event-ID` replays on brief disconnects.
+- **Stateless Real-Time Gateway Pods:** These pods are built with async I/O (Go or .NET Kestrel) tuned for high file-descriptor limits (`ulimit -n`). Each pod holds ~20–50 KB per open socket, sends `: ping\n\n` heartbeats every `15–30s` to keep NAT/ALB connections alive, and subscribes only to the `orgId` channels of its currently connected clients.
 
 ### Data Integration Strategy
 | Dimension | Raw Debezium CDC (WAL/Binlog) | Transactional Outbox (+ Debezium Relay) | Anti-Corruption Layer (ACL) / Polling Adapter |
@@ -110,6 +115,11 @@ flowchart LR
 | **Fan-Out Noise** | **High** — 5 row updates produce 5 noisy broker events. | **Low** — 1 business action produces 1 curated event. | **Medium** — bounded by adapter poll interval. |
 | **End-to-End Latency** | `~10–30ms` | `~15–50ms` | `500ms–3,000ms` (defeats the real-time goal). |
 | **Recommendation** | **Best Phase-1 Brownfield Choice** when you cannot modify monolith write code immediately; pair it with a **Stream Projector consumer** (acting as an ACL) before publishing to Redis. | **Best Long-Term Target** for high-fanout microservices needing strict domain contracts and zero schema leakage (requires an `outbox` purge/vacuum strategy). | **Avoid for the hot path**; only use as a temporary bridge for third-party SaaS data sources without database access. |
+
+> [!TIP]
+> **45-Minute Interview Framing:** Pitch **Phase-1 Debezium CDC + Stream Projector** as the lowest-risk way to ship real-time updates without touching monolith write transactions, then note the **Transactional Outbox** as the clean Phase-2 evolution once the team has time to version domain events.
+
+Having a clean target diagram is only useful if we can move 120,000 live browser sessions onto it without dropping a single update or overloading the database during the transition. In the next section, we turn this architecture into a staged, zero-downtime rollout sequence backed by shadow parity checks and graceful connection draining.
 
 ---
 
@@ -150,6 +160,8 @@ Because the Real-Time Gateway needs both **current baseline state** (for snapsho
 - **Migrate:** Shift traffic `1% -> 100%` via feature flags and observe `7–14 days` of soak stability at 100% SSE.
 - **Contract:** Remove shadow parity jobs, decommission polling-specific read-replica indexes and cron warmers, and retire deprecated v1 polling endpoints (keeping only a low-rate fallback if required by SLA).
 
+Even a carefully staged rollout needs a fast escape hatch when real production traffic hits an unexpected proxy bug, Redis slowdown, or runaway tenant. Before ramping past internal dogfooding, we lock down how to roll back safely without triggering a polling stampede, isolate blast radius with bulkheads, and monitor the exact signals that matter.
+
 ---
 
 ## 5. Rollback, Blast Radius & Observability (~5 minutes)
@@ -157,17 +169,19 @@ Because the Real-Time Gateway needs both **current baseline state** (for snapsho
 > 💭 **Thinking Out Loud:**
 > *"If anything goes wrong at 25% or 100% traffic, we must be able to recover in under 30 seconds—without accidentally triggering a 120,000-client polling stampede that melts the legacy read replicas."*
 
-- **Instant Rollback Playbook:**
-  - **Client-Side Kill Switch (`< 30 seconds`):** Toggle `realtime_enabled = false` via the config service or CDN. Clients close `EventSource` and fall back to HTTP polling—**with mandatory randomized jitter (`5s–15s`)** so 120,000 clients do not simultaneously DDoS the legacy read replicas.
-  - **Gateway-Side Downgrade:** Return `HTTP 503` with `Retry-After: 10` and `X-Fallback-Mode: polling` on `/api/v2/stream` to shed load cleanly.
-- **Blast Radius Control (Bulkheads & Circuit Breakers):**
-  - **Bulkheads:** Run **Real-Time Gateway node pools** separately from **Core REST API node pools** so socket or file-descriptor exhaustion cannot starve checkout or auth APIs. Isolate the **Redis Pub/Sub + Streams cluster** from the **Redis Session/Auth cluster** so a Pub/Sub memory spike never evicts user auth sessions. Cap outbound send buffers per socket (e.g., max `100` queued events; if a slow client blocks, drop the connection and force a snapshot re-sync on reconnect rather than OOMing the pod).
-  - **Circuit Breakers:** Wrap Gateway-to-Redis and Projector-to-Kafka calls in circuit breakers. If Redis Pub/Sub latency exceeds `200ms` or error rate exceeds `5%`, trip the breaker: reject new SSE handshakes (`503`) and instruct clients to degrade to jittered polling.
-- **Observability (Golden Signals Comparison):**
-  1. **Latency:** Event propagation latency from Postgres `COMMIT` (WAL timestamp) -> Kafka -> Redis -> Gateway socket flush (`Target: p99 < 250ms`), plus SSE handshake latency (`Target: p99 < 150ms`).
-  2. **Traffic:** Active concurrent connections per gateway pod (~20–50 KB memory/connection) and events fanned out/sec vs. legacy polling RPS (confirming polling RPS drops proportionally as SSE ramps).
-  3. **Errors:** Unexpected disconnect rate (non-graceful TCP resets or `5xx` on `/stream`), slow-consumer evictions, and DLQ / CDC lag errors.
-  4. **Saturation:** Gateway pod memory and file descriptors (`% of ulimit`), Redis Pub/Sub output buffer memory, and **Debezium WAL replication slot lag** (critical: unconsumed Postgres WAL slots can fill primary disk!).
+### Instant Rollback Playbook
+- **Client-Side Kill Switch (`< 30 seconds`):** We toggle `realtime_enabled = false` via the config service or CDN so clients close their `EventSource` and fall back to HTTP polling—**with mandatory randomized jitter (`5s–15s`)** so 120,000 clients do not simultaneously DDoS the legacy read replicas.
+- **Gateway-Side Downgrade:** The gateway can return `HTTP 503` with `Retry-After: 10` and `X-Fallback-Mode: polling` on `/api/v2/stream` to shed load cleanly while protecting upstream services.
+
+### Blast Radius Control (Bulkheads & Circuit Breakers)
+- **Bulkheads:** We run **Real-Time Gateway node pools** separately from **Core REST API node pools** so socket or file-descriptor exhaustion cannot starve checkout or auth APIs. We also isolate the **Redis Pub/Sub + Streams cluster** from the **Redis Session/Auth cluster** so a Pub/Sub memory spike never evicts user auth sessions, and we cap outbound send buffers per socket (for example, max `100` queued events) so a slow client is disconnected for a snapshot re-sync rather than OOMing the pod.
+- **Circuit Breakers:** We wrap Gateway-to-Redis and Projector-to-Kafka calls in circuit breakers. If Redis Pub/Sub latency exceeds `200ms` or the error rate exceeds `5%`, the breaker trips, rejects new SSE handshakes with `503`, and instructs clients to degrade to jittered polling.
+
+### Observability (Golden Signals Comparison)
+1. **Latency:** Track event propagation latency from Postgres `COMMIT` (WAL timestamp) through Kafka, Redis, and the Gateway socket flush (`Target: p99 < 250ms`), alongside SSE handshake latency (`Target: p99 < 150ms`).
+2. **Traffic:** Compare active concurrent connections per gateway pod (~20–50 KB memory/connection) and events fanned out per second against legacy polling RPS to confirm polling load drops proportionally as SSE ramps.
+3. **Errors:** Watch the unexpected disconnect rate (non-graceful TCP resets or `5xx` responses on `/stream`), slow-consumer evictions, and DLQ or CDC lag errors.
+4. **Saturation:** Monitor gateway pod memory and file descriptors (`% of ulimit`), Redis Pub/Sub output buffer memory, and **Debezium WAL replication slot lag**, because an unconsumed Postgres WAL slot can fill the primary disk.
 
 ---
 

@@ -26,30 +26,36 @@
   - Huge jump capacities (nums[0] = 10^5 immediately covers the array).
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** You maintain a moving reach boundary called `maxReach`. As you walk from left to right, as long as your current index `i` is within `maxReach`, you know you can stand there and expand your reach to `max(maxReach, i + nums[i])`. If you ever reach an index `i` that sits beyond `maxReach`, there is a gap you cannot cross, so you immediately return `false`.
-- **Sample 1:**
-  - **Input:** `nums = [2, 3, 1, 1, 4]` => `true`
-- **Sample 2:**
-  - **Input:** `nums = [3, 2, 1, 0, 4]` => `false`
+
+You maintain a moving reach boundary called `maxReach`. As you walk from left to right, as long as your current index `i` is within `maxReach`, you know you can stand there and expand your reach to `max(maxReach, i + nums[i])`. If you ever reach an index `i` that sits beyond `maxReach`, there is a gap you cannot cross, so you immediately return `false`.
+
+- **Sample 1:** `nums = [2, 3, 1, 1, 4]` returns `true`, because you can jump from index `0` to `1` and then jump `3` steps to reach the final index `4`.
+- **Sample 2:** `nums = [3, 2, 1, 0, 4]` returns `false`, because every path funnels into index `3`, which holds `0` and traps you before the end.
 
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
-- **3.1 The Intuitive Spark & Conceptual Metaphor:**
-  - *The Expanding Flashlight Beam in the Dark:* You are stepping through a pitch-black cave across a series of stepping stones. Standing at stone i, your flashlight illuminates stones ahead up to i + nums[i]. As you walk forward, you keep updating the farthest stone illuminated so far: maxReach = max(maxReach, i + nums[i]). But there is one strict rule: you can only step on a stone if it is ALREADY illuminated (i <= maxReach). If you ever arrive at a stone i > maxReach, you are stepping into a bottomless abyss => game over, return `false`. If the illuminated beam ever touches or surpasses the final stone (maxReach >= N - 1), you are guaranteed to reach the exit!
-- **3.2 The Naive Bottleneck & Redundant Computation:**
-  - Recursive backtracking tries every jump length from 1 to nums[i], leading to O(2^N) overlapping paths.
-  - 1D Dynamic Programming checks if any previous reachable index can jump to i, requiring O(N^2) nested loops.
-  - The Greedy insight observes that we do not need to know *which* specific sequence of jumps got us to index i; as long as i <= maxReach, index i is guaranteed reachable by some valid sequence. This reduces O(N^2) to a single O(N) pass with O(1) memory.
-- **3.3 The Breakthrough Insight (Why It Works):**
-  - **Forward Max-Reach:** Think of `maxReach` as the farthest stone your flashlight has lit up so far. When you arrive at index `i` and see that `i <= maxReach`, you know for sure that some sequence of earlier jumps can land you on `i`—you do not need to remember *which* exact stones you stepped on. From stone `i`, you can reach up to `i + nums[i]`, so you simply stretch `maxReach` to `max(maxReach, i + nums[i])`.
-  - **Backward Goal Shift:** You can also work backward from the finish line. Start with `goal = N - 1`, and walk backward from `N - 2` down to `0`. Whenever you find a stone `i` that can reach or pass your current `goal` (`i + nums[i] >= goal`), reaching `i` is now enough to guarantee you can reach the end, so you pull `goal` back to `i`. If `goal` makes it all the way back to `0`, the jump chain is valid.
-- **3.4 Decision Flow & Horizon Gate (Mermaid):**
+
+#### 3.1 The Intuitive Spark: The Expanding Flashlight Beam in the Dark
+
+Imagine stepping through a pitch-black cave across a line of stepping stones. Standing at stone `i`, your flashlight illuminates stones ahead up to `i + nums[i]`. As you walk forward, you keep updating the farthest stone illuminated so far: `maxReach = max(maxReach, i + nums[i])`. There is only one strict rule: you can only step onto a stone if it is already lit up (`i <= maxReach`). If you ever arrive at a stone where `i > maxReach`, you are facing an uncrossable gap, so you return `false`. The moment your beam touches or passes the final stone (`maxReach >= N - 1`), you know you can reach the exit.
+
+#### 3.2 Naive Baseline, Bottleneck, and Optimal Pivot
+
+A recursive backtracking approach tries every jump length from `1` to `nums[i]`, creating `O(2^N)` overlapping paths. A 1D Dynamic Programming solution improves on that by checking whether any earlier reachable index can jump to `i`, but it still relies on `O(N^2)` nested loops. The core bottleneck is redundant tracking: we keep checking *which* exact sequence of jumps reaches index `i` when we only care whether index `i` is reachable at all. The greedy insight cuts straight through that noise by maintaining a single `maxReach` horizon, reducing runtime to one `O(N)` pass with `O(1)` auxiliary space.
+
+#### 3.3 The Breakthrough Insight (Why It Works)
+
+With **Forward Max-Reach**, `maxReach` represents the farthest stone your flashlight has lit up so far. Whenever you arrive at index `i` and verify `i <= maxReach`, some sequence of earlier jumps is guaranteed to land you on `i`—you do not need to remember *which* stones you used. From stone `i`, you can reach up to `i + nums[i]`, so you stretch `maxReach` to `max(maxReach, i + nums[i])`.
+
+You can also view the same problem in reverse with **Backward Goal Shift**. Start with `goal = N - 1` and walk backward from `N - 2` down to `0`. Whenever you find a stone `i` that can reach or pass your current `goal` (`i + nums[i] >= goal`), landing on `i` is enough to finish the journey, so you pull `goal` back to `i`. If `goal` makes it all the way back to `0`, a valid jump chain exists.
+
+#### 3.4 Decision Flow & Horizon Gate (Mermaid)
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
     S["🚶 Visit index i"] --> G1{"i &lt;= maxReach?"}
     G1 -->|"❌ No (Void)"| R1["🛑 Return false"]
-    G1 -->|"✅ Yes"| E["🔦 maxReach = max(maxReach, i + nums["i"])"]
+    G1 -->|"✅ Yes"| E["🔦 maxReach = max(maxReach, i + nums[i])"]
     E --> G2{"maxReach &gt;= N - 1?"}
     G2 -->|"🎯 Yes"| R2["✅ Return true"]
     G2 -->|"➡️ No"| N["Advance to i + 1"]
@@ -260,37 +266,39 @@ class SolutionBackward:
   - n == gas.Length == cost.Length in [1, 10^5].
   - 0 <= gas[i], cost[i] <= 10^4.
 - **Senior Edge Cases to Defend:**
-  - Sum gas < Sum cost (Total gas across all stations is strictly less than total cost; mathematically impossible, return `-1`).
+  - Sum gas < Sum cost (Total gas across all stations is strictly less than total cost; physically impossible, return `-1`).
   - Single station circuit (n = 1: can complete if gas[0] >= cost[0], else `-1`).
   - Massive deficit at station 0, followed by huge surpluses later in the circuit.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** You combine a global fuel check with a local reset rule. If total gas across all stations is at least total cost, a valid starting point is guaranteed to exist. As you drive from a candidate `start`, if your `currentTank` ever drops below `0` at station `i`, none of the stations from `start` through `i` can succeed either—so you reset your tank to `0` and jump your candidate `start` directly to `i + 1`.
-- **Sample 1:**
-  - **Input:** `gas = [1, 2, 3, 4, 5]`, `cost = [3, 4, 5, 1, 2]`
-  - **Output:** `3`
-- **Sample 2:**
-  - **Input:** `gas = [2, 3, 4]`, `cost = [3, 4, 3]`
-  - **Output:** `-1` (Total gas 9 < Total cost 10)
+
+You combine a global fuel check with a local reset rule. If total gas across all stations is at least total cost, a valid starting point is guaranteed to exist. As you drive from a candidate `start`, if your `currentTank` ever drops below `0` at station `i`, none of the stations from `start` through `i` can succeed either—so you reset your tank to `0` and jump your candidate `start` directly to `i + 1`.
+
+- **Sample 1:** `gas = [1, 2, 3, 4, 5]`, `cost = [3, 4, 5, 1, 2]` returns `3`.
+- **Sample 2:** `gas = [2, 3, 4]`, `cost = [3, 4, 3]` returns `-1`, because total gas (`9`) is less than total cost (`10`).
 
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
-- **3.1 The Intuitive Spark & Conceptual Metaphor:**
-  - *The Car with the Fuel Deficit:* Imagine driving around a circular racetrack. At each station, your net fuel gain is diff[i] = gas[i] - cost[i].
-    1. **The Global Balance:** If the entire circuit runs a net deficit (Sum diff < 0), no car can ever complete a lap, regardless of where it starts.
-    2. **The Candidate Pruning Leap:** Suppose you start at station A with tank 0 and run completely dry between station B and B+1 (currentTank < 0). Could any intermediate station C between A and B have been the valid starting point? **NO!** Why? Because when driving from A to C, your tank was >= 0 (otherwise you would have stalled before reaching C). Thus, arriving at C from A gave you *bonus* gas! If starting at A and arriving at C with bonus gas still caused you to fail at B, starting at C with *zero* gas will fail even faster!
-    - Therefore, the entire range [A, B] is disqualified in one fell swoop! Jump candidate start to B + 1!
-- **3.2 The Naive Bottleneck & Redundant Computation:**
-  - Simulating a full circuit starting from each station i in [0, n - 1] takes O(N^2) time.
-  - The deficit reset pruning eliminates re-testing disqualified candidate stations, reducing exploration to a single O(N) pass.
-- **3.3 The Breakthrough Insight (Why It Works):**
-  - **Why Skipping `[start .. i]` Is Safe:** Suppose you start at station `start` with an empty tank and make it through some middle station `C` before finally running out of gas at station `i`. Because you didn't stall at `C`, you arrived at `C` with zero or more gallons of leftover gas in your tank. Now ask yourself: if you couldn't survive to station `i` even with that extra fuel cushion, could you possibly survive if you started fresh at `C` with an empty tank? Of course not—you would run dry even sooner. That is why we can safely throw away every station from `start` through `i` in one jump and try `i + 1` next.
-  - **Why One Pass Is Enough:** As long as the entire circuit has at least as much total gas as total cost (`totalSurplus >= 0`), any surplus waiting in the remaining stations is guaranteed to cover the deficits we hit earlier. So the last surviving candidate `startingStation` is guaranteed to make it all the way around.
-- **3.4 Deficit Reset & Candidate Pruning Flow (Mermaid):**
+
+#### 3.1 The Intuitive Spark: The Car with the Fuel Deficit
+
+Imagine driving around a circular racetrack where each station gives you a net fuel gain of `diff[i] = gas[i] - cost[i]`. First, check the **global balance**: if the entire circuit runs a net deficit (total gas is less than total cost), no car can ever finish a lap no matter where it starts.
+
+Second, apply the **candidate pruning leap**: suppose you start at station `A` with an empty tank and run dry between stations `B` and `B + 1` (`currentTank < 0`). Could any intermediate station `C` between `A` and `B` have worked instead? No, because while driving from `A` to `C`, your tank stayed at or above `0`—otherwise you would have stalled before reaching `C`. Arriving at `C` from `A` gave you *bonus* gas. If starting at `A` and passing `C` with bonus gas still left you dry at `B`, starting fresh at `C` with zero gas will fail even sooner. That lets you disqualify the entire range `[A .. B]` in one step and jump `start` to `B + 1`.
+
+#### 3.2 Naive Baseline, Bottleneck, and Optimal Pivot
+
+Simulating a full lap starting from every station `i` in `[0, n - 1]` takes `O(N^2)` time. The bottleneck is re-testing intermediate stations that we already drove through on a failed attempt. By resetting our candidate start to `i + 1` whenever the running tank dips below zero, we eliminate that repeated work and solve the circuit in a single `O(N)` pass with `O(1)` auxiliary space.
+
+#### 3.3 The Breakthrough Insight (Why It Works)
+
+When you fail at station `i` after starting at `start`, every station `C` between `start` and `i` was reached with a non-negative tank cushion. Starting at `C` with an empty tank removes that cushion, so it is guaranteed to fail at or before `i`. That is why skipping the entire `[start .. i]` range is completely safe. As long as total gas across the loop is at least total cost (`totalSurplus >= 0`), the surplus waiting in the remaining stations is guaranteed to cover every earlier deficit, so the last surviving `startingStation` can complete the full circuit.
+
+#### 3.4 Deficit Reset & Candidate Pruning Flow (Mermaid)
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    S["⛽ Station i: net = gas["i"] - cost["i"]"] --> A["totalSurplus += net<br/>currentTank += net"]
+    S["⛽ Station i: net = gas[i] - cost[i]"] --> A["totalSurplus += net<br/>currentTank += net"]
     A --> G1{"currentTank &lt; 0?"}
     G1 -->|"❌ Yes (Empty)"| R["🔄 Discard [start..i]<br/>start = i + 1, tank = 0"]
     G1 -->|"✅ No (OK)"| K["Keep current start"]
@@ -359,8 +367,8 @@ flowchart TD
 
 | Approach | Time Complexity | Auxiliary Space | Pass Count | Mathematical Foundation |
 | :--- | :--- | :--- | :--- | :--- |
-| **Greedy Deficit Jump** | O(N) | O(1) | 1 Pass | Disqualification Induction |
-| **Min Valley Prefix Sum** | O(N) | O(1) | 1 Pass | Cumulative Inflection Point |
+| **Greedy Deficit Jump** | O(N) | O(1) | 1 Pass | Skip failed prefix |
+| **Min Valley Prefix Sum** | O(N) | O(1) | 1 Pass | Start after lowest dip |
 | **Brute Force Simulation** | O(N^2) | O(1) | N Passes | Direct Verification |
 
 ### 5. Production Implementations (C# & Python)
@@ -512,27 +520,27 @@ class SolutionValley:
   - Interlocking characters extending across the entire string.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** First, record the last index where each character appears in `s`. Then sweep left to right, stretching your active partition boundary `end = max(end, last[s[i]])` to cover every character you have seen so far. The moment your cursor `i` catches up to `end`, none of those characters appear again later, so you can safely close the partition and start a new one.
-- **Sample 1:**
-  - **Input:** `s = "ababcbacadefegdehijhklij"`
-  - **Output:** `[9, 7, 8]` (partitions: `"ababcbaca"`, `"defegde"`, `"hijhklij"`)
-- **Sample 2:**
-  - **Input:** `s = "eccbbbbdec"`
-  - **Output:** `[10]`
+
+First, record the last index where each character appears in `s`. Then sweep left to right, stretching your active partition boundary `end = max(end, last[s[i]])` to cover every character you have seen so far. The moment your cursor `i` catches up to `end`, none of those characters appear again later, so you can safely close the partition and start a new one.
+
+- **Sample 1:** `s = "ababcbacadefegdehijhklij"` returns `[9, 7, 8]`, corresponding to `"ababcbaca"`, `"defegde"`, and `"hijhklij"`.
+- **Sample 2:** `s = "eccbbbbdec"` returns `[10]`, because `'e'` and `'c'` interlock across the entire string.
 
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
-- **3.1 The Intuitive Spark & Conceptual Metaphor:**
-  - *The Elastic Leash / Captive Character Horizon:* Imagine every character in the string holds an elastic leash anchored to its final appearance in the string: last[c]. As you walk from left to right:
-    - You grab the leash of character s[i].
-    - Your active boundary end must stretch to the farthest leash you are holding: end = max(end, last[s[i]]).
-    - You must continue walking until you reach end.
-    - The magical moment i == end: You have walked past the anchor of *every single leash* you picked up since start! Not a single character inside [start, end] exists beyond this line. Snip the partition, record its length (end - start + 1), and start walking the next segment.
-- **3.2 The Naive Bottleneck & Redundant Computation:**
-  - Repeatedly scanning forward to find the remaining occurrences of characters takes O(N^2) time.
-  - A pre-computation pass records the last occurrence of all 26 lowercase English letters in O(N) time and O(1) fixed auxiliary memory (26 integers).
-- **3.3 The Breakthrough Insight (Why It Works):**
-  - **Why Cutting at `i == end` Is Always Optimal:** As you scan from left to right, `end` tracks the farthest last-appearance of every character you have picked up in the current chunk. The moment your cursor `i` catches up to `end`, you know for certain that none of the characters inside `[start ... i]` ever appear again later in the string. That makes `i` the *earliest* safe place to cut—and cutting as early as possible keeps each piece as short as it can be, which maximizes the total number of parts.
-- **3.4 Partition Sealing Flow (Mermaid):**
+
+#### 3.1 The Intuitive Spark: The Elastic Leash
+
+Imagine every character in the string holds an elastic leash anchored to its final appearance `last[c]`. As you walk from left to right, you grab the leash of character `s[i]`, which forces your active boundary `end` to stretch out to the farthest anchor you are currently holding: `end = max(end, last[s[i]])`. You must keep walking until you reach `end`. The exact moment `i == end`, you have stepped past the anchor of every single leash you picked up since `start`. Not a single character inside `[start, end]` appears anywhere later in the string, so you can snip the partition, record its length `end - start + 1`, and start the next chunk right at `i + 1`.
+
+#### 3.2 Naive Baseline, Bottleneck, and Optimal Pivot
+
+A brute-force approach repeatedly scans forward from each index to check whether any character seen so far still appears later in the string, which costs `O(N^2)` time. The bottleneck is recomputing those final positions over and over. A single precomputation pass records the last occurrence of all 26 lowercase English letters up front in `O(N)` time and `O(1)` fixed auxiliary memory (26 integers), allowing the second pass to slice partitions cleanly in one linear sweep.
+
+#### 3.3 The Breakthrough Insight (Why It Works)
+
+As you scan from left to right, `end` tracks the farthest last-appearance of every character you have picked up in the current chunk. The moment your cursor `i` catches up to `end`, you know for certain that none of the characters inside `[start ... i]` ever appear again later in the string. That makes `i` the *earliest* safe place to cut—and cutting as early as possible keeps each piece as short as it can be, which maximizes the total number of parts.
+
+#### 3.4 Partition Sealing Flow (Mermaid)
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
@@ -570,7 +578,10 @@ flowchart TD
   | 9 | 'd' | 14 | 8 | max(8, 14) = 14 | 9 == 14 (No) | - |
   | 10 | 'e' | 15 | 14 | max(14, 15) = 15| 10 == 15 (No) | - |
   | ... | ... | ... | 15 | 15 | ... | - |
-  | 15 | 'e' | 15 | 15 | 15 | **15 == 15 (YES)**| Add 15 - 9 + 1 = 7; `start = 16` |
+  | 15 | 'e' | 15 | 15 | 15 | **15 == 15 (YES)** | Add 15 - 9 + 1 = 7; `start = 16` |
+  | 16 | 'h' | 19 | 15 | max(15, 19) = 19 | 16 == 19 (No) | - |
+  | ... | ... | ... | 23 | 23 | ... | - |
+  | 23 | 'j' | 23 | 23 | 23 | **23 == 23 (YES)** | Add 23 - 16 + 1 = 8; `start = 24` |
 
   - *Edge-Case Dry Runs:*
     - **All-Identical Characters (`s = "aaaa"`):** `last['a'] = 3`. At `i = 0`, `end` jumps to `3`. At `i = 1` and `i = 2`, `i != end` so we keep walking. Only at `i = 3 == end` do we commit `3 - 0 + 1 = 4`, returning `[4]`.
@@ -717,33 +728,32 @@ class Solution:
   - Intermediate zeros that must be bypassed by earlier jumps.
 
 ### 2. Summary & Sample Input / Output
-- **Conceptual Essence:** You simulate Breadth-First Search (BFS) layers without needing a queue. Each jump level covers a contiguous range `[currStart, currEnd]`, and while scanning through that range, you track the `farthest` index reachable for the next jump. The moment your cursor `i` reaches `currEnd`, you increment `jumps` and advance `currEnd` to `farthest`.
-- **Sample 1:**
-  - **Input:** `nums = [2, 3, 1, 1, 4]`
-  - **Output:** `2` (jump 1 step from 0 to 1, then 3 steps from 1 to 4)
-- **Sample 2:**
-  - **Input:** `nums = [2, 3, 0, 1, 4]`
-  - **Output:** `2`
+
+You simulate Breadth-First Search (BFS) layers without needing a queue. Each jump level covers a contiguous range `[currStart, currEnd]`, and while scanning through that range, you track the `farthest` index reachable for the next jump. The moment your cursor `i` reaches `currEnd`, you increment `jumps` and advance `currEnd` to `farthest`.
+
+- **Sample 1:** `nums = [2, 3, 1, 1, 4]` returns `2` (jump 1 step from index `0` to `1`, then 3 steps from `1` to `4`).
+- **Sample 2:** `nums = [2, 3, 0, 1, 4]` returns `2`.
 
 ### 3. Traversal Theory & Mental Model (State / Cursor Architecture)
-- **3.1 The Intuitive Spark & Conceptual Metaphor:**
-  - *Layered BFS Wavefronts without a Queue:* Minimum steps to reach a target in an unweighted graph is the textbook definition of Breadth-First Search. In a graph, you would use a FIFO queue. But notice the structure here: from any range of positions reachable in J jumps, all newly reachable positions form a contiguous forward interval!
-    - Level 0 (0 jumps): [0, 0]
-    - Level 1 (1 jump): [1, nums[0]]
-    - Level 2 (2 jumps): [Level_1.end + 1, max_i in Level_1 (i + nums[i])]
-  - Because each BFS generation is simply an interval on the 1D line, we can track the generation boundary with just two integers: `currEnd` (the end of the current jump horizon) and `farthest` (the farthest point discovered for the next jump horizon)!
-- **3.2 The Naive Bottleneck & Redundant Computation:**
-  - 1D Dynamic Programming: `dp[i]` represents min jumps to reach i. For each i, update all reachable forward neighbors => O(N^2) time.
-  - An explicit BFS queue pushes overlapping intervals, requiring visited sets and O(N) queue memory.
-  - Greedy horizon tracking runs in optimal O(N) time with O(1) auxiliary memory.
-- **3.3 The Breakthrough Insight (Why It Works):**
-  - **How Two Pointers Replace a BFS Queue:** Think of `currEnd` as the edge of the area you can reach using your current number of `jumps`, and `farthest` as the farthest spot you have scouted for your *next* jump. While your cursor `i` is still inside your current layer (`i <= currEnd`), you are just checking every stone in that layer and pushing `farthest` forward. The moment `i` hits `currEnd`, you have finished scanning the entire layer, so you commit one more jump (`jumps++`) and move your boundary out to `farthest` (`currEnd = farthest`). Notice that the loop stops at `N - 2` because once you land on `N - 1`, you have already arrived—you never need to spend another jump from the finish line.
-- **3.4 Layered BFS Horizon Flow (Mermaid):**
+
+#### 3.1 The Intuitive Spark: Layered BFS Wavefronts Without a Queue
+
+Finding the minimum number of steps to reach a target in an unweighted graph is the classic job for Breadth-First Search. Normally you would maintain a FIFO queue, but notice the structure here: from any range of positions reachable in `J` jumps, all newly reachable positions form one contiguous forward interval. Level 0 covers `[0, 0]`, Level 1 covers `[1, nums[0]]`, and Level 2 spans from the end of Level 1 to the farthest `i + nums[i]` seen inside Level 1. Because every BFS generation is simply a contiguous interval on a 1D line, you can replace the entire queue with just two integers: `currEnd` (the edge of your current jump layer) and `farthest` (the farthest spot discovered for the next layer).
+
+#### 3.2 Naive Baseline, Bottleneck, and Optimal Pivot
+
+A 1D Dynamic Programming solution stores the minimum jumps to reach each index `dp[i]` and relaxes every reachable forward neighbor, taking `O(N^2)` time. An explicit BFS queue lowers the time to `O(N)` but still spends `O(N)` memory on queue entries and visited tracking. The bottleneck in both approaches is unnecessary bookkeeping across overlapping ranges. Greedy horizon tracking captures the exact same level-by-level expansion in optimal `O(N)` time and `O(1)` auxiliary space.
+
+#### 3.3 The Breakthrough Insight (Why It Works)
+
+Think of `currEnd` as the edge of the area you can reach using your current number of `jumps`, and `farthest` as the farthest spot you have scouted for your *next* jump. While your cursor `i` is still inside your current layer (`i <= currEnd`), you simply inspect every stone in that layer and push `farthest` forward. The moment `i` hits `currEnd`, you have finished scanning the entire layer, so you commit one more jump (`jumps++`) and move your boundary out to `farthest` (`currEnd = farthest`). Notice that the loop stops at `N - 2` because once you land on `N - 1`, you have already arrived—you never need to spend another jump from the finish line.
+
+#### 3.4 Layered BFS Horizon Flow (Mermaid)
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    S["🔍 Scan i in 0..N-2"] --> F["⚡ farthest = max(farthest, i + nums["i"])"]
+    S["🔍 Scan i in 0..N-2"] --> F["⚡ farthest = max(farthest, i + nums[i])"]
     F --> G1{"i == currEnd?"}
     G1 -->|"➡️ No"| S
     G1 -->|"✅ Yes (Layer done)"| J["🦘 jumps++<br/>currEnd = farthest"]

@@ -6,6 +6,8 @@
 
 ## 🏛️ Phase 1: Requirements & Non-Functional Requirements (NFRs)
 
+Before sketching a single class, lock down what the system must do and how it must behave under real team usage. A Jira-style tracker looks simple on the surface, yet it combines four classic design pressures at once: nested work hierarchies that roll up progress automatically, strict workflow rules that stop illegal status jumps, reversible user actions for auditability, and side-effect notifications that must stay decoupled from core domain logic. Framing both the functional goals and non-functional constraints upfront keeps the architecture focused on what actually matters in a 45-minute interview.
+
 ### Functional Requirements
 1. **Hierarchical Work Items (Composite Pattern):** Support Epics, Stories, Tasks, and Bugs. An Epic contains multiple Stories; a Story contains multiple Subtasks. Completion percentage is recursively computed.
 2. **State Machine (State Pattern):** Tasks transition through `ToDo -> InProgress -> InReview -> Done`. Invalid transitions (e.g. `Done -> InProgress` directly without reopening) must throw domain exceptions.
@@ -21,6 +23,8 @@
 ---
 
 ## 🏛️ Phase 2: Core Domain Contracts
+
+Keeping contracts small and single-purpose makes every subsystem easier to reason about and swap later. Each interface below represents one clear responsibility—hierarchy traversal, lifecycle rules, reversible commands, and event notifications—so changes to one concern never ripple across the rest of the codebase.
 
 ```csharp
 public enum TaskPriority { Low, Medium, High, Critical }
@@ -63,6 +67,8 @@ public interface ITaskObserver
 ---
 
 ## 🏛️ Phase 3: Class & State Modeling
+
+Visualizing both the allowed lifecycle transitions and the static object relationships helps catch design flaws before you write code. The state machine below makes illegal shortcuts immediately obvious—a task cannot leap straight from `ToDo` to `Done`, and a completed task must be reopened before work resumes. Meanwhile, the class diagram shows how `TaskManager` coordinates work items, commands, and observers through thin interfaces rather than concrete classes, keeping every layer independently testable and easy to extend.
 
 ### Lifecycle State Machine
 ```mermaid
@@ -146,11 +152,26 @@ classDiagram
 
 ## 🏛️ Phase 4: Patterns & Concurrency Architecture
 
+Rather than cramming hierarchy math, workflow validation, undo history, and notifications into one bloated manager class, this design delegates each responsibility to a focused pattern. **Composite**, **State**, **Command**, and **Observer** collaborate through small, stable interfaces with zero tight coupling: `CompositeTask` calculates roll-up progress by calling `GetProgressPercentage()` on `ITaskItem` without knowing whether a child is a single bug or an entire story; `LeafTask` delegates transition checks to its current `ITaskState` so invalid status jumps fail fast inside the state object itself; `ITaskCommand` wraps every mutation together with the snapshot needed to reverse it; and `TaskManager` emits updates to `ITaskObserver` subscribers without ever importing email, Slack, or webhook details.
+
+Memory hygiene matters just as much as clean decoupling. Every time a user edits a task, a command object retains references to the previous and next states (or users). If the undo and redo stacks grow without a cap during a long-running session, thousands of historical commands accumulate and slowly exhaust server memory. Bounding the undo history to a fixed window (for example, the 50 most recent operations) guarantees predictable memory usage while still covering practical rollback scenarios.
+
+### Everyday Mental Model
+
+If these four patterns ever feel abstract under interview pressure, anchor them to three familiar physical objects (plus a doorbell for notifications):
+
+- **Composite (Nested Shipping Crates):** You can ask a single item box or a giant pallet packed with smaller crates how much of the shipment is ready. You use the exact same question every time, and each crate simply averages what is inside it.
+- **State (Traffic-Light Workflow Lanes):** Each lane only permits specific next turns. When a task sits in the `Done` lane, the rulebook for that lane blocks jumping straight back into `InProgress` until you explicitly reopen it.
+- **Command (Browser Back/Forward Stack):** Every action is saved as a bookmark card containing both how to move forward and how to step back. Hitting Undo pops the top card onto the Forward (redo) stack, while making a brand-new edit clears the stale Forward branch.
+- **Observer (Mailing List Subscriptions):** The task board simply announces what changed, and any listener subscribed to that channel decides whether to send an email, post a Slack alert, or write a webhook log.
+
+### Pattern & Synchronization Summary
+
 1. **Composite Pattern (`ITaskItem`):** Clients invoke `GetProgressPercentage()` uniformly across single tasks, stories, and epics without branching on concrete types.
-2. **State Pattern (`ITaskState`):** Enforces strict lifecycle rules (`ToDo -> InProgress -> InReview -> Done`).
+2. **State Pattern (`ITaskState`):** Enforces strict lifecycle rules (`ToDo -> InProgress -> InReview -> Done`) and isolates transition guards inside concrete state objects.
 3. **Command Pattern (`ITaskCommand`):** Encapsulates mutative actions into reversible objects. `Execute()` captures previous state and updates current state; `Undo()` restores prior state.
-4. **Observer Pattern (`ITaskObserver`):** Decouples event emission from notifications.
-5. **Thread Safety:** Synchronizes mutations on the command stack and task registry using an internal reentrant monitor (`lock (_syncLock)`).
+4. **Observer Pattern (`ITaskObserver`):** Decouples event emission from notifications so new delivery channels can subscribe without modifying `TaskManager`.
+5. **Thread Safety:** Synchronizes mutations on the command stack and task registry using an internal reentrant monitor (`lock (_syncLock)` in C#, `threading.RLock()` in Python).
 
 ---
 
@@ -184,6 +205,7 @@ public sealed class ToDoState : ITaskState
 {
     public string Name => "To Do";
     public void Start(LeafTask task) => task.SetState(new InProgressState());
+    // Transition guards: reject illegal jumps that bypass InProgress.
     public void SubmitForReview(LeafTask task) => throw new InvalidOperationException("Cannot review a task that hasn't started.");
     public void Complete(LeafTask task) => throw new InvalidOperationException("Cannot complete a task directly from To Do.");
     public void Reopen(LeafTask task) => throw new InvalidOperationException("Task is already in To Do.");
@@ -210,6 +232,7 @@ public sealed class InReviewState : ITaskState
 public sealed class DoneState : ITaskState
 {
     public string Name => "Done";
+    // Guard: reject Done -> InProgress directly; callers must invoke Reopen() first.
     public void Start(LeafTask task) => throw new InvalidOperationException("Reopen task before starting.");
     public void SubmitForReview(LeafTask task) => throw new InvalidOperationException("Task is already done.");
     public void Complete(LeafTask task) { /* Already done */ }
@@ -286,7 +309,9 @@ public sealed class CompositeTask : ITaskItem
 
     public int GetProgressPercentage()
     {
+        // Edge-case guard: an empty Epic or Story has 0% progress and avoids Average() throwing on an empty sequence.
         if (_children.Count == 0) return 0;
+        // Recursively average progress across both leaf tasks and nested sub-containers.
         return (int)Math.Round(_children.Average(c => c.GetProgressPercentage()));
     }
 
@@ -385,6 +410,7 @@ public sealed class TaskManager
 
     public void RegisterItem(ITaskItem item)
     {
+        // Lock scope: protect dictionary writes from concurrent registrations and lookups.
         lock (_syncLock)
         {
             _registry[item.Id] = item;
@@ -393,6 +419,7 @@ public sealed class TaskManager
 
     public void ExecuteCommand(ITaskCommand command)
     {
+        // Lock scope: execute mutation, push undo entry, and clear redo history as one atomic step.
         lock (_syncLock)
         {
             command.Execute();
@@ -403,6 +430,7 @@ public sealed class TaskManager
 
     public bool Undo()
     {
+        // Lock scope: keep undo pop, state rollback, and redo push synchronized under concurrent edits.
         lock (_syncLock)
         {
             if (_undoStack.Count == 0) return false;
@@ -415,6 +443,7 @@ public sealed class TaskManager
 
     public bool Redo()
     {
+        // Lock scope: prevent another thread from interleaving a new command during redo replay.
         lock (_syncLock)
         {
             if (_redoStack.Count == 0) return false;
@@ -498,6 +527,7 @@ class ToDoState(TaskState):
     def start(self, task: LeafTask) -> None:
         task.set_state(InProgressState())
 
+    # Transition guards: reject illegal jumps that bypass InProgress.
     def submit_for_review(self, task: LeafTask) -> None:
         raise ValueError("Cannot review a task that has not started.")
 
@@ -546,6 +576,7 @@ class DoneState(TaskState):
     def name(self) -> str:
         return "Done"
 
+    # Guard: reject Done -> InProgress directly; callers must invoke reopen() first.
     def start(self, task: LeafTask) -> None:
         raise ValueError("Reopen task before starting.")
 
@@ -641,8 +672,10 @@ class CompositeTask(TaskItem):
         self._children.remove(item)
 
     def get_progress_percentage(self) -> int:
+        # Edge-case guard: an empty Epic or Story reports 0% and avoids division by zero.
         if not self._children:
             return 0
+        # Recursively average progress across both leaf tasks and nested sub-containers.
         total = sum(child.get_progress_percentage() for child in self._children)
         return round(total / len(self._children))
 
@@ -706,16 +739,19 @@ class TaskManager:
         self._lock = threading.RLock()
 
     def register_item(self, item: TaskItem) -> None:
+        # Lock scope: protect registry dictionary writes from concurrent access.
         with self._lock:
             self._registry[item.id] = item
 
     def execute_command(self, cmd: TaskCommand) -> None:
+        # Lock scope: execute mutation, push undo entry, and clear redo history atomically.
         with self._lock:
             cmd.execute()
             self._undo_stack.append(cmd)
             self._redo_stack.clear()
 
     def undo(self) -> bool:
+        # Lock scope: keep undo pop, rollback, and redo push synchronized across threads.
         with self._lock:
             if not self._undo_stack:
                 return False
@@ -725,6 +761,7 @@ class TaskManager:
             return True
 
     def redo(self) -> bool:
+        # Lock scope: prevent another thread from interleaving a command during redo replay.
         with self._lock:
             if not self._redo_stack:
                 return False
@@ -745,3 +782,8 @@ class TaskManager:
 | **Invalid State Transition on Undo** | Undoing an assignment after a task is marked `Done`. | Validate state compatibility during `Undo()`; or model assignments and state changes as independent orthogonal commands. |
 | **Concurrent Subtask Completion** | Multiple workers finish sibling subtasks simultaneously. | Synchronization via lock monitor ensures progress percentage calculations are atomic. |
 | **Custom Workflows per Project** | Agile team needs `QA Testing` state; Kanban team does not. | Extract transition logic into a strategy table `Dictionary<(Type, From, To), Func<bool>>`. |
+
+### Extensibility Talk Track (Interview Delivery)
+
+- **Fine-Grained Per-Task Locking:** A single global `_syncLock` keeps our in-memory prototype simple and race-free, but it becomes a bottleneck when hundreds of teams edit unrelated boards simultaneously. In production, I would replace it with per-task locks (or lock striping keyed by task ID) alongside a `ConcurrentDictionary` for the registry. Whenever a command touches two tasks at once, acquiring their locks in consistent ascending `Guid` order prevents deadlocks while letting independent teams proceed in parallel.
+- **Pluggable Workflow Rules:** Hardcoding `ToDoState` through `DoneState` works well for a single team, yet real platforms let each project define custom columns like `Blocked` or `QA Testing`. To follow the Open-Closed Principle (`OCP`), I would inject an `IWorkflowPolicy` backed by a transition table keyed by `(ProjectId, TaskItemType, FromState, ToState)`. That way, new workflow rules plug in through configuration or strategy registration without modifying `LeafTask` or `ChangeStatusCommand`.

@@ -351,6 +351,23 @@ Native index-free adjacency is notoriously difficult to shard horizontally becau
 | **Amazon Neptune** | Decoupled compute + clustered storage | ⚠️ Medium (up to 15 read replicas) | ⚠️ Managed engine caching | ✅ Managed AWS LPG (openCypher/Gremlin) or RDF |
 | **DynamoDB / Meta TAO** | `O(log K)` per hop + network RTT | ✅ **Excellent** (hash-sharded PK) | ✅ Good **with PK sharding** + pagination | ✅ Optimal for `100k - 1M+ QPS` 1–2 hop feeds; ⚠️ Add GSI for reverse edges |
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}}}%%
+flowchart LR
+    Q["🕸️ Graph Query"] --> H{"Hop Depth & QPS?"}
+    H -->|"1-2 Hops, High QPS"| DDB["⚡ DynamoDB / TAO<br/>(PK=Src, SK=Dst + GSI)"]
+    H -->|"3-6+ Hops, Complex"| NEO["🔗 Neo4j / Neptune<br/>(Index-Free O(1) Hop)"]
+    DDB -->|"Celebrity > 10 GB"| SH["🔀 Edge-List Sharding<br/>(PK#Shard_0..99)"]
+    NEO -->|"Supernode Risk"| CAP["🛡️ Degree Cap +<br/>Bidirectional BFS"]
+
+    style Q fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style H fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+    style DDB fill:#e8f5e9,stroke:#15803d,color:#14532d
+    style NEO fill:#f3e5f5,stroke:#7e22ce,color:#581c87
+    style SH fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style CAP fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+```
+
 > [!TIP]
 > **Interview Script / Senior Signal (Graph Databases):**
 > "Before introducing a native graph database like Neo4j, I want to examine our **hop depth** and **QPS**. For **1–2 hop lookups** at massive scale—like a social follower graph or newsfeed—native index-free adjacency is hard to shard horizontally across machines. Instead, I'd model an **Adjacency List in DynamoDB** (with sharded partition keys for celebrity **supernodes** and a **GSI** for reverse edges) or a **TAO-style sharded MySQL + Memcached** tier. I'll only bring in a **Property Graph DB (Neo4j or Neptune)** if we need **deep 3–6+ hop traversals** like real-time fraud ring detection or supply-chain impact analysis, where SQL recursive CTEs degrade exponentially."
@@ -415,6 +432,21 @@ Used in Cassandra and DynamoDB to keep replicas consistent without shipping tera
 | **T-Digest / DDSketch** | Distributed `p99` | Tail-accurate / `+/- 1%` relative | `~2 – 10 KB` per host | ✅ Yes | ✅ Elasticsearch (T-Digest), Datadog (DDSketch) |
 | **Roaring Bitmap** | Exact `uint32` sets | **Exact (0% error)** | `2B/item` or `8 KB/chunk` | ✅ Yes (`AND` / `OR`) | ✅ Druid/ClickHouse cohort intersections |
 | **Merkle Tree** | Replica diff sync | **Exact (hash collision ~0)** | `O(number of ranges)` | ✅ Tree diff traversal | ✅ Cassandra/DynamoDB anti-entropy repair |
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}}}%%
+flowchart LR
+    S["🎲 Big Data Question"] -->|"Seen Before?"| BF["🌸 Bloom / Cuckoo<br/>(0% FN, ~10b/item)"]
+    S -->|"Unique Count?"| HLL["🧮 HyperLogLog<br/>(12-16 KB, ~0.8% SE)"]
+    S -->|"Top-K Frequency?"| CMS["📊 Count-Min Sketch<br/>(Overcount Only)"]
+    S -->|"Global p99?"| DD["📈 DDSketch / T-Digest<br/>(Mergeable +/-1%)"]
+
+    style S fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style BF fill:#f3e5f5,stroke:#7e22ce,color:#581c87
+    style HLL fill:#e8f5e9,stroke:#15803d,color:#14532d
+    style CMS fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+    style DD fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+```
 
 > [!TIP]
 > **Interview Script / Senior Signal (Big Data Structures):**

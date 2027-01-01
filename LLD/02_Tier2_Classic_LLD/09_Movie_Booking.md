@@ -2,6 +2,8 @@
 
 Movie Ticket Booking (BookMyShow, Ticketmaster, Fandango) is one of the most high-contention problems in Low-Level Design interviews. During a blockbuster movie drop (e.g. *Avengers*), thousands of concurrent users click on the exact same VIP seat at the exact same millisecond. This problem evaluates **State Machine Modeling**, **Temporary Seat Holds with TTL**, **Optimistic vs. Distributed Locking (Redis RedLock)**, and **Deadlock-Free Batch Reservations**.
 
+> **Intuitive Hook (Everyday Analogy):** Think of a **temporary seat hold with TTL** like a **10-minute checkout cart timer** or a **temporary concert ticket wristband** handed out at the counter: it reserves your spot while you pull out your wallet, and if you wander off before the timer hits zero, the wristband automatically expires so the next person in line can buy the ticket. And **lexicographical lock ordering** works like a stadium rule where ushers always latch adjacent turnstiles in ascending seat-number order (`A1` before `A2`, `B4` before `B5`). If every group walks up in the exact same order, two lines trying to reserve overlapping seats will never wait on each other in a circular deadlock.
+
 ---
 
 ## 🏛️ The 6-Phase Architectural Arc
@@ -192,6 +194,9 @@ public class Seat
 public class InMemorySeatLockManager
 {
     private readonly ConcurrentDictionary<string, Seat> _seats = new();
+    // A single _syncRoot lock is acceptable here for a single-show interview prototype.
+    // In production across many movies, use per-show partitioned locks (e.g., ConcurrentDictionary<Guid, object>)
+    // to avoid cross-movie contention.
     private readonly object _syncRoot = new();
 
     public InMemorySeatLockManager(IEnumerable<Seat> seats)
@@ -371,6 +376,8 @@ class Seat:
 class SeatLockManager:
     def __init__(self, seats: List[Seat]):
         self._seats: Dict[str, Seat] = {s.id: s for s in seats}
+        # A single lock is fine for a single-show interview prototype;
+        # partition locks by show_id in production to avoid cross-movie contention.
         self._lock = asyncio.Lock()
 
     async def try_hold_seats(self, seat_ids: List[str], user_id: str, duration_sec: float = 600.0) -> bool:
@@ -432,3 +439,8 @@ class SeatLockManager:
   - User 1 acquires `A1`, then attempts `A2`.
   - User 2 acquires `A2`, but since User 1 has already locked `A2` (or vice-versa), User 2's validation phase fails immediately.
   - All-or-nothing validation ensures User 2 never partially holds `A3` while failing `A2`, preventing deadlocks and fragmented hold states.
+
+### Staff Curveball 3: "What if the payment gateway settles 200ms after the 10-minute hold expired and another user already bought the seat—and how do you prevent duplicate webhook retries from double-booking?"
+- **The Defense:**
+  - **Late Payment Success (Re-verify Under Lock):** Never trust the client redirect or assume the hold is still valid just because the gateway returned `PAID`. Inside the atomic confirmation transaction, re-check that the seat is still `Locked` by the same `userId` and that `nowUtc < lockExpiryUtc`. If the hold has expired and someone else already owns the seat, reject the booking confirmation, mark the payment record as `NEEDS_REFUND`, and trigger an automated refund flow (plus an apology notification) so the second buyer's confirmed seat is never overwritten.
+  - **Webhook Idempotency (`Idempotency-Key`):** Payment gateways retry webhooks on network timeouts. Persist each processed event using a unique `Idempotency-Key` (or the gateway's `paymentIntentId`) with a database unique constraint. If a retry arrives with a key already recorded as `SUCCEEDED` or `REFUNDED`, return `200 OK` with the previously saved result immediately—ensuring retries never double-charge, double-book, or trigger a duplicate refund.

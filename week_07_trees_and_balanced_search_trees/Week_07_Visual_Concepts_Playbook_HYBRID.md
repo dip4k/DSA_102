@@ -64,56 +64,81 @@ flowchart TD
 
 ### Tree Structure Types at a Glance
 
+#### Pair A: Full vs. Not Full
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    subgraph ValidTypes["✅ Valid Structural Classifications"]
-        direction LR
-        subgraph Full["Full Tree (0 or 2 Children)"]
-            F1["1"] --> F2["2"]
-            F1 --> F3["3"]
-            F2 --> F4["4"]
-            F2 --> F5["5"]
-        end
-        subgraph Complete["Complete Tree (Sequential L-to-R)"]
-            C1["1"] --> C2["2"]
-            C1 --> C3["3"]
-            C2 --> C4["4"]
-            C2 --> C5["5"]
-            C2 --> C6["6"]
-        end
-        subgraph Balanced["Balanced Tree (|Δh| &le; 1)"]
-            B1["1"] --> B2["2"]
-            B1 --> B3["3"]
-            B2 --> B4["4"]
-            B2 --> B5["5"]
-            B3 --> B6["6"]
-            B3 --> B7["7"]
-        end
+    classDef valid fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    classDef invalid fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
+
+    subgraph Full["✅ Full (0 or 2 Children)"]
+        F1["1"]:::valid --> F2["2"]:::valid
+        F1 --> F3["3"]:::valid
+        F2 --> F4["4"]:::valid
+        F2 --> F5["5"]:::valid
     end
 
-    subgraph InvalidTypes["❌ Structural Violations"]
-        direction LR
-        subgraph NotFull["Not Full (Single Child)"]
-            NF1["1"] --> NF2["2"]
-            NF1 --> NF3["3"]
-            NF2 --> NF4["4"]
-        end
-        subgraph NotComplete["Not Complete (Right Gap)"]
-            NC1["1"] --> NC2["2"]
-            NC1 --> NC3["3"]
-            NC2 --> NC4["4"]
-            NC3 --> NC5["5"]
-        end
-        subgraph Degenerate["Degenerate (Height = N)"]
-            D1["1"] --> D2["2"]
-            D2 --> D3["3"]
-            D3 --> D4["4"]
-        end
+    subgraph NotFull["❌ Not Full (Single Child)"]
+        NF1["1"]:::invalid --> NF2["2"]:::invalid
+        NF1 --> NF3["3"]:::invalid
+        NF2 --> NF4["4"]:::invalid
     end
-
-    classDef default fill:#1e293b,stroke:#3b82f6,stroke-width:2px,color:#ffffff
 ```
+
+#### Pair B: Complete vs. Not Complete
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef valid fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    classDef invalid fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
+
+    subgraph Complete["✅ Complete (Sequential L-to-R)"]
+        C1["1"]:::valid --> C2["2"]:::valid
+        C1 --> C3["3"]:::valid
+        C2 --> C4["4"]:::valid
+        C2 --> C5["5"]:::valid
+        C3 --> C6["6"]:::valid
+    end
+
+    subgraph NotComplete["❌ Not Complete (Gap Before 5)"]
+        NC1["1"]:::invalid --> NC2["2"]:::invalid
+        NC1 --> NC3["3"]:::invalid
+        NC2 --> NC4["4"]:::invalid
+        NC3 --> NC5["5"]:::invalid
+    end
+```
+
+#### Pair C: Balanced vs. Degenerate
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef valid fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    classDef invalid fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
+
+    subgraph Balanced["✅ Balanced (|Δh| <= 1)"]
+        B1["1"]:::valid --> B2["2"]:::valid
+        B1 --> B3["3"]:::valid
+        B2 --> B4["4"]:::valid
+        B2 --> B5["5"]:::valid
+        B3 --> B6["6"]:::valid
+        B3 --> B7["7"]:::valid
+    end
+
+    subgraph Degenerate["❌ Degenerate (Height = N)"]
+        D1["1"]:::invalid --> D2["2"]:::invalid
+        D2 --> D3["3"]:::invalid
+        D3 --> D4["4"]:::invalid
+    end
+```
+
+| Classification | Defining Rule | Key Violation |
+| :--- | :--- | :--- |
+| **Full** | Every node has strictly `0` or `2` children. | Any node with only `1` child. |
+| **Complete** | All levels full except possibly last, filled strictly left-to-right. | A gap between sibling children on the last level. |
+| **Balanced** | Subtree height difference `|height(L) - height(R)| <= 1` at every node. | Skewed chain where height grows to `O(N)`. |
 
 ### All 4 Traversal Orders — Visual Mapping
 
@@ -389,42 +414,54 @@ flowchart TD
 
 ### AVL Rotations — 4 Cases Visualized
 
+#### Part A: Single Rotations (LL & RR Imbalances)
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    subgraph LL["Case 1: LL Imbalance -&gt; Single Right Rotate"]
-        LL_B1["1 (BF: +2)"] --> LL_B2["2 (BF: +1)"]
-        LL_B2 --> LL_B3["3 (BF: 0)"]
-        LL_B1 -.->|"Rotate Right(1)"| LL_A2["2 (BF: 0)"]
-        LL_A2 --> LL_A3["3"]
-        LL_A2 --> LL_A1["1"]
+    classDef before fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c
+    classDef after fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+
+    subgraph LL["Case 1: LL Imbalance -> Single Right Rotate"]
+        LL_B1["1 (BF: +2)"]:::before --> LL_B2["2 (BF: +1)"]:::before
+        LL_B2 --> LL_B3["3 (BF: 0)"]:::before
+        LL_B1 -.->|"Rotate Right(1)"| LL_A2["2 (BF: 0)"]:::after
+        LL_A2 --> LL_A3["3"]:::after
+        LL_A2 --> LL_A1["1"]:::after
     end
 
-    subgraph RR["Case 2: RR Imbalance -&gt; Single Left Rotate"]
-        RR_B5["5 (BF: -2)"] --> RR_B4["4 (BF: -1)"]
-        RR_B4 --> RR_B3["3 (BF: 0)"]
-        RR_B5 -.->|"Rotate Left(5)"| RR_A4["4 (BF: 0)"]
-        RR_A4 --> RR_A5["5"]
-        RR_A4 --> RR_A3["3"]
+    subgraph RR["Case 2: RR Imbalance -> Single Left Rotate"]
+        RR_B5["5 (BF: -2)"]:::before --> RR_B4["4 (BF: -1)"]:::before
+        RR_B4 --> RR_B3["3 (BF: 0)"]:::before
+        RR_B5 -.->|"Rotate Left(5)"| RR_A4["4 (BF: 0)"]:::after
+        RR_A4 --> RR_A5["5"]:::after
+        RR_A4 --> RR_A3["3"]:::after
+    end
+```
+
+#### Part B: Double Rotations (LR & RL Imbalances)
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef before fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c
+    classDef after fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+
+    subgraph LR["Case 3: LR Imbalance -> Double Rotate"]
+        LR_B1["1 (BF: +2)"]:::before --> LR_B3["3 (BF: -1)"]:::before
+        LR_B3 --> LR_B2["2 (BF: 0)"]:::before
+        LR_B1 -.->|"1. Left(3)<br/>2. Right(1)"| LR_A2["2 (BF: 0)"]:::after
+        LR_A2 --> LR_A3["3"]:::after
+        LR_A2 --> LR_A1["1"]:::after
     end
 
-    subgraph LR["Case 3: LR Imbalance -&gt; Double Rotate"]
-        LR_B1["1 (BF: +2)"] --> LR_B3["3 (BF: -1)"]
-        LR_B3 --> LR_B2["2 (BF: 0)"]
-        LR_B1 -.->|"1. Left(3)<br/>2. Right(1)"| LR_A2["2 (BF: 0)"]
-        LR_A2 --> LR_A3["3"]
-        LR_A2 --> LR_A1["1"]
+    subgraph RL["Case 4: RL Imbalance -> Double Rotate"]
+        RL_B5["5 (BF: -2)"]:::before --> RL_B3["3 (BF: +1)"]:::before
+        RL_B3 --> RL_B4["4 (BF: 0)"]:::before
+        RL_B5 -.->|"1. Right(3)<br/>2. Left(5)"| RL_A4["4 (BF: 0)"]:::after
+        RL_A4 --> RL_A5["5"]:::after
+        RL_A4 --> RL_A3["3"]:::after
     end
-
-    subgraph RL["Case 4: RL Imbalance -&gt; Double Rotate"]
-        RL_B5["5 (BF: -2)"] --> RL_B3["3 (BF: +1)"]
-        RL_B3 --> RL_B4["4 (BF: 0)"]
-        RL_B5 -.->|"1. Right(3)<br/>2. Left(5)"| RL_A4["4 (BF: 0)"]
-        RL_A4 --> RL_A5["5"]
-        RL_A4 --> RL_A3["3"]
-    end
-
-    classDef default fill:#1e293b,stroke:#3b82f6,stroke-width:2px,color:#ffffff
 ```
 
 ### Red-Black Tree Coloring Rules

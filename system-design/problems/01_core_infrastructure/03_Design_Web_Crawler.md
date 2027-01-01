@@ -3,6 +3,9 @@
 > **Category:** Core Infrastructure | **Difficulty:** Medium | **Timebox:** 45 Minutes
 > **Primary Patterns:** Distributed Frontier, Politeness, URL Deduplication, Async Queues
 
+> [!TIP]
+> **Everyday Analogy:** Picture a distributed web crawler as a **polite library archivist fleet** mapping the entire internet. Every archivist carries a giant shared checklist (a **Bloom Filter**) so they do not photocopy books they have already logged, waits on a strict per-publisher cooldown timer (`robots.txt` and a per-host politeness heap) so they never flood a single publisher's desk, and boxes thousands of photocopied pages into large compressed crates (`WARC` bundles on S3) instead of mailing one loose sheet at a time.
+
 ---
 
 ## 1. Requirements (~5 minutes)
@@ -26,7 +29,13 @@
 | **Deduplication** | Avoid re-crawling seen URLs (within freshness TTL) and avoid storing duplicate/near-duplicate HTML | Drives an `O(1)` in-memory Bloom Filter for URLs and SHA-256 + SimHash for content deduplication. |
 | **Durability & Extensibility** | Zero loss of frontier state on worker crashes; pluggable parsers (HTML, PDF) and freshness policies | Requires durable queue checkpoints/wide-column metadata and decoupled parser stages. |
 
+Keep this distinction top of mind in a senior interview: URL **priority** decides *what* to crawl next, while host **politeness** decides *how fast* you are allowed to hit any single server, and conflating the two is the fastest way to break a crawler design.
+
 ### Back-of-the-Envelope Estimation (Only What Drives Design)
+Before choosing databases or queue topologies, we only need a few rough numbers that actively force architectural decisions. In this section, we translate our monthly page target into sustained fetch throughput, raw network ingress, compressed storage volume, and deduplication memory so every later component choice is grounded in math rather than guesswork.
+
+A **WARC** (Web ARChive) bundle simply packs thousands of fetched HTTP responses together inside a single compressed archive file so object storage does not choke on billions of tiny objects. Likewise, a **Bloom Filter** is a compact bit array that answers "have we probably seen this URL before?" by trading a tiny 1% false-positive rate (occasionally skipping a fresh link) for roughly a 100x RAM savings (`1 TB` of raw URL strings shrinks to about `12 GB`).
+
 - **Average & Peak Fetch QPS:** `1,000,000,000` pages / `2,592,000` seconds per month gives `~385 pages/sec` average (rounded to **~400 pages/sec**). Accounting for 2x–3x traffic bursts, the fetcher fleet must handle **~800–1,200 pages/sec** at peak.
 - **Network Bandwidth (Ingress):** Assuming a conservative `100 KB` average raw HTML payload (`~50 KB–100 KB` typical), `400 pages/sec * 100 KB = 40 MB/sec` (`~320 Mbps` average) and roughly `~800 Mbps–1 Gbps` at peak.
 - **Monthly & Annual Storage:** `10^9 * 100 KB = 100 TB/month` of raw HTML (`~1.2 PB/year`). Applying gzip/zstd compression in WARC bundles reduces this by roughly 3x–4x to `~300–400 TB/year`, which drives our decision to bundle pages into compressed S3 objects rather than storing 1 billion tiny files.
@@ -38,6 +47,8 @@
 
 > 💭 **Thinking Out Loud:**
 > *"Now that we know the scale is a billion pages a month, we cannot put everything into one database. I will split our data model into a low-QPS control plane in PostgreSQL for crawl jobs and domain policies, a high-throughput wide-column store like Cassandra or DynamoDB for billion-scale URL metadata, and S3 for compressed HTML blobs."*
+
+A single database cannot serve both strongly consistent operator configs and billion-row high-churn crawl metadata at reasonable cost. We therefore organize the data model around a 3-tier split: PostgreSQL anchors the low-QPS control plane for crawl jobs and domain policies, Cassandra or DynamoDB absorbs billion-scale URL state and content hashes partitioned by `url_hash`, and Amazon S3 stores immutable, compressed `WARC` archive bundles for the actual HTML payloads.
 
 | Entity | Key Fields | Storage Location / Notes |
 | :--- | :--- | :--- |
@@ -192,6 +203,8 @@ Content-Type: application/json
 > *"Let's evolve the architecture in three clear steps: first a simple single-node baseline to prove the crawl loop end-to-end, then a distributed 2-tier frontier that solves politeness and billion-URL deduplication, and finally a production-hardened design with domain sharding, circuit breakers, and crawl-trap protection."*
 
 ### Version 1: Simple (Baseline MVP)
+We always begin with the smallest working loop so we can confirm the core data path before optimizing for scale. In this baseline design, seed URLs enter a single FIFO queue, one crawler pulls URLs and extracts outbound links, and everything lands in PostgreSQL and local disk.
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
 flowchart LR
@@ -222,6 +235,8 @@ flowchart LR
 ---
 
 ### Version 2: Better (Distributed Frontier, Politeness & Deduplication)
+Once the single-node baseline breaks on host politeness and memory limits, we split scheduling into a distributed two-tier Mercator frontier. Separating priority Front Queues from host-exclusive Back Queues keeps workers busy without overwhelming any target server, while Redis, a Bloom Filter, Cassandra, and S3 remove the DNS, RAM, and small-file bottlenecks.
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
 flowchart LR
@@ -254,6 +269,8 @@ flowchart LR
 ---
 
 ### Version 3: Enhanced (Production / Staff-Level)
+At full production scale, a single centralized frontier becomes a contention point and the hostile open web introduces slow servers, mirror sites, and JavaScript-heavy apps. This final iteration shards the frontier by domain with consistent hashing, isolates bad hosts with circuit breakers and Dead-Letter Queues, adds SimHash near-duplicate detection, and routes SPA pages to a dedicated headless browser pool.
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 14}}}%%
 flowchart LR

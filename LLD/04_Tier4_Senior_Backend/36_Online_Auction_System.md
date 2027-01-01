@@ -1,33 +1,30 @@
 # 36. Online Auction & Real-Time Bidding System (eBay / Sotheby's Lite)
 
 ## 📌 Context & Motivation
-An **Online Real-Time Auction System** is one of the most intellectually demanding Senior and Staff LLD interview problems (frequently asked at eBay, Amazon, StockX, Uber, and financial auction platforms). It challenges candidates across four critical engineering axes:
-1. **Financial Escrow & Double-Entry Integrity**: Bidders must have funds pre-authorized or placed on hold prior to placing a bid; when outbid, holds must be immediately released without deadlocks.
-2. **Atomic High-Contention Bidding**: Multiple bidders submit bids simultaneously in the final seconds of an auction. Bids must be validated atomically against the current highest bid plus the minimum bid increment.
-3. **Dynamic Soft-Close Time Extension ("Anti-Sniping")**: If a bid arrives in the final 60 seconds, the auction dynamically extends by 2 minutes to prevent sniping bots from robbing human bidders.
-4. **Lifecycle State Machine**: Strict transitions through `Draft -> Active -> Extended -> Settled` or `ReserveNotMet`.
+Picture walking into a classic Sotheby's auction house. Before you are allowed to raise your paddle on the floor, you stop at the cashier's deposit desk, where a clerk locks your certified check in escrow so you cannot bid money you do not have. Then, as the bidding heats up in the final seconds, the auctioneer's "going once, going twice" cadence acts like a two-minute extension bell whenever a last-second hand shoots up, giving everyone else a fair chance to respond.
+
+An **Online Real-Time Auction System** brings that exact choreography to high-throughput software, which is why it shows up frequently in Senior and Staff LLD interviews at eBay, Amazon, StockX, Uber, and financial auction platforms. What makes the problem intellectually demanding is that four real-world invariants must hold at the exact same time under heavy contention:
+
+- **Financial Escrow & Double-Entry Integrity:** Every bidder must have their full bid amount pre-authorized and moved from available cash into an escrow hold before their bid is even evaluated. The moment they are outbid, that hold has to be released back to their available balance cleanly and without risking a deadlock with another thread.
+- **Atomic High-Contention Bidding:** During the final seconds of a popular listing, dozens or hundreds of bidders can submit requests simultaneously. Each bid has to be validated atomically against the current highest bid plus the minimum increment so two competing threads can never both think they won the top spot.
+- **Dynamic Soft-Close Time Extension ("Anti-Sniping"):** Automated sniping bots love submitting bids half a second before the clock hits zero so humans have no time to react. By extending the deadline by two minutes whenever a valid bid lands in the final 60 seconds, the system levels the playing field while still enforcing a hard ceiling so bots cannot keep the auction alive forever.
+- **Strict Lifecycle State Machine:** An auction cannot accept bids after settlement or pay out a seller if the reserve price was never reached. Modeling explicit transitions across `Draft -> Active -> Extended -> Settled` or `ReserveNotMet` ensures every state change is predictable and auditable.
 
 ---
 
 ## 🏛️ Phase 1: Scope & Non-Functional Requirements (NFRs)
 
 ### Functional Requirements
-- **Auction Creation**: Sellers list items with starting price, reserve price (minimum acceptable sale price), minimum increment, and end time.
-- **Atomic Bidding**: Bids must exceed `CurrentHighestBid + MinimumIncrement`. The bidder must have sufficient available funds placed into escrow hold.
-- **Escrow Fund Management**:
-  - Placing a bid reserves funds in escrow.
-  - When an existing high bidder is outbid, their escrow hold is released immediately.
-  - When the auction settles, the winning bidder's held funds transfer to the seller.
-- **Anti-Sniping Dynamic Extension**: If a valid bid arrives within 60 seconds of the auction deadline, extend the deadline by 2 minutes. A hard cap (e.g. 30 minutes total extensions) prevents infinite extension loops.
-- **Auction Conclusion & Settlement**:
-  - If `HighestBid >= ReservePrice`: Settle funds and declare winner.
-  - If `HighestBid < ReservePrice`: Mark `ReserveNotMet`, release winner's escrow hold, and return item to seller.
+Before jumping into classes or locks, lock down the exact user journeys the engine must support so you do not over-engineer features nobody asked for. Sellers need to list items with a starting price, a hidden reserve price (the minimum acceptable sale price), a minimum bid increment, and a scheduled closing time.
+
+Once an auction is active, bidding must be atomic and strictly backed by escrow. Every incoming bid has to meet or exceed `CurrentHighestBid + MinimumIncrement` (or the `StartingPrice` if it is the very first bid), and the bidder must have enough available funds to place into an escrow hold beforehand. Whenever an existing high bidder is outbid by a higher offer, their escrow hold is released immediately so they can spend that money elsewhere.
+
+To keep the closing moments fair, any valid bid arriving within 60 seconds of the current deadline triggers an anti-sniping soft close that pushes the deadline out by 2 minutes. We pair that rule with a hard cap (for example, 30 minutes of total extensions) so a malicious user cannot trap the listing in an infinite extension loop. Finally, when the clock runs out, the engine evaluates the outcome against the reserve price: if `HighestBid >= ReservePrice`, it settles the winning buyer's held funds straight into the seller's available balance; otherwise, it marks the listing as `ReserveNotMet`, releases the top bidder's escrow hold, and returns the item to the seller.
 
 ### Non-Functional Requirements
-- **High Concurrency & Deadlock Prevention**: Handle thousands of simultaneous bids per second during final seconds without race conditions or circular deadlocks.
-- **Strict Money Invariant**: Decimal precision only; zero floating-point math. No currency mismatches.
-- **Lock Granularity**: Auction listings use per-auction locks. Contention on one auction must never block bidding on another.
-- **Idempotency**: Retried bid submissions with identical transaction IDs must not double-hold escrow funds.
+On the non-functional side, correctness under bursty traffic matters far more than raw feature count. The engine must absorb thousands of simultaneous bids per second during the final moments of a viral listing without allowing lost updates, double-spent balances, or circular deadlocks. Because this is a financial ledger, every monetary value must use exact `decimal` arithmetic paired with explicit currency checks—floating-point math is strictly off-limits.
+
+Contention also has to stay isolated. Using a dedicated lock per auction listing ensures that a heated bidding war on a vintage watch never slows down bids arriving for a completely different painting. Finally, in a real production deployment, retried bid submissions carrying the same idempotency key (or transaction ID) must be deduplicated so a transient network blip never double-holds a bidder's funds.
 
 ---
 
@@ -149,30 +146,45 @@ stateDiagram-v2
 
 ---
 
+> 💭 **Thinking Out Loud:** "Before I write a single line of locking code, I want to be sure two threads can never hold opposing locks and freeze the auction. Notice I never hold a bidder's escrow lock and an auction's `GateLock` at the same time during the normal path—I pre-authorize funds first, release the escrow lock, grab the `GateLock` purely for the fast in-memory bid comparison, drop it immediately, and only then release the previous bidder's hold and fire async notifications. That way, lock hold times stay in nanoseconds and network I/O can never stall other bidders."
+
 ## 🏛️ Phase 4: Patterns & Concurrency Architecture
 
 ### 1. Lock Hierarchy & Deadlock Prevention
-Deadlocks occur when two threads acquire locks in opposing orders (e.g. Thread 1 locks Auction then User Escrow; Thread 2 locks User Escrow then Auction).
-To guarantee zero deadlocks:
-1. **Pre-Authorization**: Acquire the bidder's escrow lock first and hold the funds.
-2. **Auction Gate**: Acquire the per-auction lock (`ListingLock`).
-3. **Rollback on Failure**: If the bid is rejected (e.g., outbid by a concurrent request), release the held escrow immediately.
-4. **Outbid Release Outside Gate**: Release the *previous* highest bidder's escrow hold **after** releasing the per-auction lock.
+Circular deadlocks happen when two threads acquire the same pair of resources in opposite orders—for example, Thread A locks the auction listing and then waits for a bidder's escrow account, while Thread B locks that bidder's escrow account and waits for the auction listing. The cleanest way to eliminate that entire class of bug is to never nest those two locks unnecessarily and to enforce a strict, one-way workflow across every bid attempt.
 
-```
-Step 1: EscrowService.HoldFunds(newBidder, amount)   [Thread holds NewBidder Escrow Lock]
-Step 2: lock(AuctionListing.GateLock)                 [Thread holds Auction Gate Lock]
-Step 3: Evaluate bid validity & swap HighestBid
-Step 4: unlock(AuctionListing.GateLock)               [Thread releases Auction Gate Lock]
-Step 5: EscrowService.ReleaseHold(prevBidder, amount) [Thread releases Previous Bidder Hold]
+When a bid arrives, the engine first acts like the Sotheby's cashier desk: it calls `HoldFunds` to reserve the incoming bidder's cash inside their personal escrow lock, and that escrow lock is immediately released before the engine moves on. Next, the thread enters the listing's per-auction `GateLock`, where it performs only fast in-memory checks and swaps `HighestBid` if the offer is valid. If the bid is rejected (for instance, because another bidder beat it to the gate) or throws an unexpected exception, a `try / finally` rollback guarantees the incoming bidder's hold is released immediately. Once the `GateLock` exits, the thread releases the *previous* highest bidder's escrow hold and dispatches any asynchronous outbid notification strictly outside the lock so slow network I/O never blocks other bidders waiting at the gate.
+
+```mermaid
+sequenceDiagram
+    actor Bidder as "👤 New Bidder"
+    participant Engine as "⚙️ AuctionEngine"
+    participant Escrow as "🏦 EscrowService"
+    participant Listing as "🔨 AuctionListing (GateLock)"
+    participant Notifier as "📢 Outbid Notifier"
+
+    Bidder->>Engine: SubmitBidAsync(auctionId, bidderId, amount)
+    Engine->>Escrow: HoldFunds(newBidder, amount)
+    Note over Escrow: Acquires & releases NewBidder lock
+    Escrow-->>Engine: Hold confirmed
+
+    Engine->>Listing: lock(GateLock)
+    Listing->>Listing: Validate state, deadline, min increment
+    alt Bid Accepted
+        Listing-->>Engine: Swap HighestBid & extend if <= 60s
+        Note over Listing: unlock(GateLock)
+        Engine->>Escrow: ReleaseHold(prevBidder, prevAmount)
+        Engine-->>Notifier: NotifyOutbidAsync(prevBidder) [outside lock]
+    else Bid Rejected or Exception
+        Note over Listing: unlock(GateLock)
+        Engine->>Escrow: ReleaseHold(newBidder, amount) [try/finally rollback]
+    end
 ```
 
 ### 2. Anti-Sniping Soft-Close Extension Invariant
-Sniping bots submit bids at `T - 0.5s`, preventing human counter-bids.
-- **Rule**: If `now >= EndTime - 60 seconds` AND `now < EndTime`:
-  - `EndTime = max(EndTime, now + 120 seconds)`
-  - `State = AuctionState.Extended`
-- **Hard Ceiling Protection**: To prevent an attacker with multiple accounts from extending an auction forever, `EndTime` is clamped by `HardCeilingEndTime = OriginalEndTime + MaxExtensionDuration` (e.g., 30 minutes). Once reached, no further extensions occur.
+Last-second sniping bots exploit network latency by submitting bids at `T - 0.5s`, leaving human bidders zero opportunity to counter. Our soft-close rule handles this cleanly inside `GateLock`: whenever a valid bid arrives with 60 seconds or less remaining (`EndTime - now <= 60 seconds`), the engine computes a prospective deadline of `now + 120 seconds`, keeps whichever time is later, and transitions the listing state to `AuctionState.Extended`.
+
+Left unchecked, however, that rule creates a new attack vector: two colluding bot accounts could ping-pong minimum-increment bids every 59 seconds to hold an auction open indefinitely and exhaust server resources. To prevent infinite extensions, every listing stores an immutable `HardCeilingEndTime = OriginalEndTime + MaxExtensionDuration` (defaulting to 30 minutes). Each extension is clamped to `HardCeilingEndTime`, guaranteeing that every auction terminates in bounded time even under adversarial bot activity.
 
 ---
 
@@ -400,13 +412,20 @@ public sealed class InMemoryEscrowService : IEscrowService
         var buyer = GetAccount(buyerId);
         var seller = GetAccount(sellerId);
 
-        lock (buyer.Lock)
+        // Acquire both account locks in deterministic ID order rather than
+        // releasing buyer before locking seller. That keeps the debit + credit
+        // strictly atomic (no transient window where total money dips) while
+        // preventing circular deadlocks if two users settle opposite auctions at once.
+        var firstLock = string.CompareOrdinal(buyerId, sellerId) <= 0 ? buyer.Lock : seller.Lock;
+        var secondLock = ReferenceEquals(firstLock, buyer.Lock) ? seller.Lock : buyer.Lock;
+
+        lock (firstLock)
         {
-            buyer.Held -= amount;
-        }
-        lock (seller.Lock)
-        {
-            seller.Available += amount;
+            lock (secondLock)
+            {
+                buyer.Held -= amount;
+                seller.Available += amount;
+            }
         }
     }
 
@@ -469,22 +488,34 @@ public sealed class AuctionEngine
 
         Bid? previousHighestBid = null;
         BidResult bidResult;
+        bool bidCommitted = false;
 
-        // 2. Acquire listing lock
-        lock (auction.GateLock)
+        // 2. Acquire listing lock inside try/finally so any failure or unexpected
+        // exception (such as a currency mismatch) guarantees escrow rollback.
+        try
         {
-            previousHighestBid = auction.HighestBid;
-            bidResult = auction.PlaceBid(bidderId, amount, now);
-
-            if (!bidResult.IsSuccess)
+            lock (auction.GateLock)
             {
-                // Rollback hold on failed bid
+                previousHighestBid = auction.HighestBid;
+                bidResult = auction.PlaceBid(bidderId, amount, now);
+                bidCommitted = bidResult.IsSuccess;
+            }
+        }
+        finally
+        {
+            if (!bidCommitted)
+            {
+                // Always release the incoming bidder's hold if the bid did not commit.
                 _escrow.ReleaseHold(bidderId, amount.Amount);
-                return bidResult;
             }
         }
 
-        // 3. Post-bid: Release previous bidder's escrow and notify (outside gate lock)
+        if (!bidResult.IsSuccess)
+            return bidResult;
+
+        // 3. Post-bid: Release previous bidder's escrow and fire async notification
+        // strictly outside GateLock. Holding a lock across network I/O (or awaiting
+        // inside a lock) would stall every other concurrent bidder on this listing.
         if (previousHighestBid != null)
         {
             _escrow.ReleaseHold(previousHighestBid.BidderId, previousHighestBid.Amount.Amount);
@@ -734,6 +765,9 @@ class EscrowService:
             self._available[user_id] = self._available.get(user_id, Decimal("0")) + amount
 
     def settle_funds(self, buyer_id: str, seller_id: str, amount: Decimal) -> None:
+        # Single service lock keeps the buyer debit and seller credit atomic;
+        # if split into per-account locks, acquire them in sorted user_id order
+        # to preserve atomicity without risking circular deadlocks.
         with self._lock:
             self._held[buyer_id] = self._held.get(buyer_id, Decimal("0")) - amount
             self._available[seller_id] = self._available.get(seller_id, Decimal("0")) + amount
@@ -760,16 +794,23 @@ class AuctionEngine:
         if not self._escrow.hold_funds(bidder_id, amount.amount):
             return BidResult(False, f"Insufficient funds. Balance: {self._escrow.get_available(bidder_id)}")
 
-        # 2. Per-auction lock
-        with auction.lock:
-            prev_bid = auction.highest_bid
-            result = auction.place_bid(bidder_id, amount, now)
-
-            if not result.is_success:
+        # 2. Per-auction lock guarded by try/finally so any failure or unexpected
+        # exception (e.g., currency mismatch) always rolls back the escrow hold.
+        bid_committed = False
+        try:
+            with auction.lock:
+                prev_bid = auction.highest_bid
+                result = auction.place_bid(bidder_id, amount, now)
+                bid_committed = result.is_success
+        finally:
+            if not bid_committed:
                 self._escrow.release_hold(bidder_id, amount.amount)
-                return result
 
-        # 3. Post-bid release of outbid party (outside auction lock)
+        if not result.is_success:
+            return result
+
+        # 3. Post-bid release and notification run strictly outside auction.lock
+        # so slow downstream I/O never stalls other bidders competing at the gate.
         if prev_bid:
             self._escrow.release_hold(prev_bid.bidder_id, prev_bid.amount.amount)
             print(f"   📢 [ALERT] Bidder '{prev_bid.bidder_id}' outbid! New highest: ${amount.amount}")
@@ -829,6 +870,8 @@ if __name__ == "__main__":
 
 ---
 
+> 💭 **Thinking Out Loud:** "In the final five minutes of a Staff LLD interview, I want to prove that these domain contracts extend cleanly without cracking open `AuctionListing`. Because escrow holds, bid validation, and notifications are decoupled behind interfaces, we can layer eBay-style proxy bidding on top or replace in-memory locks with a single-threaded actor mailbox per listing as soon as traffic scales past one machine."
+
 ## 🏛️ Phase 6: Extensibility Drill & Edge Cases
 
 ### Edge Cases Matrix
@@ -842,8 +885,5 @@ if __name__ == "__main__":
 | **Auction Concluded during In-Flight Bid** | Bid arrives while `ConcludeAuction` is executing. | `GateLock` protects both `PlaceBid` and `EvaluateConclusion`. Once `EvaluateConclusion` sets state to `Settled`, subsequent bids reject with `Auction is not active`. |
 
 ### Architectural Extensions
-1. **Proxy Bidding (eBay Style)**:
-   - A bidder submits their maximum ceiling (e.g., \$5,000).
-   - The engine automatically places minimum increment bids on their behalf whenever another bidder challenges them, up to their ceiling.
-2. **Distributed Redis RedLock & Actor Mailboxes**:
-   - For 10,000+ bids/second on viral items, replace in-memory C# locks with an Akka.NET / Orleans Actor or Redis Lua script where all bids for an auction ID queue into a single-threaded mailbox.
+1. **Proxy Bidding (eBay Style):** Instead of requiring buyers to watch the screen and click repeatedly, a proxy bidder registers a private maximum ceiling (for example, $5,000) backed by an escrow hold up to that limit. Whenever another participant submits a competing offer, the engine runs inside the same `GateLock` and automatically places the smallest valid counter-bid (`competitorBid + minIncrement`) on the proxy bidder's behalf until the competitor gives up or the ceiling is exhausted. Because the proxy bidder's ceiling stays hidden, sellers still receive fair market discovery while buyers never overpay.
+2. **Distributed Redis RedLock & Actor Mailboxes:** A single-node `GateLock` works great up to a few thousand bids per second, but viral drops attracting 10,000+ concurrent requests across multiple API servers require distributed coordination. The cleanest evolution is to route every bid for a given `auctionId` into a dedicated single-threaded actor mailbox (using Akka.NET or Microsoft Orleans) or execute validation atomically inside a Redis Lua script. Both designs eliminate distributed lock contention by serializing all mutations for one listing in order, while keeping different auctions scaling horizontally across the cluster.

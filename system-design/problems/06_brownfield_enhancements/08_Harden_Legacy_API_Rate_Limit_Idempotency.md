@@ -25,11 +25,9 @@ flowchart LR
     style DB fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
 
-- **Block Explanation:**
-  - **Clients & Webhooks:** Mobile SDKs, B2B enterprise batch syncs, and external webhook callers generate a baseline of 1,500 QPS (80% reads, 20% mutating `POST /v1/charges` and `POST /v1/orders` calls) and burst up to 6,000–10,000 QPS during flash sales or reconnect storms.
-  - **Load Balancer (ALB / NGINX):** Routes incoming HTTP traffic round-robin across 6–8 monolith instances without tenant-level quota enforcement or retry-storm shedding.
-  - **Legacy Monolith (6–8 Pods):** Runs core billing and order logic alongside a broken in-memory dictionary rate limiter (configured at 100 req/sec per pod, which silently scales to 800 req/sec across 8 pods and suffers from fixed-window boundary double-spikes). It has no `Idempotency-Key` support and holds a synchronous thread open while waiting up to 5 seconds on downstream payment/fulfillment calls.
-  - **Primary PostgreSQL & Read Replica:** A single `db.r6g.2xlarge` (64 GB RAM, 500 max connections) stores all ledger, order, and user state. Earlier attempts to track rate-limit quotas directly in Postgres (`UPDATE users SET tokens = tokens - 1`) triggered severe row-level lock contention and connection pool exhaustion.
+Today, mobile SDKs, B2B enterprise batch syncs, and external webhook callers drive a steady baseline of 1,500 QPS—roughly 80% reads and 20% mutating `POST /v1/charges` and `POST /v1/orders` requests—before bursting up to 6,000–10,000 QPS during flash sales or reconnect storms. An L4/L7 load balancer (ALB or NGINX) forwards that incoming HTTP traffic round-robin across 6–8 monolith pods without tenant-level quota enforcement or retry-storm shedding.
+
+Inside each pod, the legacy monolith runs core billing and order logic alongside a flawed in-memory dictionary rate limiter. Because that limiter is set to 100 req/sec per pod with no shared state, effective throughput silently inflates to 800 req/sec across 8 pods and still lets fixed-window boundary double-spikes slip through. Worse, the monolith has no `Idempotency-Key` support and holds a synchronous worker thread open for up to 5 seconds while waiting on downstream payment and fulfillment APIs. All of those requests converge on a single primary PostgreSQL instance (`db.r6g.2xlarge`, 64 GB RAM, 500 max connections) paired with an async read replica. Earlier attempts to track rate-limit quotas directly in Postgres (`UPDATE users SET tokens = tokens - 1`) only worsened the problem by triggering severe row-level lock contention and exhausting the connection pool.
 
 ### Bottleneck Diagnosis & Constraints
 
@@ -78,14 +76,20 @@ flowchart LR
     style DB fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
 ```
 
-- **Block Explanation:**
-  - **API Gateway (Envoy / Kong + ACL Facade):** Acts as a Strangler Fig facade in front of the monolith. It enforces connection bulkheads, circuit breakers, and distributed rate limiting at the edge, returning `429 Too Many Requests` with a `Retry-After` header before excess traffic can touch monolith threads. Where legacy endpoints have messy schemas, an Anti-Corruption Layer (ACL) normalizes payloads and computes canonical `request_payload_hash` values.
-  - **Redis Cluster (Dual Role):**
-    1. **Token Bucket Rate Limiter:** Executes a pre-loaded Lua script (`EVALSHA`) keyed by `rate_limit:{tenant_id}:{route}` using Redis `TIME` (the master monotonic clock) so server clock drift never corrupts refill math.
-    2. **Tier-1 Idempotency Fast-Path:** Uses `SET idem:{tenant}:{key} lock_val NX PX 10000` to catch concurrent duplicate requests in ~1–2 ms and caches completed responses for 24 hours.
-  - **Legacy Monolith (Idempotency Middleware):** Wraps mutating `POST` handlers with a strict state machine (`processing` -> `completed` | `failed`). Concurrent in-flight duplicates receive `409 Conflict` / `425 Too Early`, and reusing a key with a different SHA-256 `request_payload_hash` is rejected immediately with `400 Bad Request` / `422 Unprocessable Entity`.
-  - **Primary PostgreSQL (`idempotency_keys` + `outbox`):** Stores the durable idempotency record (`idempotency_key`, `request_payload_hash`, `status`, `recovery_point`, `response_status_code`, `response_body` as `JSONB`) alongside the business row and `outbox` event inside one local ACID transaction.
-  - **Debezium CDC + Kafka Workers:** Tails the Postgres Write-Ahead Log (WAL) on the `outbox` table to dispatch downstream payment notifications and webhooks asynchronously with sub-100ms latency, keeping monolith threads short-lived.
+In the target design, an **API Gateway (Envoy or Kong)** sits in front of the monolith as a Strangler Fig facade. It enforces connection bulkheads, circuit breakers, and distributed rate limiting at the edge, immediately shedding excess traffic with `429 Too Many Requests` and a `Retry-After` header before it can touch monolith threads. Where legacy endpoints expose inconsistent schemas, an Anti-Corruption Layer (ACL) at the gateway normalizes incoming payloads and computes canonical `request_payload_hash` values before forwarding.
+
+Behind the gateway, a **Redis Cluster** serves two distinct roles. First, it powers the **Token Bucket rate limiter** by running a pre-loaded Lua script (`EVALSHA`) keyed by `rate_limit:{tenant_id}:{route}`. Because the script reads Redis `TIME` as its single monotonic clock, clock drift across gateway pods can never corrupt refill math. Second, Redis acts as the **Tier-1 idempotency fast-path**, claiming an in-flight lock with `SET idem:{tenant}:{key} lock_val NX PX 10000` to catch concurrent duplicate hits in roughly 1–2 ms and caching completed responses for 24 hours.
+
+Once a request clears the gateway, **Idempotency Middleware** inside the legacy monolith wraps every mutating `POST` handler with a strict durable state machine (`processing` -> `completed` | `failed`). Both the `idempotency_keys` record (`idempotency_key`, `request_payload_hash`, `status`, `recovery_point`, `response_status_code`, and `response_body` as `JSONB`) and the `outbox` event are committed inside the exact same local ACID transaction as the business mutation in **Primary PostgreSQL**. Finally, **Debezium CDC** tails the Postgres Write-Ahead Log (WAL) on the `outbox` table and streams events to Kafka so async workers can dispatch downstream payment notifications and webhooks in under 100 ms, keeping monolith request threads short-lived.
+
+To visualize how the middleware prevents race conditions and accidental key reuse, the core guard runs in four concise steps:
+
+```text
+1. Look up key (Redis fast-path, else Postgres): if found and stored_hash != req_hash -> return 422 (payload mismatch).
+2. If status == 'processing' -> return 409 Conflict / 425 Too Early with Retry-After (in-flight duplicate).
+3. If status == 'completed'  -> replay cached response_status_code + response_body (no re-execution).
+4. Else insert status='processing' (recovery_point), run mutation in one ACID tx, and mark 'completed' | 'failed'.
+```
 
 ### Data Integration Strategy
 
@@ -111,14 +115,19 @@ flowchart LR
     S2 --> S3["3. Dual-Write & Canary<br/>(QA -> 1% -> 50% -> 100%)"]
     S3 --> S4["4. Enforce Constraints<br/>(NOT VALID -> VALIDATE)"]
     S4 --> S5["5. Contract Legacy<br/>(Remove Pod Dict Limiter)"]
+
+    style S1 fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style S2 fill:#fff8e1,stroke:#f57f17,color:#e65100
+    style S3 fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    style S4 fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style S5 fill:#eceff1,stroke:#455a64,color:#263238
 ```
 
 ### 1. Traffic Migration (Strangler Fig + Shadow + Canary)
-1. **Facade Cutover (0% Behavioral Change):** Place Envoy/Kong in front of the existing ALB/monolith and route 100% of traffic unchanged.
-2. **Shadow Traffic (Dark Launch):**
-   - Run the Redis Lua Token Bucket in **audit/shadow mode**: log `would_throttle=true` metrics without returning `429` so we can calibrate `capacity` and `refill_rate` per tenant tier against real burst traffic.
-   - Asynchronously mirror a sample of mutating `POST` requests to the Idempotency ACL/middleware (discarding shadow responses) to verify canonical `request_payload_hash` stability (for example, JSON key ordering differences) and measure Redis/Postgres latency overhead.
-3. **Canary Enforcement:** Enable `429` rate-limit enforcement and `Idempotency-Key` handling progressively: **Internal QA -> 1% Free Tier -> 5% -> 20% -> 50% -> 100% Enterprise Tiers**, watching throttle ratios and `422` payload-mismatch rates at each gate.
+
+Start with a pure facade cutover that introduces zero behavioral change: place Envoy or Kong in front of the existing ALB and monolith and route 100% of traffic through unchanged. Once routing is stable, shift into shadow mode (dark launch). During this phase, the Redis Lua Token Bucket records `would_throttle=true` metrics without returning `429` responses so you can tune `capacity` and `refill_rate` per tenant tier against real bursts. At the same time, asynchronously mirror a sample of mutating `POST` requests to the Idempotency ACL and middleware (discarding shadow responses) to verify canonical `request_payload_hash` stability—for instance, ensuring harmless JSON key reordering never alters the digest—and to measure Redis and Postgres latency overhead.
+
+After shadow audits come back clean, roll out active enforcement progressively via canary stages: **Internal QA -> 1% Free Tier -> 5% -> 20% -> 50% -> 100% Enterprise Tiers**. At each promotion gate, verify throttle ratios and `422` payload-mismatch rates before widening traffic exposure.
 
 ### 2. Concrete 4-Step Data Migration (Expand & Contract)
 1. **Step 1 — Expand:**
@@ -141,18 +150,24 @@ flowchart LR
 > 💭 **Thinking Out Loud:**
 > *"If a top enterprise tenant starts getting false-positive 429s or 422s during the 20% canary, we need a sub-5-second off-switch and strict bulkheads so one bad endpoint cannot sink the entire API."*
 
-- **Instant Rollback:**
-  - **Triggers:** Gateway `5xx` delta > +0.5%, p99 latency > +50 ms above baseline, or false-positive `429`/`422` spikes from top tenants.
-  - **Mechanism:** A dynamic Gateway route/feature-flag flip reverts rate-limit enforcement back to `shadow_only` or bypasses the ACL middleware in **under 5 seconds** with zero monolith redeployment. Because the Postgres schema is in an expanded backward-compatible state, no DB rollback is required.
-- **Blast Radius Control (Circuit Breakers & Bulkheads):**
-  - **Bulkheads (Resource Isolation):** Configure separate Envoy upstream clusters and connection pools for critical vs. non-critical paths—for example, `POST /v1/charges` receives a dedicated 60% thread/DB budget while `GET /v1/reports` is capped at 15%, ensuring reporting spikes never starve checkout.
-  - **Circuit Breakers & Retry Budgets:** Configure Envoy `max_connections`, `max_pending_requests`, and `max_retries` using jittered exponential backoff with a strict retry budget (<= 10% of total traffic) so upstream slowness trips open fast instead of amplifying load.
-  - **Degraded Mode Under Redis Failure:** Rate Limiting **fails open** (with a critical alert and a coarse local emergency cap) to protect availability, whereas Idempotency **falls back to PostgreSQL** (`INSERT ... ON CONFLICT` / `SELECT ... FOR UPDATE`)—slower at ~15–30 ms, but preserving strict financial correctness.
-- **Observability (Golden Signals Comparison):**
-  - **Latency:** Gateway hop overhead (p50/p99), Redis Lua `EVALSHA` p99 (< 2 ms), and Postgres idempotency lock wait time.
-  - **Traffic:** Allowed QPS vs. throttled `429` QPS per tenant tier, plus idempotency replay hit rate vs. new execution rate.
-  - **Errors:** `409 Conflict` (concurrent double-clicks), `422` (payload hash mismatch), `5xx` upstream timeouts, and Redis fail-open counter.
-  - **Saturation:** Postgres connection pool utilization (keep < 70%), Redis CPU/memory fragmentation, and Envoy pending request queue depth.
+### Instant Rollback
+
+Rollback decisions should be driven by crisp automated triggers: a gateway `5xx` delta exceeding +0.5%, p99 latency climbing more than +50 ms above baseline, or sudden false-positive `429` or `422` spikes hitting top tenants. When any trigger fires, flipping a dynamic Gateway route or feature flag reverts rate-limit enforcement back to `shadow_only` or bypasses the ACL middleware in **under 5 seconds** with zero monolith redeployment. Because the PostgreSQL schema remains in an expanded, backward-compatible state throughout the rollout, no database rollback is needed.
+
+### Blast Radius Control & Split Failure Policy
+
+To keep one noisy endpoint from starving checkout, configure separate Envoy upstream clusters and connection bulkheads so critical and non-critical paths never share a pool. For example, `POST /v1/charges` can hold a dedicated 60% thread and DB budget while `GET /v1/reports` is capped at 15%. Pair those bulkheads with Envoy circuit breakers (`max_connections`, `max_pending_requests`, and `max_retries`) using jittered exponential backoff and a strict retry budget (<= 10% of total traffic) so slow upstreams trip open fast instead of amplifying load.
+
+If Redis suffers an outage, treat rate limiting and idempotency very differently. Think of a busy hotel during a storm: if the **front-desk guest-limit clipboard** (Redis rate limiting) disappears, you do not lock paying guests outside in the rain—you let them inside under a polite, coarse **soft lobby guard** (fail-open with a local emergency cap and a critical page). By contrast, if the **quick-reference index card** for room charges (Redis idempotency lock) disappears, you never guess whether a guest already paid—you walk straight to the **durable vault ledger** (PostgreSQL `INSERT ... ON CONFLICT` / `SELECT ... FOR UPDATE`). That fallback costs ~15–30 ms per mutation, yet guarantees no guest is ever double-charged.
+
+### Observability (Golden Signals)
+
+| Signal | Key Metrics to Watch | Target / Healthy Guardrail |
+| :--- | :--- | :--- |
+| **Latency** | Gateway hop overhead (p50/p99), Redis Lua `EVALSHA` p99, and Postgres idempotency lock wait time. | Redis `EVALSHA` p99 < 2 ms; no sustained lock-wait creep. |
+| **Traffic** | Allowed QPS vs. throttled `429` QPS per tenant tier, plus idempotency replay hit rate vs. new execution rate. | Steady replay hits during client retries; expected tier throttling. |
+| **Errors** | `409 Conflict` (concurrent double-clicks), `422` (payload hash mismatch), `5xx` upstream timeouts, and Redis fail-open count. | Near-zero `422` spikes after shadow tuning; `5xx` delta <= +0.5%. |
+| **Saturation** | Postgres connection pool utilization, Redis CPU and memory fragmentation, and Envoy pending request queue depth. | Keep Postgres pool utilization < 70% under peak bursts. |
 
 ---
 

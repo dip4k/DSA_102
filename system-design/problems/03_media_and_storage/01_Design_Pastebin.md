@@ -3,6 +3,9 @@
 > **Category:** Media & Storage | **Difficulty:** Easy | **Timebox:** 45 Minutes
 > **Primary Patterns:** Handling Large Blobs, TTL Expiration, Read Scaling
 
+> [!TIP] Everyday Analogy
+> Think of Pastebin like a **self-storage warehouse with a front-desk index book**. The front desk (PostgreSQL or DynamoDB) only stores compact index cards holding each box's shelf number (`object_key`), expiration date (`expires_at`), and claim-check hash (`delete_token_hash`). The bulky boxes of text (`<= 10 MB` blobs) sit cheaply out back in numbered warehouse bays (S3), while popular displays are copied to storefront windows near customers (CDN).
+
 ---
 
 ## 1. Requirements (~5 minutes)
@@ -25,6 +28,9 @@
 | **Durability** | `99.999999999%` (11 9s) durability for non-expired pastes | Delegating raw text payloads to managed Object Storage (S3/GCS) gives us 11 9s durability without managing replicated disk volumes ourselves. |
 
 ### Back-of-the-Envelope Estimation (Only What Drives Design)
+
+Before picking specific storage engines or caching tiers, a quick math check tells us which parts of the system will actually feel pressure at scale. By turning daily traffic into per-second rates and multi-year disk footprints, we can immediately tell whether our main bottleneck is write throughput, read bandwidth, or raw storage growth.
+
 - **Write QPS:** `1,000,000 pastes/day / 86,400 sec ≈ 12 writes/sec` average, peaking around `50-60 writes/sec` (5x burst). Write ingress bandwidth at an average paste size of `10 KB` is only `~120 KB/sec` average, so write throughput is not our bottleneck.
 - **Read QPS:** At a `100:1` read-to-write ratio, we serve `~100M reads/day`, or `~1,150 reads/sec` average and `5,000+ reads/sec` peak. Read egress averages `~11.5 MB/sec` and peaks around `~50-60 MB/sec`, meaning raw network bandwidth is manageable, while database IOPS and viral hot keys are the real bottlenecks.
 - **Storage (5-Year Horizon):**
@@ -44,6 +50,8 @@
 | **`PasteBlob`** | `object_key`, `raw_bytes` (gzip-compressed UTF-8 text) | Stored in Object Storage (S3/GCS) at `s3://pastebin-blobs/{yyyy}/{mm}/{dd}/{paste_id}`. Referenced 1-to-1 by `Paste.object_key`. |
 
 ### Concrete Schema & Indexes
+
+Because every paste lookup is a simple primary-key fetch on `paste_id` with no complex joins, either a relational database or a managed key-value store works well for the metadata table. PostgreSQL offers rich SQL constraints and a tiny partial index for sweeping expired rows, while DynamoDB removes operational sharding overhead with built-in horizontal scaling and native expiration. If you pick DynamoDB, keep in mind that its background TTL reaper deletes expired items asynchronously within roughly 48 hours, so your application must still check `expires_at` on every read to prevent serving stale pastes.
 
 #### Option A: PostgreSQL Schema (Relational + Partial TTL Index)
 ```sql
@@ -78,6 +86,10 @@ CREATE INDEX idx_pastes_expires_at
 
 > 💭 **Thinking Out Loud:**
 > *"Now let's map each functional requirement to a clean REST API. Because pastes can be anywhere from 50 bytes to 10 MB, I want a fast single-step endpoint for normal snippets and a presigned URL upload flow for large blobs so we do not exhaust API server memory. I will also include an `Idempotency-Key` header on creation so client retries never create duplicate pastes."*
+
+An easy way to remember the two write paths is **"small letter in the slot"** (`POST /api/v1/pastes`) for quick snippets versus **"freight dock drop-off"** (presigned URL + `/confirm`) for multi-MB files that should bypass the API servers.
+
+Because most real-world pastes are tiny code snippets, forcing every user through a three-step presigned upload handshake would add unnecessary latency to the common case. Splitting writes at a `256 KB` threshold keeps normal pastes fast and single-step while preventing occasional `10 MB` payloads from consuming API heap memory and stalling worker threads.
 
 ### Endpoint 1: Create Paste (Inline Fast Path for <= 256 KB)
 ```http
@@ -173,6 +185,9 @@ flowchart LR
 ```
 
 #### Block Explanation
+
+This baseline keeps every moving part inside one database so you can trace the full request lifecycle quickly before optimizing it. Its hidden flaw is mixing huge, variable-length text directly into relational rows: when a paste exceeds a few kilobytes, PostgreSQL pushes the text into an out-of-line TOAST table, which bloats storage, multiplies write-ahead log traffic, and causes buffer-pool thrashing as cold text evicts hot index pages from RAM. That single bottleneck explains why our next stage splits compact metadata pointers from compressed S3 blobs—it is the core design insight behind a scalable Pastebin.
+
 - **Client & Load Balancer:** Users send HTTP `POST`, `GET`, and `DELETE` requests to a stateless Load Balancer that distributes traffic across one or more Monolith API instances.
 - **Monolith API:** Validates request payloads, generates a random 7-character Base62 `paste_id`, hashes the `delete_token`, and reads or writes paste records synchronously.
 - **PostgreSQL (Metadata + Text):** Stores both the lightweight metadata columns and the raw paste content in a single `TEXT` column. While this satisfies all functional requirements for a low-traffic MVP, it breaks quickly under real load: multi-MB blobs cause PostgreSQL TOAST table bloat, massive write-ahead log (WAL) amplification, and buffer-pool thrashing that evicts hot index pages. At 5,000+ RPS, a single database instance saturates CPU and disk IOPS, and expired pastes accumulate indefinitely without automated reclamation.

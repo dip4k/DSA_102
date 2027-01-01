@@ -4,6 +4,24 @@
 
 This directory turns system design theory into a **repeatable 45-minute interview execution playbook**. Every problem solution follows the exact 5-phase delivery framework, includes **Thinking Out Loud** blocks to model how a senior engineer reasons through ambiguity, and uses clear tables, flow diagrams, and fluent explanations.
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}}}%%
+flowchart LR
+    A["📘 Foundations<br/>(01 Framework, 02 Core)"] --> B["🧩 Core Patterns<br/>(03 Patterns, Estimation)"]
+    B --> C["🗄️ Database Playbook<br/>(05 Defense, 08 Internals)"]
+    C --> D["🏗️ Greenfield Problems<br/>(Phase 1 -> 2 -> 3)"]
+    D --> E["🔧 Brownfield Track<br/>(04, 06 & Live Evolution)"]
+    C -.->|"Staff Topics"| F["⚙️ Advanced Systems<br/>(07 Consensus & Scale)"]
+    F -.-> D
+
+    style A fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style B fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+    style C fill:#e8f5e9,stroke:#15803d,color:#14532d
+    style D fill:#f3e5f5,stroke:#7e22ce,color:#581c87
+    style E fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style F fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+```
+
 ---
 
 ## 🗺️ Core Playbook Guides (Read These First)

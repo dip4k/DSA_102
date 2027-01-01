@@ -2,23 +2,28 @@
 
 > **Problem Scope:** Design a hierarchical in-memory file system (LeetCode 588 / Unix VFS Lite) supporting directories, files, path resolution (`/a/b/c`), append/read file content, lexicographical directory listing, and multi-reader single-writer concurrency (`ReaderWriterLockSlim`).
 
+> [!TIP]
+> **One-Minute Intuition:** Picture an in-memory file system like nested physical filing cabinets and folders inside a quiet library. The root directory (`/`) is the main cabinet room, each directory is a labeled drawer or folder that can hold more folders or paper documents, and each file is a single document whose pages you can read or append to. Because most visitors only browse folder labels or read documents without changing anything, the library uses a shared-reading, single-writer desk lock: dozens of readers can browse at the same time, while anyone creating a folder or writing a new paragraph waits for exclusive access so nobody reads a half-updated folder.
+
+Before we dive into code, it helps to see why a hierarchical path like `/var/log/app.log` maps so naturally to a tree of nodes. Every slash separates a parent container from one of its named children, which means resolving a path is simply walking down one branch of the tree from the root instead of scanning a flat list of full path strings. It also explains why this problem is a classic design test for handling path collisions—when someone tries to create a file and a directory with the exact same name inside the same parent folder—and for choosing the right lock when read operations vastly outnumber writes.
+
 ---
 
 ## 🏛️ Phase 1: Requirements & Non-Functional Requirements (NFRs)
 
 ### Functional Requirements
-1. **Directory Navigation & Listing (`ls`):** Given a path, if it points to a file, return a list containing just the file name. If it points to a directory, return all contained files and directory names in alphabetical (lexicographical) order.
-2. **Directory Creation (`mkdir`):** Given a path, create all intermediate non-existent directories recursively (equivalent to Unix `mkdir -p`).
-3. **File Creation & Append (`addContentToFile`):** Create the file if it does not exist (along with parent directories if missing) and append string content.
-4. **File Content Read (`readContentFromFile`):** Return the cumulative string content of the specified file path. Throw an error if the path does not exist or points to a directory.
+1. **Directory Navigation & Listing (`ls`):** When a caller provides a path that points to a file, return a single-element list containing only that file name. When the path points to a directory, return the names of all direct child files and subdirectories sorted in alphabetical (lexicographical) order.
+2. **Directory Creation (`mkdir`):** When a caller provides a path, create the target directory along with every missing intermediate directory along the way, matching Unix `mkdir -p` behavior.
+3. **File Creation & Append (`addContentToFile`):** If the target file does not yet exist, create it (and any missing parent directories) before appending the supplied text content to the end of the file.
+4. **File Content Read (`readContentFromFile`):** Return the complete accumulated text content stored in the specified file path. If the path does not exist or points to a directory instead of a file, throw an explicit exception so callers never confuse missing data with empty file content.
 
 ### Non-Functional Requirements
-1. **Concurrency (High Read Throughput):** File system workloads are read-heavy (>90% `ls` and `readContent`). Support concurrent multi-thread reads without contention while serializing write operations (`mkdir`, `addContentToFile`).
-2. **Time Complexity:**
-   - Path resolution: `O(L)` where `L` is path depth (number of segments).
-   - Directory listing: `O(K log K)` where `K` is number of children in the directory (or `O(K)` using a sorted tree map).
-   - File append: `O(L + S)` where `S` is the appended string length.
-3. **Structural Invariants:** A path component cannot simultaneously exist as both a directory and a file.
+1. **Concurrency (High Read Throughput):** Real-world file system workloads are overwhelmingly read-heavy, with more than 90% of requests consisting of `ls` and `readContentFromFile` calls. The design should allow many reader threads to execute in parallel without blocking each other, while serializing write operations (`mkdir` and `addContentToFile`) so structural updates stay atomic.
+2. **Time Complexity Targets:**
+   - **Path resolution:** Resolving a path should run in `O(L)` time, where `L` is the path depth (the number of non-empty slash-separated segments).
+   - **Directory listing:** Listing a directory should run in `O(K)` time when children are maintained in a sorted tree map (where `K` is the number of direct children), avoiding the `O(K log K)` sort penalty on every `ls` call.
+   - **File append:** Appending text should run in `O(L + S)` time, where `L` is the depth needed to locate or create the file and `S` is the length of the appended string.
+3. **Structural Invariants (Collision Safety):** Within any single parent directory, a name cannot simultaneously belong to both a directory and a file. Enforcing this invariant prevents ambiguous path lookups and ensures that attempting to create `/a/b` as a directory when `/a/b` is already a file fails loudly instead of silently overwriting data.
 
 ---
 
@@ -43,6 +48,8 @@ public interface IFileSystem
 ```
 
 ---
+
+Once the domain interfaces are locked in, the next step is visualizing how nodes connect in memory. Because directories can contain both files and nested subdirectories, a tree structure lets every node share a single `INode` contract while keeping leaf content storage separate from child-lookup logic. That separation also makes collision checks straightforward: each `DirectoryNode` owns a single map of child names to `INode` references, so a lookup immediately tells you whether a name already belongs to a file or a directory.
 
 ## 🏛️ Phase 3: Class & Tree Modeling
 
@@ -109,13 +116,20 @@ classDiagram
 
 ---
 
+With the class hierarchy modeled, we need to make two engineering choices that determine how the system behaves under real load: how to traverse paths cleanly and how to coordinate concurrent threads. In a read-heavy system where more than 90% of calls are `ls` or `readContentFromFile`, a coarse mutex forces every reader to wait in a single-file line even though nobody is modifying the tree. Using `ReaderWriterLockSlim` lets concurrent readers share access simultaneously while still giving writers an exclusive lock to prevent half-created directories or corrupted child maps.
+
 ## 🏛️ Phase 4: Patterns & Concurrency Architecture
 
-1. **Composite Pattern (`INode`):** Uniformly models both leaves (`FileNode`) and composites (`DirectoryNode`). Traversal logic navigates the tree through the abstraction without repetitive type checking.
-2. **Trie Path Resolution:** Splitting path strings by `/` allows sequential descendant navigation from `_root` down to the target leaf.
-3. **ReaderWriterLockSlim:** In-memory readers (`Ls`, `ReadContentFromFile`) enter shared read locks (`EnterReadLock`). Writers (`Mkdir`, `AddContentToFile`) enter exclusive write locks (`EnterWriteLock`), guaranteeing thread safety without degrading multi-threaded read throughput.
+1. **Composite Pattern (`INode`):** The Composite pattern lets the file system treat individual files (`FileNode`) and nested containers (`DirectoryNode`) through one shared interface. Because both node types implement `INode`, traversal code can walk down any path uniformly without scattering special-case type checks across every lookup step.
+2. **Trie Path Resolution:** Splitting an absolute path string on `/` turns it into an ordered sequence of edge labels from `_root` to the target node. Each step looks up only the next segment inside the current directory, which avoids duplicating full path prefixes and naturally supports prefix sharing across sibling files and subdirectories.
+3. **ReaderWriterLockSlim (Multi-Reader, Single-Writer):** Read operations (`Ls` and `ReadContentFromFile`) acquire a shared read lock via `EnterReadLock()`, allowing many threads to read concurrently with minimal contention. Write operations (`Mkdir` and `AddContentToFile`) acquire an exclusive write lock via `EnterWriteLock()`, guaranteeing atomic updates and preventing race conditions such as two threads simultaneously creating colliding file and directory nodes with the same name.
+
+> [!NOTE]
+> **Interview Talk Track — Evolving Beyond a Global Lock:** A single global `ReaderWriterLockSlim` is ideal for read-heavy workloads (>90% reads), because readers never block each other. However, if an interviewer pushes on heavy concurrent writes (for example, thousands of threads simultaneously appending to unrelated log files under `/var/log` and `/home/app`), explain that a global write lock becomes a bottleneck. The natural evolution is **per-directory or path-level locking** (often called lock striping or hand-over-hand lock coupling): acquire a shared read lock on `_root` and each intermediate directory only while resolving the next child, release parent locks as you descend, and acquire an exclusive write lock only on the target parent directory or leaf `FileNode`. Always note the deadlock rule: when an operation must lock multiple nodes (such as moving or renaming a file), acquire locks in a strict canonical order (for example, sorted by full path or ascending node ID) to eliminate lock-order inversions.
 
 ---
+
+Now that the patterns, collision guards, and locking boundaries are clear, let us translate the design into production-ready code. The C# implementation uses `ReaderWriterLockSlim` and `SortedDictionary<string, INode>` to maximize read throughput and keep directory listings pre-sorted, while the Python counterpart demonstrates the same Composite and Trie architecture with idiomatic typing and context-managed locking. Pay special attention to path parsing and node creation guards, as those are the exact places where subtle bugs—like duplicate slashes, trailing slashes, or file-vs-directory collisions—tend to appear in live interviews.
 
 ## 🏛️ Phase 5: Production-Ready Idiomatic Implementations
 
@@ -171,7 +185,8 @@ public class DirectoryNode : INode
     public DateTime LastModifiedUtc { get; private set; }
     public bool IsDirectory => true;
 
-    // SortedDictionary maintains keys in alphabetical order for O(1) Ls retrieval
+    // SortedDictionary keeps keys in lexicographical order so ListChildren() returns in O(K) without sorting,
+    // at the cost of O(log K) insert/lookup compared to O(1) average for Dictionary.
     private readonly SortedDictionary<string, INode> _children = new(StringComparer.Ordinal);
 
     public DirectoryNode(string name, string fullPath)
@@ -335,6 +350,9 @@ public class InMemoryFileSystem : IDisposable
     private static List<string> ParsePath(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return new List<string>();
+        // RemoveEmptyEntries normalizes leading/trailing slashes ("/a/b/") and consecutive slashes ("/a//b").
+        // Note: "." and ".." relative traversal segments are not resolved here; if required, run a stack-based
+        // canonicalization pass (skip "." and pop on "..") before descending the tree.
         return path.Split('/', StringSplitOptions.RemoveEmptyEntries).ToList();
     }
 
@@ -452,6 +470,8 @@ class DirectoryNode(INode):
 class InMemoryFileSystem:
     def __init__(self):
         self._root = DirectoryNode("/", "/")
+        # Python's stdlib does not ship a built-in reader-writer lock, so RLock provides a safe baseline.
+        # Under heavy concurrent reads (>90%), swap in a custom RW lock or per-directory locks.
         self._lock = threading.RLock()
 
     def ls(self, path: str) -> List[str]:
@@ -516,6 +536,8 @@ class InMemoryFileSystem:
     def _parse_path(path: str) -> List[str]:
         if not path:
             return []
+        # Filtering empty segments normalizes trailing slashes ("/a/b/") and duplicate slashes ("/a//b").
+        # For "." and ".." traversal support, canonicalize with a stack before tree resolution.
         return [seg for seg in path.split("/") if seg]
 ```
 
@@ -528,5 +550,5 @@ class InMemoryFileSystem:
 | **Root Directory Query (`ls("/")`)** | Returns empty string or crashes with index-out-of-bounds. | `ParsePath("/")` returns empty list; resolves directly to `_root` and returns its direct sorted children. |
 | **Name Collision (File vs Dir)** | Attempting to `mkdir("/a/b")` when `/a/b` already exists as a text file. | Guard assertion throws `InvalidOperationException` explicitly stating type collision. |
 | **Deep Directory Traversal in `addContentToFile`** | File path `/a/b/c/d.txt` specified where parent directories `/a/b/c` do not yet exist. | Pre-traversal loop automatically invokes `GetOrCreateDirectory()` for all parent segments `[0 ... N - 2]`. |
-| **Relative Paths & Canonicalization** | Path containing `..` or `.` (e.g., `/a/b/../c`). | Prepend normalization step: use a path stack to resolve `.` (no-op) and `..` (pop prior segment) before tree lookup. |
+| **Relative Paths & Canonicalization** | Path containing `..`, `.`, trailing slashes (`/a/b/`), or duplicate slashes (`/a//b`). | `StringSplitOptions.RemoveEmptyEntries` (and filtering empty strings in Python) automatically collapses trailing and duplicate slashes. For `.` and `..`, prepend a stack-based normalization step: ignore `.` and pop the previous segment on `..` (stopping safely at root `/`) before tree lookup. |
 | **Gigabyte File Streams** | Buffering gigabyte strings in memory causes Out-Of-Memory (OOM) errors. | Replace `StringBuilder` with chunked 64KB byte pages or `Stream` interface. |

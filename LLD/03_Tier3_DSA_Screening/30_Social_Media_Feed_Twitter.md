@@ -11,6 +11,9 @@ It evaluates a candidate's ability to seamlessly bridge **algorithmic efficiency
 3. `Follow(followerId, followeeId)`: `followerId` begins following `followeeId`.
 4. `Unfollow(followerId, followeeId)`: `followerId` stops following `followeeId`.
 
+### Everyday Analogy: Stacks of Newspapers & Morning Mail
+Imagine you run a newsroom trying to read the 10 freshest headlines across `F` reporters. Each reporter already keeps their articles in a neat, reverse-chronological stack on their desk—the newest paper is always on top. Instead of dumping all `F` stacks onto the floor and re-sorting every article ever written, you just peek at the **top paper** of each stack and clip those `F` top dates into a **Max-Heap bookmark tray** (**K-Way Merge**). Each time you grab the newest headline from the tray, you pull the next paper down from *that same reporter's stack* and drop it into the tray. After 10 grabs, your front page is done without ever touching the older piles. At massive scale, **Hybrid Fanout** works like newspaper delivery: for a small neighborhood courier (regular user), the press pre-prints copies directly into every subscriber's mailbox overnight (**Push / Fanout-on-Write**) so morning reading is instant. For a celebrity speaking to a stadium crowd of millions, pre-printing millions of personalized copies would jam the presses—so instead, the stadium crowd walks up and grabs the latest press release straight from the podium when they open their app (**Pull / Fanout-on-Read**), merging it on the fly with their morning mail.
+
 ### Architectural & Scalability Challenges
 - **High Read-to-Write Imbalance**: On Twitter/X, the ratio of timeline views to tweets posted is ~100:1 to 500:1. Read latency must be under 50 ms.
 - **The "Justin Bieber / Celebrity" Problem**: If an account with 100 million followers tweets, fanout-on-write requires 100 million timeline database/Redis writes. If done naively, this creates massive write queue lag and spikes cluster memory.
@@ -130,9 +133,10 @@ public sealed class Tweet
 
 /// <summary>
 /// Domain aggregate root representing a social network user, their social graph,
-/// and their head tweet pointer.
+/// and their head tweet pointer. Implements IDisposable to release the per-user
+/// ReaderWriterLockSlim cleanly on shutdown.
 /// </summary>
-public sealed class User
+public sealed class User : IDisposable
 {
     private readonly ReaderWriterLockSlim _userLock = new(LockRecursionPolicy.NoRecursion);
 
@@ -235,6 +239,11 @@ public sealed class User
             _userLock.ExitReadLock();
         }
     }
+
+    public void Dispose()
+    {
+        _userLock.Dispose();
+    }
 }
 
 // ============================================================================
@@ -269,7 +278,7 @@ public interface ITwitterService
 // 3. CORE TWITTER ENGINE (Thread-Safe + Optimal K-Way Merge)
 // ============================================================================
 
-public sealed class TwitterEngine : ITwitterService
+public sealed class TwitterEngine : ITwitterService, IDisposable
 {
     private readonly ConcurrentDictionary<int, User> _users = new();
     private long _globalTimestamp = 0;
@@ -369,6 +378,17 @@ public sealed class TwitterEngine : ITwitterService
     {
         return GetNewsFeed(userId, 10).Select(t => t.TweetId).ToList();
     }
+
+    /// <summary>
+    /// Releases all per-user ReaderWriterLockSlim instances when the engine shuts down.
+    /// </summary>
+    public void Dispose()
+    {
+        foreach (var user in _users.Values)
+        {
+            user.Dispose();
+        }
+    }
 }
 
 // ============================================================================
@@ -381,7 +401,7 @@ public static class Program
     {
         Console.WriteLine("=== 🐦 PRODUCTION SOCIAL MEDIA NEWS FEED SYSTEM (LeetCode 355) ===\n");
 
-        var twitter = new TwitterEngine();
+        using var twitter = new TwitterEngine();
 
         const int alice = 1;
         const int bob = 2;
@@ -544,8 +564,12 @@ class Twitter:
             all_sources = set(user.following)
             all_sources.add(user_id)
 
-            # Max-Heap using heapq (negate timestamp)
-            # Tuple: (-timestamp, sequence_counter, tweet_node)
+            # Max-Heap using heapq (Python heapq is a min-heap, so we negate timestamp).
+            # Tuple layout: (-timestamp, seq, tweet_node)
+            # Invariant: Because `seq` is strictly increasing for every pushed item, two tuples
+            # can never tie on both (-timestamp, seq). Python therefore never attempts to compare
+            # `TweetNode` instances directly—preventing `TypeError: '<' not supported between
+            # instances of 'TweetNode' and 'TweetNode'` even if two tweets share the same timestamp.
             heap: List[tuple[int, int, TweetNode]] = []
             seq = 0
 
@@ -561,6 +585,8 @@ class Twitter:
                 feed.append(node.tweet_id)
 
                 if node.next:
+                    # Reuse the same monotonic `seq` invariant on the predecessor node so
+                    # tie-breaking remains deterministic and O(1) without adding __lt__ to TweetNode.
                     heapq.heappush(heap, (-node.next.timestamp, seq, node.next))
                     seq += 1
 
@@ -578,6 +604,40 @@ class Twitter:
             if follower:
                 follower.unfollow(followee_id)
 ```
+
+---
+
+## 🧪 Edge-Case Dry-Run Matrix
+
+| Edge Case / Scenario | Input / Operation | Expected Behavior & Guard | Why It Matters in an Interview |
+| :--- | :--- | :--- | :--- |
+| **Self-follow ignored** | `Follow(alice, alice)` | Early return (`if (followerId == followeeId) return;`). Alice is never added to her own `_followees` set, though `GetNewsFeed` still includes her own tweets once. | Prevents duplicate entries in the K-Way Merge heap, which would return the same tweet twice in the top 10. |
+| **Unfollow non-followed user** | `Unfollow(alice, bob)` when Alice does not follow Bob (or `bob` does not exist) | `HashSet.Remove` / Python `set.discard` acts as a silent no-op without throwing `KeyError` or allocating a user record. | Demonstrates idempotent state mutation and defensive null/membership handling. |
+| **Empty feed for unknown user** | `GetNewsFeed(unknownUserId)` | `_users.TryGetValue` / `self.users.get` returns `Array.Empty<Tweet>()` / `[]` immediately without mutating `_users`. | Read queries must stay side-effect free and avoid polluting memory with ghost user entries. |
+| **Fewer than 10 total tweets** | User + followees have 3 tweets total; call `GetNewsFeed(userId, 10)` | Loop condition `maxHeap.Count > 0 && newsFeed.Count < limit` stops naturally once the heap empties and returns all 3 tweets in descending order. | Confirms the merge loop terminates cleanly with no null dereference or fixed-size padding bugs. |
+| **Timestamp tie-breaking** | Two tweets share the same timestamp (e.g., bursty external clock or multi-node clock skew) | In-memory engine avoids ties via atomic `Interlocked.Increment` / locked `timestamp_seq`. In Python `heapq`, the strictly increasing `seq` tie-breaker prevents `TypeError` on `TweetNode < TweetNode`. | Shows awareness of comparator safety and deterministic ordering when timestamps collide across shards. |
+| **`IDisposable` cleanup for `ReaderWriterLockSlim` (C#)** | Engine shuts down or is disposed via `using var twitter = new TwitterEngine();` | `User` implements `IDisposable` and disposes `_userLock`; `TwitterEngine.Dispose()` iterates `_users.Values` and disposes every `User`. | `ReaderWriterLockSlim` holds native synchronization resources; forgetting `IDisposable` risks handle leaks in long-running .NET services. |
+
+---
+
+## 🎙️ 45-Minute Interview Talk Track (V1 → V4 Evolution)
+
+Use this timed arc to narrate your design cleanly from first principles instead of jumping straight to the final architecture:
+
+| Time Window | Design Stage | What to Say Out Loud | Key Artifact / Trade-Off |
+| :--- | :--- | :--- | :--- |
+| **0–5 min** | **Clarify Scope & NFRs** | Lock in the 4 core methods (`PostTweet`, `GetNewsFeed`, `Follow`, `Unfollow`), top-10 feed cap, self-tweets included, and read-heavy ratio (~100:1 to 500:1 reads vs. writes). Ask whether single-process concurrency or distributed scale is the primary focus. | Bounded scope, explicit `K = 10`, monotonic clock vs. wall-clock skew. |
+| **5–10 min** | **V1: Naive Sort Baseline** | *"Start simple: store every tweet in a global list or per-user list, gather all tweets from the user and all `F` followees, and sort descending to take the top 10."* Name the bottleneck immediately: if `F = 500` and each has 1,000 tweets, you sort 500,000 items just to keep 10 (`O(T_total log T_total)`). | Establishes baseline so your optimization has measurable ROI. |
+| **10–20 min** | **V2: K-Way Merge on Linked Lists** | Introduce the newspaper-stack analogy. Store each user's tweets as a reverse-chronological singly-linked list (`HeadTweet` -> older). Seed a Max-Heap with only the `F` heads and pop `K = 10` times, pushing `node.Next` as you go. | Drops read latency from `O(T_total log T_total)` to `O(K log F)` with `O(F)` working memory. |
+| **20–32 min** | **V3: Thread-Safe Engine (`IDisposable`)** | Wrap the registry in `ConcurrentDictionary<int, User>`, use `Interlocked.Increment` for lock-free global ordering, and guard each `User`'s graph and `HeadTweet` pointer with a per-user `ReaderWriterLockSlim` (and implement `IDisposable` so locks are released on shutdown). Snapshot `_followees` under the read lock before building the heap to avoid holding locks across reads or risking deadlocks. | Fine-grained per-user locking keeps concurrent posts by different users completely uncontended. |
+| **32–40 min** | **V4: Hybrid Fanout (Push / Pull)** | Explain why V3's in-memory pull model evolves at Twitter scale: regular accounts (< 25K followers) push tweet IDs into followers' Redis `ZSET` timelines asynchronously via Kafka; celebrities (> 25K followers) skip fanout and are pulled at read time, then K-way merged with the cached timeline in < 1 ms. | Balances `O(1)` read speed for typical feeds against write-amplification protection for celebrities. |
+| **40–45 min** | **Edge Cases & Curveballs** | Walk through the edge-case matrix (self-follow, unfollow missing, empty feed, < 10 tweets, tie-breaking, `IDisposable`) and answer 1–2 Staff-level curveball drills below. | Signals production maturity and calm architectural rigor. |
+
+### Curveball Drills (Extensibility & Production Resilience)
+1. **Tweet deletion & visibility filtering during K-Way Merge:** *"Suppose a tweet is deleted, marked private, or posted by a suspended account while its node is still in the author's linked list. How does `GetNewsFeed` still return 10 valid tweets?"*
+   - **Defense:** Keep the linked-list `Next` pointer intact and attach a tombstone/visibility flag (e.g., `IsDeleted`, `Visibility`) or check a fast `HashSet`/Bloom filter of deleted IDs. In the `while (maxHeap.Count > 0 && newsFeed.Count < limit)` loop, **always advance `mostRecentTweet.Next` into the heap**, and only append the tweet to `newsFeed` if it passes visibility checks. Because deleted/hidden tweets don't increment `newsFeed.Count`, the merge naturally backfills up to `K = 10` visible items. Call out the worst-case edge case: if a user's top 100 tweets are all deleted, the merge scans extra nodes—mitigate with periodic background compaction/hard deletion or a scan budget.
+2. **Muting & blocking without rebuilding every follower's Redis `ZSET`:** *"If Alice mutes or blocks Bob—who has 5M followers—we can't scan and rewrite millions of Redis timelines. How do we handle it cleanly?"*
+   - **Defense:** Keep **write-side fanout unchanged** and filter on the **read path** using a tiny per-viewer `MutedOrBlocked` set (stored in Redis or an in-memory cache keyed by `viewerId`). When Alice requests her feed, over-fetch a small buffer from her Redis `ZSET` (e.g., `LIMIT 0 30` instead of `10`), drop any tweet whose `authorId` is in Alice's mute/block set, and return the first 10 survivors. If fewer than 10 survive (e.g., Alice muted a very noisy account), paginate deeper using the last seen `timestamp` cursor. Blocking also removes the `follow` edge bidirectionally so future Push fanout stops automatically—zero expensive `ZSET` rebuilds required.
 
 ---
 

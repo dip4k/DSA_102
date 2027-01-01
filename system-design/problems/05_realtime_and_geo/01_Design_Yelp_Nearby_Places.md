@@ -19,6 +19,7 @@
 - **Out of Scope:** User authentication and OAuth flows, personalized ML feed recommendations, table reservations, food delivery logistics, and billing or promoted ad auctions.
 
 ### Non-Functional Requirements
+
 | Requirement | Target / Expectation | Why It Matters for Design |
 | :--- | :--- | :--- |
 | **Scale** | ~100M DAU, ~200M global businesses, ~100:1 to 1000:1 read-to-write ratio | Reads dominate completely, so we must optimize for fast spatial lookups and heavy caching rather than write throughput. |
@@ -27,12 +28,10 @@
 | **Durability** | Zero data loss for business listings, reviews, and uploaded photos | Source-of-truth records and media blobs must be durably persisted in replicated relational storage and object storage (S3). |
 
 ### Back-of-the-Envelope Estimation (Only What Drives Design)
-- **Read QPS:** With `100M DAU` averaging `5 searches/day`, we serve `500M searches/day`. That averages to `500,000,000 / 86,400` or roughly `5,800 QPS`. During a 3x lunch or dinner rush, peak read traffic hits `~17,400 QPS`, so we should design for `20,000–30,000 QPS` with headroom.
-- **Write QPS:** Business updates and new reviews total roughly `5M writes/day`, which is only `~58 QPS` on average and `~180 QPS` at peak. Writes are tiny compared to reads.
-- **Storage & RAM Fit:**
-  - **Business Metadata:** `200M businesses * 2 KB` is `~400 GB`, which easily fits on modern SSD-backed relational nodes.
-  - **Geospatial Index Footprint:** Storing just `(business_id, lat, lng)` takes roughly `32 bytes` per business, so `200M * 32 bytes` is only `~6.4 GB`. **This is a huge architectural insight:** the entire global spatial index fits comfortably in RAM on a single machine or small Redis cluster.
-  - **Reviews & Photos:** `500M reviews * 1 KB` equals `~500 GB` in the database, whereas `1B photos * 500 KB` equals `~500 TB` of binary blobs that must live in S3 + CDN rather than inside our database.
+
+With `100M DAU` averaging `5 searches/day`, the platform serves `500M searches/day`, which works out to roughly `5,800 QPS` on average (`500,000,000 / 86,400`). During a 3x lunch or dinner rush, peak read traffic hits `~17,400 QPS`, so we should design for `20,000–30,000 QPS` with comfortable headroom. By contrast, business updates and new reviews total only about `5M writes/day`—roughly `~58 QPS` on average and `~180 QPS` at peak—meaning reads completely dominate the workload.
+
+On the storage side, `200M businesses * 2 KB` of metadata requires `~400 GB`, which easily fits on modern SSD-backed relational nodes. Even more importantly, storing just `(business_id, lat, lng)` takes roughly `32 bytes` per business, so the entire global geospatial index occupies only `~6.4 GB` (`200M * 32 bytes`) and fits comfortably in RAM on a single machine or small Redis cluster. Meanwhile, `500M reviews * 1 KB` equals `~500 GB` in the database, whereas `1B photos * 500 KB` equals `~500 TB` of binary blobs that must live in S3 and a CDN rather than inside our primary database.
 
 ---
 
@@ -132,7 +131,7 @@ GET /v1/places/nearby?lat=37.7749&lng=-122.4194&radius=5000&category=coffee&sort
   "next_cursor": "eyJvZmZzZXQiOjQwfQ"
 }
 ```
-- **Edge Status Codes:** `400 Bad Request` if `lat` is outside `[-90, 90]`, `lng` is outside `[-180, 180]`, or `radius` exceeds the maximum bound (e.g., `> 50,000 m`); `429 Too Many Requests` with a `Retry-After` header if a scraper or bot exceeds rate limits.
+**Edge Status Codes:** The endpoint returns `400 Bad Request` if `lat` is outside `[-90, 90]`, `lng` is outside `[-180, 180]`, or `radius` violates the allowed bound (`<= 50,000 m`). It also returns `429 Too Many Requests` with a `Retry-After` header whenever a scraper or bot exceeds per-client rate limits.
 
 ### Endpoint 2: Get Business Details (Read)
 ```http
@@ -151,7 +150,7 @@ GET /v1/places/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
   "recent_reviews": [ ... ]
 }
 ```
-- **Edge Status Codes:** `404 Not Found` if the business does not exist or has been soft-deleted (`is_active = false`).
+**Edge Status Codes:** The endpoint returns `404 Not Found` if the requested business does not exist or has been soft-deleted (`is_active = false`).
 
 ### Endpoint 3: Create / Update Business Listing (Write)
 ```http
@@ -175,7 +174,7 @@ Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
   "status": "active"
 }
 ```
-- **Edge Status Codes:** `401 Unauthorized` or `403 Forbidden` if the caller is not authenticated or does not match `owner_id` on `PUT /v1/places/{business_id}`; `409 Conflict` if a duplicate listing exists at the same name and coordinates; `422 Unprocessable Entity` if `hours_json` or `category` fails schema validation.
+**Edge Status Codes:** The endpoint returns `401 Unauthorized` or `403 Forbidden` if the caller is unauthenticated or does not match `owner_id` on `PUT /v1/places/{business_id}`. It returns `409 Conflict` if a duplicate listing already exists with the same name and coordinates, and `422 Unprocessable Entity` if `hours_json` or `category` fails schema validation.
 
 ### Endpoint 4: Submit Review & Media Pre-Sign (Write)
 ```http
@@ -195,7 +194,7 @@ Idempotency-Key: 7f9c24e1-1122-4a88-9012-112233445566
   "created_at": "2026-12-22T15:30:00Z"
 }
 ```
-- **Edge Status Codes:** `409 Conflict` if the user already reviewed this business (`uq_user_business_review`) or reused an `Idempotency-Key` with a different body; `413 Payload Too Large` if review text or an inline payload exceeds size limits (photos must be uploaded via a pre-signed URL from `POST /v1/media/presign` capped at `10 MB`); `429 Too Many Requests` for anti-spam or review-bombing protection.
+**Edge Status Codes:** The endpoint returns `409 Conflict` if the user has already reviewed this business (`uq_user_business_review`) or reused an `Idempotency-Key` with a different request body. It returns `413 Payload Too Large` if review text or an inline payload exceeds size limits—photos must be uploaded via a pre-signed URL from `POST /v1/media/presign` capped at `10 MB`—and `429 Too Many Requests` to guard against spam or review bombing.
 
 ---
 
@@ -205,6 +204,7 @@ Idempotency-Key: 7f9c24e1-1122-4a88-9012-112233445566
 > *"Let's evolve our architecture in three deliberate stages. We will start with a simple monolith backed by PostGIS, then split reads from writes and introduce Redis GEO plus S3/CDN for scale, and finally add multi-region GeoDNS, L1 in-process caching, and async review aggregation for production resilience."*
 
 ### Version 1: Simple (Baseline MVP)
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
 flowchart LR
@@ -217,13 +217,13 @@ flowchart LR
     style API fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
     style DB fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
-- **Block Explanation (What Each Block Does):**
-  - **Load Balancer (`LB`):** Terminates TLS and distributes incoming HTTP requests across stateless API instances.
-  - **Monolith API:** Serves nearby searches (`ST_DWithin`), business profile reads, owner CRUD, and review submissions in a single codebase.
-  - **PostgreSQL + PostGIS:** Acts as both the durable source of truth and the spatial search engine using a `GiST` R-Tree index on `location`.
-- **Where It Breaks:** At `~17,400 peak QPS`, a single PostgreSQL node saturates its CPU running `ST_DWithin`, `ST_Distance` sorting, and `JSONB` filtering on every search. Write locks from reviews contend with heavy read queries, and serving photos through the API/DB quickly exhausts network bandwidth.
+
+In this baseline design, a Load Balancer terminates TLS and spreads incoming HTTP requests across stateless Monolith API instances. That single API handles nearby searches (`ST_DWithin`), business profile reads, owner CRUD operations, and review submissions against one PostgreSQL database enabled with PostGIS. PostgreSQL acts as both the durable source of truth and the spatial search engine via a `GiST` R-Tree index on `location`.
+
+This MVP breaks down once traffic climbs toward `~17,400 peak QPS`, because a single PostgreSQL node saturates its CPU running `ST_DWithin`, `ST_Distance` sorting, and `JSONB` filtering on every search. Write locks from incoming reviews contend with heavy read queries, and proxying photos through the API and database quickly exhausts network bandwidth.
 
 ### Version 2: Better (Scaled Core)
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
 flowchart LR
@@ -248,14 +248,13 @@ flowchart LR
     style Replica fill:#fff3e0,stroke:#ef6c00,color:#e65100
     style Worker fill:#e0f7fa,stroke:#00838f,color:#006064
 ```
-- **Block Explanation (What Each Block Adds):**
-  - **API Gateway:** Centralizes JWT authentication, per-IP rate limiting (`429`), and read/write routing.
-  - **Location Search Service (`LBS`) & Redis GEO:** Offloads proximity searches from PostgreSQL. `LBS` executes a **"Box First, Circle Second"** strategy—querying `Redis GEO` (or `Geohash` tiles) in RAM for candidate IDs, computing exact Haversine distance and Top-K sorting, and hydrating metadata from `biz:{id}` keys.
-  - **Elasticsearch:** Handles complex queries that combine full-text keywords (like `"tacos"`), geo-radius, and multi-attribute facets (`min_rating`, `price_tier`).
-  - **Business & Review Service + Postgres Replicas:** Isolates writes to the `Postgres Primary` while `LBS` falls back to `Read Replicas` on cache misses.
-  - **CDC / Kafka + Index Sync Worker:** Streams committed WAL changes from `Postgres Primary` via Debezium and Kafka to update `Redis` and `Elasticsearch` within `< 5s`, eliminating fragile dual-writes. *(Media uploads go directly from Client to S3 via pre-signed URLs and are served over a CDN.)*
+
+To scale reads independently from writes, an API Gateway now centralizes JWT authentication, per-IP rate limiting (`429`), and read/write routing. Read traffic flows to the Location Search Service (`LBS`), which uses a **"Box First, Circle Second"** strategy: it pulls candidate business IDs from `Redis GEO` in RAM, computes exact Haversine distance and Top-K sorting, and hydrates details from `biz:{id}` cache entries. When users include keywords like `"tacos"` or multi-attribute facets (`min_rating`, `price_tier`), `LBS` delegates the query to Elasticsearch instead.
+
+On the write side, the Business & Review Service isolates mutations onto the Postgres Primary, while `LBS` falls back to Postgres Read Replicas on cache misses. Debezium captures committed WAL changes from the primary and streams them over Kafka to an Index Sync Worker, updating Redis and Elasticsearch within `< 5s` without fragile dual-writes. Meanwhile, photo uploads bypass application servers entirely by moving directly from the client to S3 via pre-signed URLs and serving over a CDN.
 
 ### Version 3: Enhanced (Production / Staff-Level)
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 14}}}%%
 flowchart LR
@@ -280,10 +279,10 @@ flowchart LR
     style Kafka fill:#fff8e1,stroke:#f9a825,color:#f57f17
     style Workers fill:#e0f7fa,stroke:#00838f,color:#006064
 ```
-- **Block Explanation (What Each Block Adds):**
-  - **GeoDNS + CDN:** Routes users in North America, Europe, and APAC to their nearest regional cluster, cutting network round-trip time from `~150 ms` to `20–40 ms` while serving 500 TB of business photos from edge PoPs.
-  - **L1 In-Process Cache + Circuit Breakers:** Caches ultra-hot urban tiles (such as Manhattan or downtown SF) directly inside `LBS` memory for a few seconds to prevent Redis single-shard hotkeys. Circuit breakers let `LBS` fall back from `Elasticsearch` to `Redis GEO` or `PostGIS Replicas` during partial outages.
-  - **Async Rating Aggregators:** Instead of locking a popular restaurant's row in `businesses` on every new review, `Kafka` consumers batch `ReviewCreated` events and update `avg_rating` and `review_count` asynchronously.
+
+At global production scale, GeoDNS and a CDN route users in North America, Europe, and APAC to their nearest regional cluster, cutting network round-trip time from `~150 ms` to `20–40 ms` while serving 500 TB of business photos from edge PoPs. Inside each region, `LBS` nodes add an L1 in-process cache for ultra-hot urban tiles like Manhattan or downtown San Francisco to shield Redis from single-shard hotkey spikes. Circuit breakers wrap downstream dependencies so `LBS` can degrade smoothly from Elasticsearch to Redis GEO or PostGIS Replicas during partial outages.
+
+Finally, dedicated async rating aggregators replace synchronous row updates on `businesses`. Instead of locking a popular restaurant's database row on every new review, Kafka consumers batch `ReviewCreated` events and recompute `avg_rating` and `review_count` in the background.
 
 | HLD Version | What Changed | Bottleneck Solved | Trade-Off Added |
 | :--- | :--- | :--- | :--- |
@@ -304,8 +303,8 @@ flowchart LR
 > *"A basic geohash lookup sounds easy on paper, but three real-world problems trip up most candidates: picking the right spatial index for mixed queries, handling massive density skew between Manhattan and rural Montana, and keeping ratings and indexes fresh without distributed transactions. Let's tackle those three head-on."*
 
 ### Deep Dive 1: Spatial Indexing Strategy
-- **The Challenge:** Standard 2D B-Tree range queries (`WHERE lat BETWEEN ... AND lng BETWEEN ...`) cannot efficiently intersect two independent ranges, causing PostgreSQL to scan millions of rows. We need a spatial index that narrows 200M businesses down to a few hundred candidates in milliseconds while also supporting optional text search and filters.
-- **Options Considered:**
+
+Standard 2D B-Tree range queries (`WHERE lat BETWEEN ... AND lng BETWEEN ...`) cannot efficiently intersect two independent ranges, which forces PostgreSQL to scan millions of rows on busy queries. We need a spatial indexing approach that narrows 200M businesses down to a few hundred candidates in milliseconds while also supporting optional text search and attribute filters. The table below compares the four primary options we can combine in production.
 
 | Option | Pros | Cons | Verdict |
 | :--- | :--- | :--- | :--- |
@@ -314,11 +313,11 @@ flowchart LR
 | **Elasticsearch (`BKD-tree` + Inverted Index)** | Combines full-text search (`"ramen"`), geo-radius, and multi-attribute facets (`price`, `rating`) in one query. | Higher CPU/memory cost per query than Redis; ~1s near-real-time refresh lag. | ✅ Chosen for text + faceted search |
 | **PostgreSQL + PostGIS (`GiST` R-Tree)** | Strongly consistent ACID joins and exact polygon queries (e.g., neighborhood boundaries). | Too slow and CPU-intensive to serve `20k–30k QPS` directly without caching. | ✅ Chosen as Source of Truth & fallback |
 
-- **How It Works:** We apply a **"Box First, Circle Second"** pipeline. For pure `"nearby"` browse queries without text keywords, `LBS` queries `Redis GEO` (`GEOSEARCH`) to grab candidate IDs inside a coarse bounding region in under `2 ms`. When the user enters a keyword like `"coffee"` alongside filters, `LBS` routes the query to `Elasticsearch`, which intersects the inverted text index with its `BKD-tree` spatial index. In both cases, `LBS` computes exact Haversine distance only on the small candidate set before returning the sorted top K results.
+Think of our **"Box First, Circle Second"** 9-cell lookup like checking your block on a paper city map along with its 8 surrounding blocks before pulling out a compass to measure the exact distance to each coffee shop. For pure nearby browse queries without text keywords, `LBS` queries `Redis GEO` (`GEOSEARCH`) to grab candidate IDs inside a coarse bounding region in under `2 ms`. When the user enters a keyword like `"coffee"` alongside filters, `LBS` routes the query to `Elasticsearch`, which intersects its inverted text index with its `BKD-tree` spatial index. In both paths, `LBS` computes exact Haversine distance only on the small candidate set before returning the sorted top K results.
 
 ### Deep Dive 2: Hotspot Mitigation & Read Scaling in Dense Cities
-- **The Challenge:** A uniform Geohash precision-5 cell (`~5 km x 5 km`) in rural Wyoming might hold 2 businesses, while the exact same cell size in Manhattan or Tokyo holds over `10,000` businesses. If we shard or cache by fixed geohash cells, dense urban tiles become massive hotkeys that spike Redis CPU and force `LBS` to run Haversine math on thousands of candidates per request.
-- **Options Considered:**
+
+A uniform Geohash precision-5 cell (`~5 km x 5 km`) in rural Wyoming might hold just 2 businesses, while the exact same cell size in Manhattan or Tokyo holds over `10,000` businesses. If we shard or cache by fixed geohash cells, dense urban tiles become massive hotkeys that spike Redis CPU and force `LBS` to run Haversine math on thousands of candidates per request. Below is how the main scaling strategies compare against this skew.
 
 | Option | Pros | Cons | Verdict |
 | :--- | :--- | :--- | :--- |
@@ -326,11 +325,11 @@ flowchart LR
 | **Adaptive Subdivision (Precision-6/7) + Ring Expansion** | Splits dense cells into smaller sub-tiles capped at ~500 POIs; starts with a small radius (`500m`) and expands only if `< 20` results match. | Slightly more complex query logic if a sparse area requires expanding outward. | ✅ Chosen |
 | **Full Spatial Index Replication + L1 Cache** | Since the entire `~6.4 GB` spatial index fits in RAM, every regional cluster holds a full replica; L1 in-process cache absorbs lunch-hour spikes. | Requires invalidation/short TTLs on L1 cache. | ✅ Chosen |
 
-- **How It Works:** Because `200M` business coordinates occupy only `~6.4 GB`, we replicate the full geospatial index across regional Redis clusters rather than sharding by geography. To tame Manhattan-scale density, `LBS` uses **ring expansion**—starting with a tight `500m` or `1 km` search in dense areas and only expanding to `5 km` or `20 km` if fewer than `20` matching businesses are found. Simultaneously, an L1 in-process cache on `LBS` nodes holds hot `(geohash_p6, category)` responses for `10–30 seconds`, shielding Redis from thundering herds during lunch rush.
+Because `200M` business coordinates occupy only `~6.4 GB`, we replicate the full geospatial index across regional Redis clusters rather than sharding by geography. To tame Manhattan-scale density, `LBS` uses **ring expansion**, starting with a tight `500m` or `1 km` search in dense areas and expanding to `5 km` or `20 km` only if fewer than `20` matching businesses are found. Simultaneously, an L1 in-process cache on `LBS` nodes holds hot `(geohash_p6, category)` responses for `10–30 seconds`, shielding Redis from thundering herds during lunch rush.
 
 ### Deep Dive 3: Keeping Search Indexes & Rating Aggregates Fresh
-- **The Challenge:** When a business updates its address or a user posts a 5-star review, we must update `Postgres Primary`, `Redis GEO`, `biz:{id}`, and `Elasticsearch`. Running a distributed two-phase commit (`2PC`) across all four systems would tank write availability and latency, while updating `avg_rating` synchronously inside the review transaction creates row-lock contention on viral restaurants.
-- **Options Considered:**
+
+When a business updates its address or a user posts a 5-star review, four downstream stores must eventually reflect that change: `Postgres Primary`, `Redis GEO`, `biz:{id}`, and `Elasticsearch`. Running a distributed two-phase commit (`2PC`) across all four systems would tank write availability and latency, while updating `avg_rating` synchronously inside the review transaction creates row-lock contention on viral restaurants. The table below weighs our three options for keeping every read tier in sync.
 
 | Option | Pros | Cons | Verdict |
 | :--- | :--- | :--- | :--- |
@@ -338,7 +337,7 @@ flowchart LR
 | **App-Level Dual Write** | Easy to code initially. | Partial failures (Postgres succeeds, ES fails) cause silent data drift. | ❌ Rejected |
 | **Debezium CDC + Kafka + Async Aggregators** | Atomic Postgres WAL commits; guaranteed eventual consistency (`< 5s`); zero row-lock contention on `businesses`. | Slight replication lag (`1–5s`) before new businesses or ratings appear in search. | ✅ Chosen |
 
-- **How It Works:** All writes commit atomically to `Postgres Primary` first. Debezium tails the Postgres write-ahead log (WAL) and emits `BusinessUpdated` and `ReviewCreated` events to `Kafka`. Idempotent consumers update `Redis GEO`, refresh `biz:{id}`, and re-index `Elasticsearch`. A dedicated rating-aggregator consumer batches `ReviewCreated` events to recompute `avg_rating` and `review_count` without blocking concurrent reviewers.
+In our production pipeline, all writes commit atomically to `Postgres Primary` first. Debezium tails the Postgres write-ahead log (WAL) and emits `BusinessUpdated` and `ReviewCreated` events to `Kafka`, where idempotent consumers update `Redis GEO`, refresh `biz:{id}`, and re-index `Elasticsearch`. A dedicated rating-aggregator consumer batches `ReviewCreated` events to recompute `avg_rating` and `review_count` asynchronously without blocking concurrent reviewers.
 
 ---
 

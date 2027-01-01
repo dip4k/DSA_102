@@ -134,38 +134,49 @@ flowchart TD
 - **Balanced Tree:** Heights of left and right subtrees differ by `<= 1` at every node (AVL definition).
 - **Degenerate Tree:** Every parent has only one child, forming an effective linked list (`height = n`).
 
+#### Part A: Full & Complete Trees
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    subgraph FullTree["Full Tree (0 or 2 Children)"]
-        F1["1"] --> F2["2"]
-        F1 --> F3["3"]
-        F2 --> F4["4"]
-        F2 --> F5["5"]
+    classDef valid fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+
+    subgraph FullTree["✅ Full Tree (0 or 2 Children)"]
+        F1["1"]:::valid --> F2["2"]:::valid
+        F1 --> F3["3"]:::valid
+        F2 --> F4["4"]:::valid
+        F2 --> F5["5"]:::valid
     end
 
-    subgraph CompleteTree["Complete Tree (Left-to-Right)"]
-        C1["1"] --> C2["2"]
-        C1 --> C3["3"]
-        C2 --> C4["4"]
-        C2 --> C5["5"]
-        C3 --> C6["6"]
+    subgraph CompleteTree["✅ Complete Tree (Left-to-Right)"]
+        C1["1"]:::valid --> C2["2"]:::valid
+        C1 --> C3["3"]:::valid
+        C2 --> C4["4"]:::valid
+        C2 --> C5["5"]:::valid
+        C3 --> C6["6"]:::valid
+    end
+```
+
+#### Part B: Balanced & Degenerate Trees
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef valid fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    classDef invalid fill:#ffebee,stroke:#c62828,stroke-width:2px,color:#b71c1c
+
+    subgraph BalancedTree["✅ Balanced Tree (|Δh| <= 1)"]
+        B1["1"]:::valid --> B2["2"]:::valid
+        B1 --> B3["3"]:::valid
+        B2 --> B4["4"]:::valid
+        B2 --> B5["5"]:::valid
     end
 
-    subgraph BalancedTree["Balanced Tree (|Δh| &le; 1)"]
-        B1["1"] --> B2["2"]
-        B1 --> B3["3"]
-        B2 --> B4["4"]
-        B2 --> B5["5"]
+    subgraph DegenerateTree["❌ Degenerate Tree (Height = N)"]
+        D1["1"]:::invalid --> D2["2"]:::invalid
+        D2 --> D3["3"]:::invalid
+        D3 --> D4["4"]:::invalid
     end
-
-    subgraph DegenerateTree["Degenerate Tree (Height = N)"]
-        D1["1"] --> D2["2"]
-        D2 --> D3["3"]
-        D3 --> D4["4"]
-    end
-
-    classDef default fill:#1e293b,stroke:#3b82f6,stroke-width:2px,color:#ffffff
 ```
 
 ---

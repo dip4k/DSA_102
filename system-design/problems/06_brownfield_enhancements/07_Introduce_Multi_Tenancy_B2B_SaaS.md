@@ -29,10 +29,9 @@ flowchart LR
     style DB2 fill:#fff3e0,stroke:#ef6c00,color:#e65100
 ```
 
-- **Block Explanation:**
-  - **Per-Tenant Ingress & Dedicated Kubernetes Pods (`420` stacks):** Every customer—whether a 5-person startup or a Fortune 500 enterprise—receives an isolated Kubernetes namespace, a dedicated .NET 8 / Node.js API deployment, and a dedicated Redis instance for sessions and caching.
-  - **Dedicated RDS PostgreSQL Instances (`db_tenant_<id>`):** Each customer owns a standalone PostgreSQL 15 instance behind a per-tenant connection pool. The application assumes single-tenancy everywhere, so tables have no `tenant_id` column and queries run without tenant scoping.
-  - **Traffic Skew:** Aggregate fleet peak is `18,000 QPS` (`12,500 QPS` reads, `5,500 QPS` writes). Traffic follows a steep power-law curve: the top `5%` of Enterprise tenants generate `~60%` of total traffic and `~75%` of write volume, while the bottom `300` SMB tenants average `< 5 QPS` each.
+Following a single customer request today shows why the fleet struggles to scale. Every incoming call—whether from a five-person startup or a Fortune 500 enterprise—lands on a per-tenant ingress and enters an isolated Kubernetes namespace running its own dedicated .NET 8 / Node.js API pod and Redis cache (`420` stacks total). From there, the application connects to that customer's standalone PostgreSQL 15 instance (`db_tenant_<id>`) behind a dedicated connection pool. Because the codebase assumes single-tenancy everywhere, tables have no `tenant_id` column and queries run without any tenant scoping.
+
+Across the fleet, aggregate peak traffic hits `18,000 QPS` (`12,500 QPS` reads and `5,500 QPS` writes), but the load is heavily skewed along a power-law curve. The top `5%` of Enterprise tenants generate roughly `60%` of total traffic and `75%` of write volume, while the bottom `300` SMB tenants average under `5 QPS` each—leaving hundreds of paid databases and pods mostly idle.
 
 ### Bottleneck Diagnosis & Constraints
 
@@ -50,6 +49,8 @@ flowchart LR
 
 > 💭 **Thinking Out Loud:**
 > *"Rewriting our core business logic to support multi-tenancy from scratch would stall product delivery for months and introduce regressions. Following the AWS Well-Architected SaaS Lens (Pool / Bridge / Silo), we should keep our domain logic untouched, wrap it with tenant context and edge rate limiting, consolidate the 390 SMBs into a Row-Level Security pool, and preserve physical silos only for the 30 high-paying VIPs."*
+
+A helpful way to anchor this **Pool / Bridge / Silo** hybrid model in a 45-minute pitch is to think of housing. The `390` SMB tenants live in a modern **apartment building (Pool)**: everyone shares the foundation and main plumbing to keep rent low, while strict keyed locks (PostgreSQL Row-Level Security) ensure no neighbor can ever open another unit's door. The `30` Enterprise VIPs live in **standalone private houses (Silo)** with their own dedicated water mains, electrical panels, and yards so a neighbor's party never affects their utilities or compliance boundaries. The **Tenant Directory and Edge Gateway act as the neighborhood dispatch office (Bridge)**, reading each visitor's badge at the gate and directing them cleanly to the right apartment unit or private house.
 
 | Component / Layer | Decision | Architectural Action | Why (ROI & Risk) |
 | :--- | :--- | :--- | :--- |
@@ -89,11 +90,11 @@ flowchart LR
     style VIPDB fill:#ede7f6,stroke:#4527a0,color:#311b92
 ```
 
-- **Block Explanation:**
-  - **Edge Gateway (`Envoy / Kong / YARP`):** Validates the JWT, extracts `tenant_id` and `tier`, and checks a Redis-backed distributed Token Bucket rate limiter (`429 Too Many Requests` with `Retry-After` if exceeded) before forwarding traffic.
-  - **Tenant Directory & Routing Service:** Stores the authoritative mapping of `tenant_id -> target_cell` (`pool-us-east` vs. `vip-cell-07`) and caches it locally in the gateway with short TTLs and pub/sub invalidation, enabling sub-5-second routing flips.
-  - **Pooled API Fleet + PgBouncer (Transaction Mode) + Shared Pool DB:** Handles all `390` SMB tenants on shared stateless compute. Each request opens a database transaction, executes `SET LOCAL app.current_tenant = '<uuid>'`, and runs queries under `FORCE ROW LEVEL SECURITY` using a restricted `tenant_app` role.
-  - **VIP Cells / Pods:** Dedicated compute workers, dedicated Redis, dedicated PgBouncer, and a dedicated PostgreSQL shard for each Enterprise tenant (or small regional Enterprise cohort). A failure in one VIP Cell is strictly contained to `1/N` tenants.
+To see how the hybrid model works at runtime, follow a single request from the client to the database. Every call first hits the **Edge Gateway** (`Envoy / Kong / YARP`), which validates the JWT, extracts `tenant_id` and `tier`, and checks a Redis-backed distributed Token Bucket rate limiter (returning `429 Too Many Requests` with `Retry-After` if exceeded) before forwarding traffic inward. Next, the gateway consults a cached entry from the **Tenant Directory & Routing Service**, which stores the authoritative `tenant_id -> target_cell` mapping (`pool-us-east` versus `vip-cell-07`) and stays fresh via short TTLs and pub/sub invalidation so routing flips take under five seconds.
+
+If the tenant belongs to the Standard SMB tier, the gateway routes the request to the **Pooled API Fleet**, which serves all `390` SMB customers on shared stateless compute. Each request opens an explicit database transaction through **PgBouncer (Transaction Mode)**, sets `SET LOCAL app.current_tenant = '<uuid>'`, and runs queries against the **Shared Pool DB** under `FORCE ROW LEVEL SECURITY` using a restricted `tenant_app` role. The `LOCAL` keyword is critical here: omitting `LOCAL` sets the variable at the *session* level, which survives after a transaction finishes and lets PgBouncer hand that recycled connection—still carrying Tenant A's UUID—to Tenant B's next request, causing a cross-tenant breach (see Section 6, Failure Modes).
+
+If instead the tenant is an Enterprise VIP, the gateway steers the request straight into a dedicated **VIP Cell / Pod**. Each cell bundles its own compute workers, Redis cache, PgBouncer pool, and PostgreSQL shard for a single Enterprise tenant (or small regional cohort), so a bad deployment or batch spike in one cell is strictly contained to `1/N` tenants without touching the shared pool.
 
 ### Data Integration Strategy
 
@@ -128,24 +129,28 @@ flowchart LR
 ```
 
 ### 1. Backward Compatibility (Expand & Contract)
-- **Expand (Additive Schema & RLS Setup):**
-  - On the target Shared Pool Cluster, every table includes `tenant_id UUID NOT NULL` as the **leading column** in all composite primary keys, unique constraints, and secondary indexes so PostgreSQL can use index-only or index-range scans per tenant:
-    ```sql
-    CREATE INDEX CONCURRENTLY idx_orders_tenant_created
-      ON orders (tenant_id, created_at DESC);
-    ```
-  - Enable and force Row-Level Security so even table owners cannot accidentally bypass isolation, and guard against empty session settings with `NULLIF`:
-    ```sql
-    ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
-    ALTER TABLE orders FORCE ROW LEVEL SECURITY;
 
-    CREATE POLICY tenant_isolation ON orders
-      USING (tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid)
-      WITH CHECK (tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid);
-    ```
-  - Connect the application fleet using a restricted role `tenant_app` (`NOSUPERUSER`, `NOBYPASSRLS`, owns no tables).
-- **Contract (Post-Cutover Cleanup):**
-  - Keep legacy `db_tenant_<id>` instances warm for a `14-day` soak period after cutover. Once metrics are clean, revoke legacy DB credentials, archive final snapshots to cold object storage (S3), and decommission the idle RDS instances and Kubernetes namespaces.
+During the **Expand** phase, all schema changes on the target Shared Pool Cluster are purely additive so live migrations never block. Every table includes `tenant_id UUID NOT NULL` as the **leading column** in composite primary keys, unique constraints, and secondary indexes, letting PostgreSQL satisfy per-tenant queries with fast index-only or index-range scans:
+
+```sql
+CREATE INDEX CONCURRENTLY idx_orders_tenant_created
+  ON orders (tenant_id, created_at DESC);
+```
+
+Next, enable and force Row-Level Security so even table owners cannot accidentally bypass isolation. Wrapping `current_setting('app.current_tenant', true)` in `NULLIF(..., '')` guarantees that a missing or empty session setting safely evaluates to `NULL` and returns zero rows instead of throwing a cast error or leaking data:
+
+```sql
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE orders FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation ON orders
+  USING (tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid);
+```
+
+The application fleet always connects through a restricted role named `tenant_app` (`NOSUPERUSER`, `NOBYPASSRLS`, owning no tables) so no query can silently skip the RLS policy.
+
+During the **Contract** phase after cutover, keep each legacy `db_tenant_<id>` instance warm for a `14-day` soak period. Once latency, error, and parity dashboards stay clean, revoke legacy database credentials, archive final snapshots to cold object storage (S3), and decommission the idle RDS instances and Kubernetes namespaces.
 
 ### 2. Concrete 4-Step Data Migration (Per Tenant / Cohort)
 1. **Step 1 — Snapshot + WAL Stream (Debezium CDC):** Attach a Debezium PostgreSQL connector to each legacy `db_tenant_<id>` instance. Debezium takes a consistent initial snapshot and continuously streams `INSERT`, `UPDATE`, and `DELETE` WAL events into Kafka.
@@ -164,20 +169,26 @@ flowchart LR
 > 💭 **Thinking Out Loud:**
 > *"If a migrated tenant experiences elevated P99 latency or an unexpected error spike during the 5% canary, we need a sub-5-second escape hatch that does not lose any writes performed on the new stack."*
 
-- **Instant Rollback (`< 5 seconds`):**
-  - Keep **reverse CDC** running from the Target Pool/VIP Shard back to the legacy `db_tenant_<id>` instance for `48–72 hours` post-cutover for high-value tenants.
-  - If an error budget alert fires, flip the `tenant_id` entry in the **Tenant Routing Directory** back to the legacy silo. Because reverse CDC kept the legacy database synchronized, no writes are lost.
-  - No destructive DDL or instance termination occurs until the `14-day` soak period completes cleanly.
-- **Blast Radius Control (Bulkheads, Rate Limiting & Circuit Breakers):**
-  - **VIP Cell / Pod Bulkheads:** Enterprise VIPs run in physically isolated Cells (dedicated workers, Redis, PgBouncer, and PostgreSQL shard). A bad deployment or traffic spike in Cell-1 affects `1/N` tenants—never the SMB Pool or other VIPs.
-  - **Pool Bulkheads:** Cap PgBouncer connection pool sizes per tier, isolate async worker queues (`vip-high-prio` vs. `pool-standard`), and enforce per-tenant in-flight request limits (`max_in_flight_requests` per `tenant_id`) so one noisy SMB cannot exhaust `tenant_app` connections.
-  - **Tenant-Aware Rate Limiting:** Enforce a Redis-backed distributed **Token Bucket** at the Edge Gateway keyed by `tenant_id` and `tier` (e.g., Standard: `100 req/s` with burst `200`; VIP: `5,000 req/s` dedicated), returning `429 Too Many Requests` with `Retry-After`.
-  - **Circuit Breakers:** Configure per-shard and per-cell circuit breakers at the gateway and worker layers so a degraded shard fails fast instead of exhausting gateway threads for healthy tenants.
-- **Observability (Golden Signals Partitioned by `tenant_id` & `tier`):**
-  - **Latency:** Track `P50 / P95 / P99` API and DB query duration segmented by `tier` (`pool` vs. `vip`) and `shard_id` to catch RLS `Seq Scan` regressions immediately.
-  - **Traffic:** Monitor QPS, active concurrent connections, and Debezium CDC replication lag (`ms`) per tenant and per shard.
-  - **Errors:** Alert on `5xx` rates, `429` throttling spikes (early noisy-neighbor detection), and **missing/mismatched RLS context errors** (which must page on-call as `SEV-1` immediately).
-  - **Saturation:** Watch PgBouncer `cl_waiting` queue depth, PostgreSQL CPU/IOPS, worker queue depth per tier, and connection pool utilization (`%`).
+### Instant Rollback (`< 5 seconds`)
+
+Keep **reverse CDC** running from the Target Pool or VIP Shard back to the legacy `db_tenant_<id>` instance for `48–72 hours` after cutover on high-value tenants. If an error budget alert fires, flip that single `tenant_id` entry in the **Tenant Routing Directory** back to the legacy silo. Because reverse CDC kept the legacy database synchronized, no writes are lost, and no destructive DDL or instance termination happens until the `14-day` soak period completes cleanly.
+
+### Blast Radius Control
+
+Multiple layers of isolation keep a single bad tenant or shard from hurting the broader fleet. Enterprise VIPs run inside physically isolated **VIP Cell / Pod Bulkheads** with dedicated workers, Redis, PgBouncer, and a dedicated PostgreSQL shard, so a bad deployment or traffic spike affects at most `1/N` tenants. Inside the shared tier, **Pool Bulkheads** cap PgBouncer connection sizes per tier, split async worker queues into `vip-high-prio` and `pool-standard`, and enforce per-tenant `max_in_flight_requests` limits so one noisy SMB cannot starve `tenant_app` connections.
+
+At the front door, **Tenant-Aware Rate Limiting** enforces a Redis-backed distributed Token Bucket keyed by `tenant_id` and `tier` (for example, Standard at `100 req/s` with burst `200`, VIP at `5,000 req/s` dedicated), returning `429 Too Many Requests` with `Retry-After`. Finally, per-shard and per-cell **Circuit Breakers** at the gateway and worker layers trip fast on degraded shards so slow databases never exhaust gateway threads for healthy customers.
+
+### Observability (Golden Signals Partitioned by `tenant_id` & `tier`)
+
+Every Golden Signal is segmented by `tenant_id`, `tier` (`pool` vs. `vip`), and `shard_id` so on-call engineers can immediately distinguish a localized noisy neighbor from a fleet-wide regression:
+
+| Golden Signal | Pool & VIP Metrics | Actionable Alert Threshold |
+| :--- | :--- | :--- |
+| **Latency** | `P50 / P95 / P99` API and DB query duration segmented by `tier` and `shard_id` | Sudden `P99` spike on one shard (catches RLS `Seq Scan` regressions) |
+| **Traffic** | Requests per second (`QPS`), active concurrent connections, and Debezium CDC replication lag (`ms`) | CDC lag `> 100 ms` during cutover or unexpected burst per tenant |
+| **Errors** | `5xx` error rates, `429` throttling spikes, and missing/mismatched RLS context errors | **Any** missing-context RLS error (`SEV-1` page immediately) |
+| **Saturation** | PgBouncer `cl_waiting` queue depth, PostgreSQL CPU/IOPS, worker queue depth per tier, connection pool utilization (`%`) | Pool utilization `> 80%` or rising `cl_waiting` depth (noisy-neighbor warning) |
 
 ---
 

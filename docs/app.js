@@ -15,7 +15,7 @@
     assets: [],
   };
 
-  const ASSET_VERSION = "20261228a";
+  const ASSET_VERSION = "20270101c";
   const STORAGE_READ_KEY = "dsa-wiki-read-pages";
   const STORAGE_THEME_KEY = "dsa-wiki-color-scheme";
   const PYODIDE_CDN = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
@@ -81,6 +81,8 @@
   let searchSelectedIndex = 0;
   let modalZoom = 1;
   let tocHeadings = [];
+  let mermaidRenderGen = 0;
+  let mermaidObserver = null;
 
   // =========================================================================
   // Initialization
@@ -800,12 +802,12 @@
   // =========================================================================
 
   const LANG_KEYWORDS = {
-    python: /\b(False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield|match|case)\b/g,
-    csharp: /\b(abstract|as|base|bool|break|byte|case|catch|char|checked|class|const|continue|decimal|default|delegate|do|double|else|enum|event|explicit|extern|false|finally|fixed|float|for|foreach|goto|if|implicit|in|int|interface|internal|is|lock|long|namespace|new|null|object|operator|out|override|params|private|protected|public|readonly|record|ref|return|sbyte|sealed|short|sizeof|stackalloc|static|string|struct|switch|this|throw|true|try|typeof|uint|ulong|unchecked|unsafe|ushort|using|var|virtual|void|volatile|while|async|await|yield|required|init)\b/g,
-    java: /\b(abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|final|finally|float|for|goto|if|implements|import|instanceof|int|interface|long|native|new|null|package|private|protected|public|return|short|static|strictfp|super|switch|synchronized|this|throw|throws|transient|try|void|volatile|while|true|false|var|record)\b/g,
-    cpp: /\b(alignas|alignof|and|auto|bool|break|case|catch|char|class|const|constexpr|continue|default|delete|do|double|else|enum|explicit|extern|false|float|for|friend|goto|if|inline|int|long|mutable|namespace|new|noexcept|nullptr|operator|private|protected|public|register|return|short|signed|sizeof|static|struct|switch|template|this|throw|true|try|typedef|typename|union|unsigned|using|virtual|void|volatile|while|std|vector|string)\b/g,
-    bash: /\b(if|then|else|elif|fi|for|while|do|done|case|esac|function|return|export|local|echo|exit|cd|ls|python|py|dotnet|git|powershell)\b/g,
-    javascript: /\b(async|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|return|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)\b/g,
+    python: new Set(["False","None","True","and","as","assert","async","await","break","class","continue","def","del","elif","else","except","finally","for","from","global","if","import","in","is","lambda","nonlocal","not","or","pass","raise","return","try","while","with","yield","match","case"]),
+    csharp: new Set(["abstract","as","base","bool","break","byte","case","catch","char","checked","class","const","continue","decimal","default","delegate","do","double","else","enum","event","explicit","extern","false","finally","fixed","float","for","foreach","goto","if","implicit","in","int","interface","internal","is","lock","long","namespace","new","null","object","operator","out","override","params","private","protected","public","readonly","record","ref","return","sbyte","sealed","short","sizeof","stackalloc","static","string","struct","switch","this","throw","true","try","typeof","uint","ulong","unchecked","unsafe","ushort","using","var","virtual","void","volatile","while","async","await","yield","required","init"]),
+    java: new Set(["abstract","assert","boolean","break","byte","case","catch","char","class","const","continue","default","do","double","else","enum","extends","final","finally","float","for","goto","if","implements","import","instanceof","int","interface","long","native","new","null","package","private","protected","public","return","short","static","strictfp","super","switch","synchronized","this","throw","throws","transient","try","void","volatile","while","true","false","var","record"]),
+    cpp: new Set(["alignas","alignof","and","auto","bool","break","case","catch","char","class","const","constexpr","continue","default","delete","do","double","else","enum","explicit","extern","false","float","for","friend","goto","if","inline","int","long","mutable","namespace","new","noexcept","nullptr","operator","private","protected","public","register","return","short","signed","sizeof","static","struct","switch","template","this","throw","true","try","typedef","typename","union","unsigned","using","virtual","void","volatile","while","std","vector","string"]),
+    bash: new Set(["if","then","else","elif","fi","for","while","do","done","case","esac","function","return","export","local","echo","exit","cd","ls","python","py","dotnet","git","powershell"]),
+    javascript: new Set(["async","await","break","case","catch","class","const","continue","debugger","default","delete","do","else","export","extends","false","finally","for","function","if","import","in","instanceof","let","new","null","return","super","switch","this","throw","true","try","typeof","undefined","var","void","while","with","yield"]),
   };
 
   function normalizeLang(lang) {
@@ -827,7 +829,7 @@
 
   function highlightLine(rawLine, lang) {
     const norm = normalizeLang(lang);
-    const kwRegex = LANG_KEYWORDS[norm];
+    const kwSet = LANG_KEYWORDS[norm];
     const typeRegex = LANG_TYPES[norm];
     const isHashComment = norm === "python" || norm === "bash";
 
@@ -867,7 +869,7 @@
           out += `<span class="tok-n">${escapeHtml(m[4])}</span>`;
         } else if (m[5]) {
           const fn = m[5];
-          if (kwRegex && new RegExp(`^(${kwRegex.source})$`).test(fn)) {
+          if (kwSet && kwSet.has(fn)) {
             out += `<span class="tok-k">${escapeHtml(fn)}</span>`;
           } else if (typeRegex && typeRegex.test(fn)) {
             out += `<span class="tok-t">${escapeHtml(fn)}</span>`;
@@ -876,7 +878,7 @@
           }
         } else if (m[6]) {
           const word = m[6];
-          if (kwRegex && new RegExp(`^(${kwRegex.source})$`).test(word)) {
+          if (kwSet && kwSet.has(word)) {
             out += `<span class="tok-k">${escapeHtml(word)}</span>`;
           } else if (typeRegex && typeRegex.test(word)) {
             out += `<span class="tok-t">${escapeHtml(word)}</span>`;
@@ -1297,11 +1299,73 @@
     return null;
   }
 
+  async function renderSingleMermaidCard(card, idx, mmd, isDark, gen) {
+    if (gen !== mermaidRenderGen || !card.isConnected) return;
+    if (card.dataset.mmdTheme === (isDark ? "dark" : "light") && card.dataset.mmdDone === "1") return;
+
+    const stage = card.querySelector(".mermaid-stage");
+    const srcEl = card.querySelector(".mermaid-source");
+    if (!stage) return;
+
+    const rawCode = card.dataset.mermaidCode || (srcEl ? srcEl.textContent : "") || "";
+    card.dataset.mermaidCode = rawCode;
+    const wikiCode = normalizeMermaidForWiki(rawCode, isDark);
+
+    if (mmd && wikiCode) {
+      const rawStripped = rawCode.replace(/^\s*%%\{[\s\S]*?\}%%\s*/gm, "").trim();
+      const candidates = wikiCode === rawStripped ? [wikiCode] : [wikiCode, rawStripped];
+      let rendered = false;
+
+      for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
+        if (gen !== mermaidRenderGen) return;
+        const candidate = candidates[cIdx];
+        const renderId = `mmd-${gen}-${idx}-${cIdx}`;
+        try {
+          // Skip redundant mmd.parse() — mmd.render() parses internally, halving CPU cost per diagram.
+          const { svg } = await mmd.render(renderId, candidate);
+          if (gen !== mermaidRenderGen) return;
+          stage.innerHTML = svg;
+          const svgEl = stage.querySelector("svg");
+          if (svgEl) {
+            const vb = svgEl.viewBox && svgEl.viewBox.baseVal;
+            if (vb && vb.width > 0) {
+              svgEl.style.width = `${Math.round(vb.width)}px`;
+            }
+            svgEl.style.maxWidth = "100%";
+            svgEl.style.height = "auto";
+          }
+          rendered = true;
+          card.dataset.mmdDone = "1";
+          card.dataset.mmdTheme = isDark ? "dark" : "light";
+          break;
+        } catch (_) {
+          // Clean up any orphaned Mermaid error container in document.body
+          document.getElementById(`d${renderId}`)?.remove();
+          document.getElementById(renderId)?.remove();
+        }
+      }
+      if (!rendered && gen === mermaidRenderGen) {
+        stage.innerHTML = `<pre class="mermaid-source">${escapeHtml(rawCode)}</pre>`;
+        card.dataset.mmdDone = "1";
+        card.dataset.mmdTheme = isDark ? "dark" : "light";
+      }
+    }
+
+    bindMermaidCardControls(card);
+  }
+
   async function renderMermaidDiagrams() {
-    const cards = articleContainer.querySelectorAll(".mermaid-card");
+    const gen = ++mermaidRenderGen;
+    if (mermaidObserver) {
+      mermaidObserver.disconnect();
+      mermaidObserver = null;
+    }
+
+    const cards = Array.from(articleContainer.querySelectorAll(".mermaid-card"));
     if (!cards.length) return;
 
     const mmd = await waitForMermaid();
+    if (gen !== mermaidRenderGen) return;
     const isDark = getEffectiveTheme() === "dark";
 
     if (mmd) {
@@ -1321,86 +1385,89 @@
         themeVariables: isDark
           ? {
               darkMode: true,
-              background: "#1a202c",
-              primaryColor: "#1a2e4c",
-              primaryTextColor: "#dbeafe",
+              background: "#12192b",
+              primaryColor: "#1a2338",
+              primaryTextColor: "#e2e8f0",
               primaryBorderColor: "#60a5fa",
-              clusterBkg: "#151922",
-              clusterBorder: "#3b465b",
-              titleColor: "#e2e8f0",
+              clusterBkg: "#0b1020",
+              clusterBorder: "#2f3f5e",
+              titleColor: "#f8fafc",
               lineColor: "#94a3b8",
-              edgeLabelBackground: "#1a202c",
-              secondaryColor: "#242b38",
-              tertiaryColor: "#1d2330",
+              edgeLabelBackground: "#12192b",
+              secondaryColor: "#24304b",
+              tertiaryColor: "#1a2338",
               fontFamily: "Inter, -apple-system, sans-serif",
               fontSize: "14px",
             }
           : {
               darkMode: false,
               background: "#ffffff",
-              primaryColor: "#dbeafe",
-              primaryTextColor: "#1e3a8a",
+              primaryColor: "#eef4ff",
+              primaryTextColor: "#1e293b",
               primaryBorderColor: "#2563eb",
-              clusterBkg: "#f8fafc",
-              clusterBorder: "#cbd5e1",
+              clusterBkg: "#f4f7fd",
+              clusterBorder: "#d5e0f2",
               titleColor: "#0f172a",
               lineColor: "#475569",
               edgeLabelBackground: "#ffffff",
-              secondaryColor: "#f0f3f8",
-              tertiaryColor: "#eef2f7",
+              secondaryColor: "#f4f7fd",
+              tertiaryColor: "#eef2f9",
               fontFamily: "Inter, -apple-system, sans-serif",
               fontSize: "14px",
             },
       });
     }
 
-    for (let i = 0; i < cards.length; i++) {
-      const card = cards[i];
-      const stage = card.querySelector(".mermaid-stage");
-      const srcEl = card.querySelector(".mermaid-source");
-      if (!stage) continue;
-
-      const rawCode = card.dataset.mermaidCode || (srcEl ? srcEl.textContent : "") || "";
-      card.dataset.mermaidCode = rawCode;
-      const wikiCode = normalizeMermaidForWiki(rawCode, isDark);
-
-      if (mmd && wikiCode) {
-        const rawStripped = rawCode.replace(/^\s*%%\{[\s\S]*?\}%%\s*/gm, "").trim();
-        const candidates = wikiCode === rawStripped ? [wikiCode] : [wikiCode, rawStripped];
-        let rendered = false;
-
-        for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
-          const candidate = candidates[cIdx];
-          const renderId = `mmd-${Date.now()}-${i}-${cIdx}`;
-          try {
-            if (typeof mmd.parse === "function") {
-              await mmd.parse(candidate);
-            }
-            const { svg } = await mmd.render(renderId, candidate);
-            stage.innerHTML = svg;
-            const svgEl = stage.querySelector("svg");
-            if (svgEl) {
-              const vb = svgEl.viewBox && svgEl.viewBox.baseVal;
-              if (vb && vb.width > 0) {
-                svgEl.style.width = `${Math.round(vb.width)}px`;
-              }
-              svgEl.style.maxWidth = "100%";
-              svgEl.style.height = "auto";
-            }
-            rendered = true;
-            break;
-          } catch (_) {
-            // Clean up any orphaned Mermaid error container in document.body
-            document.getElementById(`d${renderId}`)?.remove();
-            document.getElementById(renderId)?.remove();
-          }
-        }
-        if (!rendered) {
-          stage.innerHTML = `<pre class="mermaid-source">${escapeHtml(rawCode)}</pre>`;
-        }
-      }
-
+    // Bind controls immediately and reset theme marker so lazy re-renders pick up theme changes
+    const indexByCard = new Map();
+    cards.forEach((card, i) => {
+      indexByCard.set(card, i);
+      card.dataset.mmdDone = "0";
       bindMermaidCardControls(card);
+    });
+
+    // Queue diagrams one at a time with main-thread yields so giant DSA pages never hang the tab
+    const renderQueue = [];
+    let draining = false;
+    const drainQueue = async () => {
+      if (draining) return;
+      draining = true;
+      while (renderQueue.length && gen === mermaidRenderGen) {
+        const nextCard = renderQueue.shift();
+        if (nextCard.dataset.mmdDone === "1") continue;
+        await renderSingleMermaidCard(nextCard, indexByCard.get(nextCard) || 0, mmd, isDark, gen);
+        // Yield to browser paint/input between diagrams
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      draining = false;
+    };
+
+    const enqueue = (card) => {
+      if (card.dataset.mmdDone === "1" || renderQueue.includes(card)) return;
+      renderQueue.push(card);
+      drainQueue();
+    };
+
+    if ("IntersectionObserver" in window) {
+      mermaidObserver = new IntersectionObserver(
+        (entries) => {
+          if (gen !== mermaidRenderGen) return;
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              mermaidObserver.unobserve(entry.target);
+              enqueue(entry.target);
+            }
+          }
+        },
+        { rootMargin: "600px 0px" }
+      );
+      for (const card of cards) {
+        mermaidObserver.observe(card);
+      }
+    } else {
+      for (const card of cards) {
+        enqueue(card);
+      }
     }
   }
 

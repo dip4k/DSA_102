@@ -20,6 +20,8 @@ flowchart LR
 
 ## Phase 1: Scope & Non-Functional Requirements (NFRs)
 
+Before sketching a single class, Senior engineers lock down both the functional boundary and the non-functional pressures the system must survive at peak traffic. During a morning rush hour, dozens of drivers arrive across multiple gates at the exact same moment. If every arrival triggers an `O(N)` linear scan over thousands of spot records, the server burns CPU cycles re-checking occupied spaces and forces waiting cars to pile up at the barrier while threads contend for access. Capturing latency, concurrency, and currency precision goals up front ensures our data structures are designed for peak load from the very first line of code.
+
 ### Functional Requirements (In-Scope)
 1. **Multi-Type Vehicles & Spots:** Supports Motorcycle, Compact (Car), Large (Truck/Bus), and Electric vehicles. Spots map strictly to compatible vehicle sizes.
 2. **Dynamic Spot Allocation:** System assigns an optimal available spot upon entry based on pluggable strategies (e.g. `NearestToEntrance`, `BestFit`).
@@ -31,11 +33,13 @@ flowchart LR
 - **High Concurrency:** 20+ entry gates processing vehicles simultaneously must never double-assign the same parking spot.
 - **Latency Target:** Spot acquisition and ticket generation must execute under 5 milliseconds.
 - **Zero Heap Overhead on Hot Paths:** Avoid `O(N)` list traversals across thousands of spots; maintain pre-indexed concurrent bucket queues.
-- **Precision:** All monetary amounts calculated using exact currency types (`decimal` in C#, `float` / integer cents in Python).
+- **Precision:** All monetary amounts must use exact base-10 currency representations (`decimal` in C#, `Decimal` or integer cents in Python) so billing never suffers from binary floating-point rounding drift.
 
 ---
 
 ## Phase 2: Core Domain Model & Interface Contracts
+
+With requirements locked in, the next step is carving out small, cohesive domain objects and thin interfaces so business rules stay decoupled from orchestration logic. Rather than building a deep inheritance hierarchy of vehicle classes (`Car`, `ElectricCar`, `Truck`, `ElectricTruck`) that explodes every time a new attribute is introduced, we model `Vehicle` with composition: a lightweight immutable record carrying a `VehicleSize` enum (and extensible amenity tags when needed). Meanwhile, `ParkingSpot` and `ParkingTicket` own their own state invariants, ensuring an already-occupied spot can never be silently overwritten and a closed ticket cannot record invalid timestamps or negative charges.
 
 ### Domain Entities & Value Objects
 - **`Vehicle` (Value Object):** Immutable record capturing `LicensePlate` and `VehicleSize`.
@@ -127,16 +131,18 @@ classDiagram
 
 ## Phase 4: Patterns & Concurrency Strategy
 
+Think of our parking garage like a multi-lane highway toll plaza with dedicated lanes for motorcycles, passenger cars, and freight trucks. If every vehicle is forced through a single toll booth, a stalled truck fumbling for change at Gate 1 holds up a motorcycle that could have glided straight through Gate 3 in two seconds. That is exactly what happens in software when you wrap the entire parking lot in a single global lock: every unrelated entry and exit stalls behind the slowest thread. By pairing segregated `ConcurrentQueue<ParkingSpot>` buckets with per-size `SemaphoreSlim` lock striping, we give each vehicle class its own independent express lane while keeping spot allocation strictly `O(1)`.
+
 ### 1. Composition over Inheritance
-- **Trap:** Making `Car : Vehicle`, `ElectricCar : Car`, `Truck : Vehicle`. Class explosions make multiple inheritance impossible.
-- **Senior Solution:** Model `Vehicle` as an immutable record with a `VehicleSize` enum. Special capabilities (e.g. electric charging) are attached via composable tags or attributes.
+- **Trap:** Creating rigid hierarchies like `Car : Vehicle`, `ElectricCar : Car`, and `Truck : Vehicle`. Every new vehicle trait multiplies subclasses and makes combinations like electric motorcycles impossible without duplicating code.
+- **Senior Solution:** Model `Vehicle` as an immutable record carrying a `VehicleSize` enum. Special capabilities (such as electric charging or handicap access) attach via composable tags or attributes without touching the core type hierarchy.
 
 ### 2. Lock Striping by Spot Size
-- **Coarse Lock Bottleneck:** A single global lock blocks an electric car from parking while a truck gate is verifying a ticket.
-- **Partitioned Concurrency:** Create a `ConcurrentDictionary<SpotSize, SemaphoreSlim>`. Gates parking Motorcycles lock only the Motorcycle bucket; Compact car gates run completely unblocked.
+- **Coarse Lock Bottleneck:** A single global lock forces a compact car at Gate 2 to sit idle while a truck gate is busy updating a ticket or completing checkout. Under peak load, thread contention turns a 2-millisecond operation into a cascading queue backlog.
+- **Partitioned Concurrency:** Store a `ConcurrentDictionary<SpotSize, SemaphoreSlim>` keyed by spot size. Gates parking Motorcycles acquire only the Motorcycle lane lock, so Compact and Large car gates continue running completely unblocked in parallel.
 
 ### 3. O(1) Indexing via Concurrent Queues
-Instead of scanning all 5,000 spots with LINQ `.Where(s => !s.IsOccupied)`, maintain segregated `ConcurrentQueue<ParkingSpot>` buckets per `SpotSize`. Spot acquisition is an atomic `TryDequeue()` operation in `O(1)` time.
+Scanning 5,000 spots with LINQ `.Where(s => !s.IsOccupied)` degrades linearly as the lot grows and keeps threads inside the critical section longer, amplifying lock contention at rush hour. Instead, we maintain segregated `ConcurrentQueue<ParkingSpot>` buckets per `SpotSize`. Acquiring the next available space becomes a single atomic `TryDequeue()` operation in `O(1)` time, keeping lock hold times measured in microseconds rather than milliseconds.
 
 ---
 
@@ -183,6 +189,7 @@ public class ParkingSpot
     public void Park(Vehicle vehicle)
     {
         ArgumentNullException.ThrowIfNull(vehicle);
+        // Protect spot invariants locally so no caller can overwrite an active vehicle.
         if (IsOccupied) throw new InvalidOperationException($"Spot {Id} is already occupied.");
         if (!CanFit(vehicle)) throw new InvalidOperationException($"Spot {Size} cannot accommodate vehicle {vehicle.Size}.");
 
@@ -192,6 +199,7 @@ public class ParkingSpot
 
     public void Vacate()
     {
+        // Guard against double-vacate bugs that would enqueue the same spot twice.
         if (!IsOccupied) throw new InvalidOperationException($"Spot {Id} is already vacant.");
         CurrentVehicle = null;
         IsOccupied = false;
@@ -217,6 +225,7 @@ public class ParkingTicket
 
     public void Close(DateTimeOffset exitTime, decimal amount)
     {
+        // Enforce valid lifecycle ordering and non-negative exact decimal billing.
         if (exitTime < EntryTime) throw new ArgumentException("Exit time cannot precede entry time.");
         if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), "Amount cannot be negative.");
 
@@ -242,9 +251,12 @@ public class TieredHourlyPricingStrategy : IPricingStrategy
 
     public decimal CalculateFee(VehicleSize size, TimeSpan duration)
     {
-        // 15-minute grace period
+        // 15-minute grace period edge case: exact boundary (15:00) and shorter stays
+        // are free so quick drop-offs or drivers leaving due to no spaces are not billed.
         if (duration.TotalMinutes <= 15) return 0m;
 
+        // Round any partial hour past the grace period up to the next full billable hour
+        // (e.g. 16 minutes bills as 1 hour, 61 minutes bills as 2 hours) using exact decimal math.
         int billableHours = (int)Math.Ceiling(duration.TotalHours);
         decimal rate = BaseRates[size];
         return billableHours * rate;
@@ -292,6 +304,8 @@ public class ParkingLotService
             await gateLock.WaitAsync(ct);
             try
             {
+                // Atomic O(1) dequeue inside the per-size lane lock ensures no two gates
+                // can claim the same spot without scanning all spots in the lot.
                 if (_availableBuckets[size].TryDequeue(out var spot))
                 {
                     spot.Park(vehicle);
@@ -346,11 +360,13 @@ public class ParkingLotService
 
 ```python
 import asyncio
+from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal
 from enum import IntEnum
 import math
-from typing import Dict, List, Optional
+from typing import Deque, Dict, List, Optional
 import uuid
 
 # 1. Enums & Value Objects
@@ -382,6 +398,7 @@ class ParkingSpot:
         return not self.is_occupied and int(self.size) >= int(vehicle.size)
 
     def park(self, vehicle: Vehicle) -> None:
+        # Protect spot invariants locally so no caller can overwrite an active vehicle.
         if self.is_occupied:
             raise RuntimeError(f"Spot {self.id} is occupied.")
         if not self.can_fit(vehicle):
@@ -390,6 +407,7 @@ class ParkingSpot:
         self.is_occupied = True
 
     def vacate(self) -> None:
+        # Guard against double-vacate bugs that would return the same spot to the queue twice.
         if not self.is_occupied:
             raise RuntimeError(f"Spot {self.id} is already free.")
         self.current_vehicle = None
@@ -402,33 +420,44 @@ class ParkingTicket:
         self.license_plate = license_plate
         self.entry_time = entry_time
         self.exit_time: Optional[datetime] = None
-        self.amount_paid: Optional[float] = None
+        self.amount_paid: Optional[Decimal] = None
 
-    def close(self, exit_time: datetime, amount: float) -> None:
+    def close(self, exit_time: datetime, amount: Decimal) -> None:
+        # Enforce valid lifecycle ordering and non-negative exact Decimal billing.
+        if exit_time < self.entry_time:
+            raise ValueError("Exit time cannot precede entry time.")
+        if amount < Decimal("0.00"):
+            raise ValueError("Amount cannot be negative.")
         self.exit_time = exit_time
         self.amount_paid = amount
 
 # 3. Pricing Strategy
 class TieredHourlyPricingStrategy:
-    RATES = {
-        VehicleSize.MOTORCYCLE: 10.0,
-        VehicleSize.COMPACT: 20.0,
-        VehicleSize.LARGE: 40.0
+    # Store rates as exact Decimal values to avoid binary floating-point rounding errors.
+    RATES: Dict[VehicleSize, Decimal] = {
+        VehicleSize.MOTORCYCLE: Decimal("10.00"),
+        VehicleSize.COMPACT: Decimal("20.00"),
+        VehicleSize.LARGE: Decimal("40.00"),
     }
 
-    def calculate_fee(self, size: VehicleSize, duration_seconds: float) -> float:
-        if duration_seconds <= 900:  # 15-minute grace period
-            return 0.0
+    def calculate_fee(self, size: VehicleSize, duration_seconds: float) -> Decimal:
+        # 15-minute grace period edge case: exact boundary (900s) and shorter stays
+        # are free so quick drop-offs or drivers leaving immediately are not billed.
+        if duration_seconds <= 900:
+            return Decimal("0.00")
+
+        # Round any partial hour past the grace period up to the next full billable hour.
         hours = math.ceil(duration_seconds / 3600.0)
-        return hours * self.RATES[size]
+        return Decimal(hours) * self.RATES[size]
 
 # 4. Thread-Safe Parking Lot Service
 class ParkingLotService:
     def __init__(self, spots: List[ParkingSpot]):
         self._pricing_strategy = TieredHourlyPricingStrategy()
         self._all_spots: Dict[str, ParkingSpot] = {s.id: s for s in spots}
-        self._available_buckets: Dict[SpotSize, List[ParkingSpot]] = {
-            size: [] for size in SpotSize
+        # Segregated deque buckets per SpotSize mirror separate toll lanes with true O(1) popleft().
+        self._available_buckets: Dict[SpotSize, Deque[ParkingSpot]] = {
+            size: deque() for size in SpotSize
         }
         self._gate_locks: Dict[SpotSize, asyncio.Lock] = {
             size: asyncio.Lock() for size in SpotSize
@@ -446,7 +475,8 @@ class ParkingLotService:
             async with lock:
                 bucket = self._available_buckets[size]
                 if bucket:
-                    spot = bucket.pop(0)  # O(1) Pop from available pool
+                    # True O(1) atomic-style removal inside the per-size lane lock.
+                    spot = bucket.popleft()
                     spot.park(vehicle)
                     ticket = ParkingTicket(spot.id, vehicle.license_plate, datetime.now(timezone.utc))
                     self._active_tickets[ticket.id] = ticket
@@ -454,7 +484,7 @@ class ParkingLotService:
 
         raise RuntimeError(f"Parking full for vehicle size: {vehicle.size.name}")
 
-    async def vacate_spot(self, ticket_id: str) -> float:
+    async def vacate_spot(self, ticket_id: str) -> Decimal:
         ticket = self._active_tickets.pop(ticket_id, None)
         if not ticket:
             raise ValueError("Invalid ticket ID.")

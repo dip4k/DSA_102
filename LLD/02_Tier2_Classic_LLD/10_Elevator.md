@@ -2,6 +2,9 @@
 
 The Elevator System is the canonical problem for **Family 3 (Stateful Workflow & Transit Engines)**. In Senior and Staff engineering interviews (Google, Microsoft, Amazon, Uber), this problem evaluates your ability to combine the **State Pattern** (Idle, Moving, DoorOpen, Maintenance) with the **Strategy Pattern** (LOOK / SCAN disk scheduling vs. Destination Dispatch) and manage **Multi-Threaded Concurrency** as passengers dynamically press hall buttons while cars are traveling.
 
+> [!TIP]
+> **Intuitive Analogy — The Postman on a One-Way Sweep:** Think of the **LOOK** scheduling algorithm like a postman (or a school bus) driving down a long street. Instead of zig-zagging back and forth every time a new house waves for mail, the postman delivers to every requested house ahead in the current direction, turns around at the *last requested house* (not the empty dead end of the street), and sweeps back the other way. This keeps travel predictable, avoids wasted trips to empty upper floors, and slashes average waiting time for everyone.
+
 ---
 
 ## 🏛️ The 6-Phase Architectural Arc
@@ -21,17 +24,17 @@ flowchart LR
 ## Phase 1: Scope & Non-Functional Requirements (NFRs)
 
 ### Functional Requirements (In-Scope)
-1. **Multi-Car Fleet Management:** Manage a bank of $M$ elevator cars operating across $N$ floors.
-2. **Dual Request Dispatching:**
-   - **External Requests (Hall Calls):** User on Floor $X$ presses an `Up` or `Down` button. The central controller dispatches the optimal car.
-   - **Internal Requests (Car Calls):** User inside Car $Y$ selects destination Floor $Z$.
-3. **The LOOK Scheduling Algorithm:** Elevator cars travel in their current direction servicing all requests until no further requests exist in that direction, then reverse.
-4. **Door Operation Safety:** Doors open only when the car is stationary at a floor.
+1. **Multi-Car Fleet Management:** The system must manage a coordinated bank of `M` elevator cars operating across `N` floors so traffic can be balanced across multiple shafts rather than overwhelming a single car.
+2. **Dual Request Dispatching:** Because passengers initiate trips from two different places, the system must cleanly separate hall calls from in-car selections:
+   - **External Requests (Hall Calls):** A passenger waiting on floor `X` presses an `Up` or `Down` button, and the central controller evaluates all active cars to dispatch the best match.
+   - **Internal Requests (Car Calls):** A passenger already inside car `Y` selects destination floor `Z`, which adds that floor directly to that specific car's itinerary without re-running fleet dispatch.
+3. **The LOOK Scheduling Algorithm:** Each elevator car continues traveling in its current direction to service all pending requests ahead of it, and it reverses only once no further requests remain in that direction so the car never wastes time visiting empty extreme floors.
+4. **Door Operation Safety:** To guarantee passenger safety, doors may only open after the car has come to a complete stop at a target floor, and they must remain closed while the car is in motion.
 
 ### Non-Functional Requirements (NFRs)
-- **Starvation Freedom:** Requests must not wait indefinitely while higher or lower floors continuously receive service.
-- **Thread Safety:** Adding requests asynchronously while an elevator car is moving must never corrupt queue state.
-- **Latency / Energy Efficiency:** Minimize unnecessary direction changes (prevent First-Come-First-Served zig-zagging).
+- **Starvation Freedom:** Requests at quieter floors must not wait indefinitely when busy higher or lower floors continuously generate traffic, because unbounded wait times break rider fairness guarantees.
+- **Thread Safety:** Because multiple passengers can press hall and cabin buttons concurrently while cars are stepping between floors, queue updates must be synchronized so state never corrupts or drops a request.
+- **Latency and Energy Efficiency:** The scheduler must minimize unnecessary direction reversals so cars avoid First-Come-First-Served zig-zagging, which simultaneously cuts rider wait times and reduces motor wear.
 
 ---
 
@@ -360,6 +363,10 @@ class ElevatorCar:
         self.current_floor = starting_floor
         self.current_direction = Direction.IDLE
         self.state = ElevatorState.IDLE
+        # Trade-off vs. C# SortedSet<int>: Python's unordered set[int] gives O(1) average
+        # add/remove/membership checks for floor-by-floor stepping, whereas C#'s SortedSet<int>
+        # costs O(log K) per update but keeps floors ordered so a car can jump directly to the
+        # next stop (Min/Max) on sparse skyscrapers without scanning empty floors.
         self._up_requests: set[int] = set()
         self._down_requests: set[int] = set()
         self._lock = threading.Lock()

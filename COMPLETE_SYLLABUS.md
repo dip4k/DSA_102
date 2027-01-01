@@ -3550,7 +3550,7 @@ Learn greedy algorithm design and when greedy is guaranteed optimal.
 - Activity selection and interval problems
 - Huffman coding and optimal prefix trees
 - Fractional knapsack and scheduling
-- Matroid theory (optional)
+- Independence-system rules for greedy optimality (optional: the general rulebook explaining why greedy sorting works reliably on problems like scheduling and minimum spanning trees—not required for standard FAANG interviews)
 
 ---
 

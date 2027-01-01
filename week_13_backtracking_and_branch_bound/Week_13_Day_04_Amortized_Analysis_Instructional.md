@@ -174,12 +174,28 @@ Because `Phi(D_N) >= Phi(D_0) = 0`, the total amortized cost is an absolute math
 ---
 
 ### 🧠 Pause & Predict Micro-Drill
+
 **Question:** Suppose our dynamic array expands by **`+ 1,000`** elements (arithmetic growth) instead of doubling (`* 2`). What is the amortized cost per append across 1,000,000 appends?
-*Take 5 seconds to think.*
--
--
--
-**Answer:** **`O(N)` (Catastrophic Quadratic)**! Resizing occurs every 1,000 appends. Total copies = `1,000 + 2,000 + 3,000 + ... + 1,000,000 ≈ (1/2) * (10^6 / 10^3) * 10^6 = 5 * 10^8` copies! Dividing by `10^6` operations yields an amortized cost of **500 operations per append**.
+
+*Take 5 seconds to think before revealing the answer.*
+
+<details>
+<summary><strong>Click to reveal answer</strong></summary>
+
+**Answer:** **`O(N)` (Catastrophic Quadratic)!** Resizing occurs every 1,000 appends. Total copies = `1,000 + 2,000 + 3,000 + ... + 1,000,000 ≈ (1/2) * (10^6 / 10^3) * 10^6 = 5 * 10^8` copies! Dividing by `10^6` operations yields an amortized cost of **500 operations per append**.
+
+</details>
+
+---
+
+### 🚀 Evolution: Naive -> Bottleneck -> Optimal
+
+When you derive an amortized data structure in an interview, walk the interviewer explicitly from the **Naive** approach, name the **Bottleneck**, and step up to the **Optimal** solution. Notice how each step eliminates a specific source of repeated work:
+
+| Structure | Naive Baseline | Bottleneck Identified | Better Intermediate | Optimal / Production Target |
+| :--- | :--- | :--- | :--- | :--- |
+| **Dynamic Array Resizing** | Arithmetic expansion (`+1` or `+1000` slots) — total work is `O(N^2)`, so amortized append is `O(N)`. | Resizing fires at a fixed interval, forcing the array to repeatedly copy almost every existing element from scratch. | Geometric doubling (`* 2` capacity) — total copy work drops below `2N`, yielding `O(1)` amortized append. | Upfront `EnsureCapacity(N)` / `reserve(N)` (or chunked buffers) — keeps `O(1)` amortized cost while removing resize tail-latency spikes entirely. |
+| **Disjoint Set Union (Union-Find)** | Naive parent array scan or unranked chaining — `Find`/`Union` degrades to `O(N)` per op on skewed merges. | Merging trees arbitrarily creates tall, chain-like paths that must be re-walked on every lookup. | Union by Rank (or Size) — always attaches the shallower tree under the deeper tree, bounding height to `O(log N)`. | Path Compression + Union by Rank — flattens visited paths directly to the root on every `Find`, achieving `O(alpha(N))` amortized (effectively `<= 4` steps). |
 
 ---
 
@@ -278,6 +294,44 @@ When explaining amortized analysis in a FAANG interview, use this structured res
 
 ---
 
+### 🧪 Edge-Case & Curveball Drill
+
+Before writing code, walk through the boundary cases and follow-up curveballs senior interviewers love to throw at amortized analysis answers:
+
+#### 1. Dynamic-Array Shrink Thrashing (`Capacity / 2` vs. `Capacity / 4`)
+
+If a dynamic array doubles when full (`Count == Capacity`), it is tempting to shrink it in half the moment it becomes half empty (`Count == Capacity / 2`). **That breaks `O(1)` amortized complexity.**
+
+| Step | Operation | State Before `(Count / Cap)` | What Happens at `Capacity / 2` Shrink | Actual Cost |
+| :--- | :--- | :---: | :--- | :---: |
+| 1 | `Add` | `8 / 8` (full) | Doubles capacity to `16`, copies `8` elements, writes 1. | `9` (`O(N)`) |
+| 2 | `Remove` | `9 / 16` | Drops to `8 / 16` (`== Cap / 2`); immediately halves to `8`, copies `8` elements! | `9` (`O(N)`) |
+| 3 | `Add` | `8 / 8` (full) | Doubles capacity back to `16`, copies `8` elements, writes 1. | `9` (`O(N)`) |
+| 4 | `Remove` | `9 / 16` | Immediately halves back to `8`, copies `8` elements! | `9` (`O(N)`) |
+
+An adversary alternating `Add` and `Remove` right at the resize boundary forces an `O(N)` copy on **every single operation**.
+
+- **The Fix (Hysteresis via Quarter-Capacity Shrink):** Shrink capacity to `Capacity / 2` **only when `Count == Capacity / 4`**. Immediately after shrinking, the array is half full (`Count == NewCapacity / 2`), leaving a generous buffer of `NewCapacity / 4` additions or removals before another resize can possibly happen. That guaranteed breathing room restores **`O(1)` amortized cost** for mixed `Add`/`Remove` workloads.
+
+#### 2. Tiny-Input Edge Cases (`operations = 0` and `operations = 1`)
+
+- **`operations = 0`:** Both simulators guard upfront (`if (operations <= 0) return (0, 0);`) to prevent a divide-by-zero exception when computing `totalActualWork / operations`.
+- **`operations = 1`:** Starting at `capacity = 1` and `count = 0`, the single write lands directly in slot `0` with `count == capacity` false. Total work is `1`, amortized cost is `1.0`, and zero copies occur.
+
+#### 3. Iterative Path Compression vs. Recursive Stack Overflow at Huge `N`
+
+- In interviews, recursive path compression (`parent[x] = find(parent[x])`) is clean and easy to read.
+- However, if a graph starts with a deep un-flattened chain (for example, `N = 10^6` in a language with a tight default call stack), the very first recursive `Find()` can trigger a `StackOverflowException` (or Python `RecursionError` at ~1,000 frames).
+- **Production Safeguard:** Use **iterative two-pass path compression** (or path halving: `parent[x] = parent[parent[x]]` inside a `while` loop). Both run in `O(1)` extra call-stack space while preserving the `O(alpha(N))` amortized bound.
+
+#### 4. Staff Curveball Q&A: `List<T>` vs. `System.IO.Pipelines` Under Strict P99.9 SLAs
+
+> **Interviewer Curveball:** *"Your team uses `List<byte>` to accumulate incoming network frames. Average latency is 0.2 ms, so amortized `O(1)` looks great—why is P99.9 spiking to 40 ms, and how do you fix it?"*
+>
+> **Crisp Senior Answer:** Amortized `O(1)` hides individual `O(N)` resize spikes. When a `List<byte>` crosses the .NET Large Object Heap (LOH) threshold (85 KB) and doubles to megabytes, it allocates a brand-new contiguous array, copies every prior byte, and increases GC pause pressure. Under strict P99.9 SLAs, you should switch to **`System.IO.Pipelines`**, which reads and writes across pooled, non-contiguous `Memory<byte>` segments (`ReadOnlySequence<byte>`). Growing the stream simply appends a small rented chunk from `MemoryPool<byte>`—**eliminating giant contiguous allocations and array copies altogether**.
+
+---
+
 ## ⚡ PILLAR 6: PRODUCTION DUAL-LANGUAGE IMPLEMENTATIONS
 
 ### Production C# (.NET 8/9 — Resizing Simulation & Production DSU)
@@ -347,7 +401,7 @@ public sealed class DisjointSetUnion
     }
 
     /// <summary>
-    /// Finds the representative root of element x with two-pass Path Compression.
+    /// Finds the representative root of element x with recursive Path Compression.
     /// Amortized Time Complexity: O(alpha(N))
     /// </summary>
     public int Find(int x)
@@ -453,6 +507,9 @@ class DisjointSetUnion:
 
     def find(self, x: int) -> int:
         """Finds representative root with recursive path compression."""
+        if not (0 <= x < len(self.parent)):
+            # Mirrors the C# unsigned bounds check to reject negative and out-of-range indices.
+            raise IndexError(f"Index {x} out of range for size {len(self.parent)}.")
         if self.parent[x] != x:
             self.parent[x] = self.find(self.parent[x])  # Flatten tree
         return self.parent[x]

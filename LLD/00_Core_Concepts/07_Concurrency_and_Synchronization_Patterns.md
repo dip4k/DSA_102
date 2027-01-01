@@ -60,6 +60,9 @@ public class AsyncPaymentCoordinator
 }
 ```
 
+> [!WARNING]
+> **Subtle Edge Case — `SemaphoreFullException` on Cancelled/Failed `WaitAsync`:** Always place `await _mutex.WaitAsync(ct);` **outside** the `try` block, right before `try { ... } finally { _mutex.Release(); }`. If you accidentally put `WaitAsync(ct)` *inside* the `try` block and the `CancellationToken` fires (or `WaitAsync` throws before acquiring the slot), the `finally` block still runs `_mutex.Release()`. On a `new SemaphoreSlim(1, 1)` mutex, that extra release throws `SemaphoreFullException`; on an unbounded semaphore (no `maxCount`), it silently leaks an extra permit and breaks mutual exclusion. Also note that `SemaphoreSlim` implements `IDisposable` (if anything accesses `AvailableWaitHandle`), so dispose it when its owning service shuts down.
+
 #### Python (3.11+ with `asyncio.Lock`)
 ```python
 import asyncio
@@ -185,11 +188,19 @@ class AccountTransferService:
                 return True
 ```
 
+> [!TIP]
+> **Interview Curveball — Dynamic Multi-Resource Lock Ordering (Unknown Lock Sets Upfront):** Global ID sorting works cleanly when you know both Account A and Account B before acquiring any lock. What if a workflow discovers extra resources mid-transaction (for example, resolving a referral bonus account or cascading inventory reservation)?
+> - **Release, Merge, Re-Sort & Retry:** Never grab a newly discovered lock whose ID is lower than a lock you already hold. Release the held locks, add the new resource to the target set, re-sort the full set by global ID, and retry from scratch.
+> - **Bounded Wait + Jittered Backoff:** Combine `WaitAsync(timeout)` (or `try_acquire`) with short randomized backoff so two competing retries do not collide in lockstep and cause livelock.
+> - **Talk Track:** *"If the full lock set is known upfront, I sort by a global key to break circular wait completely. If resources are discovered dynamically, I either resolve the full set in a read phase first or release, merge, re-sort, and retry with jittered backoff."*
+
 ---
 
 ## ⚡ 4. Optimistic Concurrency Control (In-Memory Versioning)
 
 When thread contention is low to moderate, holding locks restricts throughput. Instead, use version stamps or compare-and-swap (CAS).
+
+**Everyday Analogy:** Think of **Optimistic Concurrency** like editing a shared Google Doc or Git branch—everyone works freely without blocking, and conflicts are only checked when saving. **Pessimistic Concurrency** is like locking a fitting-room door—you claim exclusive access upfront so nobody else can enter until you step out.
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
@@ -249,6 +260,8 @@ class OptimisticEntity:
 ## 📢 5. High-Throughput Producer-Consumer with Backpressure
 
 Avoid polling `ConcurrentQueue` in tight loops. Use bounded channels / queues to apply backpressure when consumers lag behind producers.
+
+**Everyday Analogy:** Bounded-channel backpressure works like **highway on-ramp metering lights**—when the main freeway slows down, the ramp light briefly holds incoming cars so traffic keeps moving smoothly instead of collapsing into gridlock.
 
 ### C# (.NET 8/9 with `System.Threading.Channels`)
 ```csharp
@@ -336,5 +349,14 @@ A frequent trap in Python backend interviews:
 ### Trap 1: "Why is `ConcurrentDictionary.GetOrAdd` not always atomic?"
 > *"While `ConcurrentDictionary` guarantees internal hash bucket memory safety, its factory lambda parameter is **not executed atomically**. If 10 threads call `GetOrAdd` for the same missing key simultaneously, the factory lambda may be executed multiple times concurrently, though only one result is stored. If the factory creates an expensive resource (like a database connection pool), wrap it in a `Lazy<T>`: `dict.GetOrAdd(key, k => new Lazy<Resource>(() => new Resource())).Value`."*
 
-### Trap 2: "When should we use `ReaderWriterLockSlim` instead of a standard `lock`?"
-> *"A standard `lock` serializes all callers, even when 99% of them are purely reading. `ReaderWriterLockSlim` allows multiple concurrent readers to access shared data in parallel without blocking one another, acquiring an exclusive lock only when a writer modifies state. In read-heavy workloads (like in-memory caches or product catalog trees), this eliminates thread contention and maximizes throughput."*
+### Trap 2: "When should we use `ReaderWriterLockSlim` instead of a standard `lock`, and what are its pitfalls?"
+> *"A standard `lock` serializes all callers, even when 99% of them are purely reading. `ReaderWriterLockSlim` allows multiple concurrent readers to access shared data in parallel without blocking one another, acquiring an exclusive lock only when a writer modifies state. In read-heavy workloads (like in-memory caches or product catalog trees), this reduces contention and boosts read throughput. However, there are three senior-level edge cases to watch for:*
+> 1. ***Write Starvation:*** *Under heavy concurrent read traffic, a steady stream of overlapping readers can delay a waiting writer and spike tail latency. Keep write-heavy paths or very short critical sections on a plain `lock` (which is faster and simpler when reads take nanoseconds), and avoid recursive locking (`LockRecursionPolicy.NoRecursion`) unless truly required.*
+> 2. ***Strict Exit Guarantees:*** *Always pair `EnterReadLock()` / `EnterWriteLock()` with `ExitReadLock()` / `ExitWriteLock()` inside a `finally` block so exceptions never permanently wedge the lock.*
+> 3. ***Mandatory `Dispose()` Cleanup:*** *Unlike `lock` (`Monitor`), `ReaderWriterLockSlim` implements `IDisposable`. Any long-lived class holding one as a field should also implement `IDisposable` and call `_rwLock.Dispose()` during teardown."*
+
+### Trap 3: "How do you avoid deadlocks when the full set of locks isn't known upfront?"
+> *"Static global ID ordering requires knowing every resource before locking the first one. When a transaction discovers additional resources dynamically mid-flight, I never acquire a lower-ordered lock while holding a higher-ordered one. Instead, I either run a lock-free discovery pass first to collect and sort the full ID list, or I release the currently held locks, add the newly discovered resource, re-sort by ID, and retry with a bounded wait and randomized jitter to prevent livelock."*
+
+### Trap 4: "What happens if you run blocking I/O or heavy CPU work inside a Python `async def` coroutine?"
+> *"You starve the entire `asyncio` event loop. Because `asyncio` runs coroutines cooperatively on a single thread, calling a synchronous blocking library (like `requests.get()`, `time.sleep()`, or a sync database driver) or running a long CPU-bound loop without yielding freezes every other in-flight request in that process. I prevent event-loop starvation by using native async clients (`httpx`, `asyncpg`) for I/O, offloading unavoidable blocking calls via `await asyncio.to_thread(fn, *args)`, and pushing CPU-heavy tasks to a `ProcessPoolExecutor`."*

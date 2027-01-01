@@ -95,9 +95,9 @@ Different product tech companies evaluate algorithmic competence through vastly 
 | 14 | LRU Cache (LC #146) | 🟡 Medium | 🔥 High Value | `#design` `#hash-map` `#doubly-linked-list` | 🆕 New Signature Solution | [LRU Cache](Senior_problem_solution/21_System_Design_Data_Structures.md#116-lru-cache-leetcode-146) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **Implicit Graph Modeling:** In Bus Routes (#136) and Word Ladder (#110), do not build an `N x N` dense adjacency matrix. Model stops `\leftrightarrow` routes as a bipartite graph or use wildcard buckets to keep edge relaxation bounded.
-- **Binary Search on Monotonic Predicates:** In Split Array Largest Sum (#134), recognize that feasibility `P(\text{maxSum})` is monotonically non-increasing. Binary search over `[\max(nums), \sum nums]` with a greedy partition predicate.
-- **LCA Path Splicing:** In Step-By-Step Directions (#137), avoid separate path traversals from root. Find the LCA first, then string prefix pruning eliminates redundant ancestor branches directly.
+- **Implicit Graph Modeling:** In Bus Routes (#136) and Word Ladder (#110), do not build an `N x N` dense adjacency matrix, because that explodes memory and runtime when graphs grow large. Model stops `<->` routes as a bipartite graph (or use wildcard buckets) so edge relaxation stays tightly bounded.
+- **Binary Search on Monotonic Predicates:** In Split Array Largest Sum (#134), recognize that feasibility `P(maxSum)` shifts cleanly from impossible to possible and never flips back. Binary search over `[max(nums), sum(nums)]` with a greedy partition predicate to avoid exponential split exploration.
+- **LCA Path Splicing:** In Step-By-Step Directions (#137), avoid walking separate full paths from the root and post-processing mismatches. Find the LCA first, then prune the shared root prefix so you only emit the exact upward (`U`) and downward (`L`/`R`) steps that matter.
 
 ---
 
@@ -128,9 +128,9 @@ Different product tech companies evaluate algorithmic competence through vastly 
 | 15 | Merge Sorted Array (LC #88) | 🟢 Easy | 🔥 High Value | `#two-pointers` `#three-pointers` `#backward-fill` | 🆕 New Signature Solution | [Merge Sorted Array](Senior_problem_solution/22_Meta_Signature_Patterns.md#132-merge-sorted-array-leetcode-88) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **BFS Column Coordinates for Vertical Order:** In Vertical Order Traversal (#123), maintaining min/max column bounds alongside BFS queue guarantees top-to-bottom and left-to-right order without sorting coordinates.
-- **Two-Pass Balanced Parentheses Filter:** In Minimum Remove (#1249), balance counter removes excess closing brackets left-to-right, then right-to-left scan removes leftover unmatched opening brackets.
-- **Parent-Pointer LCA as Linked List Intersection:** In LCA III (#130), node-to-parent pointers reduce LCA to finding the intersection of two linked lists (Floyd's pointer swap technique) in `O(H)` time and `O(1)` space.
+- **BFS Column Coordinates for Vertical Order:** In Vertical Order Traversal (#123), track min and max column bounds alongside the BFS queue so you can bucket nodes in exact top-to-bottom, left-to-right order without paying an extra sorting pass over coordinates.
+- **Two-Pass Balanced Parentheses Filter:** In Minimum Remove (#1249), run a left-to-right balance counter to drop unmatched closing brackets, then sweep right-to-left (or pop recorded indices) to remove excess opening brackets so no stray unbalanced bracket survives.
+- **Parent-Pointer LCA as Linked List Intersection:** In LCA III (#130), swap each pointer to the other node's head when it reaches `null` so both pointers travel the exact same total distance. This finds the meeting point in `O(H)` time and `O(1)` space without storing a visited hash set.
 
 ---
 
@@ -160,9 +160,9 @@ Different product tech companies evaluate algorithmic competence through vastly 
 | 14 | Copy List with Random Pointer (LC #138) | 🟡 Medium | 🔥 High Value | `#linked-list` `#hash-map` `#in-place-interleaving` | 🆕 New Signature Solution | [Copy List with Random Pointer](Senior_problem_solution/23_Amazon_Google_Uber_Signatures.md#141-copy-list-with-random-pointer-leetcode-138) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **Multi-Source BFS Level Waves:** In Rotting Oranges (#133), enqueue ALL rotten oranges simultaneously at `t=0`. The BFS layer counter directly tracks minutes without secondary time matrices.
-- **Monotonic Stack Contribution Principle:** In Sum of Subarray Ranges (#138), calculate `\sum \max - \sum \min` in `O(N)` by finding how many subarrays each element dominates as minimum and maximum using monotonic stacks.
-- **Trie-Assisted Top-3 Suggestions:** In Search Suggestions (#139), store up to 3 lexicographically smallest words at each Trie node during insertion to answer prefix queries in `O(L)` time.
+- **Multi-Source BFS Level Waves:** In Rotting Oranges (#133), enqueue ALL rotten oranges simultaneously at `t = 0` so each wave advances minute-by-minute in lockstep. This prevents miscounting elapsed time when multiple rot sources spread concurrently and eliminates the need for a separate timestamp matrix.
+- **Monotonic Stack Contribution Principle:** In Sum of Subarray Ranges (#138), compute `sum(max) - sum(min)` in `O(N)` by counting how many subarrays each element dominates as the minimum and as the maximum using monotonic stacks. This avoids the `O(N^2)` nested-loop blowup that times out on large inputs.
+- **Trie-Assisted Top-3 Suggestions:** In Search Suggestions (#139), store up to 3 lexicographically smallest words at each Trie node during insertion so every keystroke prefix returns instantly in `O(L)` time without repeatedly scanning the entire product subtree.
 
 ---
 
@@ -191,9 +191,9 @@ Different product tech companies evaluate algorithmic competence through vastly 
 | 13 | Merge Sorted Array (LC #88) | 🟢 Easy | 🔥 High Value | `#two-pointers` `#three-pointers` `#backward-fill` | 🆕 New Signature Solution | [Merge Sorted Array](Senior_problem_solution/22_Meta_Signature_Patterns.md#132-merge-sorted-array-leetcode-88) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **4-Boundary Matrix Contraction:** In Spiral Matrix (#142), contract `top`, `bottom`, `left`, `right` boundaries strictly after completing each directional sweep, with guard clauses defending against single row/column collapses.
-- **In-Place State Flagging via Row/Col 0:** In Set Matrix Zeroes (#144), reuse the first row and column as bitmap markers, with two boolean scalars preserving the original zero status of row 0 and col 0.
-- **Two-Pass String Inversion:** In Reverse Words (#145), trim and reverse the entire character span, then reverse each individual word in-place to achieve `O(1)` auxiliary memory.
+- **4-Boundary Matrix Contraction:** In Spiral Matrix (#142), tighten `top`, `bottom`, `left`, and `right` strictly after each directional sweep and re-check `top <= bottom` and `left <= right` before the return sweeps. Those guard checks prevent duplicate reads when a single row or column remains.
+- **In-Place State Flagging via Row/Col 0:** In Set Matrix Zeroes (#144), reuse row 0 and column 0 as zero-markers while saving their original zero status in two separate booleans. This achieves `O(1)` auxiliary space and prevents a marker in row 0 or column 0 from accidentally wiping the wrong cells.
+- **Two-Pass String Inversion:** In Reverse Words (#145), trim extra whitespace, reverse the entire character span, and then reverse each individual word in place. This preserves exact word order in `O(1)` auxiliary memory instead of allocating a temporary word-array copy.
 
 ---
 
@@ -221,9 +221,9 @@ Different product tech companies evaluate algorithmic competence through vastly 
 | 12 | Merge Sorted Array (LC #88) | 🟢 Easy | 🔥 High Value | `#two-pointers` `#three-pointers` `#backward-fill` | 🆕 New Signature Solution | [Merge Sorted Array](Senior_problem_solution/22_Meta_Signature_Patterns.md#132-merge-sorted-array-leetcode-88) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **Swap-to-Back O(1) Deletion:** In Insert Delete GetRandom O(1) (#117), swap target item with array tail, update hash table index mapping, and pop back in `O(1)` without shifting elements.
-- **Non-Reversing Linked List Addition:** In Add Two Numbers II (#149), push both list digit streams onto stacks to reverse digit significance without mutating original structures, then prepend carry nodes.
-- **Interleaved Cloning:** In Copy List with Random Pointer (#141), interleave cloned nodes directly between originals (`A -> A' -> B -> B'`) to copy random pointers in `O(1)` auxiliary space.
+- **Swap-to-Back O(1) Deletion:** In Insert Delete GetRandom O(1) (#117), swap the target element with the array tail, update the moved element's index in the hash map, and pop the tail. This avoids `O(N)` element shifts and prevents stale map indices that would break future lookups or deletions.
+- **Non-Reversing Linked List Addition:** In Add Two Numbers II (#149), push both lists' digits onto stacks so you add from least-significant digit upward without mutating the caller's input lists. Prepending each carry-adjusted node directly builds the result in forward order without a final reversal pass.
+- **Interleaved Cloning:** In Copy List with Random Pointer (#141), weave each cloned node directly after its original (`A -> A' -> B -> B'`) so `clone.random` is simply `orig.random.next`. Remember to fully restore the original list's `next` pointers during unweaving so you avoid leaving corrupted references in the input.
 
 ---
 
@@ -250,9 +250,9 @@ Different product tech companies evaluate algorithmic competence through vastly 
 | 11 | Trapping Rain Water (LC #42) | 🔴 Hard | 👑 Lead Anchor | `#two-pointers` `#boundary-invariant` | ⭐ Covered in Curriculum | [Trapping Rain Water](Senior_problem_solution/20_Advanced_Senior_Patterns.md#109-trapping-rain-water-leetcode-42) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **LFU Frequency Buckets:** In LFU Cache (#118), organize keys into frequency-indexed doubly linked lists, tracking `minFrequency` to achieve guaranteed `O(1)` evictions upon capacity exhaustion.
-- **Monotonic Deque Window Extremum:** In Sliding Window Maximum (#106), keep deque elements strictly monotonically decreasing; the front element is guaranteed to be the active window maximum in `O(1)`.
-- **Two Balanced Heaps Streaming Invariant:** In Find Median from Data Stream (#59), maintain `\text{MaxHeap} <= \text{MinHeap}` with size difference `<= 1` to return the median in `O(1)` time.
+- **LFU Frequency Buckets:** In LFU Cache (#118), group keys into frequency-indexed doubly linked lists and maintain `minFrequency` so evictions always happen in guaranteed `O(1)` time without scanning buckets. Update `minFrequency` whenever the minimum bucket empties to avoid evicting a stale or wrong frequency group.
+- **Monotonic Deque Window Extremum:** In Sliding Window Maximum (#106), store indices in decreasing value order so the deque front is always the active window maximum in `O(1)`. Evict out-of-window indices from the front and smaller values from the back so expired peaks never leak into later windows.
+- **Two Balanced Heaps Streaming Invariant:** In Find Median from Data Stream (#59), maintain `MaxHeap top <= MinHeap top` with size difference `<= 1` so the median is always ready in `O(1)` time. Rebalance after every insert so skewed input streams never drift out of alignment.
 
 ---
 
@@ -279,9 +279,9 @@ Different product tech companies evaluate algorithmic competence through vastly 
 | 11 | Rotting Oranges (LC #994) | 🟡 Medium | 🔥 High Value | `#graph` `#multi-source-bfs` `#matrix` `#layer-timing` | 🆕 New Signature Solution | [Rotting Oranges](Senior_problem_solution/23_Amazon_Google_Uber_Signatures.md#133-rotting-oranges-leetcode-994) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **Route-to-Stop BFS Graph Inversion:** In Bus Routes (#136), traversing stops causes `O(N^2)` explosion; instead, traverse *bus routes* as graph nodes and transfer between intersecting routes.
-- **Priority Queue Dijkstra Relaxation:** In Network Delay Time (#70), always relax the unvisited node with minimal cumulative latency; greedy choice guarantees optimal arrival times.
-- **Timestamp Expiration Invariant:** In Logger Rate Limiter (#119), compare current timestamp against registered timestamp; prune historical entries older than sliding window threshold (10 seconds).
+- **Route-to-Stop BFS Graph Inversion:** In Bus Routes (#136), expanding stop-to-stop edges triggers an `O(N^2)` blowup on dense transit routes. Treat each *bus route* as a graph node and jump only via unvisited shared stops so both runtime and visited-set memory stay lean.
+- **Priority Queue Dijkstra Relaxation:** In Network Delay Time (#70), always pop and relax the node with the smallest cumulative latency first (skipping stale heap entries whose distance is already beaten). This greedy order guarantees optimal arrival times as long as edge weights stay non-negative.
+- **Timestamp Expiration Invariant:** In Logger Rate Limiter (#119), compare each incoming timestamp against the last printed timestamp for that message and prune entries older than the 10-second window. Periodic eviction prevents unbounded hash-map memory growth under high message churn.
 
 ---
 
@@ -308,9 +308,9 @@ Different product tech companies evaluate algorithmic competence through vastly 
 | 11 | Longest Substring Without Repeating Characters (LC #3) | 🟡 Medium | ⭐ Core | `#sliding-window` `#hash-set` | ⭐ Covered in Curriculum | [Longest Substring Without Repeating Characters](Senior_problem_solution/03_Sliding_Window.md#15-longest-substring-without-repeating-characters-leetcode-3) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **Canonical Path Stack Tokenization:** In Simplify Path (#150), split path by `/` and treat as command tokens: `..` pops parent directory, `.` / empty are ignored, and valid folder names push to stack.
-- **Operator Precedence without Recursion:** In Basic Calculator II (#152), delay addition/subtraction on stack; immediately evaluate multiplication/division with the previous operand.
-- **Round-Robin Space Justification:** In Text Justification (#151), pack words greedily until width is exceeded, then distribute surplus spaces with extra spaces given to leftmost word gaps.
+- **Canonical Path Stack Tokenization:** In Simplify Path (#150), split the path by `/` and process each token as a command: pop on `..`, ignore `.` and empty segments, and push valid directory names. Guarding against popping an empty stack prevents root-traversal bugs like `/../` collapsing incorrectly.
+- **Operator Precedence without Recursion:** In Basic Calculator II (#152), defer `+` and `-` operands on a stack (or running total) and immediately resolve `*` and `/` against the previous term. This enforces precedence in a single `O(N)` pass while avoiding truncation bugs from negative division if you use C#-style zero-truncated integer division.
+- **Round-Robin Space Justification:** In Text Justification (#151), pack words greedily until adding the next word exceeds `maxWidth`, then distribute surplus spaces evenly with leftovers placed in the leftmost gaps. Special-case the final line and single-word lines to left-align them so you never divide by zero on gap count.
 
 ---
 
@@ -339,9 +339,9 @@ Different product tech companies evaluate algorithmic competence through vastly 
 | 13 | LFU Cache (LC #460) | 🔴 Hard | 👑 Lead Anchor | `#design` `#hash-map` `#doubly-linked-list` `#frequency-buckets` | 🆕 New Signature Solution | [LFU Cache](Senior_problem_solution/21_System_Design_Data_Structures.md#118-lfu-cache-leetcode-460) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **Median Partition Border Invariant:** In Median of Two Sorted Arrays (#107), binary search partition index in smaller array such that `\text{left}_A <= \text{right}_B` and `\text{left}_B <= \text{right}_A`.
-- **Burst Balloons Interval DP Anchor:** In Burst Balloons (#114), frame recurrence around the *last* balloon to burst in interval `(i, j)` so that boundary multipliers remain stable and independent.
-- **Longest Valid Parentheses Stack Indices:** In Longest Valid Parentheses (#112), push indices of opening brackets onto stack with sentinel `-1`; popping matching brackets leaves the index immediately preceding the valid substring.
+- **Median Partition Border Invariant:** In Median of Two Sorted Arrays (#107), binary search the cut index in the shorter array so `leftA <= rightB` and `leftB <= rightA`. Always searching the shorter array avoids out-of-bounds indices and locks runtime at `O(log(min(M, N)))`.
+- **Burst Balloons Interval DP Anchor:** In Burst Balloons (#114), frame the recurrence around the *last* balloon burst inside `(i, j)` rather than the first. That way its adjacent boundary balloons remain intact, preventing overlapping subproblems from corrupting each other's multipliers.
+- **Longest Valid Parentheses Stack Indices:** In Longest Valid Parentheses (#112), push opening-bracket indices onto the stack initialized with sentinel `-1` so every match computes length directly via `i - stack.Peek()`. Resetting the sentinel whenever the stack empties prevents valid spans from merging across an unmatched `)`.
 
 ---
 
@@ -368,9 +368,9 @@ Different product tech companies evaluate algorithmic competence through vastly 
 | 11 | Lowest Common Ancestor of a Binary Tree (LC #236) | 🟡 Medium | ⭐ Core | `#tree` `#dfs` `#post-order` `#lca` | ⭐ Covered in Curriculum | [Lowest Common Ancestor of a Binary Tree](Senior_problem_solution/09_Binary_Trees.md#54-lowest-common-ancestor-of-a-binary-tree-leetcode-236) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **Lazy Stack Flattening:** In Nested List Iterator (#120), maintain a stack of enumerators/lists and unroll only until the top element is confirmed to be an integer, preserving `O(D)` memory bounds.
-- **Inverted Index Distance Convergence:** In Shortest Word Distance II (#121), pre-index word occurrence lists; two opposing pointers converge in `O(L_1 + L_2)` time to find minimum absolute difference.
-- **Depth-Weighted DFS Accumulation:** In Nested List Weight Sum (#131), pass running depth counter down recursive DFS frames; sum products directly without allocating intermediate flat collections.
+- **Lazy Stack Flattening:** In Nested List Iterator (#120), keep a stack of lists or enumerators and unroll only until the top item is an integer, rather than eagerly flattening everything in the constructor. This holds memory to `O(D)` (maximum nesting depth) and prevents wasted work when callers stop iterating early.
+- **Inverted Index Distance Convergence:** In Shortest Word Distance II (#121), pre-index sorted occurrence lists per word during construction, then advance whichever pointer sits at the smaller index. That cuts repeated queries from `O(N)` scans to `O(L1 + L2)` without ever missing the closest pair.
+- **Depth-Weighted DFS Accumulation:** In Nested List Weight Sum (#131), pass the running depth counter down each recursive frame and add `value * depth` directly to the sum. Skipping intermediate flat allocations avoids extra memory overhead and keeps depth tracking bug-free on empty nested lists.
 
 ---
 
@@ -395,11 +395,15 @@ flowchart TD
 1. **Clarify Inputs & Boundaries (0–3 min):** Establish `N`, value domains, nullability, duplicates, mutability, and memory limits.
 2. **State Naive Baseline (3–5 min):** Give the brute-force time/space to establish the baseline and demonstrate immediate problem grasp.
 3. **Identify Bottleneck (5–7 min):** Highlight repeated scans, duplicated subtree calculations, or redundant sorting passes.
-4. **Select Algorithmic Invariant (7–10 min):** State the exact data structure and governing mathematical invariant before writing code.
-5. **Prove Discard Safety (10–12 min):** Explain why eliminating candidates does not discard the optimal answer.
+4. **Select Algorithmic Invariant (7–10 min):** State the exact data structure and core rule that stays true on every step (for example, what your window, pointers, or stack guarantee) before writing code.
+5. **Prove Discard Safety (10–12 min):** Explain in plain English why skipping candidates can never drop the optimal answer.
 6. **Explicit Complexity Dimensions (12–14 min):** State Time (Best/Avg/Worst), Auxiliary Space, Output Space, and Cache Locality.
 7. **Production C# Implementation (14–30 min):** Write clean, compilable C# (.NET 8/9, `PriorityQueue`, `Span<T>`, guard clauses, overflow-safe arithmetic).
 8. **Systematic Edge-Case Dry Run (30–35 min):** Trace manually through empty, single-element, duplicates, negative numbers, and boundary extremes.
+
+> [!TIP]
+> **30-Second Opening Talk-Track (Say This Before Writing a Single Line of Code):**  
+> *"Let me confirm the constraints first—input size, value bounds, duplicates, and empty-input behavior. A naive brute-force solution checks every pair/path in `O(...)`, which is too slow because it repeats [specific work]. Instead, I will use [data structure / pattern] with the core rule that [plain-English guarantee] stays true on every step, bringing us to `O(...)` time and `O(...)` auxiliary space. Does that sound good before I start coding?"*
 
 ### 48-Hour Interview Triage Plan
 

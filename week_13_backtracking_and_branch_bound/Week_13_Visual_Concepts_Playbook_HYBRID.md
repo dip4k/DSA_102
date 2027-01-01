@@ -526,24 +526,16 @@ graph TD
     Root["👑 Root: ()"]:::rootNode
 
     P1["(1)"]:::l1Node
-    P2["(2)"]:::l1Node
-    P3["(3)"]:::l1Node
+    P2["(2) Symmetric"]:::l1Node
+    P3["(3) Symmetric"]:::l1Node
 
     P1_2["(1, 2)"]:::l2Node
     P1_3["(1, 3)"]:::l2Node
 
-    P2_1["(2, 1)"]:::l2Node
-    P2_3["(2, 3)"]:::l2Node
-
-    P3_1["(3, 1)"]:::l2Node
-    P3_2["(3, 2)"]:::l2Node
-
     L1["(1, 2, 3) ✅"]:::leafNode
     L2["(1, 3, 2) ✅"]:::leafNode
-    L3["(2, 1, 3) ✅"]:::leafNode
-    L4["(2, 3, 1) ✅"]:::leafNode
-    L5["(3, 1, 2) ✅"]:::leafNode
-    L6["(3, 2, 1) ✅"]:::leafNode
+    S2["(2, 1, 3), (2, 3, 1) ✅"]:::leafNode
+    S3["(3, 1, 2), (3, 2, 1) ✅"]:::leafNode
 
     Root -->|"Pick 1"| P1
     Root -->|"Pick 2"| P2
@@ -552,19 +544,17 @@ graph TD
     P1 -->|"+2"| P1_2
     P1 -->|"+3"| P1_3
 
-    P2 -->|"+1"| P2_1
-    P2 -->|"+3"| P2_3
-
-    P3 -->|"+1"| P3_1
-    P3 -->|"+2"| P3_2
-
     P1_2 -->|"+3"| L1
     P1_3 -->|"+2"| L2
-    P2_1 -->|"+3"| L3
-    P2_3 -->|"+1"| L4
-    P3_1 -->|"+2"| L5
-    P3_2 -->|"+1"| L6
+    P2 -->|"2 leaves"| S2
+    P3 -->|"2 leaves"| S3
 ```
+
+| First Choice | Remaining Choices | Resulting Permutations |
+| :--- | :--- | :--- |
+| `1` | `{2, 3}` | `(1, 2, 3)`, `(1, 3, 2)` |
+| `2` | `{1, 3}` | `(2, 1, 3)`, `(2, 3, 1)` |
+| `3` | `{1, 2}` | `(3, 1, 2)`, `(3, 2, 1)` |
 
 **Goal:** Generate all `3! = 6` unique orderings.
 

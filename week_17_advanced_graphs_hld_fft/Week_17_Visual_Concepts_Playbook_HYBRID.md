@@ -2,17 +2,21 @@
 
 > 🧭 **Navigation:** [🏠 Week Overview](README.md) • [📘 Curriculum Syllabus](../COMPLETE_SYLLABUS.md)
 > 
-> 💡 **Instructor Note:** *This playbook covers dynamic programming optimizations (Convex Hull Trick), combinatorial game theory (Nimbers), and structural counting (Catalan numbers). These mathematical invariants reduce brute-force search spaces from exponential `O(2^N)` or quadratic `O(N^2)` down to linear `O(N)` or logarithmic `O(log N)` algorithms.*
+> 💡 **Instructor Note:** *This playbook covers dynamic programming optimizations (Convex Hull Trick), turn-based game theory (Nim numbers), and structural counting (Catalan numbers). These core patterns shrink brute-force search spaces from exponential `O(2^N)` or quadratic `O(N^2)` down to linear `O(N)` or logarithmic `O(log N)` algorithms.*
+
+> [!TIP]
+> **Interview ROI — Where to Spend Your Study Time:**
+> - **High-ROI Interview Patterns (Learn Cold):** **Day 3 (Stars and Bars)** for quick counting problems and **Day 4 (Catalan Numbers)**—especially Valid Parentheses (`LC 22`) and Unique Binary Search Trees (`LC 96`)—show up regularly in Senior/Staff FAANG interviews.
+> - **Rare Staff / Competitive-Programming Bonuses (Recognize the Idea):** **Day 1 (Convex Hull Trick, Li Chao Tree, Divide & Conquer DP, Knuth Optimization)** and **Day 2 (Sprague-Grundy / Nim-Sum)** are rarely asked from scratch in a 45-minute interview. Focus on spotting *when* they apply and explaining the intuition at a high level rather than memorizing every line of implementation.
 
 ---
 
 ## 📋 Quick Navigation
 
 - **Day 1:** Convex Hull Trick & Li Chao Tree (Linear Function Envelope for Quadratic DP)
-- **Day 2:** Slope Trick (Convex Function Optimization with Priority Queues)
-- **Day 3:** Game Theory & Sprague-Grundy Theorem (Nim-Sum XOR Invariant)
-- **Day 4:** Combinatorics & Stars and Bars (Distribution Invariants)
-- **Day 5:** Catalan Numbers & Dyck Paths (Balanced Parentheses & Non-Crossing Structures)
+- **Day 2:** Game Theory & Sprague-Grundy (Nim-Sum XOR Rule)
+- **Day 3:** Combinatorics & Stars and Bars (Distribution Counting)
+- **Day 4:** Catalan Numbers & Equivalent Counting Structures (Balanced Parentheses, Trees & Dyck Paths)
 
 ---
 
@@ -26,6 +30,8 @@
 | `dp[i] = min_{j < i} { m[j] * x[i] + c[j] }` | `O(N^2)` | **Li Chao Segment Tree** | `O(N log C)` | Arbitrary slopes or query order |
 | `dp[i] = min_{j < i} { dp[j] + cost(j, i) }` | `O(N^2)` | **Divide & Conquer Optimization** | `O(N log N)` | Quadrangle inequality: `opt[i] <= opt[i+1]` |
 | `dp[i] = min_{j < i} { dp[j] + cost(j, i) }` | `O(N^2)` | **Knuth Optimization** | `O(N^2)` from `O(N^3)` | `opt[i][j-1] <= opt[i][j] <= opt[i+1][j]` |
+
+> **Plain-English Glossary — Quadrangle Inequality:** A cost rule for pairs of intervals where *crossing* intervals cost at least as much as *nested* intervals: `cost(a, c) + cost(b, d) <= cost(a, d) + cost(b, c)` for `a <= b <= c <= d`. In practice, it means the best split point never moves backward as your ending index moves forward (`opt[i] <= opt[i+1]`), so you can cut your search window using Divide & Conquer.
 
 ---
 
@@ -108,16 +114,16 @@ Time Complexity: O(log(X_max - X_min)) per insert and query.
 
 ---
 
-## Pattern 2.1: The Sprague-Grundy Invariant (MEX Rule)
+## Pattern 2.1: The Sprague-Grundy Rule (MEX Rule)
 
 ### Concept
 
-Any finite impartial game under normal play convention is mathematically isomorphic to a game of Nim with a single pile of size `G(state)`.
+**Sprague-Grundy** is a recipe for solving any fair, turn-based game with no luck (both players see the full board and have the same moves available from any position). Under the normal play convention—where the player who makes the last move wins—every game position follows the exact same winning rules as a game of Nim with a single pile of size `G(state)`.
 
-The **Grundy Value** `G(u)` of a game state `u` is defined recursively:
+The **Grundy Value** `G(u)` of a game state `u` is computed recursively from the positions you can reach in one move:
 `G(u) = mex( { G(v) : v is a legal state reachable from u in one move } )`
 
-Where **`mex` (Minimum Excluded Value)** is the smallest non-negative integer NOT present in the set:
+Where **`mex` (Minimum Excluded Value)** simply means the **smallest missing non-negative integer** (starting from `0`):
 - `mex({1, 2, 3}) = 0`
 - `mex({0, 1, 3}) = 2`
 - `mex({0, 1, 2}) = 3`
@@ -157,60 +163,78 @@ flowchart TD
 
 ### Concept
 
-How many ways can `N` identical items be distributed into `K` distinct bins?
+How many ways can `N` identical items be distributed into `K` distinct bins? Think of placing the items in a single row as **stars** (`*`) and dropping **bars** (`|`) between them to separate the bins.
 
-```text
-Example: Distribute N=7 identical coins to K=3 distinct children.
-Represent items as 'stars' (*) and bin dividers as 'bars' (|):
+**Worked Example:** Distribute `N = 7` identical coins to `K = 3` distinct children.
 
-* * | * * * | * *
-(Child 1 gets 2, Child 2 gets 3, Child 3 gets 2)
+1. **Step 1 — Draw items and dividers:** One valid split is `* * | * * * | * *`, which gives Child 1 two coins, Child 2 three coins, and Child 3 two coins.
+2. **Step 2 — Count total slots:** You always need `N` stars plus `K - 1` bars. Here, that is `7 + (3 - 1) = 9` slots in total.
+3. **Step 3 — Choose bar positions:** Once you pick which `K - 1` slots hold bars, every remaining slot automatically holds a star, so each unique placement corresponds to one valid distribution.
+4. **Step 4 — Handle "at least 1" constraints:** If every child must receive at least 1 coin, hand out `K` coins up front (`1` per child) and apply the exact same formula to the `N - K` coins that remain.
 
-Total positions needed:
-N stars + (K - 1) bars = 7 + 2 = 9 positions total.
-We simply choose where to place the (K - 1) bars among (N + K - 1) positions:
-
-Formula (Non-negative distribution: x_i >= 0):
-Ways = C(N + K - 1, K - 1) = C(7 + 3 - 1, 3 - 1) = C(9, 2) = 36 ways.
-
-Positive distribution (Each child must get at least 1: x_i >= 1):
-Pre-allocate 1 star to each child (N - K stars remain to distribute):
-Ways = C(N - 1, K - 1) = C(7 - 1, 3 - 1) = C(6, 2) = 15 ways.
-```
+| Distribution Rule | Constraint | Formula | Example (`N = 7, K = 3`) | Result |
+| :--- | :--- | :--- | :--- | :---: |
+| **Non-negative** (empty bins allowed) | `x_i >= 0` | `C(N + K - 1, K - 1)` | `C(7 + 3 - 1, 3 - 1) = C(9, 2)` | **36 ways** |
+| **Positive** (every bin gets >= 1) | `x_i >= 1` | `C(N - 1, K - 1)` | `C(7 - 1, 3 - 1) = C(6, 2)` | **15 ways** |
 
 ---
 
-# DAY 4: Catalan Numbers & Structural Isomorphisms
+# DAY 4: Catalan Numbers & Equivalent Counting Structures
 
-## Pattern 4.1: The Catalan Invariant
+## Pattern 4.1: The Catalan Count
 
 The `n`-th Catalan number is given by:
 `C_n = (1 / (n + 1)) * C(2n, n) = C(2n, n) - C(2n, n - 1)`
 
 Values: `C_0 = 1, C_1 = 1, C_2 = 2, C_3 = 5, C_4 = 14, C_5 = 42, C_6 = 132...`
 
-### Visual 1: Four Isomorphic Manifestations of `C_3 = 5`
+### Visual 1: Four Equivalent Problems That Share the Same Count (`C_3 = 5`)
 
-```text
-1. Valid Parentheses of length 6 (3 pairs):
-   - ((()))
-   - (()())
-   - (())()
-   - ()(())
-   - ()()()
+Even though these four problems look very different on the surface, every valid answer in one maps one-to-one to a valid answer in the others—so they always produce the exact same Catalan count:
 
-2. Structurally Unique Binary Trees with 3 nodes:
-     o        o       o       o       o
-    /        /         \       \     / \
-   o        o           o       o   o   o
-  /          \         /         \
- o            o       o           o
+| # | Problem Family | Description for `n = 3` (`C_3 = 5`) | All 5 Valid Configurations |
+| :---: | :--- | :--- | :--- |
+| **1** | **Valid Parentheses** | Length-6 strings (3 pairs) that never close more than they open | `((()))`, `(()())`, `(())()`, `()(())`, `()()()` |
+| **2** | **Unique Binary Trees** | Distinct tree shapes built with 3 nodes (see diagram below) | 5 distinct shapes (left chain, left-right zigzag, right-left zigzag, right chain, balanced) |
+| **3** | **Stack Permutations** | Output orders of `[1, 2, 3]` achievable using push/pop on a single LIFO stack | `[1,2,3]`, `[1,3,2]`, `[2,1,3]`, `[2,3,1]`, `[3,2,1]` (only `[3,1,2]` is impossible) |
+| **4** | **Dyck Paths** | Balanced up (`+`) / down (`-`) walks from `(0, 0)` to `(2n, 0)` that **never dip below ground** (`running sum >= 0`) | `+++---`, `++-+--`, `++--+-`, `+-++--`, `+-+-+-` |
 
-3. Stack Permutations (Push and Pop sequences of [1, 2, 3]):
-   - 5 valid permutation outputs can be formed using a LIFO stack.
+> **Plain-English Glossary — Dyck Paths:** Imagine climbing up a staircase (`+1`) and walking down (`-1`) so you start and finish at ground level (`0`) without ever stepping underground (height `< 0`). That balanced walk is a **Dyck Path**—it is the exact same rule as matching `(` with `)`.
 
-4. Dyck Paths (Lattice path from (0,0) to (2n, 0) never dropping below x-axis):
-   - Up-steps (+) and Down-steps (-) that never violate running sum >= 0.
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef nodeStyle fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+
+    subgraph T1["1. Left Chain"]
+        direction TB
+        A1["1"]:::nodeStyle --> A2["2 (L)"]:::nodeStyle
+        A2 --> A3["3 (L)"]:::nodeStyle
+    end
+
+    subgraph T2["2. Left-Right"]
+        direction TB
+        B1["1"]:::nodeStyle --> B2["2 (L)"]:::nodeStyle
+        B2 --> B3["3 (R)"]:::nodeStyle
+    end
+
+    subgraph T3["3. Right-Left"]
+        direction TB
+        C1["1"]:::nodeStyle --> C2["2 (R)"]:::nodeStyle
+        C2 --> C3["3 (L)"]:::nodeStyle
+    end
+
+    subgraph T4["4. Right Chain"]
+        direction TB
+        D1["1"]:::nodeStyle --> D2["2 (R)"]:::nodeStyle
+        D2 --> D3["3 (R)"]:::nodeStyle
+    end
+
+    subgraph T5["5. Balanced"]
+        direction TB
+        E1["1"]:::nodeStyle --> E2["2 (L)"]:::nodeStyle
+        E1 --> E3["3 (R)"]:::nodeStyle
+    end
 ```
 
 ---

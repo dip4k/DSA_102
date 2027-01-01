@@ -1,35 +1,29 @@
 # 35. Stock Exchange Order Matching Engine (Nasdaq Lite)
 
 ## 📌 Context & Motivation
-An **Order Matching Engine** is the core algorithmic component of modern financial exchanges (Nasdaq, NYSE, Binance, Coinbase, LMAX). In senior and staff engineering interviews, it evaluates your mastery across:
-1. **Multi-Key Sorting (Price-Time Priority / FIFO)**: Buyers sorted descending by price, sellers ascending by price; ties broken strictly by arrival time.
-2. **Efficient Data Structures (`O(log N)` or `O(1)`)**: Fast order book insertions, priority peeks, and `O(log N)` or `O(1)` arbitrary order cancellations.
-3. **Execution Semantics & Partial Fills**: Matching incoming aggressive taker orders against resting maker limit orders with residual quantity rollover.
-4. **Thread Safety & Lock Granularity**: Single-symbol serialized execution to guarantee deterministic trade sequencing without cross-symbol contention.
-5. **Exact Numeric Precision**: Absolute zero tolerance for floating-point rounding errors (must use `decimal` in C# or `Decimal` / integer micros in Python).
+Imagine a busy trading desk clerk holding two clipboards for a single stock. The **green clipboard** holds buyer slips (bids) stacked with the highest price on top, while the **red clipboard** holds seller slips (asks) stacked with the lowest price on top. Whenever two traders write down the exact same price, the clerk places the slip with the earlier timestamp above the later one so that whoever arrived first gets served first. As soon as a new slip arrives whose price crosses the top slip on the opposite clipboard, the clerk pairs them immediately, stamps the trade at the price written on the slip that was already waiting on the desk, and either files away a completed slip or pins any unfilled remainder back onto its clipboard.
+
+That physical clipboard model is the heart of an **Order Matching Engine**, the core algorithmic subsystem inside modern financial exchanges such as Nasdaq, NYSE, Binance, Coinbase, and LMAX. In senior and staff engineering interviews, this problem tests whether you can keep five competing constraints in balance at the same time. First, **multi-key sorting (Price-Time Priority / FIFO)** ensures buyers are ordered descending by price and sellers ascending by price, with arrival time breaking every tie fairly. Second, **efficient data structures** must support fast insertions, constant- or logarithmic-time peeks at the best price, and rapid arbitrary cancellations without scanning the whole book. Third, **execution semantics and partial fills** dictate how an aggressive incoming taker order sweeps through resting maker orders while rolling any unfilled residual quantity onto the book. Fourth, **thread safety and lock granularity** guarantee deterministic trade sequencing inside a single symbol without allowing busy tickers to stall quiet ones. Finally, **exact numeric precision** demands decimal arithmetic (`decimal` in C# and `Decimal` or integer micros in Python) so binary floating-point rounding drift never corrupts monetary balances.
+
+> 💭 Thinking Out Loud: "Before jumping into code, I like to anchor the design on one simple rule: each stock symbol owns an independent, single-threaded-feeling order book where bids and asks obey strict price-time priority and every trade executes at the resting maker's price. That lets me isolate locking per symbol and pick data structures that keep both matching and arbitrary cancellations fast."
 
 ---
 
 ## 🏛️ Phase 1: Scope & Non-Functional Requirements (NFRs)
 
 ### Functional Requirements
-- **Order Placement**: Support `Limit` and `Market` orders for both `Buy` (Bid) and `Sell` (Ask) sides.
-- **Price-Time Priority (FIFO)**:
-  - **Bids**: Highest price takes precedence. For equal prices, earlier timestamp matches first.
-  - **Asks**: Lowest price takes precedence. For equal prices, earlier timestamp matches first.
-- **Matching Condition**: A trade executes whenever `Highest Bid Price >= Lowest Ask Price`. The execution price is determined by the resting order (the maker price already on the book).
-- **Partial & Multi-Level Fills**: An incoming large order sweeps across multiple resting price levels until filled or until the limit price boundary is reached.
-- **Order Cancellation**: Active limit orders can be cancelled arbitrarily by their unique ID with sub-millisecond latency.
+The engine must support both `Limit` and `Market` orders on either the `Buy` (Bid) or `Sell` (Ask) side so traders can either cap their worst acceptable price or execute immediately against available liquidity. To keep markets fair, every order book enforces **Price-Time Priority (FIFO)**: bids with the highest price take precedence, asks with the lowest price take precedence, and whenever two orders share the exact same price, the one with the earlier arrival timestamp matches first.
+
+A trade executes whenever the **matching condition** holds, meaning `Highest Bid Price >= Lowest Ask Price`. Crucially, the execution price is always determined by the resting order—the maker price already sitting on the book—so an aggressive incoming taker never overpays or undersells relative to the liquidity it removes. Because large institutional orders rarely fit inside a single resting order, the engine must also handle **partial and multi-level fills**: an incoming order sweeps across multiple resting price levels until either its quantity reaches zero or the next resting price violates its limit boundary. Finally, because real-world traders constantly reprice quotes, active limit orders must support **arbitrary cancellation** by unique order ID with sub-millisecond latency.
 
 ### Non-Functional Requirements
-- **Deterministic Sequencing**: Matches for a specific symbol must execute in strict chronological sequence.
-- **Throughput & Latency**: In-memory matching throughput target of 50,000+ orders/second per symbol with sub-millisecond execution latency.
-- **Concurrency Isolation**: Lock striping per trading pair / symbol (`AAPL`, `MSFT`, `BTC-USD`). Orders for `AAPL` must never block orders for `MSFT`.
-- **Financial Precision**: Decimal arithmetic only. Floating point `float` or `double` is strictly forbidden due to binary rounding inaccuracies.
+Because trade fairness depends on exact arrival order, **deterministic sequencing** requires all matches for a given symbol to execute strictly in chronological order. To stay realistic for an in-memory engine, we target **throughput and latency** of 50,000+ orders per second per symbol with sub-millisecond execution time. Because orders for `AAPL` and `MSFT` never interact with one another, we achieve **concurrency isolation** through per-symbol lock striping so heavy trading in one ticker never blocks requests for another. Lastly, **financial precision** forbids binary floating-point types (`float` or `double`) entirely, because rounding errors such as `0.1 + 0.2 != 0.3` accumulate into real accounting discrepancies; every price must use base-10 decimal arithmetic.
 
 ---
 
 ## 🏛️ Phase 2: Core Domain Contracts
+
+Keeping the engine router (`IMatchingEngine`) separate from the single-symbol book (`IOrderBook`) prevents cross-symbol orchestration from leaking into price-time matching logic. In the Phase 5 C# implementation below, `GetActiveBids` and `GetActiveAsks` intentionally return empty placeholder arrays (`Array.Empty<Order>()`) to keep the walkthrough focused on matching and cancellation; in a production system, those methods would acquire the book lock and return an immutable snapshot of the resting orders so callers can never mutate internal state.
 
 ```csharp
 public enum OrderSide { Buy, Sell }
@@ -124,6 +118,39 @@ stateDiagram-v2
     Rejected --> [*]
 ```
 
+### Taker-vs-Maker Matching Flow
+
+The flowchart below shows the core branching loop for every incoming aggressive order (the **taker**) against the opposite side's best resting order (the **maker**). Notice how the loop only rolls unfilled quantity onto the book when the incoming order is a `Limit` order, because a `Market` order has no price cap to rest at.
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    Start["📥 Incoming Taker Order"] --> Cross{"Opposite Best<br/>Crosses Price?"}
+    Cross -- "Yes" --> Fill["⚡ Fill min(qty) at<br/>Resting Maker Price"]
+    Fill --> MakerDone{"Maker Qty<br/>== 0?"}
+    MakerDone -- "Yes" --> Evict["🗑️ Remove Maker<br/>from Book & Map"]
+    MakerDone -- "No" --> Rem{"Taker Qty<br/>&gt; 0?"}
+    Evict --> Rem
+    Rem -- "Yes" --> Cross
+    Rem -- "No" --> Complete["✅ Taker Fully Filled"]
+    Cross -- "No" --> IsLimit{"Incoming Order<br/>is Limit?"}
+    IsLimit -- "Yes" --> Rest["📋 Rest Residual Qty<br/>on Book as Maker"]
+    IsLimit -- "No" --> CancelRem["🛑 Cancel / Reject<br/>Unfilled Market Qty"]
+
+    style Start fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style Cross fill:#fff8e1,stroke:#f57f17,color:#5d4037
+    style Fill fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style MakerDone fill:#fff8e1,stroke:#f57f17,color:#5d4037
+    style Evict fill:#fce4ec,stroke:#c2185b,color:#880e4f
+    style Rem fill:#fff8e1,stroke:#f57f17,color:#5d4037
+    style Complete fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style IsLimit fill:#fff8e1,stroke:#f57f17,color:#5d4037
+    style Rest fill:#ede7f6,stroke:#4527a0,color:#311b92
+    style CancelRem fill:#ffebee,stroke:#c62828,color:#b71c1c
+```
+
+> 💭 Thinking Out Loud: "Notice how every match either finishes the resting maker or finishes the incoming taker. If the taker runs out of opposite liquidity that crosses its limit price, any leftover quantity seamlessly flips roles—it stops being a taker and rests on the book as a new maker."
+
 ---
 
 ## 🏛️ Phase 4: Patterns & Concurrency Architecture
@@ -136,17 +163,25 @@ stateDiagram-v2
 | **Price Ladder (`SortedDictionary` + FIFO `LinkedList`)** | `O(1)` | `O(log P)` where `P` is unique price points | `O(1)` with node pointer map | Higher | ✅ **Production institutional standard** (Nasdaq / LMAX style). |
 
 ### 2. Multi-Key Comparer Invariants
-In C#, `SortedSet<Order>` requires an `IComparer<Order>` that implements a total ordering:
-1. **Primary Key**:
-   - Bids: Compare price descending (`y.Price.CompareTo(x.Price)`).
-   - Asks: Compare price ascending (`x.Price.CompareTo(y.Price)`).
-2. **Secondary Key**: Compare arrival timestamp ascending (`x.Timestamp.CompareTo(y.Timestamp)`).
-3. **Tertiary Unique Tie-Breaker**: Compare `Guid` ID (`x.Id.CompareTo(y.Id)`). **Crucial**: Without the ID tie-breaker, `SortedSet` would treat two distinct orders with identical price and timestamp as equal duplicates and reject the second order!
+In C#, `SortedSet<Order>` relies on an `IComparer<Order>` that defines a strict total ordering across every active order on one side of the book. First, the primary price key orders **bids descending** (`y.Price.CompareTo(x.Price)`) so the highest willingness to buy sits at `Min`, while ordering **asks ascending** (`x.Price.CompareTo(y.Price)`) so the cheapest willingness to sell sits at `Min`. Second, when two orders share the exact same price, the secondary key compares arrival timestamps ascending (`x.Timestamp.CompareTo(y.Timestamp)`) so the older order always matches first (FIFO).
+
+Finally, the tertiary key breaks ties using the unique `Guid` order ID (`x.Id.CompareTo(y.Id)`). This tie-breaker is not optional: because `SortedSet<Order>` implements set semantics rather than multiset semantics, it treats any two elements whose comparer returns `0` as identical duplicates. Without the `Guid` tie-breaker, two distinct orders arriving at the same price within the same clock tick would collide, causing `SortedSet<Order>.Add` to **silently drop the second order** without throwing an exception—an unacceptable bug in any financial ledger.
 
 ### 3. Execution Price Invariant (Maker vs. Taker)
-When an incoming taker order matches against an existing maker order on the book:
-- The execution price is **always the maker price** (the resting price in the book).
-- If a buyer submits a limit order at \$105 and the lowest resting ask is \$100, the trade executes at **\$100**, rewarding the taker with price improvement.
+Whenever an incoming taker order crosses the spread and matches against a resting maker order on the book, the trade executes **at the resting maker's price**, never the taker's limit price. This rule protects price discovery and rewards aggressive liquidity takers with price improvement when a better quote is already waiting. For example, if a buyer submits a limit order willing to pay up to `` `$105` `` and the lowest resting ask on the red clipboard is `` `$100` ``, the trade executes at `` `$100` `` rather than `` `$105` `` because the seller was already offering shares at that lower price.
+
+### 4. C# vs. Python Complexity & Implementation Parity
+Although both Phase 5 implementations enforce the exact same matching semantics, their underlying data structures have very different asymptotic costs, and calling this out explicitly shows real systems maturity in an interview:
+
+| Operation | C# (`SortedSet<Order>` + `Dictionary`) | Python (`list` + `bisect` + `dict`) | Why They Differ |
+| :--- | :--- | :--- | :--- |
+| **Insert Limit Order** | `O(log N)` | `O(N)` | C# inserts directly into a balanced red-black tree. Python rebuilds a `keys` list on every insert (`O(N)`) and shifts elements via `list.insert(idx, order)` (`O(N)`). |
+| **Match Best Opposite Order** | `O(log N)` per removed maker | `O(N)` per removed maker | C# removes `_asks.Min` / `_bids.Min` from the red-black tree in `O(log N)`. Python calls `pop(0)` on a plain `list`, shifting every remaining element left. |
+| **Cancel Arbitrary Order** | `O(log N)` | `O(N)` | C# looks up the object reference in `O(1)` and removes it from `SortedSet<Order>` in `O(log N)`. Python rebuilds the list via comprehension (`O(N)`). |
+
+Python's standard library does not include a built-in self-balancing sorted set, so the reference implementation uses plain lists plus `bisect` to stay dependency-free and readable on a whiteboard. In production Python, you would eliminate those `O(N)` rebuilds and shifts by using a price-ladder (`dict[Decimal, collections.deque[Order]]` paired with sorted price keys or `sortedcontainers.SortedList`). Also note that in the C# snippet below, `MatchingEngine.GetActiveBids` and `MatchingEngine.GetActiveAsks` intentionally return `Array.Empty<Order>()` placeholders rather than copying the live book.
+
+> 💭 Thinking Out Loud: "In a 45-minute interview, I reach for `SortedSet<T>` plus a `Dictionary<Guid, Order>` in C# because it gives me clean `O(log N)` inserts and cancellations with zero boilerplate. If the interviewer pushes for Nasdaq-level throughput, I then explain how to upgrade each side to a `SortedDictionary` of FIFO `LinkedList` buckets—turning cancellations into `O(1)` node removals once I map each order ID to its linked-list node."
 
 ---
 
@@ -237,15 +272,16 @@ public sealed class BidOrderComparer : IComparer<Order>
         if (x is null) return -1;
         if (y is null) return 1;
 
-        // 1. Highest price first
+        // 1. Highest bid price sorts to Min so the best buyer sits at the top of the book.
         int priceComp = y.Price.CompareTo(x.Price);
         if (priceComp != 0) return priceComp;
 
-        // 2. Earliest timestamp first
+        // 2. Earliest timestamp wins ties to enforce strict FIFO fairness.
         int timeComp = x.Timestamp.CompareTo(y.Timestamp);
         if (timeComp != 0) return timeComp;
 
-        // 3. Unique tie-breaker
+        // 3. Unique Guid tie-breaker prevents SortedSet<Order> from treating two
+        //    simultaneous equal-price orders as duplicates and silently dropping one.
         return x.Id.CompareTo(y.Id);
     }
 }
@@ -258,15 +294,16 @@ public sealed class AskOrderComparer : IComparer<Order>
         if (x is null) return 1;
         if (y is null) return -1;
 
-        // 1. Lowest price first
+        // 1. Lowest ask price sorts to Min so the cheapest seller sits at the top of the book.
         int priceComp = x.Price.CompareTo(y.Price);
         if (priceComp != 0) return priceComp;
 
-        // 2. Earliest timestamp first
+        // 2. Earliest timestamp wins ties to enforce strict FIFO fairness.
         int timeComp = x.Timestamp.CompareTo(y.Timestamp);
         if (timeComp != 0) return timeComp;
 
-        // 3. Unique tie-breaker
+        // 3. Unique Guid tie-breaker prevents SortedSet<Order> from silently dropping
+        //    a distinct order that shares both price and timestamp with an existing ask.
         return x.Id.CompareTo(y.Id);
     }
 }
@@ -299,7 +336,8 @@ public sealed class OrderBook : IOrderBook
                 MatchIncomingSell(incomingOrder, executedTrades);
             }
 
-            // If incoming limit order has residual quantity, place it on the book
+            // Residual quantity rollover: only Limit orders may rest on the book.
+            // Any unfilled Market order remainder is left off the book instead of waiting at price 0.
             if (incomingOrder.RemainingQuantity > 0 && incomingOrder.Type == OrderType.Limit)
             {
                 incomingOrder.MarkOpen();
@@ -342,12 +380,15 @@ public sealed class OrderBook : IOrderBook
         {
             var bestAsk = _asks.Min!;
 
-            // Crossing spread check for Limit order
+            // Stop sweeping as soon as the cheapest resting ask exceeds the buyer's limit cap;
+            // any remaining buyOrder.RemainingQuantity will roll over onto _bids in ProcessOrder.
             if (buyOrder.Type == OrderType.Limit && buyOrder.Price < bestAsk.Price)
-                break; // No further match possible
+                break;
 
+            // Partial fill math: execute only what both sides can satisfy.
+            // Always stamp the resting maker's price (bestAsk.Price) for taker price improvement.
             int matchQuantity = Math.Min(buyOrder.RemainingQuantity, bestAsk.RemainingQuantity);
-            decimal tradePrice = bestAsk.Price; // Maker resting price takes precedence
+            decimal tradePrice = bestAsk.Price;
 
             buyOrder.Fill(matchQuantity);
             bestAsk.Fill(matchQuantity);
@@ -361,6 +402,8 @@ public sealed class OrderBook : IOrderBook
                 matchQuantity,
                 DateTimeOffset.UtcNow));
 
+            // Evict fully exhausted maker orders from both the sorted book and the ID lookup map.
+            // Partially filled makers stay at the front of the queue to preserve their FIFO priority.
             if (bestAsk.RemainingQuantity == 0)
             {
                 _asks.Remove(bestAsk);
@@ -375,11 +418,15 @@ public sealed class OrderBook : IOrderBook
         {
             var bestBid = _bids.Min!;
 
+            // Stop sweeping once the highest resting bid falls below the seller's limit floor;
+            // any remaining sellOrder.RemainingQuantity will roll over onto _asks in ProcessOrder.
             if (sellOrder.Type == OrderType.Limit && sellOrder.Price > bestBid.Price)
-                break; // No further match possible
+                break;
 
+            // Execute at the resting maker's price (bestBid.Price) rather than the incoming ask,
+            // so the aggressive seller receives any better price already sitting on the book.
             int matchQuantity = Math.Min(sellOrder.RemainingQuantity, bestBid.RemainingQuantity);
-            decimal tradePrice = bestBid.Price; // Maker resting price takes precedence
+            decimal tradePrice = bestBid.Price;
 
             sellOrder.Fill(matchQuantity);
             bestBid.Fill(matchQuantity);
@@ -393,6 +440,7 @@ public sealed class OrderBook : IOrderBook
                 matchQuantity,
                 DateTimeOffset.UtcNow));
 
+            // Remove only fully filled makers; partially filled bids retain their original time priority.
             if (bestBid.RemainingQuantity == 0)
             {
                 _bids.Remove(bestBid);
@@ -421,6 +469,8 @@ public sealed class MatchingEngine : IMatchingEngine
         return false;
     }
 
+    // Intentional empty placeholders to keep this reference snippet focused on matching/cancellation.
+    // A production snapshot method should lock the target OrderBook and return an immutable copy.
     public IReadOnlyList<Order> GetActiveBids(string symbol) => Array.Empty<Order>();
     public IReadOnlyList<Order> GetActiveAsks(string symbol) => Array.Empty<Order>();
 }
@@ -619,15 +669,19 @@ class OrderBook:
             return True
 
     def _insert_bid(self, order: Order) -> None:
-        # Bids: Descending by price, then ascending by timestamp
+        # Bids sort descending by price (-price), then ascending by timestamp (FIFO).
+        # bisect_right places equal-(price, timestamp) arrivals behind existing orders
+        # to preserve time priority. Note the O(N) cost: rebuilding `keys` and calling
+        # list.insert shifts trailing elements, unlike C#'s O(log N) SortedSet<Order>.
         import bisect
-        # Bisect key: (-price, timestamp)
         keys = [(-o.price, o.timestamp) for o in self._bids]
         idx = bisect.bisect_right(keys, (-order.price, order.timestamp))
         self._bids.insert(idx, order)
 
     def _insert_ask(self, order: Order) -> None:
-        # Asks: Ascending by price, then ascending by timestamp
+        # Asks sort ascending by price, then ascending by timestamp (FIFO).
+        # bisect_right appends ties after older resting asks. Because `keys` is rebuilt
+        # on every call and list.insert shifts elements, this is O(N) rather than O(log N).
         import bisect
         keys = [(o.price, o.timestamp) for o in self._asks]
         idx = bisect.bisect_right(keys, (order.price, order.timestamp))
@@ -637,12 +691,14 @@ class OrderBook:
         while self._asks and buy_order.remaining_quantity > 0:
             best_ask = self._asks[0]
 
-            # Price cross check for limit order
+            # Stop once the cheapest resting ask exceeds the buyer's limit cap;
+            # any remaining buy_order.remaining_quantity rolls over into _insert_bid.
             if buy_order.order_type == OrderType.LIMIT and buy_order.price < best_ask.price:
                 break
 
+            # Execute at the resting maker price (best_ask.price) for taker price improvement.
             match_qty = min(buy_order.remaining_quantity, best_ask.remaining_quantity)
-            trade_price = best_ask.price  # Resting maker price takes precedence
+            trade_price = best_ask.price
 
             buy_order.fill(match_qty)
             best_ask.fill(match_qty)
@@ -657,6 +713,8 @@ class OrderBook:
                 executed_at=datetime.now(timezone.utc)
             ))
 
+            # Evict only fully exhausted asks (note: list.pop(0) is O(N) on a plain list).
+            # Partially filled asks remain at index 0 to keep their original FIFO slot.
             if best_ask.remaining_quantity == 0:
                 self._asks.pop(0)
                 self._active_orders.pop(best_ask.id, None)
@@ -665,11 +723,14 @@ class OrderBook:
         while self._bids and sell_order.remaining_quantity > 0:
             best_bid = self._bids[0]
 
+            # Stop once the highest resting bid drops below the seller's limit floor;
+            # any remaining sell_order.remaining_quantity rolls over into _insert_ask.
             if sell_order.order_type == OrderType.LIMIT and sell_order.price > best_bid.price:
                 break
 
+            # Always execute at the resting maker price (best_bid.price), not the incoming sell price.
             match_qty = min(sell_order.remaining_quantity, best_bid.remaining_quantity)
-            trade_price = best_bid.price  # Resting maker price takes precedence
+            trade_price = best_bid.price
 
             sell_order.fill(match_qty)
             best_bid.fill(match_qty)
@@ -684,6 +745,7 @@ class OrderBook:
                 executed_at=datetime.now(timezone.utc)
             ))
 
+            # Only remove depleted bids; partial fills keep their front-of-line priority.
             if best_bid.remaining_quantity == 0:
                 self._bids.pop(0)
                 self._active_orders.pop(best_bid.id, None)
@@ -751,9 +813,9 @@ if __name__ == "__main__":
 | **Crossed Book at Initialization** | Historical replay where bids > asks. | An auction uncrossing call resolves the maximum executable volume at a single clearing price before continuous trading opens. |
 
 ### Architectural Curveballs & Extensions
-1. **Immediate-Or-Cancel (IOC) and Fill-Or-Kill (FOK)**:
-   - **IOC**: Match as much as possible against current resting book; cancel any remaining unfilled volume immediately without adding to the book.
-   - **FOK**: Pre-check if the entire quantity can be filled immediately at the limit price. If not, reject the entire order with zero partial fills.
-2. **LMAX Disruptor Ultra-Low-Latency Architecture**:
-   - Institutional engines avoid all locks, heap allocations, and garbage collection.
-   - Orders are ingested via a single-threaded CPU-pinned core processing a pre-allocated ring buffer. Memory padding prevents CPU L1/L2 cache line false sharing, achieving over 6,000,000 orders/sec per core.
+
+**Immediate-Or-Cancel (IOC) and Fill-Or-Kill (FOK) Time-in-Force Policies:** Standard limit orders behave as Good-Til-Cancelled (GTC), meaning any unfilled remainder rests on the book after the matching loop finishes. When interviewers ask for **IOC** support, the matching loop stays identical, but we skip the resting step so any unfilled volume is immediately cancelled instead of becoming a maker. **FOK** is stricter still: because partial fills are disallowed, the book must first run a read-only pass over resting price levels to verify that the entire requested quantity is available within the limit price. Only when full liquidity exists does the engine execute the fills; otherwise, it rejects the order cleanly without mutating any resting orders.
+
+**LMAX Disruptor Ultra-Low-Latency Architecture:** Our lock-striped `OrderBook` comfortably handles tens of thousands of orders per second, yet institutional venues routinely push millions of orders per second by eliminating locks, heap allocations, and garbage-collection pauses altogether. In the **LMAX Disruptor** pattern, incoming orders are written into a pre-allocated, fixed-size **ring buffer** and consumed sequentially by a single CPU-pinned matching thread. Because only one thread ever mutates the book, mutexes disappear completely, and padding hot sequence pointers to separate CPU L1/L2 cache lines prevents false sharing between cores—enabling sustained throughput above 6,000,000 orders per second on a single core.
+
+> 💭 Thinking Out Loud: "Ending with IOC/FOK and the LMAX ring buffer shows I know where the interview-friendly `SortedSet` design stops and where real exchange engineering begins—without over-complicating the core implementation up front."

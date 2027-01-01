@@ -6,17 +6,19 @@
 
 ## 🏛️ Phase 1: Requirements & Non-Functional Requirements (NFRs)
 
+Before writing a single line of code, think about how real payment engines like Stripe or Razorpay stay trustworthy when thousands of customers transfer money at the same second. A naive system simply runs `UPDATE accounts SET balance = balance - 50`, overwriting the old number in place. That shortcut breaks immediately in production: if a network timeout triggers a retry, or if a regulator asks where a missing dollar went six months later, an overwritten balance gives you zero history and no safe way to prove what happened. Instead, we design around an append-only ledger where every dollar leaving one account is paired with a dollar arriving in another, much like a **balanced seesaw** where weight leaving one side always lands on the other so the board never tilts out of balance.
+
 ### Functional Requirements
-1. **Wallet Accounts:** Users possess wallet accounts holding a balance in a specific currency (`USD`, `EUR`, `INR`, `GBP`).
-2. **Atomic Fund Transfers:** Transfer funds from a source account to a destination account atomically.
-3. **Double-Entry Bookkeeping:** Every financial movement generates at least two immutable ledger entries: exactly one `Debit` and one `Credit` of identical magnitude. Net sum of all ledger entries must always be zero (conservation of money).
-4. **Idempotency Guarantee:** Network retries transmitting the same `IdempotencyKey` return the original transaction result without double-debiting.
-5. **Balance Inspection:** Thread-safe balance inquiry reflecting verified ledger transactions.
+1. **Wallet Accounts:** Users own wallet accounts, each holding a balance in a specific currency (`USD`, `EUR`, `INR`, or `GBP`).
+2. **Atomic Fund Transfers:** Moving money from a source account to a destination account must either finish completely or fail with no partial changes—never debiting the sender without crediting the receiver.
+3. **Double-Entry Bookkeeping:** Every transfer creates two immutable ledger entries: one `Debit` (money leaving the source) and one `Credit` (money entering the destination) of identical size. Because we never update or erase past entries, corrections and refunds are recorded as brand-new reversal entries so the full audit trail remains intact and the net sum across the entire ledger always equals zero.
+4. **Idempotency Guarantee:** Mobile apps and API gateways regularly retry timed-out requests. When a client resends the same `IdempotencyKey`, the service must recognize the original attempt—even if both requests arrive at the exact same millisecond—and return the original outcome without charging the sender twice.
+5. **Balance Inspection:** Callers need a thread-safe way to read an account's current balance without observing a half-finished transfer.
 
 ### Non-Functional Requirements
-1. **Deadlock-Free Concurrency:** When User A sends money to User B while User B concurrently sends money to User A, lock acquisition must never enter a circular wait deadlock. Enforce deterministic lexicographical lock ordering by `AccountId`.
-2. **Monetary Precision:** Strictly 128-bit `decimal` in C# and `Decimal` in Python. Floating-point types (`float`, `double`) are strictly prohibited to prevent IEEE-754 drift.
-3. **Audit Immutability:** Ledger entries are append-only; historical rows are never updated or deleted.
+1. **Deadlock-Free Concurrency:** Suppose User A sends money to User B at the exact same moment User B sends money to User A. If Thread 1 locks Account A and waits for Account B while Thread 2 locks Account B and waits for Account A, both threads freeze forever waiting on each other. We prevent this by always acquiring account locks in a fixed, ascending `AccountId` order.
+2. **Monetary Precision:** All amounts must use exact base-10 types (`decimal` in C# and `Decimal` in Python). Standard floating-point types (`float`, `double`) are banned because of **IEEE-754 drift**—binary computers cannot represent fractions like `0.1` or `0.2` cleanly in base 2, so `0.1 + 0.2` quietly becomes `0.30000000000000004`, creating phantom fractional cents that break ledger reconciliation.
+3. **Audit Immutability:** Historical ledger rows are strictly append-only. If a transfer must be undone, the system writes a compensating opposite pair rather than editing or deleting the original records.
 
 ---
 
@@ -117,15 +119,18 @@ classDiagram
 
 ## 🏛️ Phase 4: Patterns & Concurrency Architecture
 
-1. **Coffman Deadlock Prevention (Deterministic Lock Ordering):**
-   - Circular wait is eliminated by sorting the account IDs:
-     `firstLock = Min(SourceId, TargetId)`, `secondLock = Max(SourceId, TargetId)`.
-   - If User 1 (A -> B) and User 2 (B -> A) execute concurrently, both attempt to acquire `Min(A, B)` first. One wins; the other queues. Deadlocks are mathematically impossible.
-2. **Double-Entry Accounting Principle:**
-   - Every transaction creates a balanced pair: `Debit(Source)` and `Credit(Destination)`.
-   - Reversals and refunds append complementary entries (`Debit(Target)`, `Credit(Source)`) rather than mutating past rows.
-3. **Idempotency Key Claim-Check:**
-   - Key storage returns cached responses for network retries, preventing duplicate deductions.
+Designing a safe payment engine comes down to solving three real-world failure modes before they happen: opposite transfers freezing each other, money silently appearing or disappearing, and duplicate network retries charging a customer twice.
+
+### 1. Coffman Deadlock Prevention (Deterministic Lock Ordering)
+In plain English, **Coffman Deadlock Prevention** means breaking the "circular wait" trap so two threads can never sit frozen waiting for each other forever. Picture two diners sitting across from each other with two numbered chopsticks, `Chopstick 1` and `Chopstick 2`. If Diner A grabs `Chopstick 1` and waits for `Chopstick 2` while Diner B grabs `Chopstick 2` and waits for `Chopstick 1`, neither diner can ever eat. The fix is remarkably simple: establish a universal rule that everyone must always pick up the **lower-numbered chopstick first**. Now both diners reach for `Chopstick 1` first; one picks it up and finishes eating, while the other patiently waits and then eats next.
+
+Our wallet applies that exact rule to account locks. Before acquiring any lock, we sort the two IDs so `firstLock = Min(SourceId, TargetId)` and `secondLock = Max(SourceId, TargetId)`. When two opposite transfers (`A -> B` and `B -> A`) arrive at the exact same instant, both threads compete for `Min(A, B)` first. One wins both locks, completes its transfer cleanly, and releases them in reverse order inside `finally` blocks so an unexpected error can never trap the other thread.
+
+### 2. Double-Entry Bookkeeping (The Balanced Seesaw)
+Think of double-entry accounting like a **balanced seesaw**: every dollar leaving the sender's side must land on the receiver's side, so the total change across the system is always zero (`-amount + amount == 0`). Instead of silently overwriting a balance column in place—which destroys auditability and hides bugs—every movement appends an immutable `Debit` and `Credit` pair. When a customer asks for a refund or a payment must be reversed, we never erase the past; we append a new opposite pair (`Debit(Target)` and `Credit(Source)`) so auditors can trace every cent from start to finish.
+
+### 3. Atomic Idempotency Gate (Closing the Check-Then-Act Race)
+A naive idempotency check calls `TryGetValue(idempotencyKey)` and only records the key *after* the transfer finishes. Under a burst of network retries, two identical requests can both call `TryGetValue`, both see "not found yet," and both debit the customer's account. To eliminate this race condition, we serialize concurrent callers sharing the same `idempotencyKey` behind a per-key gate (`SemaphoreSlim` in C# and `asyncio.Lock` in Python) and atomically claim the key with a `Pending` placeholder via `TryAdd` before touching any balance. Unrelated transfers continue to run in parallel at full speed, while duplicate retries for the same key wait briefly and replay the exact original outcome.
 
 ---
 
@@ -225,6 +230,9 @@ public class WalletService
 {
     private readonly ConcurrentDictionary<Guid, WalletAccount> _accounts = new();
     private readonly ConcurrentDictionary<string, FinancialTransaction> _processedTxns = new();
+    // Per-key gates prevent two concurrent retries with the exact same idempotencyKey
+    // from racing past the lookup check before the first attempt commits its result.
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _idempotencyGates = new();
     private readonly List<LedgerEntry> _immutableLedger = new();
     private readonly object _ledgerLock = new();
 
@@ -237,72 +245,120 @@ public class WalletService
         decimal amount,
         CancellationToken ct = default)
     {
-        // 1. Idempotency Check
-        if (_processedTxns.TryGetValue(idempotencyKey, out var existing))
-        {
-            return existing.Status == TransactionStatus.Completed
-                ? (true, existing.Id, null)
-                : (false, existing.Id, existing.FailureReason);
-        }
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+            return (false, Guid.Empty, "Idempotency key is required.");
 
-        if (!_accounts.TryGetValue(sourceAccountId, out var source) ||
-            !_accounts.TryGetValue(targetAccountId, out var target))
-        {
-            return (false, Guid.Empty, "One or both accounts do not exist.");
-        }
-
-        if (source.Currency != target.Currency)
-        {
-            return (false, Guid.Empty, "Cross-currency transfers require foreign exchange conversion.");
-        }
-
-        var transaction = new FinancialTransaction(idempotencyKey, sourceAccountId, targetAccountId, amount);
-
-        // 2. Deadlock Prevention: Deterministic Lock Ordering
-        var (firstLock, secondLock) = sourceAccountId.CompareTo(targetAccountId) < 0
-            ? (source.SyncLock, target.SyncLock)
-            : (target.SyncLock, source.SyncLock);
-
-        await firstLock.WaitAsync(ct);
+        // 1. Atomic Idempotency Gate:
+        // Serialize only requests sharing the same idempotencyKey so unrelated transfers
+        // remain fully parallel. Without this gate, a check-then-act race allows two
+        // identical retries to both see "missing" and double-debit the sender.
+        var keyGate = _idempotencyGates.GetOrAdd(idempotencyKey, _ => new SemaphoreSlim(1, 1));
+        await keyGate.WaitAsync(ct);
         try
         {
-            await secondLock.WaitAsync(ct);
+            if (_processedTxns.TryGetValue(idempotencyKey, out var existing))
+            {
+                return existing.Status == TransactionStatus.Completed
+                    ? (true, existing.Id, null)
+                    : (false, existing.Id, existing.FailureReason);
+            }
+
+            if (!_accounts.TryGetValue(sourceAccountId, out var source) ||
+                !_accounts.TryGetValue(targetAccountId, out var target))
+            {
+                return (false, Guid.Empty, "One or both accounts do not exist.");
+            }
+
+            if (source.Currency != target.Currency)
+            {
+                return (false, Guid.Empty, "Cross-currency transfers require foreign exchange conversion.");
+            }
+
+            // Atomically claim the key with a Pending placeholder as defense-in-depth
+            // before acquiring account locks or mutating balances.
+            var transaction = new FinancialTransaction(idempotencyKey, sourceAccountId, targetAccountId, amount);
+            if (!_processedTxns.TryAdd(idempotencyKey, transaction))
+            {
+                var prior = _processedTxns[idempotencyKey];
+                return prior.Status == TransactionStatus.Completed
+                    ? (true, prior.Id, null)
+                    : (false, prior.Id, prior.FailureReason);
+            }
+
+            // 2. Deadlock Prevention (Deterministic Lock Ordering):
+            // Always lock the smaller Guid first (just like diners picking up the lower-numbered
+            // chopstick first). Both A -> B and B -> A compete for Min(A, B), breaking circular wait.
+            var (firstLock, secondLock) = sourceAccountId.CompareTo(targetAccountId) < 0
+                ? (source.SyncLock, target.SyncLock)
+                : (target.SyncLock, source.SyncLock);
+
             try
             {
-                // 3. Invariant & Balance Check
-                if (source.Balance < amount)
+                await firstLock.WaitAsync(ct);
+                try
                 {
-                    transaction.MarkFailed("Insufficient balance.");
-                    _processedTxns[idempotencyKey] = transaction;
-                    return (false, transaction.Id, "Insufficient balance.");
+                    await secondLock.WaitAsync(ct);
+                    try
+                    {
+                        // 3. Balance Guard inside both account locks so reads cannot go stale.
+                        if (source.Balance < amount)
+                        {
+                            transaction.MarkFailed("Insufficient balance.");
+                            return (false, transaction.Id, "Insufficient balance.");
+                        }
+
+                        // 4. Double-Entry Execution (Balanced Seesaw):
+                        // Create complementary Debit and Credit entries and verify the net sum is zero.
+                        var now = DateTimeOffset.UtcNow;
+                        var debit = new LedgerEntry(Guid.NewGuid(), transaction.Id, source.Id, EntryType.Debit, amount, now);
+                        var credit = new LedgerEntry(Guid.NewGuid(), transaction.Id, target.Id, EntryType.Credit, amount, now);
+
+                        decimal signedNet = (-debit.Amount) + credit.Amount;
+                        if (signedNet != 0m)
+                        {
+                            throw new InvalidOperationException($"Double-entry invariant violated: Debit + Credit = {signedNet}.");
+                        }
+
+                        source.Debit(amount);
+                        target.Credit(amount);
+
+                        lock (_ledgerLock)
+                        {
+                            _immutableLedger.Add(debit);
+                            _immutableLedger.Add(credit);
+                        }
+
+                        transaction.MarkCompleted();
+                        return (true, transaction.Id, null);
+                    }
+                    finally
+                    {
+                        // Release inner (second) lock first inside finally so exceptions or
+                        // cancellations never leave an account permanently locked.
+                        secondLock.Release();
+                    }
                 }
-
-                // 4. Double-Entry Execution
-                source.Debit(amount);
-                target.Credit(amount);
-
-                var debit = new LedgerEntry(Guid.NewGuid(), transaction.Id, source.Id, EntryType.Debit, amount, DateTimeOffset.UtcNow);
-                var credit = new LedgerEntry(Guid.NewGuid(), transaction.Id, target.Id, EntryType.Credit, amount, DateTimeOffset.UtcNow);
-
-                lock (_ledgerLock)
+                finally
                 {
-                    _immutableLedger.Add(debit);
-                    _immutableLedger.Add(credit);
+                    // Release outer (first) lock strictly after the inner lock is freed.
+                    firstLock.Release();
                 }
-
-                transaction.MarkCompleted();
-                _processedTxns[idempotencyKey] = transaction;
-
-                return (true, transaction.Id, null);
             }
-            finally
+            catch
             {
-                secondLock.Release();
+                // If cancellation or an unexpected fault occurred before completion, remove
+                // the Pending placeholder so a subsequent retry can safely try again.
+                if (transaction.Status == TransactionStatus.Pending)
+                {
+                    _processedTxns.TryRemove(idempotencyKey, out _);
+                }
+                throw;
             }
         }
         finally
         {
-            firstLock.Release();
+            // Always release the per-key idempotency gate regardless of outcome.
+            keyGate.Release();
         }
     }
 
@@ -413,6 +469,9 @@ class WalletService:
     def __init__(self):
         self._accounts: Dict[uuid.UUID, WalletAccount] = {}
         self._processed_txns: Dict[str, FinancialTransaction] = {}
+        # Per-key async gates serialize concurrent retries sharing the same idempotency_key
+        # while allowing transfers with distinct keys to run in parallel.
+        self._idempotency_gates: Dict[str, asyncio.Lock] = {}
         self._ledger: List[LedgerEntry] = []
         self._lock = threading.RLock()
 
@@ -427,51 +486,94 @@ class WalletService:
         target_id: uuid.UUID,
         amount: Decimal
     ) -> Tuple[bool, uuid.UUID, Optional[str]]:
-        # 1. Idempotency Check
+        if not idempotency_key or not idempotency_key.strip():
+            return False, uuid.UUID(int=0), "Idempotency key is required."
+
+        # 1. Atomic Idempotency Gate:
+        # Retrieve or create a per-key lock under self._lock, then await that gate so two
+        # simultaneous retries cannot both bypass the lookup check and double-debit.
         with self._lock:
-            existing = self._processed_txns.get(idempotency_key)
-            if existing:
-                return (
-                    existing.status == TransactionStatus.COMPLETED,
-                    existing.id,
-                    existing.failure_reason
-                )
+            key_gate = self._idempotency_gates.setdefault(idempotency_key, asyncio.Lock())
 
-            source = self._accounts.get(source_id)
-            target = self._accounts.get(target_id)
-            if not source or not target:
-                return False, uuid.UUID(int=0), "One or both accounts do not exist."
+        async with key_gate:
+            with self._lock:
+                existing = self._processed_txns.get(idempotency_key)
+                if existing:
+                    return (
+                        existing.status == TransactionStatus.COMPLETED,
+                        existing.id,
+                        existing.failure_reason
+                    )
 
-            if source.currency != target.currency:
-                return False, uuid.UUID(int=0), "Cross-currency transfer requires exchange conversion."
+                source = self._accounts.get(source_id)
+                target = self._accounts.get(target_id)
+                if not source or not target:
+                    return False, uuid.UUID(int=0), "One or both accounts do not exist."
 
-        tx = FinancialTransaction(idempotency_key, source_id, target_id, amount)
+                if source.currency != target.currency:
+                    return False, uuid.UUID(int=0), "Cross-currency transfer requires exchange conversion."
 
-        # 2. Deadlock Prevention: Deterministic Lock Ordering by UUID
-        first, second = (source, target) if source.id < target.id else (target, source)
+                # Claim the key immediately with a Pending placeholder before releasing self._lock.
+                tx = FinancialTransaction(idempotency_key, source_id, target_id, amount)
+                self._processed_txns[idempotency_key] = tx
 
-        async with first.lock:
-            async with second.lock:
-                if source.balance < amount:
-                    tx.mark_failed("Insufficient balance.")
+            # 2. Deadlock Prevention (Deterministic Lock Ordering by UUID):
+            # Always acquire the smaller UUID first (lower-numbered chopstick first).
+            # Reverse concurrent transfers (A -> B and B -> A) both queue on Min(A, B),
+            # preventing circular wait deadlocks.
+            first, second = (source, target) if source.id < target.id else (target, source)
+
+            try:
+                await first.lock.acquire()
+                try:
+                    await second.lock.acquire()
+                    try:
+                        # 3. Balance check inside both account locks to avoid stale reads.
+                        if source.balance < amount:
+                            tx.mark_failed("Insufficient balance.")
+                            return False, tx.id, "Insufficient balance."
+
+                        # 4. Double-Entry Execution (Balanced Seesaw):
+                        # Verify signed net change equals zero before mutating balances or ledger.
+                        now = datetime.now(timezone.utc)
+                        debit_entry = LedgerEntry(uuid.uuid4(), tx.id, source.id, EntryType.DEBIT, amount, now)
+                        credit_entry = LedgerEntry(uuid.uuid4(), tx.id, target.id, EntryType.CREDIT, amount, now)
+
+                        signed_net = (-debit_entry.amount) + credit_entry.amount
+                        if signed_net != Decimal("0"):
+                            raise RuntimeError(f"Double-entry invariant violated: Debit + Credit = {signed_net}.")
+
+                        source.debit(amount)
+                        target.credit(amount)
+
+                        with self._lock:
+                            self._ledger.append(debit_entry)
+                            self._ledger.append(credit_entry)
+                            tx.mark_completed()
+
+                        return True, tx.id, None
+                    finally:
+                        # Release the second (inner) lock first inside finally so exceptions
+                        # never leave an account stuck locked forever.
+                        second.lock.release()
+                finally:
+                    # Release the first (outer) lock strictly after the inner lock is freed.
+                    first.lock.release()
+            except BaseException:
+                # Roll back the Pending placeholder on cancellation or unexpected failure
+                # so future retries are not blocked by an incomplete entry.
+                if tx.status == TransactionStatus.PENDING:
                     with self._lock:
-                        self._processed_txns[idempotency_key] = tx
-                    return False, tx.id, "Insufficient balance."
+                        self._processed_txns.pop(idempotency_key, None)
+                raise
 
-                source.debit(amount)
-                target.credit(amount)
-
-                now = datetime.now(timezone.utc)
-                debit_entry = LedgerEntry(uuid.uuid4(), tx.id, source.id, EntryType.DEBIT, amount, now)
-                credit_entry = LedgerEntry(uuid.uuid4(), tx.id, target.id, EntryType.CREDIT, amount, now)
-
-                with self._lock:
-                    self._ledger.append(debit_entry)
-                    self._ledger.append(credit_entry)
-                    tx.mark_completed()
-                    self._processed_txns[idempotency_key] = tx
-
-                return True, tx.id, None
+    async def get_balance(self, account_id: uuid.UUID) -> Decimal:
+        with self._lock:
+            account = self._accounts.get(account_id)
+        if not account:
+            raise KeyError(f"Account {account_id} not found.")
+        async with account.lock:
+            return account.balance
 ```
 
 ---

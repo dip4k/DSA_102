@@ -397,6 +397,23 @@ Avoid these classic traps that trip up candidates during live whiteboarding:
 
 Keep these five quick rules of thumb in your back pocket for any 45-minute HLD interview:
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}}}%%
+flowchart LR
+    D["👥 DAU<br/>(Users/Day)"] --> A["⚡ Avg QPS<br/>(/ 86,400)"]
+    A --> P["📈 Peak QPS<br/>(x 3-5)"]
+    P --> BW["🌐 Bandwidth<br/>(QPS x Size x 8)"]
+    D --> ST["💾 Storage<br/>(Daily x Days x 3)"]
+    ST --> CA["🧠 Cache RAM<br/>(Hot 20% Rule)"]
+
+    style D fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style A fill:#eef4ff,stroke:#1d4ed8,color:#1e3a8a
+    style P fill:#fff3e0,stroke:#c2410c,color:#7c2d12
+    style BW fill:#e8f5e9,stroke:#15803d,color:#14532d
+    style ST fill:#f3e5f5,stroke:#7e22ce,color:#581c87
+    style CA fill:#e8f5e9,stroke:#15803d,color:#14532d
+```
+
 1. **QPS Estimation:**
    - For a typical app averaging `~10` requests/user/day, `DAU / 10,000 ≈ baseline average QPS` (since `DAU × 10 / 86,400 ≈ DAU / 8,640`, which rounds cleanly to `DAU / 10,000`).
    - Multiply by `3–5x` for daily peak QPS, and consider a `10x` spike buffer for viral events.

@@ -276,39 +276,45 @@ flowchart LR
 
 ### Separate Chaining Operation Lifecycle
 
+#### Part A: Lookup & Insert Path (Buckets & Collision Chain)
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
 flowchart TD
-    Start(["📥 Put(Key, Value)"]) --> HashCalc["⚡ Compute Hash Code<br/>hash = key.GetHashCode() & 0x7FFFFFFF"]
-    HashCalc --> IndexCalc["🎯 Calculate Bucket Index<br/>idx = hash % Capacity"]
-    IndexCalc --> CheckHead{"Bucket(idx) == null?"}
-    
-    CheckHead -- "Yes (Empty)" --> CreateHead["✨ Create Head Node<br/>buckets(idx) = new Node(K, V)<br/>Count++"]
-    CheckHead -- "No (Collision Chain)" --> Traverse["🔍 Walk Bucket Chain"]
-    
-    Traverse --> MatchFound{"curr.Key.Equals(Key)?"}
-    MatchFound -- "Yes (Key Exists)" --> UpdateVal["🔄 Overwrite Value In-Place<br/>curr.Value = Value"]
-    MatchFound -- "No" --> CheckNext{"curr.Next == null?"}
-    
-    CheckNext -- "No" --> Advance["curr = curr.Next"] --> Traverse
-    CheckNext -- "Yes (End Reached)" --> AppendNode["➕ Append New Node to Tail<br/>curr.Next = new Node(K, V)<br/>Count++"]
-    
-    CreateHead --> CheckLoad{"Load Factor &gt; 0.75?<br/>(Count / Capacity &gt; 0.75)"}
-    AppendNode --> CheckLoad
-    UpdateVal --> Done(["✅ Operation Complete"])
-    
-    CheckLoad -- "Yes" --> TriggerResize["🚀 Trigger Resize(2 * Capacity)<br/>Rehash all active nodes"] --> Done
-    CheckLoad -- "No" --> Done
-
     classDef startEnd fill:#0d47a1,stroke:#82b1ff,stroke-width:2px,color:#ffffff
-    classDef process fill:#263238,stroke:#90a4ae,stroke-width:2px,color:#eceff1
-    classDef decision fill:#e65100,stroke:#ffb74d,stroke-width:2px,color:#ffffff
-    classDef action fill:#1b5e20,stroke:#81c784,stroke-width:2px,color:#ffffff
+    classDef process fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b
+    classDef decision fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#e65100
+    classDef action fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
 
-    class Start,Done startEnd
-    class HashCalc,IndexCalc,Traverse,Advance process
-    class CheckHead,MatchFound,CheckNext,CheckLoad decision
-    class CreateHead,UpdateVal,AppendNode,TriggerResize action
+    Start(["📥 Put(Key, Value)"]):::startEnd --> HashCalc["⚡ Compute Hash Code<br/>hash = key.GetHashCode() & 0x7FFFFFFF"]:::process
+    HashCalc --> IndexCalc["🎯 Calculate Bucket Index<br/>idx = hash % Capacity"]:::process
+    IndexCalc --> CheckHead{"Bucket(idx) == null?"}:::decision
+
+    CheckHead -- "Yes (Empty)" --> CreateHead["✨ Create Head Node<br/>buckets(idx) = new Node(K, V)<br/>Count++"]:::action
+    CheckHead -- "No (Collision Chain)" --> Traverse["🔍 Walk Bucket Chain"]:::process
+
+    Traverse --> MatchFound{"curr.Key.Equals(Key)?"}:::decision
+    MatchFound -- "Yes (Key Exists)" --> UpdateVal["🔄 Overwrite In-Place<br/>curr.Value = Value"]:::action
+    MatchFound -- "No" --> CheckNext{"curr.Next == null?"}:::decision
+
+    CheckNext -- "No (curr = curr.Next)" --> Traverse
+    CheckNext -- "Yes (End Reached)" --> AppendNode["➕ Append to Tail<br/>curr.Next = new Node(K, V)<br/>Count++"]:::action
+```
+
+#### Part B: Load Factor Check & Dynamic Resize
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart TD
+    classDef startEnd fill:#0d47a1,stroke:#82b1ff,stroke-width:2px,color:#ffffff
+    classDef decision fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#e65100
+    classDef action fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+
+    Inserted["➕ New Node Added<br/>(Count++)"]:::action --> CheckLoad{"Load Factor > 0.75?<br/>(Count / Capacity)"}:::decision
+    CheckLoad -- "Yes" --> TriggerResize["🚀 Resize(2 * Capacity)<br/>Rehash all active nodes"]:::action
+    TriggerResize --> Done(["✅ Operation Complete"]):::startEnd
+    CheckLoad -- "No" --> Done
+    Updated["🔄 Existing Key Updated<br/>(Count unchanged)"]:::action --> Done
 ```
 
 ---

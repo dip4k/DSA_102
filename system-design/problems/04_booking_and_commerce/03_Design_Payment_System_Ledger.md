@@ -27,7 +27,7 @@
 
 ### Back-of-the-Envelope Estimation (Only What Drives Design)
 - **Transaction & Ledger Write Volume:** At `10M` payments/day and an average of `4` ledger legs per payment (Buyer Credit, Clearing Debit, Fee Credit, Merchant Payable Debit), we generate `40M` ledger rows/day (`~460` avg inserts/sec, peaking at `~6,000–10,000` inserts/sec). This drives **time-range + `account_id` partitioning** in PostgreSQL rather than an unpartitioned single table.
-- **Storage (5-Year Retention):** `40M` rows/day * `250 bytes`/row = `10 GB/day`, or `~3.65 TB/year` (`~18 TB` over 5 years). Storing amounts as `BIGINT` minor units (cents) and archiving partitions older than 12 months to cold S3 Parquet keeps hot OLTP storage fast and compact.
+- **Storage (5-Year Retention):** At `40M` rows/day and `250 bytes`/row, storage grows by `10 GB/day`. That equals `~3.65 TB/year` and `~18 TB` over 5 years. Storing amounts as `BIGINT` minor units keeps rows compact. Archiving partitions older than 12 months to cold S3 Parquet keeps hot OLTP storage fast.
 - **Idempotency Cache:** `10M` keys/day * `1 KB` = `10 GB/day`. Keeping a `24-hour` hot window in Redis (`~10 GB` RAM) plus a durable PostgreSQL `idempotency_keys` table protects against duplicate retries.
 
 ---
@@ -45,6 +45,10 @@
 | **`LedgerTransaction`** | `tx_id`, `idempotency_key`, `reference_type`, `reference_id`, `created_at` | PostgreSQL. Groups balanced debit/credit legs into one atomic accounting event. |
 | **`LedgerEntry`** | `entry_id`, `tx_id`, `account_id`, `direction`, `amount_cents`, `created_at` | PostgreSQL (append-only, partitioned by month). `direction` is `DEBIT` or `CREDIT` with `amount_cents > 0`. |
 | **`OutboxEvent`** | `event_id`, `aggregate_id`, `event_type`, `payload`, `created_at` | PostgreSQL. Written in the same ACID transaction as `PaymentIntent` updates for reliable Kafka publishing. |
+
+Think of a double-entry ledger like a bound carbon-copy accounting book behind a bank counter. Every dollar that moves leaves two matching lines in the book so the books stay balanced at all times. If a clerk makes a mistake or a buyer asks for a refund, you never pull out white-out to erase the old page. Instead, you write a brand-new reversing slip that cancels the original entry and preserves a complete paper trail.
+
+In software terms, this invariant guarantees that every `LedgerTransaction` has `SUM(DEBIT) == SUM(CREDIT)`. Separating the mutable `payment_intents` workflow state from the append-only `ledger_entries` book ensures money is never silently created, lost, or overwritten during retries or partial failures.
 
 ### Concrete Schema & Indexes
 ```sql
@@ -148,6 +152,8 @@ X-PSP-Signature: t=1734950000,v1=5257a869...
 -> 200 OK
 ```
 
+Idempotency keys and signed webhooks work together to eliminate lost-charge states across unreliable networks. An idempotency key ensures that if a buyer retries a timed-out request, our system recognizes the attempt and returns the original outcome instead of charging the card twice. Webhooks close the loop from the other direction when a synchronous HTTP response drops in transit. Even if our API server crashes right after the PSP charges the card, the PSP delivers a signed callback so our ledger catches up and settles the payment cleanly.
+
 ---
 
 ## 4. High-Level Design & Data Flow (~15 minutes)
@@ -176,6 +182,10 @@ flowchart LR
 - **L7 Load Balancer (`LB`):** Terminates TLS and routes requests to stateless Payment Service instances.
 - **Payment Service (`PayAPI`):** Validates the idempotency key, creates a `payment_intents` row, calls the external PSP, and writes balanced `ledger_entries` rows upon success.
 - **Where V1 Breaks:** If `PayAPI` holds a database transaction open while calling `PSP`, a slow PSP (`500 ms–5 s`) exhausts PostgreSQL connections. Worse, if `PayAPI` crashes right after `PSP` succeeds, the buyer is charged without a ledger entry or order confirmation.
+
+Never hold a database transaction open while waiting on an external PSP HTTP call. Imagine a busy restaurant host desk checking in a large party whose credit card is slow to verify. You do not lock the front door and freeze the entire line while waiting on the bank phone call. Instead, you write the pending ticket on a clipboard, hand them a buzzer, and immediately free the host desk for the next guest.
+
+Our two-phase `PROCESSING` state machine applies the exact same rule to PostgreSQL. We commit a short `PROCESSING` row in a few milliseconds and release the database connection immediately. Only then do we call Stripe or Adyen over the public internet. When the bank confirms the charge—either in the HTTP response or later via webhook—we open a second brief transaction to post the final ledger entries.
 
 ### Version 2: Better (Two-Phase State Machine + Outbox + Webhooks)
 ```mermaid
@@ -240,10 +250,22 @@ flowchart LR
 | **Version 3: Enhanced** | Redis idempotency cache + Multi-PSP router + T+1 Recon | Survives PSP outages, retry storms, and silent settlement drift | Higher operational complexity across PSP integrations |
 
 ### Step-by-Step Data Flow (Happy Path)
-1. Client sends `POST /v1/payments` with `Idempotency-Key` and a tokenized `payment_token`.
-2. `PayAPI` checks Redis and `idempotency_keys`; if new, it inserts `IN_PROGRESS` and `payment_intents (status = PROCESSING)` in one short ACID transaction.
-3. `PayAPI` calls the PSP over HTTPS, forwarding `Idempotency-Key`.
-4. Upon PSP `200 OK`, `PayAPI` opens a second ACID transaction: updates `payment_intents` to `SUCCEEDED`, inserts balanced `ledger_entries` (`Buyer -10000`, `Clearing +10000`, `Clearing -300`, `FeeRevenue +300`, `Clearing -9700`, `MerchantPayable +9700`), inserts an `outbox_events` row, and marks the `idempotency_keys` row `COMPLETED`.
+1. Client sends `POST /v1/payments` with an `Idempotency-Key` and a tokenized `payment_token`.
+2. `PayAPI` checks Redis and `idempotency_keys`. If the key is new, it opens a short ACID transaction to insert `IN_PROGRESS` and create `payment_intents` with `status = PROCESSING`, then immediately releases the DB connection.
+3. `PayAPI` calls the external PSP over HTTPS, forwarding the same `Idempotency-Key`.
+4. Upon PSP `200 OK`, `PayAPI` opens a second short ACID transaction. It updates `payment_intents` to `SUCCEEDED` and inserts the six balanced `ledger_entries` rows shown below. Within the same commit, it appends an `outbox_events` row and marks the `idempotency_keys` row `COMPLETED`.
+
+| Account | Direction | Amount |
+| :--- | :--- | :--- |
+| `Buyer` | `CREDIT` | `10000` cents |
+| `Clearing` | `DEBIT` | `10000` cents |
+| `Clearing` | `CREDIT` | `300` cents |
+| `FeeRevenue` | `DEBIT` | `300` cents |
+| `Clearing` | `CREDIT` | `9700` cents |
+| `MerchantPayable` | `DEBIT` | `9700` cents |
+
+Total debits equal `20000` cents, and total credits equal `20000` cents. The temporary `Clearing` account nets out to `0` cents (`10000 - 300 - 9700 = 0`), proving every cent moved cleanly from the buyer into platform fees and merchant payable.
+
 5. Debezium tails `outbox_events` into Kafka so the Order Service fulfills the order.
 
 ---
@@ -270,6 +292,9 @@ When an HTTP call to Stripe or Adyen times out at `5,000 ms`, marking the paymen
   - **Fix:** Make `ledger_entries` **purely append-only `INSERT`s** (zero row locks!) and compute `Platform Revenue` balances asynchronously via periodic rollup snapshots or a sharded/salted sub-account (`revenue_shard_00..63`).
 
 ### Deep Dive 3: Daily T+1 Reconciliation Pipeline
+
+Even with short transactions, idempotency keys, and signed webhooks, distributed systems still encounter rare silent discrepancies. A PSP might apply an unexpected interchange fee, drop a webhook permanently, or settle a charge on a different banking day. Daily T+1 reconciliation serves as the final safety net that compares our internal ledger against the bank's actual settlement files so no dollar ever drifts unnoticed.
+
 1. **Ingest:** PSPs drop encrypted settlement files (charges, refunds, interchange fees, chargebacks) into S3 at `T+1`.
 2. **Three-Way Match:** A Spark/batch job joins `PSP Settlement Row` <-> `payment_intents` <-> `ledger_transactions` on `psp_reference`.
 3. **Automated vs. Manual Resolution:** Missing internal webhooks trigger an automated replay; amount/fee mismatches or unrecorded charges alert FinOps with a one-click reversing entry workflow.

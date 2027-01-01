@@ -28,12 +28,13 @@ flowchart LR
     style Replicas fill:#fff8e1,stroke:#f57f17,color:#e65100
 ```
 
-#### Block Explanation
-- **B2B SaaS Tenants (`Client`):** Enterprise users of a project management, CRM, or ticketing platform. During business hours, they generate roughly 1,200 core OLTP writes per second (ticket edits, comments, status changes) alongside 450 average search QPS that peaks at 1,500 QPS for autocomplete, typeahead, and faceted filtering.
-- **Reverse Proxy / ALB (`GW`):** Routes all incoming `/api/v1/*` HTTP traffic—both transactional CRUD mutations and heavy search queries—directly to the monolith without domain-level traffic splitting.
-- **Legacy SaaS Monolith (`Mono`):** A modular or layered monolith (e.g., .NET 8 ASP.NET Core, Ruby on Rails, or Django) where search endpoints are tightly coupled to relational models, tenant isolation (`WHERE tenant_id = ?`), and multi-table RBAC permission joins.
-- **Primary PostgreSQL (`Primary`):** A single-writer Amazon RDS PostgreSQL instance (`db.r6g.4xlarge`, 16 vCPU, 128 GB RAM) storing roughly 250 million rows (~1.8 TB) across `tickets`, `comments`, `documents`, and `attachments`. It maintains `tsvector` columns and `GIN` indexes alongside core transactional tables.
-- **Read Replicas (`Replicas`):** Two asynchronous read replicas intended to absorb read and search traffic. Because complex search queries join permissions and sort by `updated_at`, replica CPU regularly hits 85–95% and replication lag forces fallback reads onto the primary.
+#### How Requests Flow Today
+
+Enterprise B2B SaaS tenants—spanning project management, CRM, and ticketing workflows—send both transactional mutations and heavy queries through a single reverse proxy or ALB (`GW`). During business hours, that ingress handles roughly 1,200 OLTP writes per second (ticket edits, comments, and status changes) alongside 450 average search QPS that peaks at 1,500 QPS for autocomplete, typeahead, and faceted filtering, forwarding every `/api/v1/*` request straight to the monolith without domain-level traffic splitting.
+
+Inside the legacy monolith (`Mono`, such as .NET 8 ASP.NET Core, Ruby on Rails, or Django), search endpoints sit directly alongside core CRUD handlers and remain tightly coupled to relational models, `tenant_id` scoping, and multi-table RBAC permission joins. Because there is no dedicated search boundary, every search request executes as a relational query inside the same application tier that handles mission-critical saves.
+
+At the persistence layer, a single-writer Amazon RDS PostgreSQL primary (`Primary`, `db.r6g.4xlarge` with 16 vCPU and 128 GB RAM) stores roughly 250 million rows (~1.8 TB) across `tickets`, `comments`, `documents`, and `attachments` while maintaining expensive `tsvector` columns and `GIN` indexes alongside transactional tables. Two asynchronous read replicas (`Replicas`) are meant to offload search traffic, yet complex permission joins and `ORDER BY updated_at` sorts push replica CPU to 85–95% and trigger replication lag that spills fallback reads right back onto the primary.
 
 ### Bottleneck Diagnosis & Constraints
 
@@ -94,13 +95,13 @@ flowchart LR
     style ES fill:#e0f2f1,stroke:#00695c,color:#004d40
 ```
 
-#### Block Explanation
-- **API Gateway / Envoy (`GW`):** Acts as the Strangler Fig routing layer. It intercepts `/api/v1/search*` requests and routes them to the new Search Service (or mirrors them during shadow testing), while all transactional `/api/v1/*` routes continue hitting the Legacy Monolith untouched.
-- **Search Service (`SearchSvc`):** A stateless service dedicated to query parsing, tenant-scoped RBAC filter injection, BM25 query construction, and facet aggregation. It never touches PostgreSQL directly.
-- **Debezium CDC (`Debezium`):** Connects to PostgreSQL's native `pgoutput` logical replication slot to stream row-level `INSERT`, `UPDATE`, and `DELETE` events from `tickets`, `comments`, `documents`, and `attachments` into Kafka with zero changes to monolith application code.
-- **Apache Kafka (`Kafka`):** Buffers CDC events durably (with 7+ days of retention) so indexing spikes or Elasticsearch maintenance windows never apply backpressure to PostgreSQL.
-- **Search Indexer (`Indexer`):** An idempotent consumer group that reads CDC events, enriches or denormalizes related fields (such as combining ticket metadata with recent comment text and coarse RBAC role IDs), and batches updates to Elasticsearch using the Bulk API.
-- **Elasticsearch Cluster (`ES`):** A dedicated cluster (3 dedicated master nodes and 6 data nodes) partitioned using `routing=tenant_id`. Routing by tenant keeps queries for a single customer on a single shard rather than fanning out across every shard, preventing noisy-neighbor scans.
+#### How Requests & Data Flow in the Target State
+
+At the edge, the API Gateway or Envoy (`GW`) acts as the Strangler Fig routing seam. It intercepts `/api/v1/search*` requests and forwards them to the new search tier (or mirrors them asynchronously during shadow testing), while all transactional `/api/v1/*` CRUD routes continue flowing to the legacy monolith completely untouched.
+
+Behind that seam, the stateless Search Service (`SearchSvc`) owns query parsing, tenant-scoped RBAC filter injection, BM25 relevance ranking, and facet aggregation without ever touching PostgreSQL directly. It queries a dedicated Elasticsearch cluster (`ES`) of 3 master nodes and 6 data nodes partitioned with `routing=tenant_id`, keeping each customer's search inside a single shard instead of fanning out across the cluster and exposing other tenants to noisy-neighbor scans.
+
+To keep that index fresh without editing legacy write paths, Debezium CDC (`Debezium`) connects to PostgreSQL's native `pgoutput` logical replication slot and streams row-level `INSERT`, `UPDATE`, and `DELETE` events from `tickets`, `comments`, `documents`, and `attachments` into Apache Kafka (`Kafka`). Think of it like auditing a bank's append-only teller ledger at the end of the day: you capture every transaction accurately without ever standing in front of the teller window and slowing down live customers. Kafka buffers those events durably with 7+ days of retention so indexing spikes or maintenance windows never push backpressure onto PostgreSQL, while an idempotent Search Indexer (`Indexer`) consumer group enriches each document with related fields (such as recent comment text and coarse RBAC role IDs) and writes batches to Elasticsearch via the Bulk API.
 
 ### Data Integration Strategy
 
@@ -111,9 +112,25 @@ flowchart LR
 | **Denormalization / Coupling** | **Coupled to raw tables**; requires the Indexer or stream processor to join `tickets` + `comments` + `tags`. | **Clean domain contract**; monolith writes pre-flattened JSON into `outbox`. | **Clean contract**, but adds latency and thread-pool coupling on the write path. |
 | **Postgres Operational Risk** | **High:** A stalled Debezium consumer holds the replication slot open, causing unbounded WAL disk growth. | **Medium:** `outbox` table bloat if partition cleanup lags. | **Low** on Postgres, **High** on application thread pools. |
 
-- **Chosen Pattern — Direct Debezium CDC (`pgoutput`) + Idempotent Search Indexer:** Because legacy monolith write paths are scattered across dozens of controllers and stored procedures, modifying every mutation path for an Outbox table would delay extraction by months. Debezium CDC lets us extract search with **zero monolith write-path changes**.
-- **Preventing Out-of-Order Overwrites:** The Search Indexer enforces monotonic versioning using Elasticsearch `version_type: external` keyed on the PostgreSQL Log Sequence Number (`LSN`) or `updated_at` epoch microseconds, ensuring an older event or backfill record can never overwrite a newer mutation.
-- **Future Evolution:** Once search is stable, newly built monolith domains can adopt the **Transactional Outbox** pattern to emit cleaner, pre-joined domain contracts.
+**Chosen Pattern — Direct Debezium CDC (`pgoutput`) + Idempotent Search Indexer:** Because legacy monolith write paths are scattered across dozens of controllers and stored procedures, modifying every mutation path to populate an outbox table would delay extraction by months. Tailing the PostgreSQL WAL directly with Debezium lets us extract search cleanly with zero changes to existing monolith write code.
+
+**Preventing Out-of-Order Overwrites:** When historical backfill jobs and live CDC events run concurrently, older snapshots can arrive after newer updates. To prevent silent data regression, the Search Indexer enforces monotonic versioning using Elasticsearch `version_type: external` keyed on the PostgreSQL Log Sequence Number (`LSN`) or `updated_at` epoch microseconds, so Elasticsearch automatically rejects any event whose version is older than the stored document:
+
+```json
+PUT /search_docs_v1/_doc/ticket_48291?routing=tenant_42&version=184920344128&version_type=external
+{
+  "ticket_id": "ticket_48291",
+  "tenant_id": "tenant_42",
+  "title": "Checkout timeout on EU webhook",
+  "allowed_role_ids": ["role_support", "role_eng"],
+  "source_lsn": 184920344128,
+  "updated_at": "2026-04-12T09:14:22.418Z"
+}
+```
+
+If a delayed backfill worker later replays the same ticket at `version=184920110000`, Elasticsearch rejects it with HTTP `409 Conflict`, and the indexer safely treats that conflict as a no-op because a newer state is already indexed.
+
+**Future Evolution:** Once search is stable in production, newly built monolith domains do not need to rely on raw table schemas forever; they can gradually adopt the **Transactional Outbox** pattern to emit cleaner, pre-joined domain contracts to the same Kafka pipeline.
 
 ---
 
@@ -139,20 +156,26 @@ flowchart LR
     style S6 fill:#fce4ec,stroke:#c2185b,color:#880e4f
 ```
 
-1. **Traffic Migration (Shadow + Canary):**
-   - **Shadow Traffic (Dark Read):** Deploy the Search Service in production (Dark Launch) and configure Envoy/API Gateway to asynchronously mirror 100% of live `/api/v1/search` requests to it. Discard the Search Service's response before returning the legacy PostgreSQL response to users. Log latency, error rates, and top-10 result overlap (NDCG and Jaccard similarity) between the two engines.
-   - **Canary Rollout:** Once shadow parity reaches `>= 95%` (or intentionally improves zero-result queries) and Search Service `p99 < 80 ms`, use feature flags and tenant-cohort routing to shift live read traffic progressively: `1% (internal tenants) -> 5% -> 25% -> 50% -> 100%`.
+### 1. Traffic Migration (Shadow + Canary)
 
-2. **4-Step Data Migration (Zero-Drift Backfill):**
-   - **Step 1 — Start CDC Stream First:** Create the `pgoutput` logical replication slot and start Debezium streaming live `INSERT`/`UPDATE`/`DELETE` events into Kafka *before* any backfill begins. Configure Kafka retention to at least 7 days so live mutations buffer safely.
-   - **Step 2 — Snapshot / Chunked Backfill:** Run a throttled, keyset-paginated backfill worker (`WHERE id > last_id ORDER BY id LIMIT 1000`) against a PostgreSQL **read replica** (never the primary) during off-peak hours to bulk-index the ~250M historical rows into `search_docs_v1`.
-   - **Step 3 — Idempotent Merge & Catch-Up:** Replay and drain the buffered Kafka CDC stream over the backfilled index. Because the Search Indexer sets `version_type: external` using PostgreSQL `LSN` (or `updated_at` epoch microseconds), stale historical rows from Step 2 can never overwrite newer CDC updates.
-   - **Step 4 — Automated Reconciliation:** Run a continuous verification job comparing document counts per `tenant_id` and random sample document hashes between PostgreSQL and Elasticsearch, automatically publishing targeted re-index events for any missing or drifted IDs.
+**Shadow Traffic (Dark Read):** Before any live user sees results from Elasticsearch, deploy the Search Service into production and configure Envoy or the API Gateway to asynchronously mirror 100% of incoming `/api/v1/search` requests to it. Discard the mirrored response so users continue receiving the legacy PostgreSQL result, while logging latency, error rates, and top-10 result overlap (NDCG and Jaccard similarity) between the two engines to surface relevance gaps safely.
 
-3. **Backward Compatibility (Expand & Contract):**
-   - **Expand:** Provision `search_docs_v1` with explicit immutable mappings, custom language analyzers, and `tenant_id` routing behind atomic aliases (`search_read`, `search_write`). Add the non-blocking `pgoutput` replication slot and monitor `pg_replication_slots`.
-   - **Migrate:** Execute Shadow Traffic, 4-Step Data Migration, and Canary Rollout while keeping PostgreSQL `tsvector` triggers and `GIN` indexes intact.
-   - **Contract:** Maintain the legacy PostgreSQL search path warm during a **72-hour soak period** after reaching 100% traffic. Only after zero regressions are confirmed, remove legacy search endpoints from the monolith and drop the `GIN` indexes using `DROP INDEX CONCURRENTLY` to avoid `ACCESS EXCLUSIVE` table locks and reclaim ~30% disk and WAL overhead.
+**Canary Rollout:** Once shadow parity reaches `>= 95%` (or intentionally improves zero-result queries) and Search Service `p99` holds below `80 ms`, use feature flags and tenant-cohort routing to shift live read traffic progressively: `1% (internal tenants) -> 5% -> 25% -> 50% -> 100%`.
+
+### 2. 4-Step Data Migration (Zero-Drift Backfill)
+
+1. **Start CDC Stream First:** Create the `pgoutput` logical replication slot and start Debezium streaming live `INSERT`, `UPDATE`, and `DELETE` events into Kafka *before* any backfill begins, keeping Kafka retention at 7 days or more so mutations buffer safely.
+2. **Snapshot / Chunked Backfill:** Run a throttled, keyset-paginated backfill worker (`WHERE id > last_id ORDER BY id LIMIT 1000`) against a PostgreSQL **read replica** (never the primary) during off-peak hours to bulk-index the ~250M historical rows into `search_docs_v1`.
+3. **Idempotent Merge & Catch-Up:** Replay and drain the buffered Kafka CDC stream over the backfilled index. Because the Search Indexer sets `version_type: external` using PostgreSQL `LSN` (or `updated_at` epoch microseconds), stale historical rows from Step 2 can never overwrite newer CDC updates.
+4. **Automated Reconciliation:** Run a continuous verification job comparing document counts per `tenant_id` and random sample document hashes between PostgreSQL and Elasticsearch, automatically publishing targeted re-index events for any missing or drifted IDs.
+
+### 3. Backward Compatibility (Expand & Contract)
+
+**Expand:** Provision `search_docs_v1` with explicit immutable mappings, custom language analyzers, and `tenant_id` routing behind atomic aliases (`search_read` and `search_write`), while creating the non-blocking `pgoutput` replication slot and monitoring `pg_replication_slots` closely.
+
+**Migrate:** Execute shadow traffic, the 4-step backfill, and canary rollout while keeping PostgreSQL `tsvector` triggers and `GIN` indexes intact so every tenant cohort stays trivially reversible.
+
+**Contract:** Hold the legacy PostgreSQL search path warm through a **72-hour soak period** after reaching 100% traffic. Only after zero regressions are confirmed should you remove legacy search endpoints from the monolith and drop the `GIN` indexes using `DROP INDEX CONCURRENTLY`, which avoids `ACCESS EXCLUSIVE` table locks and reclaims roughly 30% of disk and WAL overhead.
 
 ---
 
@@ -161,17 +184,18 @@ flowchart LR
 > 💭 **Thinking Out Loud:**
 > *"If latency spikes or relevance regresses at 25% canary, we need a sub-5-second recovery path that requires zero data restoration—and we must ensure a noisy enterprise tenant can never crash the search cluster or our primary database."*
 
-- **Instant Rollback:**
-  - **Traffic Rollback (`< 5 seconds`):** Flip the API Gateway / feature flag to route 100% of `/api/v1/search*` back to the legacy monolith endpoint. Because PostgreSQL remains the system of record and `GIN` indexes stay warm throughout the 72-hour soak, rollback requires zero data restoration.
-  - **Index Schema Rollback:** Use Elasticsearch's atomic `_aliases` swap (`search_read` from `search_docs_v2` back to `search_docs_v1`) if a mapping or analyzer change degrades relevance.
-- **Blast Radius Control (Circuit Breakers & Bulkheads):**
-  - **Thread-Pool & Tenant Bulkheads:** Isolate **Search Read** connection/thread pools from **Bulk Indexing** pools in both the Search Service and Elasticsearch (`search` vs. `write` thread pools). Enforce per-tenant rate limits and query cost guards: reject leading wildcards (`*term`), cap `from + size <= 1000` (enforcing `search_after` cursor pagination for deep pages), and set a strict `timeout: 500ms` on Elasticsearch queries.
-  - **Circuit Breakers & Graceful Degradation:** Wrap Search Service -> Elasticsearch calls in a Circuit Breaker (e.g., Polly or Resilience4j) that trips if error rates exceed 50% or `p99 > 500 ms` over a 10-second window. During migration, fall back to a rate-limited legacy PostgreSQL prefix query or cached recent results—never allow search failures to cascade into core monolith OLTP writes.
-- **Observability (Golden Signals Comparison):**
-  - **Latency:** Search API `p50`/`p95`/`p99` (target `p99 < 100 ms` vs. legacy `1.8 s`), plus **CDC End-to-End Replication Lag** from PostgreSQL commit to Elasticsearch visibility (target `< 2 s`).
-  - **Traffic:** Search QPS per `tenant_id`, Shadow vs. Canary traffic split percentage, and Kafka CDC events/sec.
-  - **Errors:** HTTP 5xx rate, Elasticsearch `EsRejectedExecutionException` (429 queue rejections), circuit breaker open events, and **Zero-Result Search Rate** (tracking drop from legacy `~18%`).
-  - **Saturation:** Elasticsearch JVM Heap usage (alert `> 75%` sustained), GC pause duration, **PostgreSQL WAL / Replication Slot Lag in bytes** (critical alert before disk exhaustion), and Kafka consumer group lag.
+**Instant Rollback (`< 5 seconds`):** If latency spikes or relevance regresses during canary, flip the API Gateway weight or feature flag to route 100% of `/api/v1/search*` traffic back to the legacy monolith endpoint. Because PostgreSQL remains the system of record and its `GIN` indexes stay warm throughout the 72-hour soak, rolling back requires zero data restoration. For mapping or analyzer regressions on a new index version, use Elasticsearch's atomic `_aliases` swap to point `search_read` from `search_docs_v2` straight back to `search_docs_v1`.
+
+**Blast Radius Control (Bulkheads & Circuit Breakers):** Isolate **Search Read** connection and thread pools from **Bulk Indexing** pools inside both the Search Service and Elasticsearch (`search` vs. `write` thread pools) so a backfill surge cannot stall live queries. Protect the cluster from noisy-neighbor tenants with per-tenant rate limits and strict query guards—reject leading wildcards (`*term`), cap `from + size <= 1000` (enforcing `search_after` cursor pagination for deep pages), and apply a `500 ms` Elasticsearch query timeout. Wrap Search Service to Elasticsearch calls in a Circuit Breaker (such as Polly or Resilience4j) that trips when error rates exceed 50% or `p99 > 500 ms` over a 10-second window, falling back to a rate-limited legacy prefix query or cached results so search failures never cascade into core OLTP writes.
+
+### Observability (Golden Signals Comparison)
+
+| Golden Signal | Search Service & Elasticsearch Metrics | CDC & PostgreSQL Metrics | Actionable Alert Threshold |
+| :--- | :--- | :--- | :--- |
+| **Latency** | Search API `p50`/`p95`/`p99` (target `p99 < 100 ms` vs. legacy `1.8 s`) | CDC end-to-end replication lag (PG commit -> ES visibility) | Search `p99 > 250 ms` or CDC lag `> 2 s` for `2m` |
+| **Traffic** | Search QPS per `tenant_id`, Shadow vs. Canary split `%` | Kafka CDC events/sec published from `pgoutput` | Sudden `> 3x` single-tenant QPS spike (rate-limit check) |
+| **Errors** | HTTP 5xx rate, ES `EsRejectedExecutionException` (429), CB open events, **Zero-Result Rate** (down from `~18%`) | Debezium connector task failures, DLQ message count | Any CB open, `dlq_count > 0`, or 5xx `> 1%` (Page on-call) |
+| **Saturation** | ES JVM Heap usage `%`, GC pause duration | **PostgreSQL WAL / Replication Slot Lag (bytes)**, Kafka consumer lag | ES Heap `> 75%` sustained or WAL slot lag nearing cap |
 
 ---
 

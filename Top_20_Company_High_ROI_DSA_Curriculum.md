@@ -41,9 +41,9 @@
 
 ## 🏛️ Part I: Executive Strategy & Macro Heatmap
 
-Modern product tech companies do not evaluate candidates uniformly. While a candidate facing **Meta** must achieve near-instantaneous muscle memory on 2 Mediums in 40 minutes with zero compiler runs, a candidate facing **Stripe** or **Palantir** works inside a full IDE tackling multi-stage parsers or ontology graphs with full unit test suites. Similarly, **Google** stresses mathematical proofs and asymptotic bounds under unbounded streaming constraints, **Snowflake** and **Databricks** interrogate memory layout, cache locality, and concurrency primitives, and **Bloomberg** expects sub-millisecond financial stream processing patterns.
+Different product tech companies evaluate engineering strength through very different lenses. While **Meta** expects fast, bug-free muscle memory on 2 Mediums in 40 minutes without running a compiler, **Stripe** and **Palantir** put you in a full IDE tackling multi-stage parsers or graph simulations with real unit tests. Meanwhile, **Google** pushes you to explain *why* an approach works and how it holds up on huge or streaming inputs, **Snowflake** and **Databricks** care deeply about memory layout, cache locality, and concurrency, and **Bloomberg** leans on low-latency financial stream patterns.
 
-Across all 20 elite tech companies, over **85% of interview questions derive from 12 foundational algorithmic patterns**.
+Across all 20 elite tech companies, over **85% of interview questions come from 12 reusable core patterns**—mastering the pattern intuition once unlocks dozens of company-specific variants.
 
 ### Macro Heatmap: 20 Companies × 12 Algorithmic Patterns
 
@@ -78,7 +78,7 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 
 | Company | Speed Expectation | Algorithmic Depth | Code Quality / Idioms | Follow-Up / Scalability Weight | Behavioral / Culture Weight |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Google** | 1 Medium/Hard in 40 min | Extreme (Formal proof, custom bounds) | High (Clean abstractions, modular) | Extreme (Streaming, infinite bounds, memory) | Moderate (Googlyness & Navigating Ambiguity) |
+| **Google** | 1 Medium/Hard in 40 min | Extreme (Clear "why it works" reasoning, custom bounds) | High (Clean abstractions, modular) | Extreme (Streaming, huge scale, memory) | Moderate (Googlyness & Navigating Ambiguity) |
 | **Meta** | 2 Mediums in 40 min | Moderate to High (Standard patterns) | Extreme (Zero compiler, zero syntax bugs) | Moderate (Scale & memory boundaries) | Low to Moderate (Meta Core Values) |
 | **Amazon** | 1–2 Mediums in 30 min | Moderate (Data structures & trade-offs) | High (Defensive checks, edge guards) | High (Volume bounds, large data handling) | Extreme (16 Leadership Principles integration) |
 | **Microsoft** | 1–2 Mediums in 35 min | Moderate (Core CS foundations, memory) | High (OOP friendly, readable, clean) | Moderate (Garbage collection & allocations) | Moderate (Growth Mindset & Customer Focus) |
@@ -86,7 +86,7 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 | **Netflix** | 1 Hard / Complex in 45 min | Extreme (Concurrency, caching, streams) | Extreme (Senior/Staff production code) | Extreme (Real-world distributed failure modes) | High (Netflix Culture Memo & Judgement) |
 | **Uber** | 1–2 Mediums in 45 min | High (Shortest path, Graph BFS/Dijkstra) | High (Clean graph representations) | High (Geospatial scale, latency budgets) | Moderate (Uber Values & Bias for Action) |
 | **Stripe** | 1 Multi-Part in 45 min | Practical / Applied (Parsers, state machines) | Extreme (Compilable, unit tests pass) | Extreme (Backward compatibility, idempotency) | Moderate (Stripe Operating Principles) |
-| **ByteDance** | 2 Hard/Medium in 40 min | Extreme (Complex DP, Monotonic Deques) | High (Algorithmic fluency under pressure) | Moderate (Time/space complexity proofs) | Low to Moderate (ByteDance Style) |
+| **ByteDance** | 2 Hard/Medium in 40 min | Extreme (Complex DP, Monotonic Deques) | High (Algorithmic fluency under pressure) | Moderate (Clear time/space trade-offs) | Low to Moderate (ByteDance Style) |
 | **LinkedIn** | 1–2 Mediums in 45 min | High (Nested iterators, inverted indices) | High (Clean OOP, interfaces, separation) | High (Search scale, index latency) | Moderate (Craftsmanship & Culture) |
 | **Salesforce** | 1–2 Mediums in 45 min | High (Multi-tenant structures, caches) | High (Clean OOP, extensibility) | High (Multi-tenant quotas, high concurrency) | Moderate (Trust, Customer Success, Equality) |
 | **Adobe** | 1–2 Mediums in 45 min | High (Matrix transforms, string geometry) | High (Modular methods, algorithmic clarity) | High (Rendering buffers, 2D processing latency) | Moderate (Adobe Core Values & Creativity) |
@@ -106,7 +106,7 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 ### 1. Google (Alphabet)
 
 > **Archetype:** *Scale, Invariant Rigor, Graph Traversal & Algorithmic Generalization*  
-> **Hiring Bar:** Google places exceptional weight on mathematical invariant proofs and boundary reasoning before a candidate writes a single line of code. Interviewers frequently modify standard LeetCode problems (introducing unbounded streaming inputs, dynamic edge weights, continuous time windows, or multi-dimensional constraints). Candidates must articulate `O(1)` space trade-offs, state-space pruning proofs, and cache-friendly asymptotic bounds fluently.  
+> **Hiring Bar:** Google expects you to explain *why* your approach is safe and where its boundaries break before writing a single line of code. Interviewers rarely stop at a standard LeetCode prompt—they twist constraints with streaming inputs, dynamic edge weights, continuous time windows, or multi-dimensional limits. Be ready to walk through `O(1)` space options, why pruned branches can never hide a better answer, and how your time/memory costs behave at massive scale.  
 > **Interview Structure:** 1 Phone Technical Screen (45 min) + 4–5 Onsite Technical Loops (including 1 System Architecture round for Senior/Staff+, and 1 Googlyness & Leadership round).
 
 #### 🎯 Core High-ROI Question Roster
@@ -130,8 +130,8 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 | 15 | Longest Increasing Path in a Matrix (LC #329) | 🔴 Hard | 👑 Lead Anchor | `#graph` `#memoization` `#topological-sort` `#matrix-dfs` | 🆕 New Signature Solution | [Longest Increasing Path in a Matrix](Senior_problem_solution/25_Scale_Design_and_Advanced_Signatures.md#158-longest-increasing-path-in-a-matrix-leetcode-329) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **Implicit Graph Modeling over Dense Adjacency:** In problems like Bus Routes (#136) and Word Ladder (#110), do not instantiate an `N x N` dense adjacency matrix. Model stops `\leftrightarrow` routes as a bipartite graph or use intermediate wildcard buckets to keep edge relaxation strictly bounded by input volume.
-- **Binary Search on Monotonic Decision Predicates:** In Split Array Largest Sum (#134), recognize that feasibility predicate `P(\text{maxSum})` is monotonically non-increasing. Binary search over `[\max(nums), \sum nums]` with a greedy partition predicate in `O(N log(\sum nums))` time.
+- **Implicit Graph Modeling over Dense Adjacency:** In problems like Bus Routes (#136) and Word Ladder (#110), do not instantiate an `N x N` dense adjacency matrix. Model stops `<->` routes as a bipartite graph or use intermediate wildcard buckets to keep edge relaxation strictly bounded by input volume.
+- **Binary Search on Monotonic Decision Predicates:** In Split Array Largest Sum (#134), recognize that feasibility predicate `P(maxSum)` is monotonically non-increasing. Binary search over `[max(nums), sum(nums)]` with a greedy partition predicate in `O(N log(sum(nums)))` time.
 - **LCA Path Splicing Without Redundant Ancestor Walks:** In Step-By-Step Directions (#137), avoid separate path traversals from root. Find the Lowest Common Ancestor first, then string prefix pruning directly eliminates redundant ancestor branches to produce minimum-length directions.
 - **DAG Topo-Ordering via Memoized Grid DFS:** In Longest Increasing Path in a Matrix (#158), strictly increasing cell transitions enforce a Directed Acyclic Graph (DAG) structure; memoizing post-order cell DFS computes the global topological longest path in strictly `O(M x N)` time without explicit cycle detection.
 
@@ -199,9 +199,9 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 
 #### 💡 Signature Company Invariants & Defense Checklist
 - **Simultaneous Multi-Source Wavefront BFS:** In Rotting Oranges (#133), enqueue all initially rotten grid coordinates at `t=0`. Layer-by-layer expansion models physical diffusion in `O(M x N)` time without maintaining secondary timestamp matrices.
-- **Monotonic Stack Contribution Principle:** In Sum of Subarray Ranges (#138), calculate `\sum \max - \sum \min` across all contiguous subarrays in `O(N)` by finding how many subarrays each index dominates as minimum and maximum via nearest-smaller/nearest-greater spans.
+- **Monotonic Stack Contribution Principle:** In Sum of Subarray Ranges (#138), calculate `sum(max) - sum(min)` across all contiguous subarrays in `O(N)` by finding how many subarrays each index dominates as minimum and maximum via nearest-smaller/nearest-greater spans.
 - **Trie-Assisted Lexicographical Top-3 Buffers:** In Search Suggestions (#139), store up to 3 lexicographically smallest words directly at each Trie node during tree construction to answer prefix auto-complete queries in `O(L)` time.
-- **Weighted Interval Scheduling DP with Binary Search:** In Maximum Profit in Job Scheduling (#159), sort jobs by end time and apply recurrence `\text{dp}[i] = \max(\text{dp}[i-1], \text{profit}[i] + \text{dp}[\text{prevNonOverlap}])`, finding previous compatible intervals in `O(log N)` time.
+- **Weighted Interval Scheduling DP with Binary Search:** In Maximum Profit in Job Scheduling (#159), sort jobs by end time and apply recurrence `dp[i] = max(dp[i - 1], profit[i] + dp[prevNonOverlap])`, finding previous compatible intervals in `O(log N)` time.
 
 ---
 
@@ -300,7 +300,7 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 #### 💡 Signature Company Invariants & Defense Checklist
 - **LFU Frequency Buckets:** In LFU Cache (#118), organize keys into frequency-indexed doubly linked lists, tracking `minFrequency` to achieve guaranteed `O(1)` evictions upon capacity exhaustion.
 - **Monotonic Deque Window Extremum:** In Sliding Window Maximum (#106), keep deque elements strictly monotonically decreasing; the front element is guaranteed to be the active window maximum in `O(1)`.
-- **Two Balanced Heaps Streaming Invariant:** In Find Median from Data Stream (#59), maintain `\text{MaxHeap} <= \text{MinHeap}` with size difference `<= 1` to return the median in `O(1)` time.
+- **Two Balanced Heaps Streaming Invariant:** In Find Median from Data Stream (#59), maintain `MaxHeap.Peek() <= MinHeap.Peek()` with size difference `<= 1` to return the median in `O(1)` time.
 - **Interval Sweep Gaps via Min-Heap:** In Employee Free Time (#161), push the first interval of each employee into a min-heap; popping earliest start times and tracking running `maxEnd` exposes shared idle gaps in `O(N log K)` time.
 
 ---
@@ -398,7 +398,7 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 | 15 | Maximum Profit in Job Scheduling (LC #1235) | 🔴 Hard | 👑 Lead Anchor | `#dp` `#binary-search` `#sorting` `#weighted-intervals` | 🆕 New Signature Solution | [Maximum Profit in Job Scheduling](Senior_problem_solution/25_Scale_Design_and_Advanced_Signatures.md#159-maximum-profit-in-job-scheduling-leetcode-1235) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **Median Partition Border Invariant:** In Median of Two Sorted Arrays (#107), binary search the partition index in the smaller array such that `\text{left}_A <= \text{right}_B` and `\text{left}_B <= \text{right}_A` in `O(log(\min(M, N)))` time.
+- **Median Partition Border Invariant:** In Median of Two Sorted Arrays (#107), binary search the partition index in the smaller array such that `leftA <= rightB` and `leftB <= rightA` in `O(log(min(M, N)))` time.
 - **Burst Balloons Interval DP Anchor:** In Burst Balloons (#114), frame recurrence around the *last* balloon to burst in interval `(i, j)` so that boundary multipliers remain stable and subproblems remain independent.
 - **Longest Valid Parentheses Stack Indices:** In Longest Valid Parentheses (#112), push indices of opening brackets onto a stack with sentinel `-1`; popping matching brackets leaves the index immediately preceding the valid substring.
 - **Memoized Topological DFS in Matrices:** In Longest Increasing Path in a Matrix (#158), strictly increasing coordinates guarantee DAG structure; memoized 4-directional DFS yields `O(M x N)` complexity.
@@ -497,9 +497,9 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 | 14 | Design Hit Counter (LC #362) | 🟡 Medium | ⭐ Core | `#design` `#queue` `#circular-buffer` `#sliding-window` | 🆕 New Signature Solution | [Design Hit Counter](Senior_problem_solution/25_Scale_Design_and_Advanced_Signatures.md#155-design-hit-counter-leetcode-362) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **In-Place Transpose-and-Reflect Matrix Rotation:** In Rotate Image (#143), swap matrix along the main diagonal (`M[i][j] \leftrightarrow M[j][i]`), then reverse each horizontal row to achieve `90^\circ` clockwise rotation in strictly `O(1)` auxiliary space.
+- **In-Place Transpose-and-Reflect Matrix Rotation:** In Rotate Image (#143), swap matrix along the main diagonal (`M[i][j] <-> M[j][i]`), then reverse each horizontal row to achieve `90 degrees` clockwise rotation in strictly `O(1)` auxiliary space.
 - **Lexicographical Pivot Reversal:** In Next Permutation (#160), scan right-to-left to find the first decreasing element `i`, swap with the smallest element larger than `nums[i]` to its right, and reverse the suffix to achieve the next lexicographical permutation in `O(N)` time.
-- **Prefix Dictionary Pruning:** In Word Break (#139), maintain a boolean table `\text{dp}[i]` indicating if prefix `s[0 \dots i]` is segmentable; search backwards using maximum dictionary word length to limit inner loop bounds to `O(L)` rather than `O(N)`.
+- **Prefix Dictionary Pruning:** In Word Break (#139), maintain a boolean table `dp[i]` indicating if prefix `s[0 ... i]` is segmentable; search backwards using maximum dictionary word length to limit inner loop bounds to `O(L)` rather than `O(N)`.
 - **Center-Expansion Palindrome Envelope:** In Longest Palindromic Substring (#27), expand around each of the `2N-1` candidate centers (odd and even) in `O(1)` space, tracking max span without allocating full 2D dynamic programming matrices.
 
 ---
@@ -567,7 +567,7 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 - **Earliest End-Time Interval Sweep Line:** In Meeting Rooms II (#63) and Employee Free Time (#161), sort intervals by start time and track ongoing reservations with a min-heap keyed by end time; peak heap size equals maximum concurrent booking collision.
 - **Greedy Interval Elimination via Earliest Finish Time:** In Non-overlapping Intervals (#62), sort by interval end times; greedily choosing the interval that finishes earliest maximizes remaining room for subsequent reservations.
 - **Trie-Pruned State Space Backtracking:** In Word Search II (#101), navigate the board and Trie simultaneously; setting matched leaf words to null and pruning exhausted child branches eliminates duplicate work.
-- **Discrete Cumulative Distribution Sampling:** In Random Pick with Weight (#128), generate a random offset in `[1, \sum w]` and binary search over the prefix sum array; strictly monotonic prefix sums guarantee `O(log N)` sampling.
+- **Discrete Cumulative Distribution Sampling:** In Random Pick with Weight (#128), generate a random offset in `[1, sum(w)]` and binary search over the prefix sum array; strictly monotonic prefix sums guarantee `O(log N)` sampling.
 
 ---
 
@@ -597,7 +597,7 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 | 14 | Sliding Window Maximum (LC #239) | 🟡 Medium | ⭐ Core | `#monotonic-deque` `#sliding-window` | ⭐ Covered in Curriculum | [Sliding Window Maximum](Senior_problem_solution/20_Advanced_Senior_Patterns.md#106-sliding-window-maximum-leetcode-239) |
 
 #### 💡 Signature Company Invariants & Defense Checklist
-- **Permutation Insertion with Strict Precedence:** In Pickup and Delivery Options (#163), each pair `(P_i, D_i)` requires `P_i` to precede `D_i`; inserting `n` pairs across sequential slots yields `\prod_{i=1}^n (2i)(2i-1)/2` valid routes.
+- **Permutation Insertion with Strict Precedence:** In Pickup and Delivery Options (#163), each pair `(P_i, D_i)` requires `P_i` to precede `D_i`; inserting `n` pairs across sequential slots yields `product for i = 1 to n of (2i)(2i - 1)/2` valid routes.
 - **Bounded Step Shortest Path:** In Cheapest Flights Within K Stops (#72), use Bellman-Ford or BFS with an edge relaxation snapshot array to prevent path lengths from exceeding `K+1` edges.
 - **Multi-Source Dispatch Wavefront:** In Rotting Oranges (#133), simultaneous multi-hub expansion models courier proximity dispatch across city coordinates in exact `O(M x N)` linear time.
 - **Weighted Dynamic Programming with Non-Overlapping Lookups:** In Job Scheduling (#159), maximize batch delivery earnings by sorting jobs by finish time and binary searching the latest non-conflicting dispatch slot.
@@ -631,8 +631,8 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 
 #### 💡 Signature Company Invariants & Defense Checklist
 - **K-Way Heap Merge for Columnar Partitions:** In Merge K Sorted Lists (#34), maintain a min-heap of size `K` containing the current stream heads; extracting minimums produces unified sorted columnar runs in `O(N log K)` time.
-- **Weighted Graph Ratio Resolution:** In Evaluate Division (#157), represent symbolic equation variables as directed graph vertices with reciprocal edge weights (`u \xrightarrow{w} v \implies v \xrightarrow{1/w} u`); path search via DFS or Union-Find with path compression answers division queries in `O(Q \cdot (V + E))`.
-- **Prefix Vector Snapshot Invariant:** In Range Sum Query (#23), compute `P[i] = \sum_{k=0}^{i-1} A[k]`; range queries `\text{sum}(i, j) = P[j+1] - P[i]` execute in strictly `O(1)` time, forming the foundation of micro-partition zone maps.
+- **Weighted Graph Ratio Resolution:** In Evaluate Division (#157), represent symbolic equation variables as directed graph vertices with reciprocal edge weights (`u --(w)--> v => v --(1/w)--> u`); path search via DFS or Union-Find with path compression answers division queries in `O(Q * (V + E))`.
+- **Prefix Vector Snapshot Invariant:** In Range Sum Query (#23), compute `P[i] = sum of A[0 ... i-1]`; range queries `sum(i, j) = P[j+1] - P[i]` execute in strictly `O(1)` time, forming the foundation of micro-partition zone maps.
 - **Time-Travel Snapshot Isolation:** In Time Based Key-Value Store (#156), maintain append-only timestamp arrays per key; binary search answers historical time-travel queries without acquiring database read locks.
 
 ---
@@ -640,7 +640,7 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 ### 17. Databricks
 
 > **Archetype:** *Distributed Spark Engine, Directed Acyclic Graph (DAG) Schedulers, Memory Spilling, Columnar Compression & Graph Algorithms*  
-> **Hiring Bar:** Databricks sets a premier engineering bar. Interviewers evaluate distributed compute internals: DAG stage execution and topological ordering, network bridge detection (Tarjan's algorithm), memory spill sorting, bipartite cluster partitioning, and weighted graph reduction. Candidates must demonstrate deep understanding of Big-O asymptotic limits, recursion bounds, and lock-free concurrent safety.  
+> **Hiring Bar:** Databricks sets a premier engineering bar. Interviewers dig into the mechanics behind distributed compute engines: DAG stage execution and topological ordering, network bridge detection (Tarjan's algorithm), memory-spill sorting, bipartite cluster partitioning, and weighted graph reduction. Be ready to reason clearly about Big-O time/memory limits, recursion depth, and lock-free concurrency safety.  
 > **Interview Structure:** 1 Coding Screen (60 min) + 4–5 Onsite Technical Loops (2 Deep Algorithmic Rounds, 1 Systems / Concurrency / Architecture Round, 1 Leadership & Values round).
 
 #### 🎯 Core High-ROI Question Roster
@@ -666,7 +666,7 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 - **DAG Stage Topological Sequencing:** In Course Schedule II (#69), compute in-degrees for all stage nodes; enqueuing 0-indegree nodes models Apache Spark catalyst plan stage scheduling in strictly `O(V + E)` time.
 - **Tarjan's Bridge Invariant:** In Critical Connections (#1192), maintain discovery time `disc[u]` and lowest reachable discovery time `low[v]`; condition `low[v] > disc[u]` proves edge `(u, v)` is a critical bridge whose failure partitions the cluster.
 - **Bipartite 2-Color Partitioning:** In Is Graph Bipartite? (#162), assign alternating colors (`0` and `1`) across edges; finding an adjacent node with the identical color proves odd-length cycles exist and bipartite cluster allocation is impossible.
-- **Union-Find Path Compression & Rank:** In Accounts Merge (#104) and Redundant Connection (#71), disjoint set union with path compression and rank guarantees near-`O(1)` amortized disjoint set merging (`O(\alpha(N))` time).
+- **Union-Find Path Compression & Rank:** In Accounts Merge (#104) and Redundant Connection (#71), disjoint set union with path compression and rank guarantees near-`O(1)` amortized disjoint set merging (`O(alpha(N))` time).
 
 ---
 
@@ -732,7 +732,7 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 - **Lazy Document Unrolling:** In Flatten Nested List Iterator (#120), maintain a stack of active enumerators; advance and push sub-lists on demand, ensuring next integer discovery in amortized `O(1)` time without memory bloat.
 - **Semver Two-Pointer Stream Parsing:** In Compare Version Numbers (#146), parse numerical segments delimited by `.` on the fly, defaulting missing chunks to 0 without allocating large substring arrays.
 - **Sliding Window Rate Bucket Recycling:** In Design Hit Counter (#155), advance the circular array timestamp pointer to evict events older than 300 seconds; ring buffer index modulo operations guarantee `O(1)` updates.
-- **Canonical Frequency Signature Invariant:** In Group Anagrams (#4), construct a 26-element character count string delimiter key (`#1#0#2...`) to group words in `O(N \cdot K)` time without invoking sorting overhead.
+- **Canonical Frequency Signature Invariant:** In Group Anagrams (#4), construct a 26-element character count string delimiter key (`#1#0#2...`) to group words in `O(N * K)` time without invoking sorting overhead.
 
 ---
 
@@ -764,15 +764,27 @@ Across all 20 elite tech companies, over **85% of interview questions derive fro
 #### 💡 Signature Company Invariants & Defense Checklist
 - **Bipartite 2-Color Partitioning:** In Is Graph Bipartite? (#162), assign alternating colors (`0` and `1`) across graph edges; validating that pin-to-board associations contain no odd cycles verifies bipartite matching.
 - **BFS Column Coordinates for Waterfall Grids:** In Vertical Order Traversal (#123), maintaining min/max column bounds alongside a BFS queue groups pins strictly into column visual columns without post-hoc coordinate sorting.
-- **Prefix Sum Binary Search for Ad Sampling:** In Random Pick with Weight (#128), map cumulative weight intervals to prefix sums; binary search guarantees mathematically unbiased `O(log N)` sampling for feed ads.
+- **Prefix Sum Binary Search for Ad Sampling:** In Random Pick with Weight (#128), map cumulative weight intervals to prefix sums; binary search guarantees unbiased `O(log N)` sampling proportional to each ad's weight.
 - **Max-Heap Pruning for Spatial Embeddings:** In K Closest Points to Origin (#58), maintain a max-heap of fixed size `K`; evicting elements further than the current `K`-th nearest neighbor bounds memory to `O(K)`.
 
 ---
 ## ⚡ Part III: 48-Hour Rapid Revision Playbook & Senior Delivery Framework
 
+### 🏆 Top 5 Highest-Overlap Anchor Patterns Across All 20 Companies
+
+Before diving into company-specific lists, lock in the **5 anchor patterns** that appear most frequently across the 20 company rosters above. Together, these 5 blueprints give you immediate leverage in virtually every loop:
+
+| Rank | Anchor Pattern | Representative Solution | Roster Overlap | Why It Unlocks Multiple Companies |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | **Hash Map + Doubly Linked List (O(1) State Design)** | [LRU Cache (LC #146)](Senior_problem_solution/21_System_Design_Data_Structures.md#116-lru-cache-leetcode-146) | **18 / 20 companies** | Doubles as the backbone for LFU Cache, Hit Counters, and stateful API design rounds. |
+| 2 | **Two-Pointer Boundary Squeeze** | [Trapping Rain Water (LC #42)](Senior_problem_solution/20_Advanced_Senior_Patterns.md#109-trapping-rain-water-leetcode-42) | **10 / 20 companies** | Teaches when you can safely discard one side without losing the global optimum. |
+| 3 | **Interval Sweep-Line & Min-Heap** | [Meeting Rooms II (LC #253)](Senior_problem_solution/11_Intervals.md#63-meeting-rooms-ii-leetcode-253) | **10 / 20 companies** | Directly transfers to [Merge Intervals (LC #56)](Senior_problem_solution/11_Intervals.md#60-merge-intervals-leetcode-56) (7/20), booking calendars, and courier dispatch. |
+| 4 | **Timestamped Binary Search (Versioned Lookups)** | [Time Based Key-Value Store (LC #981)](Senior_problem_solution/25_Scale_Design_and_Advanced_Signatures.md#156-time-based-key-value-store-leetcode-981) | **8 / 20 companies** | Unlocks audit logs, time-travel queries, and monotonic-answer binary search variants. |
+| 5 | **Grid & Graph Traversal (BFS/DFS + Rolling Windows)** | [Number of Islands (LC #200)](Senior_problem_solution/12_Graph_Traversal.md#64-number-of-islands-leetcode-200) | **8 / 20 companies** *(tied with [Design Hit Counter](Senior_problem_solution/25_Scale_Design_and_Advanced_Signatures.md#155-design-hit-counter-leetcode-362))* | Anchors multi-source BFS ([Rotting Oranges](Senior_problem_solution/23_Amazon_Google_Uber_Signatures.md#133-rotting-oranges-leetcode-994)) and topological scheduling ([Course Schedule II](Senior_problem_solution/12_Graph_Traversal.md#69-course-schedule-ii-leetcode-210)). |
+
 ### 48-Hour, 24-Hour, and 12-Hour Triage Matrix
 
-When an interview is days or hours away, exhaustive re-solving of 100+ problems leads to cognitive fatigue and panic. Elite interview performance relies on **targeted invariant priming** and **rapid mental model retrieval**. Use the tiered countdown triage below:
+When an interview is days or hours away, exhaustive re-solving of 100+ problems leads to cognitive fatigue and panic. Elite interview performance relies on **targeted pattern priming** and **rapid mental model retrieval**. Use the tiered countdown triage below:
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 20}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
@@ -786,7 +798,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | **T-48 Hours**<br>*(The Universal Baseline)* | **Universal Core Anchors** | • [LRU Cache](Senior_problem_solution/21_System_Design_Data_Structures.md#116-lru-cache-leetcode-146)<br>• [Trapping Rain Water](Senior_problem_solution/20_Advanced_Senior_Patterns.md#109-trapping-rain-water-leetcode-42)<br>• [Number of Islands](Senior_problem_solution/12_Graph_Traversal.md#64-number-of-islands-leetcode-200)<br>• [Merge Intervals](Senior_problem_solution/11_Intervals.md#60-merge-intervals-leetcode-56)<br>• [Subarray Sum Equals K](Senior_problem_solution/04_Prefix_Sum_Subarray.md#21-subarray-sum-equals-k-leetcode-560) | **Lock in the 5 Universal Primitives:**<br>1. Map + DLL sentinels for `O(1)` recency promotion.<br>2. Dual-pointer boundary invariant for trapped volume.<br>3. Grid DFS/BFS sinking to eliminate visited sets.<br>4. Interval sorting by start time with running end-time contraction.<br>5. Prefix sum difference `P[j] - P[i-1] = K` with map frequencies. |
 | **T-24 Hours**<br>*(Company Specialization)* | **Company-Specific Signatures** | • **Google:** [Word Ladder](Senior_problem_solution/20_Advanced_Senior_Patterns.md#110-word-ladder-leetcode-127), [Split Array Largest Sum](Senior_problem_solution/23_Amazon_Google_Uber_Signatures.md#134-split-array-largest-sum-leetcode-410), [Bus Routes](Senior_problem_solution/23_Amazon_Google_Uber_Signatures.md#136-bus-routes-leetcode-815)<br>• **Meta:** [Binary Tree Vertical Order](Senior_problem_solution/22_Meta_Signature_Patterns.md#123-binary-tree-vertical-order-traversal-leetcode-314), [Minimum Remove](Senior_problem_solution/22_Meta_Signature_Patterns.md#124-minimum-remove-to-make-valid-parentheses-leetcode-1249), [Ocean View](Senior_problem_solution/22_Meta_Signature_Patterns.md#127-buildings-with-an-ocean-view-leetcode-1762)<br>• **Amazon:** [Rotting Oranges](Senior_problem_solution/23_Amazon_Google_Uber_Signatures.md#133-rotting-oranges-leetcode-994), [Subarray Ranges](Senior_problem_solution/23_Amazon_Google_Uber_Signatures.md#138-sum-of-subarray-ranges-leetcode-2104), [Median Stream](Senior_problem_solution/10_Heap_Priority_Queue.md#59-find-median-from-data-stream-leetcode-295)<br>• **Microsoft:** [Spiral Matrix](Senior_problem_solution/24_Matrix_Strings_Parsing_Signatures.md#142-spiral-matrix-leetcode-54), [Rotate Image](Senior_problem_solution/24_Matrix_Strings_Parsing_Signatures.md#143-rotate-image-leetcode-48), [Set Matrix Zeroes](Senior_problem_solution/24_Matrix_Strings_Parsing_Signatures.md#144-set-matrix-zeroes-leetcode-73)<br>• **Stripe:** [Simplify Path](Senior_problem_solution/24_Matrix_Strings_Parsing_Signatures.md#150-simplify-path-leetcode-71), [Basic Calculator II](Senior_problem_solution/24_Matrix_Strings_Parsing_Signatures.md#152-basic-calculator-ii-leetcode-227), [Text Justification](Senior_problem_solution/24_Matrix_Strings_Parsing_Signatures.md#151-text-justification-leetcode-68)<br>• **Databricks/Snowflake:** [Course Schedule II](Senior_problem_solution/12_Graph_Traversal.md#69-course-schedule-ii-leetcode-210), [Evaluate Division](Senior_problem_solution/25_Scale_Design_and_Advanced_Signatures.md#157-evaluate-division-leetcode-399), [Time Map](Senior_problem_solution/25_Scale_Design_and_Advanced_Signatures.md#156-time-based-key-value-store-leetcode-981) | **Execute Target Company Invariants:**<br>Review the 3 signature problems of your target company from Part II. Do not write full code. Trace the invariants on paper, verify boundary indices, and mentally rehearse candidate discard justifications. |
-| **T-12 Hours**<br>*(Mental Calisthenics)* | **Whiteboard Edge Tracing & Zero-Compiler Run** | • 5 Random Selections from Target Roster (Whiteboard or Plain Text Editor only, zero compiler execution) | **Zero-Compiler Dry Run Routine:**<br>1. Trace empty array `[]`, single-element `[x]`, and duplicate inputs.<br>2. Check for integer overflow guard: `mid = left + (right - left) / 2`.<br>3. Check index boundaries: `< N` vs `<= N`, off-by-one fencepost errors.<br>4. State asymptotic bounds: Time (Best/Avg/Worst), Auxiliary Space (working memory), Output Space. |
+| **T-12 Hours**<br>*(Mental Calisthenics)* | **Whiteboard Edge Tracing & Zero-Compiler Run** | • 5 quick dry-runs from the highest-overlap anchors:<br>• [Meeting Rooms II](Senior_problem_solution/11_Intervals.md#63-meeting-rooms-ii-leetcode-253)<br>• [Design Hit Counter](Senior_problem_solution/25_Scale_Design_and_Advanced_Signatures.md#155-design-hit-counter-leetcode-362)<br>• [Minimum Window Substring](Senior_problem_solution/03_Sliding_Window.md#18-minimum-window-substring-leetcode-76)<br>• [Lowest Common Ancestor](Senior_problem_solution/09_Binary_Trees.md#54-lowest-common-ancestor-of-a-binary-tree-leetcode-236)<br>• [Longest Increasing Path](Senior_problem_solution/25_Scale_Design_and_Advanced_Signatures.md#158-longest-increasing-path-in-a-matrix-leetcode-329) | **Zero-Compiler Dry Run Routine:**<br>1. Trace empty array `[]`, single-element `[x]`, and duplicate inputs.<br>2. Check for integer overflow guard: `mid = left + (right - left) / 2`.<br>3. Check index boundaries: `< N` vs `<= N`, off-by-one fencepost errors.<br>4. State runtime and memory costs clearly: Time (Best/Avg/Worst), Auxiliary Space (working memory), Output Space. |
 
 ---
 
@@ -807,7 +819,7 @@ flowchart TD
 
 #### Step 1: Scoping, Boundary Defense & Contract Negotiation (0–5 min)
 - **Clarify the Problem Contract:** Never assume standard LeetCode specifications. Ask explicit boundary questions:
-  - *Input Size:* What is the maximum value of `N`? (`10^3 \implies O(N^2)`, `10^5 \implies O(N log N)`, `10^7 \implies O(N)` or `O(log N)`).
+  - *Input Size:* What is the maximum value of `N`? (`10^3 -> O(N^2)`, `10^5 -> O(N log N)`, `10^7 -> O(N)` or `O(log N)`).
   - *Value Ranges:* Can values be negative? Are there duplicate keys? Can inputs be null or empty?
   - *Memory & Streaming Constraints:* Is the dataset resident in memory, or does it arrive as a continuous unbounded stream? Can we mutate the input in-place, or is it read-only?
 - **Define Explicit Guard Assertions:** Explicitly state the expected behavior for invalid inputs (throwing `ArgumentNullException` / `ArgumentException` vs returning empty collections).
@@ -819,11 +831,11 @@ flowchart TD
   - *Premature Sorting:* Sorting `O(N log N)` when a partial heap or bucket partition suffices in `O(N)` or `O(K)`.
   - *State Explosion:* Re-exploring identical subproblems in exponential recursion trees without memoization.
 
-#### Step 3: Invariant Formalization & Discard Safety Proof (10–15 min)
-- **Select the Algorithmic Invariant:** Formally state the data structure and mathematical property that will govern the algorithm:
-  - *"We will maintain a sliding window `[L, R]` where invariant `P` is satisfied: count of non-dominant characters `<= K`."*
-  - *"We will maintain a monotonic stack of indices with strictly decreasing heights: stack top always stores nearest greater boundary."*
-- **Prove Candidate Discard Safety:** Explain why eliminating candidates does **not** discard the optimal answer:
+#### Step 3: Lock In the Core Rule & Why Skipping Is Safe (10–15 min)
+- **State the Core Rule:** Clearly name the data structure and the simple promise it keeps on every iteration:
+  - *"We will maintain a sliding window `[L, R]` where the count of non-dominant characters stays `<= K`."*
+  - *"We will maintain a monotonic stack of indices with strictly decreasing heights so the stack top always stores the nearest greater boundary."*
+- **Explain Why Skipping Candidates Is Safe:** Show in plain English why moving a pointer or skipping a range can never throw away the optimal answer:
   - *Two Pointers:* Explain why moving the smaller wall is safe (a taller inner wall cannot increase area with the current shorter outer bound).
   - *Binary Search on Answer:* Prove that the feasibility predicate `P(x)` is monotonic (if capacity `C` works, any `C' > C` is also guaranteed to work).
 - **Secure Interviewer Alignment:** Never begin writing code until the interviewer explicitly confirms: *"That approach sounds optimal, let's see the implementation."*
@@ -854,4 +866,4 @@ flowchart TD
 
 > [!TIP]
 > **Complete Solution Repository Access:**  
-> Every algorithmic pattern and problem referenced across all 20 companies is implemented with first-principles invariant derivations, complexity proofs, and production code in [`Senior_problem_solution/`](Senior_problem_solution/README.md).
+> Every algorithmic pattern and problem referenced across all 20 companies is implemented with step-by-step intuition, clear complexity trade-offs, and production code in [`Senior_problem_solution/`](Senior_problem_solution/README.md).

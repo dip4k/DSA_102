@@ -3,6 +3,10 @@
 > **Category:** Core Infrastructure | **Difficulty:** Easy | **Timebox:** 45 Minutes
 > **Primary Patterns:** Scaling Reads, Unique ID Generation, Caching
 
+> [!TIP]
+> **Everyday Analogy: The Coat-Check Ticket Counter**
+> Think of Bitly like a coat-check counter at a busy theater. You hand over a bulky winter coat (your long, messy URL) and receive a tiny 7-character numbered claim ticket (the `short_key`). Later, whenever you—or thousands of other guests—bring that ticket back, the attendant does not search through every coat in the building; they walk straight to that exact hook on a sorted rack and hand back the original coat in seconds.
+
 ---
 
 ## 1. Requirements (~5 minutes)
@@ -26,11 +30,15 @@
 | **Durability** | Zero silent data loss for active links; `~7`-character Base62 keys with zero collisions | Once a short link is published in emails or QR codes, losing its mapping permanently breaks external references. |
 
 ### Back-of-the-Envelope Estimation (Only What Drives Design)
+
+Before we pick a database or sketch any boxes, it helps to turn our traffic targets into concrete hardware numbers. You do not need exact decimals in an interview—order-of-magnitude estimates are enough to prove why a single server will fall over and how much memory our cache actually needs. Let's walk through the five calculations that directly shape our architecture:
+
 - **Write QPS:** `100M` new URLs/day divided by `86,400` seconds equals `~1,150 writes/sec` on average, and roughly `~3,500 writes/sec` at peak.
 - **Read QPS:** At a `100:1` read-to-write ratio, `10B` redirects/day equals `~115,000 reads/sec` on average and `~300,000+ reads/sec` at peak.
 - **Keyspace Sizing (Base62):** Using `[a-z, A-Z, 0-9]`, `6` characters yield `62^6 ~= 56.8 billion` keys, which is tight for multi-year growth. Using `7` characters yields `62^7 ~= 3.52 trillion` combinations, which lasts `~96 years` at `100M` links/day.
 - **Storage (5 Years):** `100M links/day * 365 * 5 ~= 182.5 billion` records. At `~500 bytes` per record (`7B` `short_key` + `~200B` `long_url` + timestamps and metadata overhead), total storage reaches `182.5B * 500B ~= 91 TB`. This confirms we cannot fit the dataset on a single relational node.
 - **Cache Memory Sizing (80/20 Zipfian Distribution):** Caching the hottest `20%` of daily active links (`20M * 500B ~= 10 GB`), or provisioning a `50–100 GB` distributed Redis cluster, comfortably absorbs `80%–90%+` of all redirect traffic in memory.
+  - *Plain-English takeaway:* Link traffic is heavily skewed—a tiny slice of popular posts, news stories, and viral videos receives almost all the clicks—so keeping just that active `10 GB` slice in fast RAM shields the database from `90%+` of incoming redirects.
 
 ---
 
@@ -45,6 +53,8 @@
 | **`IdRange`** | `range_id`, `start_id`, `end_id`, `allocated_to`, `leased_at` | Tracks disjoint 64-bit integer blocks leased to Write Service nodes (stored in ZooKeeper/etcd or a small coordination table) to guarantee collision-free Base62 keys. |
 
 ### Concrete Schema & Indexes
+
+With our core entities identified, we can translate them into concrete storage schemas that match our access patterns. Starting with PostgreSQL in Version 1 keeps early development simple, while moving to Amazon DynamoDB in Versions 2 and 3 lets us scale horizontally to `91 TB` without worrying about single-node disk ceilings or join overhead. Notice how both schemas optimize strictly for fast point lookups on `short_key`.
 
 **V1 Baseline Schema (PostgreSQL DDL)**  
 Used in Version 1 when all traffic fits on a single relational instance or when user-scoped queries are needed:
@@ -81,6 +91,8 @@ Designed for `91 TB` storage and single-digit millisecond `O(1)` point lookups a
   - `expires_at` (Number — Unix epoch seconds, configured as the **DynamoDB TTL** attribute for automatic, zero-cost background deletion)
   - `user_id` (String, optional)
 - **Indexes:** No Global Secondary Index (GSI) is required on the critical redirect path. If user link management is added later, we can attach a GSI on `(user_id, created_at)`.
+
+Because DynamoDB TTL deletion runs as an asynchronous background sweep, an expired link can still linger in the table for hours—and up to `48` hours in rare cases—after its `expires_at` timestamp has passed. Pairing DynamoDB TTL with a lazy read-side check solves both problems cleanly: the Redirect Service compares `expires_at <= NOW()` before issuing a redirect and immediately returns `410 Gone` so users never visit a stale link, while DynamoDB TTL quietly reclaims the dead storage later at zero extra write cost.
 
 ---
 
@@ -139,6 +151,9 @@ Cache-Control: private, no-store
 > *"Let's evolve our architecture in three clear stages. We will start with a simple baseline that satisfies all functional requirements, then upgrade it to handle our 100:1 read-heavy load and 91 TB storage requirement, and finally harden it for production edge scale, viral hot keys, and asynchronous analytics."*
 
 ### Version 1: Simple (Baseline MVP)
+
+Always start with the smallest architecture that actually satisfies every functional requirement end-to-end. In this baseline version, a single stateless API tier talks to one PostgreSQL database that handles both URL lookups and atomic sequence generation. Walking through this simple setup first makes it easy to spot the exact performance walls that justify every extra component we add later.
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
 flowchart LR
@@ -158,6 +173,9 @@ flowchart LR
 - **Where It Breaks:** A single PostgreSQL instance cannot sustain `115,000–300,000+ QPS` of redirect reads without exhausting CPU, IOPS, and connection pools. Furthermore, `91 TB` of data over five years exceeds single-node disk capacity, and a centralized DB `SEQUENCE` becomes a write bottleneck once the database is sharded.
 
 ### Version 2: Better (Scaled Core)
+
+Version 1 breaks as soon as redirect traffic climbs toward `115,000–300,000+ QPS` or stored data grows past a single relational server's disk capacity. To remove those bottlenecks without over-engineering, we split the write and read paths into independent services, place a Redis Cluster in front of our data store, move storage to DynamoDB, and replace the central database sequence with a lightweight ID range allocator. Each addition directly eliminates one measured constraint from the baseline design.
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
 flowchart LR
@@ -184,6 +202,9 @@ flowchart LR
   - **DynamoDB / Cassandra:** Replaces the single PostgreSQL node with a horizontally partitioned key-value store keyed by `short_key`. This scales cleanly to `91 TB` and provides predictable `O(1)` cold-read latency.
 
 ### Version 3: Enhanced (Production / Staff-Level)
+
+Version 2 handles typical scaled traffic comfortably, but real-world production systems face tougher edge cases: viral celebrity links hammering one Redis shard, bots flooding nonexistent keys, users connecting from distant continents, and product teams wanting click analytics. To harden the design for global, staff-level scale, we layer an edge CDN with regional routing in front, add an in-process L1 cache and Bloom filter inside each Redirect Service pod, replicate storage with DynamoDB Global Tables, and offload click tracking to Kafka and ClickHouse.
+
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 14}}}%%
 flowchart LR
@@ -238,6 +259,8 @@ flowchart LR
 | **C. Distributed ID Range / Snowflake + Base62** | Zero collisions by construction, no DB read before write, minimal coordination overhead. | Sequential Base62 keys leak link volume unless scrambled before encoding. | ✅ Chosen |
 
 - **How It Works:** A lightweight coordination service (ZooKeeper or etcd) leases disjoint 64-bit integer ranges—such as `100,000` IDs at a time—to each Write Service instance. The instance increments its local atomic counter in memory and asynchronously pre-fetches the next range when `80%` of the current block is consumed. To prevent competitors from scraping sequential Base62 links to estimate daily volume, we pass the integer through a reversible 64-bit permutation (such as an XOR with a secret key or a 3-round Feistel cipher) before Base62 encoding. If a pod crashes, its remaining unused IDs in that block are simply skipped, which is negligible against a `3.52 trillion` keyspace.
+
+From first principles, this combination beats both a database `SEQUENCE` and random UUID retries once overall traffic crosses `100k+ QPS`. A single database `SEQUENCE` forces every write across the entire cluster to serialize through one leader node, turning key allocation into a lock contention hotspot and a single point of failure. Random UUIDs or truncated hashes avoid that leader lock, but they sacrifice short readable links or force an extra lookup-and-retry loop every time a collision happens, which steadily worsens as the table grows. By pairing a `7`-character Base62 keyspace (`3.52 trillion` unique codes) with ZooKeeper or etcd range leasing, nodes only coordinate once per `100,000` links—giving us zero-collision, single-digit-microsecond key generation directly in RAM.
 
 ### Deep Dive 2: Scaling Reads, Viral Hot Keys & Cache Penetration
 - **The Challenge:** Even with a Redis Cluster, a single celebrity post can send `500,000+ QPS` to one `short_key`, saturating the network interface and single-threaded CPU of one Redis shard. Conversely, bots querying millions of random nonexistent keys (`GET /zzzzzzz`) can cause `100%` Redis misses and exhaust DynamoDB read capacity.

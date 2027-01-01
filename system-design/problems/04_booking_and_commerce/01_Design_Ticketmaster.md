@@ -10,6 +10,8 @@
 > 💭 **Thinking Out Loud:**
 > *"Ticketmaster looks like a standard e-commerce catalog on the surface, but it is actually one of the hardest concurrency problems in distributed systems. When a major stadium tour goes on sale, millions of users compete for a few thousand specific seats in the exact same second. Before drawing any boxes, I need to separate the high-read browsing path from the ultra-high-contention seat-locking and payment path, and lock down our consistency guarantees."*
 
+Unlike a typical retail store where thousands of shoppers can buy from a single restockable SKU count, Ticketmaster is fundamentally a **hot-seat contention problem**. Every seat is a unique physical asset that can belong to at most one buyer, and during a stadium tour drop millions of people race for the exact same rows at the exact same second. Two everyday analogies make the core architecture click right away: the **Virtual Waiting Room** works like a velvet-rope nightclub queue that only lets a manageable group through the door at a time so the lobby never gridlocks, while **Redis TTL seat holds** work like a timed fitting-room tag that lets a shopper try on an item for 10 minutes and automatically returns it to the rack if they walk away without paying.
+
 ### Functional Requirements
 1. **Event Search & Discovery:** Users can search for upcoming events by keyword, artist, venue, or date, and inspect event details alongside an interactive venue seating map.
 2. **Virtual Waiting Room (Flash Sales):** For high-demand on-sale drops, incoming users are placed into a fair First-In, First-Out (FIFO) queue before they are admitted to view live seat availability and book tickets.
@@ -38,6 +40,8 @@
 
 > 💭 **Thinking Out Loud:**
 > *"Now that we know our scale and strict consistency requirements, let's model the core entities. The critical insight here is separating durable financial truth from ephemeral contention state. PostgreSQL will hold our relational entities—venues, events, individual tickets, and confirmed bookings—with database-level unique constraints as our final safety net. Redis will hold our short-lived 10-minute seat locks and the waiting room queue."*
+
+Separating **durable financial truth (PostgreSQL)** from **ephemeral lock state (Redis)** is the single most important data-modeling decision in this system. Ephemeral state changes tens of thousands of times per second and is safe to lose or expire—just like a paper fitting-room tag, a 10-minute hold only reserves your place while you head to checkout, so keeping it in fast in-memory Redis keeps write storms off the database. Durable financial truth, by contrast, is the cash-register receipt: once money changes hands, a booking must survive node crashes, failovers, and network retries without ever issuing the same seat twice, which is why PostgreSQL enforces ACID transactions and a partial unique index as the final authority.
 
 | Entity | Key Fields | Storage & Notes |
 | :--- | :--- | :--- |
@@ -237,6 +241,8 @@ Idempotency-Key: 2f4a8b10-9c31-4e21-88a2-1190c3d2e4f1
 > 💭 **Thinking Out Loud:**
 > *"Let's evolve our architecture across three clear stages. First, we will build a simple baseline that satisfies all functional requirements for a small local concert. Then, we will upgrade the core to survive a 100x–1000x flash sale using a Virtual Waiting Room, Redis distributed locks, and SSE. Finally, we will harden it for production with edge bot protection, event-based sharding, and durable payment reconciliation."*
 
+Walking through three architecture versions makes it easy to explain *why* each component earns its place instead of dumping boxes onto the whiteboard. Version 1 proves the core booking flow with a single PostgreSQL database, which immediately reveals two flash-sale bottlenecks: thousands of contending `FOR UPDATE` row locks starving the database connection pool and constant client polling hammering the primary with read traffic. Version 2 removes those bottlenecks by offloading static venue maps to a CDN, decoupling search into Elasticsearch, smoothing arrival bursts with the velvet-rope Virtual Waiting Room, moving hot seat locks into Redis TTL memory, and replacing polling with Server-Sent Events. Version 3 hardens the scaled core for real-world production by filtering scalper bots at the edge WAF, sharding Redis and PostgreSQL by `event_id` so one viral drop cannot noisy-neighbor smaller events, isolating slow payment calls behind an outbox and dead-letter queue, and running a reconciliation sweeper so abandoned seats always return to inventory.
+
 ### Version 1: Simple (Baseline MVP)
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "padding": 12}}}%%
@@ -330,6 +336,8 @@ flowchart LR
 ### Step-by-Step Data Flow
 1. **Write Flow (Waiting Room -> Hold -> Payment):** When a user clicks "Buy Tickets" on a high-demand event, they first call `POST /v1/waiting-room/{eventId}/enter`, passing the Edge WAF and entering the Redis `ZSET` queue. Once they reach the front, the Waiting Room issues a short-lived signed `X-Admission-Token`. The user selects seats and calls `POST /v1/bookings/hold` with an `Idempotency-Key`. The Booking Service executes an atomic Redis Lua script to `SET NX EX 600` on all requested seat keys; if all succeed, it inserts a `PENDING` booking in PostgreSQL, updates `tickets.status = 'HELD'`, and publishes a `seat_delta` event to Redis Pub/Sub so SSE clients see the seats turn unavailable. Finally, the user submits payment via `POST /v1/bookings/{bookingId}/confirm`; upon receiving the verified Stripe webhook, the Booking Service runs an ACID transaction in PostgreSQL verifying `expires_at > NOW()`, flips `tickets.status` to `BOOKED` (protected by `idx_unique_booked_ticket`), marks the booking `CONFIRMED`, and emits a `BOOKED` delta over SSE.
 2. **Read Flow (Discovery & Live Seat Map):** When a user searches for an event via `GET /v1/events/search`, the API Gateway routes the query to Elasticsearch, returning paginated results in under 100 ms without touching PostgreSQL. When an admitted user opens the venue view, the browser downloads the static SVG/JSON seat geometry directly from the CDN, fetches the current seat availability snapshot from `GET /v1/events/{eventId}/seats` (served from Redis/read replicas), and opens a persistent `GET /v1/events/{eventId}/updates` SSE stream to receive incremental seat status changes in real time.
+
+In an interview, explicitly calling out that **read-path handoff between static CDN seat geometry and live SSE status deltas** is an easy way to highlight a major scaling win. The heavy `50–200 KB` venue layout never changes during a sale, so the CDN absorbs nearly 100% of that bandwidth at the edge, while the origin only sends a compact initial status snapshot followed by tiny JSON deltas like `{"ticketId": 5001, "status": "HELD"}` whenever a seat actually changes state.
 
 ---
 

@@ -59,28 +59,13 @@ The sequence `1, 1, 2, 5, 14, 42, 132, 429, 1430, 4862 ...` is the legendary **C
 
 Whenever an interview problem asks for the number of ways to assemble one of the following structures of size `n`, the answer is **`C_n`**:
 
-```text
-+--------------------------------------------------------------------------------------------------+
-|                              THE 5 FACES OF CATALAN NUMBERS                                      |
-+--------------------------------------------------------------------------------------------------+
-| 1. Balanced Parentheses:                                                                         |
-|    Number of valid strings with n pairs of '(' and ')' (LeetCode 22: Generate Parentheses).      |
-|                                                                                                  |
-| 2. Structurally Unique Binary Trees:                                                             |
-|    Number of distinct binary search trees with n distinct keys (LeetCode 96: Unique BSTs).       |
-|                                                                                                  |
-| 3. Dyck Paths on a Grid:                                                                         |
-|    Monotonic paths on an n x n grid from (0,0) to (n,n) that stay on or below the diagonal y = x.|
-|                                                                                                  |
-| 4. Convex Polygon Triangulation:                                                                 |
-|    Number of ways to triangulate a convex polygon with n + 2 vertices into non-overlapping       |
-|    triangles using diagonals.                                                                    |
-|                                                                                                  |
-| 5. Non-Intersecting Chords:                                                                      |
-|    Number of ways to pair 2n points on a circle with n non-intersecting chords (or handshakes    |
-|    across a round table).                                                                        |
-+--------------------------------------------------------------------------------------------------+
-```
+| # | Classic Catalan Face | What You Are Counting | Classic Interview Example |
+| :--- | :--- | :--- | :--- |
+| **1** | **Balanced Parentheses** | Valid strings made from `n` pairs of `'('` and `')'` that never close before opening. | LeetCode 22: Generate Parentheses |
+| **2** | **Structurally Unique Binary Trees** | Distinct binary search trees (BSTs) you can build using `n` distinct sorted keys. | LeetCode 96: Unique BSTs |
+| **3** | **Dyck Paths on a Grid** | Monotonic paths on an `n x n` grid from `(0, 0)` to `(n, n)` that never cross above the diagonal `y = x`. | Ballot / grid path counting |
+| **4** | **Convex Polygon Triangulation** | Ways to slice a convex polygon with `n + 2` vertices into non-overlapping triangles using diagonals. | Polygon triangulation (`C_(n - 2)` for `n` vertices) |
+| **5** | **Non-Intersecting Chords** | Ways to pair `2n` points on a circle with `n` chords (or handshakes across a round table) without crossing. | Round-table handshake counting |
 
 ---
 
@@ -156,7 +141,7 @@ flowchart TD
 
     Yes --> Comp{"Modulus required?"}
     Comp -->|"Yes: Modulo P"| ModC["Use Modular Inverse on Factorials<br/>C_n = fact(2n) * invFact(n+1) % P * invFact(n) % P"]
-    Comp -->|"No: Standard BigInteger"| LinC["Use Linear Step Recurrence<br/>C_n = ((4n - 2) / (n + 1)) * C_{"n-1"}"]
+    Comp -->|"No: Standard BigInteger"| LinC["Use Linear Step Recurrence<br/>C_n = ((4n - 2) / (n + 1)) * C_(n-1)"]
 
     style Prob fill:#e1f5fe,stroke:#0288d1,color:#01579b
     style Check fill:#fff3e0,stroke:#ef6c00,color:#e65100
@@ -189,25 +174,14 @@ flowchart TD
 
 Speak these exact three sentences before writing code:
 
-```text
-+--------------------------------------------------------------------------------------------------+
-|                              THE SENIOR CATALAN TALK TRACK SCRIPT                                |
-+--------------------------------------------------------------------------------------------------+
-| 1. The Isomorphic Recognition:                                                                   |
-|    "This problem requires counting valid monotonic structures under non-crossing constraints,    |
-|    which is structurally isomorphic to a Dyck Path of length 2n that never dips below the        |
-|    diagonal."                                                                                    |
-|                                                                                                  |
-| 2. The Catalan Derivation:                                                                       |
-|    "By André's Reflection Principle, the total number of valid configurations equals the n-th    |
-|    Catalan number C_n = C(2n, n) - C(2n, n - 1) = (1 / (n + 1)) * C(2n, n)."                    |
-|                                                                                                  |
-| 3. The Computational Pitch:                                                                      |
-|    "Instead of executing an exponential O(4^N / sqrt(N)) backtracking traversal, we can evaluate  |
-|    the closed-form result in O(N) time and O(1) space using modular arithmetic and precomputed   |
-|    factorials."                                                                                  |
-+--------------------------------------------------------------------------------------------------+
-```
+> **1. Pattern Recognition (1-to-1 Match):**
+> *"This problem requires counting valid monotonic structures under non-crossing constraints, which is structurally identical — a 1-to-1 twin — to a Dyck Path of length `2n` that never dips below the diagonal."*
+>
+> **2. The Catalan Derivation:**
+> *"By André's Reflection Principle, the total number of valid configurations equals the `n`-th Catalan number `C_n = C(2n, n) - C(2n, n - 1) = (1 / (n + 1)) * C(2n, n)`."*
+>
+> **3. The Computational Pitch:**
+> *"Instead of executing an exponential `O(4^N / sqrt(N))` backtracking traversal, we can evaluate the closed-form result in `O(N)` time and `O(1)` space (or `O(N)` space when precomputing factorials for repeated modular queries)."*
 
 ---
 
@@ -247,11 +221,17 @@ public static class CatalanSolver
     /// <summary>
     /// Computes C_n % mod for large n in O(N) time using precomputed factorials.
     /// Formula: C_n = (2n)! * invFact[n+1] * invFact[n] % mod.
+    /// Preconditions:
+    /// - mod must be a prime number (required by Fermat's Little Theorem for modular inverses)
+    ///   and satisfy mod > 2 * n so factorials in the denominator are not divisible by mod.
+    /// - For 64-bit long multiplication safety without Int128, keep mod <= 10^9 + 7
+    ///   (since (mod - 1)^2 <= 10^18 < long.MaxValue ~= 9.22 * 10^18).
     /// </summary>
     public static long GetCatalanModulo(int n, long mod)
     {
         if (n < 0) return 0;
-        if (n <= 1) return 1;
+        if (mod <= 1) throw new ArgumentOutOfRangeException(nameof(mod), "mod must be a prime >= 2.");
+        if (n <= 1) return 1 % mod;
 
         int maxFact = 2 * n;
         long[] fact = new long[maxFact + 1];
@@ -262,10 +242,13 @@ public static class CatalanSolver
             fact[i] = (fact[i - 1] * i) % mod;
         }
 
+        // Fermat's Little Theorem requires a prime modulus so inv(a) = a^(mod - 2) % mod.
         long invFactN = ModInverse(fact[n], mod);
         long invFactNPlus1 = ModInverse(fact[n + 1], mod);
 
-        return fact[2 * n] * invFactN % mod * invFactNPlus1 % mod;
+        // Reduce after each multiply so intermediate values stay within signed 64-bit long for mod <= 10^9 + 7.
+        long numerator = (fact[2 * n] * invFactN) % mod;
+        return (numerator * invFactNPlus1) % mod;
     }
 
     private static long ModInverse(long a, long mod)
@@ -319,23 +302,33 @@ class CatalanSolver:
     @staticmethod
     def get_catalan_modulo(n: int, mod: int) -> int:
         """
-        Computes C_n % mod using Fermat's Little Theorem for prime mod.
-        Formula: C_n = (2n)! * inv((n+1)!) * inv(n!) % mod
+        Computes C_n % mod using Fermat's Little Theorem for a prime modulus.
+        Formula: C_n = (2n)! * inv((n+1)!) * inv(n!) % mod.
+
+        Preconditions:
+        - mod must be a prime number >= 2 (required by Fermat's Little Theorem).
+        - mod must satisfy mod > 2 * n so factorials in the denominator are invertible.
+        - Keeping mod <= 10^9 + 7 matches standard 64-bit safe interview constraints.
         """
         if n < 0:
             return 0
+        if mod <= 1:
+            raise ValueError("mod must be a prime >= 2.")
         if n <= 1:
-            return 1
+            return 1 % mod
 
-        # Compute factorials up to 2n
+        # Compute factorials up to 2n modulo mod
         fact = [1] * (2 * n + 1)
         for i in range(1, 2 * n + 1):
             fact[i] = (fact[i - 1] * i) % mod
 
+        # Fermat's Little Theorem requires prime mod: pow(a, mod - 2, mod)
         inv_fact_n = pow(fact[n], mod - 2, mod)
         inv_fact_n_plus_1 = pow(fact[n + 1], mod - 2, mod)
 
-        return (fact[2 * n] * inv_fact_n % mod * inv_fact_n_plus_1) % mod
+        # Reduce after each multiplication to mirror 64-bit overflow-safe arithmetic.
+        numerator = (fact[2 * n] * inv_fact_n) % mod
+        return (numerator * inv_fact_n_plus_1) % mod
 ```
 
 ---
@@ -357,7 +350,7 @@ class CatalanSolver:
 | :--- | :--- | :--- | :--- |
 | **Zero Pairs** | `GetCatalanExact(0)` | Returns `1` (1 valid empty string). | Base condition `n <= 1` returns 1. |
 | **Single Pair** | `GetCatalanExact(1)` | Returns `1` `("()")`. | Closed form evaluates to 1. |
-| **Triangle Triangulation** | `PolygonTriangulation(3)` | Returns `C_1 = 1` (a triangle is already triangulated). | Formula applies `n - 2 = 3 - 2 = 1`. |
+| **Triangle Triangulation** | `PolygonTriangulation(3)` (helper: `GetCatalanExact(n - 2)` for `n >= 3` vertices) | Returns `C_1 = 1` (a triangle is already triangulated). | Formula applies `n - 2 = 3 - 2 = 1`, delegating to `GetCatalanExact(1)`. |
 | **Circle Handshakes (Odd People)**| 7 people at a round table | Returns `0` (impossible to pair odd numbers). | Handshake validation guards `total % 2 == 0`. |
 | **Modulo Division Invariant** | Modulo prime `P = 10^9 + 7` | Zero division avoided via modular inverse. | Multiplicative inverse guaranteed by Fermat's Little Theorem. |
 

@@ -2,9 +2,20 @@
 
 > **Problem Scope:** Design an Automated Teller Machine (ATM) supporting secure card authentication, multi-state session transitions (`Idle -> HasCard -> Authenticated -> Dispensing`), and a Chain of Responsibility cash dispenser algorithm across currency denominations (\$100, \$50, \$20, \$10).
 
+### Everyday Analogy: The Bulletproof Bank-Teller Window
+
+Imagine a single bank teller working behind a bulletproof glass window. Only **one customer** can step up and hold a conversation at a time—if someone else shouts from behind the velvet rope while cash is being counted, the teller ignores them until the current transaction finishes. When a customer asks to withdraw money, the teller does **not** stamp the withdrawal slip and debit the ledger first. Instead, the teller quietly peeks inside the cash drawers and counts envelopes from the **largest bills down to the smallest** (`$100 -> $50 -> $20 -> $10`). Only after confirming that the exact amount can actually be handed over does the teller debit the account, lock the glass tray while pushing the cash through, and return the customer's card.
+
+That physical discipline explains the three design choices at the heart of this system:
+1. **Strict session lifecycle:** A customer progresses through `Idle -> HasCard -> Authenticated -> Dispensing -> Idle`, so actions like entering a PIN or withdrawing cash only succeed when the machine is actually ready for them.
+2. **Pre-flight cash check before debiting:** Calling `CanDispense` before `TryDebit` guarantees we never charge a customer's bank account for bills the machine cannot physically hand over.
+3. **Hard lockout during dispensing:** Transitioning into `DispensingState` while holding a monitor lock prevents a second button press, card-eject tap, or concurrent thread from corrupting the session or double-dispensing cash.
+
 ---
 
 ## 🏛️ Phase 1: Requirements & Non-Functional Requirements (NFRs)
+
+In a real ATM interview, start by separating what the machine *must do for the customer* from the *safety guarantees* that protect both the bank and the cash cassettes. Notice how every functional requirement maps directly to a real-world failure mode: a stolen card, an out-of-order button press, an empty \$20 drawer, or a network timeout during withdrawal.
 
 ### Functional Requirements
 1. **Card Insertion & Validation:** Accept bank cards, verify expiration dates, and enforce a 3-attempt PIN retry policy. Retain card on exceeding attempts.
@@ -16,11 +27,15 @@
 ### Non-Functional Requirements
 1. **Thread Safety & Physical Invariants:** Protect ATM cash cassette reserves from race conditions with internal locks. Prevent double-spending across multiple ATMs referencing the same account.
 2. **Deterministic State Invariants:** Illegal method invocations in incorrect states throw deterministic domain exceptions or return explicit validation failures.
-3. **Monetary Precision:** Strictly 128-bit `decimal` / Python `Decimal`.
+3. **Monetary Precision:** Strictly 128-bit `decimal` / Python `Decimal` so binary floating-point rounding bugs (like `0.1 + 0.2 != 0.3`) can never creep into ledger debits or balance checks.
 
 ---
 
 ## 🏛️ Phase 2: Core Domain Contracts
+
+> 💭 **Thinking Out Loud:** "Before writing any state classes or cash math, I want to lock down the thin interfaces between the ATM host, the state objects, the remote bank, and the physical dispenser chain. Keeping `IBankService` behind an interface lets us swap in an idempotent network client later, and splitting `CanDispense` from `Dispense` enforces our look-before-you-debit safety rule."
+
+Each contract below owns one narrow responsibility: `Card` is an immutable value object, `IAtmState` enforces lifecycle legality, `IBankService` isolates core-banking side effects, and `ICashDispenser` models a single currency cassette in the dispensing chain.
 
 ```csharp
 public record Card(string CardNumber, DateOnly ExpiryDate);
@@ -51,6 +66,10 @@ public interface ICashDispenser
 ---
 
 ## 🏛️ Phase 3: Class & State Modeling
+
+> 💭 **Thinking Out Loud:** "Because the ATM behaves completely differently depending on where the customer is in their session, I will model the lifecycle explicitly as a state machine first, then translate those transitions into our `AtmContext` and `IAtmState` class hierarchy so illegal transitions become impossible to overlook."
+
+The state diagram below traces every legal path from power-on to card ejection, including the security branch where three consecutive wrong PINs retain the card and reset the machine to `Idle`.
 
 ### ATM State Machine Diagram
 ```mermaid
@@ -122,12 +141,19 @@ classDiagram
 
 ## 🏛️ Phase 4: Patterns & Concurrency Architecture
 
+> 💭 **Thinking Out Loud:** "If I cram every `if (state == ...)` check into one giant `AtmMachine` class, adding a new state like `MaintenanceState` means editing every single method. The State Pattern keeps each state's rules isolated, while Chain of Responsibility lets us add or remove bill denominations without touching the withdrawal workflow."
+
 1. **State Pattern (`IAtmState`):** Distributes transition rules cleanly into `IdleState`, `HasCardState`, `AuthenticatedState`, and `DispensingState`. Adding a `MaintenanceState` requires zero edits to existing state classes.
 2. **Chain of Responsibility (`ICashDispenser`):**
    - Cascades from highest denomination (\$100) down to lowest (\$10).
-   - Each handler calculates `take = min(amount / denom, availableCount)` and forwards remaining amount to the next handler.
+   - Each handler calculates `take = min(amount / denom, availableCount)` and forwards the remaining amount to the next handler.
    - A dry-run `CanDispense` step runs before mutating physical cassette counts or charging the bank account.
-3. **Double-Spend Prevention:** Account debit utilizes two-phase atomic semantics: bank API debit executes first; on success, physical cash cassette registers are decremented under reentrant lock monitor.
+3. **Double-Spend Prevention:** Account debit runs *after* `CanDispense` confirms bills are available, and *before* physical cassette registers are decremented under the context's lock monitor.
+
+### Two Real-World Production Nuances
+
+- **Greedy Chain Failure on Non-Canonical Cassettes:** Taking the largest bill first works well when cassettes are fully stocked with standard currency denominations, but it can falsely fail when a cassette runs dry. For example, if a customer requests **\$60** when the ATM holds one **\$50** bill, three **\$20** bills, and zero **\$10** bills, a greedy chain grabs the \$50 bill, gets stuck with \$10 remaining, and aborts—even though `3 * $20 = $60` is a valid dispense! In a production cash engine where cassettes run unevenly dry, either fall back to backtracking/dynamic programming when greedy fails, or keep `$10` reserves monitored so alerts fire before a dry-out breaks greedy dispensing.
+- **Rollback & Reconciliation After `TryDebit` Succeeds:** Even though `CanDispense` checked bill counts right before `TryDebit`, physical hardware can still jam, lose power, or fail to open the shutter *after* the bank has already debited the customer's account. Because you cannot wrap a remote bank HTTP call and a mechanical bill feeder inside one database transaction, production ATMs use a **compensating reversal strategy**: write a durable Two-Phase Transaction Log (`DEBIT_CONFIRMED -> DISPENSE_STARTED -> DISPENSE_CONFIRMED`) and, if `Dispense` throws or the shutter sensor fails to detect cash pickup within the timeout, trigger an idempotent reversal/refund credit (`TryRefund` / reconciliation job) so the customer is never out of pocket.
 
 ---
 
@@ -177,6 +203,10 @@ public class BillDispenser : ICashDispenser
 
     public bool CanDispense(int amount)
     {
+        // Dry-run check: never mutate _availableCount before the bank debit succeeds.
+        // Note: greedy matching can falsely return false on non-canonical combinations
+        // when a cassette runs dry (e.g., $60 using 1x$50 + 3x$20 + 0x$10).
+        // Use backtracking/DP if partial cassette exhaustion must still succeed.
         var needed = amount / _denomination;
         var take = Math.Min(needed, _availableCount);
         var remaining = amount - (take * _denomination);
@@ -193,6 +223,7 @@ public class BillDispenser : ICashDispenser
 
         if (take > 0)
         {
+            // Commit physical cassette decrement only after CanDispense and TryDebit pass.
             _availableCount -= take;
             dispensed[_denomination] = take;
         }
@@ -287,22 +318,34 @@ public class AuthenticatedState : IAtmState
 
     public void WithdrawCash(AtmContext context, decimal amount)
     {
+        // Guard against zero, negative, fractional cents, or amounts not divisible by
+        // the smallest physical cassette ($10). Using decimal avoids float precision drift.
         if (amount <= 0 || amount % 10 != 0)
             throw new ArgumentException("Amount must be a positive multiple of 10.");
 
+        // Safe cast to int now that we verified a positive whole multiple of 10.
         var intAmount = (int)amount;
+
+        // Pre-flight check: verify physical bills BEFORE debiting the customer's account
+        // so we avoid unnecessary bank round-trips and reversals when cash is unavailable.
         if (!context.DispenserChain.CanDispense(intAmount))
             throw new InvalidOperationException("ATM cannot fulfill exact denominations for this amount.");
 
+        // Atomic debit at the core bank prevents double-spending across multiple ATMs.
         if (!context.BankService.TryDebit(context.CurrentCard!.CardNumber, amount))
             throw new InvalidOperationException("Bank declined: Insufficient account funds.");
 
+        // Enter DispensingState to reject any concurrent button presses or card ejects
+        // while the physical bill feeder is active.
         context.TransitionTo(new DispensingState());
 
         var dispensed = new Dictionary<int, int>();
+        // Production note: wrap Dispense in a try/catch + durable transaction log.
+        // If hardware jams or power drops after TryDebit succeeded, trigger an
+        // idempotent compensating reversal credit against IBankService.
         context.DispenserChain.Dispense(intAmount, dispensed);
 
-        // Auto-eject card after withdrawal
+        // Auto-eject card and reset session state after cash is successfully handed over.
         context.CurrentCard = null;
         context.TransitionTo(new IdleState());
     }
@@ -319,6 +362,8 @@ public class DispensingState : IAtmState
 // -------------------- ATM Context Host --------------------
 public class AtmContext
 {
+    // Single reentrant monitor serializes all customer actions on this physical terminal,
+    // protecting CurrentState, CurrentCard, FailedPinAttempts, and cassette counts together.
     private readonly object _syncLock = new();
 
     public IAtmState CurrentState { get; private set; } = new IdleState();
@@ -335,6 +380,8 @@ public class AtmContext
 
     public void TransitionTo(IAtmState newState) => CurrentState = newState;
 
+    // Each public entry point holds _syncLock for the entire state check + transition +
+    // cassette mutation so two threads can never interleave mid-withdrawal.
     public void InsertCard(Card card) { lock (_syncLock) { CurrentState.InsertCard(this, card); } }
     public void EnterPin(string pin) { lock (_syncLock) { CurrentState.EnterPin(this, pin); } }
     public void WithdrawCash(decimal amount) { lock (_syncLock) { CurrentState.WithdrawCash(this, amount); } }
@@ -397,6 +444,10 @@ class BillDispenser(CashDispenser):
         self._next = next_dispenser
 
     def can_dispense(self, amount: int) -> bool:
+        # Dry-run check: inspect available bills without mutating cassette counts.
+        # Caveat: greedy top-down matching can falsely fail on non-canonical cases
+        # when a cassette runs dry (e.g., $60 with 1x$50 + 3x$20 + 0x$10).
+        # Switch to backtracking/DP if you must handle partial cassette dry-outs.
         needed = amount // self.denomination
         take = min(needed, self.available_count)
         remaining = amount - (take * self.denomination)
@@ -411,6 +462,7 @@ class BillDispenser(CashDispenser):
         remaining = amount - (take * self.denomination)
 
         if take > 0:
+            # Mutate physical bill count only after CanDispense and bank debit succeeded.
             self.available_count -= take
             dispensed[self.denomination] = take
 
@@ -489,21 +541,31 @@ class AuthenticatedState(AtmState):
         raise ValueError("Already authenticated.")
 
     def withdraw_cash(self, context: AtmContext, amount: Decimal) -> None:
+        # Use exact Decimal arithmetic so cents/rounding drift cannot slip past the guard.
         if amount <= Decimal("0.00") or amount % Decimal("10") != Decimal("0"):
             raise ValueError("Amount must be a positive multiple of 10.")
 
+        # Safe conversion now that amount is guaranteed to be a positive multiple of 10.
         int_amount = int(amount)
+
+        # Pre-flight cash check BEFORE debiting the bank account avoids charging the
+        # customer when the ATM lacks exact bill denominations.
         if not context.dispenser.can_dispense(int_amount):
             raise ValueError("ATM cannot dispense exact bill denominations.")
 
         assert context.current_card is not None
+        # Atomic debit prevents double-spending across multiple ATMs.
         if not context.bank_service.try_debit(context.current_card.card_number, amount):
             raise ValueError("Bank declined: Insufficient funds.")
 
+        # Lock out competing actions while physical dispensing is in progress.
         context.transition_to(DispensingState())
         dispensed: Dict[int, int] = {}
+        # Production note: record a durable transaction log before dispensing and issue
+        # an idempotent compensating refund if hardware jams after try_debit succeeded.
         context.dispenser.dispense(int_amount, dispensed)
 
+        # Auto-eject card and return terminal to Idle for the next customer.
         context.current_card = None
         context.transition_to(IdleState())
 
@@ -521,11 +583,15 @@ class AtmContext:
         self.current_state: AtmState = IdleState()
         self.current_card: Optional[Card] = None
         self.failed_pin_attempts = 0
+        # Reentrant lock serializes all terminal actions so concurrent threads cannot
+        # interleave state transitions, PIN counters, or cassette decrements.
         self._lock = threading.RLock()
 
     def transition_to(self, new_state: AtmState) -> None:
         self.current_state = new_state
 
+    # Hold _lock across the entire state check, transition, and side effect so the
+    # physical machine behaves like a single-customer teller window.
     def insert_card(self, card: Card) -> None:
         with self._lock:
             self.current_state.insert_card(self, card)

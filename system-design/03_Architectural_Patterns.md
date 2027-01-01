@@ -6,6 +6,23 @@
 
 ## 🗺️ Quick-Reference Trigger & Inflection Matrix
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 14}}}%%
+flowchart LR
+    classDef root fill:#eef4ff,stroke:#2563eb,color:#1e3a8a
+    classDef grp fill:#f3e5f5,stroke:#4f46e5,color:#312e81
+    classDef pat fill:#ecfdf5,stroke:#047857,color:#064e3b
+
+    B{"🎯 Primary<br/>Bottleneck?"}:::root
+    B -->|"Traffic"| T["📊 Throughput"]:::grp
+    B -->|"Data / Shape"| D["📦 Payload & Geo"]:::grp
+    B -->|"Correctness / Time"| C["🔄 State & Push"]:::grp
+
+    T --> P12["1. Reads · 2. Writes"]:::pat
+    D --> P48["4. Blobs · 8. Geo"]:::pat
+    C --> P3567["3. Contention · 5. Async<br/>6. Real-Time · 7. Sagas"]:::pat
+```
+
 | # | Pattern | Primary Trigger / Inflection Point | Core Bottleneck | First-Line Fix | Scale-Out Fix |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **1** | **📖 Scaling Reads** | Read:Write `>= 10:1` to `1,000:1`; DB CPU `> 70%`; single-node Postgres `> ~10K QPS` | Disk I/O, process-per-connection RAM (`5–10 MB`), lock contention | Covering B-Tree Indexes + PgBouncer | Read Replicas -> L2 Redis (`100K+ ops/s`) -> L1 In-Process + Singleflight + CDN |

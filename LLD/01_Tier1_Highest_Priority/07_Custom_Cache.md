@@ -2,6 +2,9 @@
 
 Building a custom high-performance cache is one of the most frequently asked problems at Google, Meta, Microsoft, and Bloomberg. It tests your ability to fuse **Data Structures & Algorithms** (`O(1)` Hash Table + Doubly Linked List) with **Advanced Concurrency** (`ReaderWriterLockSlim`, thread safety, active vs. passive TTL eviction, and race condition elimination).
 
+> [!TIP]
+> **Intuitive Analogy — The Chef's Countertop Spice Rack:** Picture a chef who keeps only a small spice rack right next to the stove (your fixed cache capacity). Every time you reach for a spice, you place it back at the **front** of the rack so the ones you use most often stay within arm's reach. When a brand-new spice arrives and the rack is full, the untouched jar pushed all the way to the **back** gets put away in the pantry (LRU eviction). On top of that, every jar carries a **"use-by" expiration label** (TTL): you check the label whenever you grab a jar (**passive expiration**), and during nightly closing you walk down the rack to toss any expired jars nobody touched all day (**active sweep**).
+
 ---
 
 ## 🏛️ The 6-Phase Architectural Arc
@@ -54,12 +57,24 @@ public interface ICustomCache<TKey, TValue> : IDisposable where TKey : notnull
 
 ### Doubly Linked List Memory Layout
 
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": true, "padding": 16}, "themeCSS": "foreignObject { overflow: visible !important; }"}}%%
+flowchart LR
+    H["🔥 HEAD (MRU)<br/>Insert &amp; Promote Here"] <--> N1["📦 Node 1<br/>Recently Used"]
+    N1 <--> N2["📦 Node 2<br/>Older Entry"]
+    N2 <--> T["🧊 TAIL (LRU)<br/>Evict When Full"]
+
+    style H fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style N1 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style N2 fill:#e1f5fe,stroke:#0288d1,color:#01579b
+    style T fill:#ffebee,stroke:#c62828,color:#b71c1c
 ```
- [ HEAD (Most Recently Used) ] <---> [ Node 1 ] <---> [ Node 2 ] <---> [ TAIL (LRU Eviction Candidate) ]
-       ^                                                                           ^
-       |                                                                           |
- New entries inserted here                                                Evicted when capacity full
-```
+
+| Position | Role in Cache | Linked List Action |
+| :--- | :--- | :--- |
+| **HEAD (`_head`)** | Most Recently Used (MRU) | New keys are inserted here; accessed keys are promoted here in `O(1)`. |
+| **Middle Nodes** | Active Entries | Linked in recency order via `Prev` and `Next` pointers; looked up in `O(1)` via `_map`. |
+| **TAIL (`_tail`)** | Least Recently Used (LRU) | Evicted first when `_map.Count >= _capacity`; scanned backwards during active TTL sweeps. |
 
 ### Class Diagram
 
@@ -311,6 +326,9 @@ public sealed class LruCache<TKey, TValue> : ICustomCache<TKey, TValue> where TK
     // Active sweep runs periodically to purge unqueried expired items
     private void SweepExpiredKeys(object? state)
     {
+        // Note: IsWriteLockHeld only checks whether the *current* timer thread holds the write lock;
+        // it is a heuristic here, not a non-blocking try-lock across threads. In production, prefer
+        // if (!_rwLock.TryEnterWriteLock(0)) return; to guarantee non-overlapping sweeps without blocking.
         if (_rwLock.IsWriteLockHeld) return;
 
         _rwLock.EnterWriteLock();
@@ -480,3 +498,5 @@ class LruCache(Generic[K, V]):
 - **The Defense:** Implement a **SingleFlight / Semaphore Lock** per missing key:
   `var keyLock = _locks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));`
   Only the first thread executes the expensive database fetch; all other 9,999 threads await the semaphore and read the newly cached result.
+
+> **What to Say Out Loud:** *"I'll keep the hash map and doubly linked list under a single write-lock boundary for `O(1)` pointer safety, use passive expiration on `TryGet` paired with a non-overlapping active sweep (`TryEnterWriteLock(0)`) so unread expired keys never leak memory, and add a per-key SingleFlight semaphore if hot-key stampedes become a concern."*

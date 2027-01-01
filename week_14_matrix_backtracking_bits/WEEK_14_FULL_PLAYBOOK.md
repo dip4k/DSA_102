@@ -46,17 +46,15 @@ flowchart TD
 ## 🧮 Day 1: Matrix Operations, Transformations & Higher-Dimensional Searches
 
 ### 1. Clarify Inputs, Boundaries & Contracts
-Before you touch a single index in a matrix problem, lock down these contracts with your interviewer:
+Before you touch a single index in a matrix problem, lock down the core grid contracts with your interviewer so you never write code against an unstated assumption:
 *   **Shape:** Is the grid guaranteed to be square (`N x N`), or can it be rectangular (`M x N`)? In-place rotation only works on square grids; spiral traversal works on any `M x N` rectangle.
 *   **Empty / Degenerate Grids:** Can the matrix be `null`, have `0` rows, or have `0` columns? What about a `1 x 1` matrix?
 *   **Mutation Allowed?** Does the prompt require an in-place modification (`O(1)` auxiliary space), or are we returning a new list/array?
 
 ### 2. Intuition, Physical Analogy & Pattern Pivot
-*   **Physical Analogy (Rotating a Photo on Your Desk):** Imagine you have a square photograph lying flat on your desk and you want to turn it 90 degrees clockwise without lifting it off the surface or tracing coordinates on scratch paper. If you fold it diagonally from top-left to bottom-right (**transpose**), and then flip it left-to-right like turning a book page (**reverse each row**), the photo lands in the exact 90-degree clockwise position. For **spiral traversal**, imagine peeling the outer skin off an onion layer by layer—top edge, right edge, bottom edge, left edge—shrinking the four walls inward after each pass.
-*   **Naive Baseline -> Bottleneck -> Pattern Pivot:**
-    *   *Naive Baseline:* Allocate a brand-new `N x N` grid and copy every cell `(r, c)` to `(c, N - 1 - r)`. That costs `O(N^2)` extra memory and fails the in-place requirement.
-    *   *Bottleneck:* Trying to rotate four corners at once in a single loop is error-prone under interview pressure—one off-by-one index corrupts an entire ring.
-    *   *Pattern Pivot:* Break the rotation into two simple, cache-friendly passes (Transpose + Reverse Rows), and use four shrinking boundary pointers (`top`, `bottom`, `left`, `right`) for spiral walks so you never need a `visited` matrix.
+**Physical Analogy (Rotating a Photo on Your Desk):** Imagine you have a square photograph lying flat on your desk and you want to turn it 90 degrees clockwise without lifting it off the surface or tracing coordinates on scratch paper. If you fold it diagonally from top-left to bottom-right (**transpose**), and then flip it left-to-right like turning a book page (**reverse each row**), the photo lands in the exact 90-degree clockwise position. For **spiral traversal**, imagine peeling the outer skin off an onion layer by layer—top edge, right edge, bottom edge, left edge—shrinking the four walls inward after each pass.
+
+**From Naive Baseline to Optimal Pattern:** A naive solution allocates a brand-new `N x N` grid and copies every cell `(r, c)` to `(c, N - 1 - r)`, which costs `O(N^2)` extra memory and fails the in-place requirement. Trying to rotate four corners at once inside a single loop solves the memory problem, but it becomes a major bottleneck under interview pressure because one off-by-one index corrupts an entire ring. The cleaner pattern pivot decomposes rotation into two cache-friendly passes (Transpose + Reverse Rows), and uses four shrinking boundary pointers (`top`, `bottom`, `left`, `right`) for spiral walks so you never need a `visited` matrix.
 
 > 🗣️ **What to Say Out Loud:** *"Instead of juggling four-way corner swaps or allocating a visited grid, I'll decompose 90-degree clockwise rotation into a diagonal transpose followed by a row-wise horizontal reverse—giving us `O(1)` auxiliary space. For spiral traversal, I'll maintain four shrinking wall pointers and guard the bottom and left passes so a single remaining row or column isn't visited twice."*
 
@@ -248,20 +246,15 @@ def spiral_order(matrix: list[list[int]]) -> list[int]:
 ## 🔌 Day 2: Bitwise Registers, Tricks, Submask Loops & Gray Codes
 
 ### 1. Clarify Inputs, Boundaries & Contracts
-Before writing bit manipulation code, clarify these boundaries:
+Before writing bit manipulation code, clarify how integers are bounded and represented in the prompt:
 *   **Bit Width & Sign:** Are we working with non-negative integers (`0 <= mask < 2^30`), or can numbers be negative (where two's complement sign bits matter)?
 *   **Subset Size:** How many items are in the universe (`N <= 20` or `N <= 30`)? Bitmasks fit cleanly in a 32-bit `int` up to 31 bits, or 64-bit `long` up to 63 bits.
 *   **Zero Inclusion:** For submask enumeration, should the empty subset (`0`) be included in the output? Usually yes, and we must make sure `0` is emitted **once**, not twice.
 
 ### 2. Intuition, Physical Analogy & Pattern Pivot
-*   **Physical Analogy (Light-Switch Panel):** Think of a 32-bit integer as a wall panel with 32 tiny light switches—each switch is either ON (`1`) or OFF (`0`). Instead of carrying around a bulky `HashSet<string>` of which lights are on, you carry a single number.
-    *   `&` (AND) asks: *"Which switches are ON in both panels?"*
-    *   `|` (OR) asks: *"Turn ON any switch that is ON in either panel."*
-    *   `^` (XOR) asks: *"Flip every switch where the two panels disagree."*
-*   **Naive Baseline -> Bottleneck -> Pattern Pivot:**
-    *   *Naive Baseline:* To count set bits (`popcount`), loop over all 32 bit positions and check `(n >> i) & 1`. To enumerate all submasks of `mask`, loop `s` from `0` to `mask` and check `(s & mask) == s`.
-    *   *Bottleneck:* Checking all `0..mask` integers wastes huge time when `mask` only has a few `1` bits (e.g., `mask = 2^20` has only `2` submasks, yet a naive loop checks over a million numbers!).
-    *   *Pattern Pivot:* Use **Brian Kernighan's trick** (`n &= n - 1`) to jump straight from one set bit to the next in `O(set_bits)` steps, and use `(sub - 1) & mask` to jump directly from one valid submask to the next without ever visiting an invalid number.
+**Physical Analogy (Light-Switch Panel):** Think of a 32-bit integer as a wall panel with 32 tiny light switches—each switch is either ON (`1`) or OFF (`0`). Instead of carrying around a bulky `HashSet<string>` of which lights are on, you carry a single number. With that mental model, `&` (AND) asks which switches are ON in both panels, `|` (OR) turns ON any switch that is ON in either panel, and `^` (XOR) flips every switch where the two panels disagree.
+
+**From Naive Baseline to Optimal Pattern:** A naive baseline counts set bits (`popcount`) by checking all 32 bit positions with `(n >> i) & 1`, and enumerates submasks of `mask` by looping `s` from `0` to `mask` while filtering on `(s & mask) == s`. That creates a huge bottleneck whenever `mask` is sparse: for example, `mask = 2^20` has only `2` valid submasks, yet a linear loop inspects over a million numbers. The optimal pivot uses **Brian Kernighan's trick** (`n &= n - 1`) to jump straight from one set bit to the next in `O(set_bits)` steps, and uses `(sub - 1) & mask` to hop directly between valid submasks without ever touching an invalid integer.
 
 > 🗣️ **What to Say Out Loud:** *"Since `N <= 20`, I'll pack each subset state into a single integer bitmask to avoid heap allocations inside the search. To iterate over submasks of `mask`, I'll use `sub = (sub - 1) & mask`, which visits only valid subsets in `O(2^k)` time where `k` is the number of active bits—and I'll guard `mask == 0` so the empty subset isn't emitted twice."*
 
@@ -397,18 +390,16 @@ def popcount(n: int) -> int:
 ## 📐 Day 3: Number Theory Basics, GCD, LCM, Primes & Modular Exponentiation
 
 ### 1. Clarify Inputs, Boundaries & Contracts
-When a problem asks for answers modulo `10^9 + 7` or deals with primes:
+When a problem asks for answers modulo `10^9 + 7` or deals with prime generation, confirm these constraints early:
 *   **Modulus Bounds:** Is `m > 0`? What if `m == 1` (where every integer modulo `1` is `0`)?
 *   **Zero & Negative Bases:** Can `exp == 0` (recall `0^0` is `1 % m` in modular exponentiation)? Can base `b` be negative?
 *   **Prime Guarantee for Inverse:** Does `GetModInverse` assume `prime` is prime and `val` is not divisible by `prime`? If `val % prime == 0`, no modular inverse exists!
 *   **Sieve Limit:** Can `limit` be `0`, `1`, or negative?
 
 ### 2. Intuition, Physical Analogy & Pattern Pivot
-*   **Physical Analogy (Clock Arithmetic & Doubling Strides):** Think of modulo math like a 12-hour clock—no matter how many hours pass, the hand wraps back around into `0..11`. Now suppose you need to compute `3^13 mod 7`. Doing `3 * 3 * 3...` thirteen times is like walking around the clock one tiny step at a time. **Binary Exponentiation (`ModPow`)** instead doubles your stride length (`b = b * b mod m`) at every step, only adding a stride to your answer when that bit of the exponent is `1`. Meanwhile, the **Sieve of Eratosthenes** is like a classroom number chart: whenever you find an unmarked prime `p`, you walk across the chart crossing out its multiples starting at `p * p` (because smaller multiples like `2 * p` or `3 * p` were already crossed out earlier!).
-*   **Naive Baseline -> Bottleneck -> Pattern Pivot:**
-    *   *Naive Baseline:* Multiply `b` by itself `e` times (`O(e)` time), or test every number up to `limit` for primality by trial division (`O(N * sqrt(N))` time).
-    *   *Bottleneck:* When `e = 10^9`, an `O(e)` loop times out immediately—and computing `b^e` before taking `% m` overflows 64-bit integers in seconds.
-    *   *Pattern Pivot:* Square the base and halve the exponent at each step (`O(log e)` time) while applying `% m` after every multiplication, and use a boolean Sieve array (`O(N log log N)` time) to precompute all primes up to `limit` in one sweep.
+**Physical Analogy (Clock Arithmetic & Doubling Strides):** Think of modulo math like a 12-hour clock—no matter how many hours pass, the hand wraps back around into `0..11`. Now suppose you need to compute `3^13 mod 7`. Doing `3 * 3 * 3...` thirteen times is like walking around the clock one tiny step at a time. **Binary Exponentiation (`ModPow`)** instead doubles your stride length (`b = b * b mod m`) at every step, only adding a stride to your answer when that bit of the exponent is `1`. Meanwhile, the **Sieve of Eratosthenes** works like a classroom number chart: whenever you find an unmarked prime `p`, you walk across the chart crossing out its multiples starting at `p * p`, because smaller multiples like `2 * p` or `3 * p` were already crossed out by earlier primes.
+
+**From Naive Baseline to Optimal Pattern:** A naive solution multiplies `b` by itself `e` times (`O(e)` time), or tests every number up to `limit` for primality by trial division (`O(N * sqrt(N))` time). When `e = 10^9`, that linear loop becomes an immediate timeout—and computing `b^e` before taking `% m` overflows 64-bit integers almost instantly. The optimal pivot squares the base and halves the exponent on each iteration (`O(log e)` time) while applying `% m` after every multiplication, and uses a boolean Sieve array (`O(N log log N)` time) to precompute all primes up to `limit` in a single sweep.
 
 > 🗣️ **What to Say Out Loud:** *"Since the exponent can be huge, a linear loop will time out and un-modulo'd powers will overflow 64-bit integers. I'll use binary exponentiation to compute `(b^e) % m` in `O(log e)` time, taking the modulo on every intermediate product—and for prime generation up to `limit`, I'll use the Sieve of Eratosthenes starting each inner sweep at `p * p`."*
 
@@ -577,17 +568,15 @@ def sieve(limit: int) -> list[bool]:
 ## 🧵 Day 4: Advanced Preprocessed Strings, KMP Matching, Tries & Radix Sorting
 
 ### 1. Clarify Inputs, Boundaries & Contracts
-Before building string matchers or prefix trees, verify these contracts:
+Before building string matchers or prefix trees, verify these three behavioral contracts:
 *   **Empty Pattern / Empty Text:** What should `KMP Match` return when `pat` is empty (`""`) or longer than `txt`? Returning an empty list (or handling it explicitly before indexing `pat[0]`) prevents `IndexOutOfRangeException`.
 *   **Overlapping Matches:** Should `"AA"` in `"AAA"` return `[0, 1]` (overlapping) or `[0]` (non-overlapping)? Standard KMP with `p = lps[p - 1]` returns all overlapping start indices `[0, 1]`.
 *   **Alphabet Size:** Is the Trie storing lowercase English letters `'a'..'z'`, or arbitrary Unicode characters? Using a `Dictionary<char, TrieNode>` / `dict` supports any alphabet cleanly.
 
 ### 2. Intuition, Physical Analogy & Pattern Pivot
-*   **Physical Analogy (Smart Bookmark & Dictionary Thumb Tabs):** Imagine scanning a long book (`txt`) for a secret phrase (`pat`). When you get 4 letters into `"ABABC"` and hit a mismatch on the 5th letter, a naive reader flips back to where they started and re-reads from scratch. **KMP** acts like a smart bookmark: because you already know the last 2 letters you read were `"AB"`, you slide your bookmark straight to index `2` of `"ABABC"` without ever moving your eyes backward in the book! Meanwhile, a **Trie** is like the thumb-index tabs on a physical dictionary: words that start with `"ca"` (`"cat"`, `"car"`) share the exact same hallway from the root before branching at `'t'` and `'r'`.
-*   **Naive Baseline -> Bottleneck -> Pattern Pivot:**
-    *   *Naive Baseline:* Slide `pat` across `txt` one character at a time and compare up to `M` characters at each of the `N` positions (`O(N * M)`). For prefix queries across `W` words, scan all `W` words (`O(W * L)` per query).
-    *   *Bottleneck:* Repeatedly re-comparing characters in `txt` that we already matched on a failed attempt (e.g., `"AAAA...B"` against `"AAAA...C"`).
-    *   *Pattern Pivot:* Precompile `pat` into an **LPS (Longest Proper Prefix-Suffix) fallback table** so `txt` is scanned strictly forward in `O(N + M)` total time, and store word dictionaries in a **Prefix Trie** so `StartsWith` runs in `O(L)` time independent of dictionary size.
+**Physical Analogy (Smart Bookmark & Dictionary Thumb Tabs):** Imagine scanning a long book (`txt`) for a secret phrase (`pat`). When you get 4 letters into `"ABABC"` and hit a mismatch on the 5th letter, a naive reader flips back to where they started and re-reads from scratch. **KMP** acts like a smart bookmark: because you already know the last 2 letters you read were `"AB"`, you slide your bookmark straight to index `2` of `"ABABC"` without ever moving your eyes backward in the book. Meanwhile, a **Trie** works like the thumb-index tabs on a physical dictionary, where words that start with `"ca"` (`"cat"`, `"car"`) share the exact same hallway from the root before branching at `'t'` and `'r'`.
+
+**From Naive Baseline to Optimal Pattern:** A naive substring matcher slides `pat` across `txt` one character at a time and compares up to `M` characters at each of the `N` positions (`O(N * M)`), while naive prefix queries scan all `W` dictionary words (`O(W * L)` per query). The core bottleneck is repeatedly re-comparing characters in `txt` that we already matched on a failed attempt, such as `"AAAA...B"` against `"AAAA...C"`. The pattern pivot precompiles `pat` into an **LPS (Longest Proper Prefix-Suffix) fallback table** so `txt` is scanned strictly forward in `O(N + M)` total time, and stores word dictionaries in a **Prefix Trie** so `StartsWith` runs in `O(L)` time independent of dictionary size.
 
 > 🗣️ **What to Say Out Loud:** *"A brute-force substring search degrades to `O(N * M)` on repetitive text because it backtracks on every mismatch. I'll precompute an `lps` fallback table in `O(M)` time so the text pointer never moves backward, guaranteeing `O(N + M)` total matching time—and for multi-word prefix queries, I'll use a Trie so lookup time depends only on prefix length `L`."*
 
@@ -864,19 +853,15 @@ class Trie:
 ## 🪐 Day 5: Advanced Number Theory, Euler's Totient & Chinese Remainder Theorem
 
 ### 1. Clarify Inputs, Boundaries & Contracts
-When working with Totient or Chinese Remainder Theorem (CRT) problems:
+When working with Totient or Chinese Remainder Theorem (CRT) problems, confirm these mathematical preconditions upfront:
 *   **Positive Input for Totient:** Is `n >= 1`? By definition, `phi(1) = 1`, and `n <= 0` is invalid.
 *   **Coprime Moduli for CRT:** Are the moduli `m[i]` guaranteed to be pairwise coprime (`gcd(m[i], m[j]) == 1`)? Standard CRT requires coprime bases so the modular inverse of `totalM / m[i]` modulo `m[i]` exists!
 *   **Overflow Risk:** In C#, `totalM` and `val * m_i * inv` can exceed 64-bit `long` if `totalM` is near `10^18`. Clarify the maximum product of moduli.
 
 ### 2. Intuition, Physical Analogy & Pattern Pivot
-*   **Physical Analogy (Synchronized Traffic Lights & Circular Tracks):**
-    *   *Euler's Totient `phi(N)`:* Imagine a circular running track with `N` posts. If you take strides of size `k`, you'll hit every single post only when `gcd(k, N) == 1`. Euler's Totient simply counts how many stride sizes `k` in `1..N` are coprime to `N`. Instead of checking every `k` one by one, you start with `N` and peel off the fraction `1 / p` for each distinct prime factor `p` of `N`.
-    *   *Chinese Remainder Theorem (CRT):* Imagine two traffic lights on different timers—one resets every 3 minutes, the other every 5 minutes—and you want to know the exact minute when light A is at minute 2 and light B is at minute 3. CRT builds a "channel selector" for each light that equals `1` on its own timer and `0` on every other timer, then adds them up modulo `3 * 5 = 15`.
-*   **Naive Baseline -> Bottleneck -> Pattern Pivot:**
-    *   *Naive Baseline:* For `phi(N)`, loop `k` from `1` to `N` and run `gcd(k, N)` (`O(N log N)`). For CRT, start at `x = a[0]` and keep adding `m[0]` until all congruences match (`O(totalM)`).
-    *   *Bottleneck:* When `N = 10^9` or `totalM = 10^12`, linear scanning takes billions of iterations.
-    *   *Pattern Pivot:* Factor `N` in `O(sqrt(N))` using Euler's product formula (`result -= result / p` in pure integer arithmetic), and solve CRT directly in `O(K log M)` using the **Extended Euclidean Algorithm** to compute each channel's modular inverse.
+**Physical Analogy (Circular Tracks & Synchronized Traffic Lights):** For **Euler's Totient `phi(N)`**, imagine a circular running track with `N` posts. If you take strides of size `k`, you will visit every single post only when `gcd(k, N) == 1`. Totient simply counts how many stride sizes `k` in `1..N` are coprime to `N`; instead of testing every `k` one by one, you start with `N` and peel off the fraction `1 / p` for each distinct prime factor `p`. For the **Chinese Remainder Theorem (CRT)**, imagine two traffic lights on different timers—one resets every 3 minutes, the other every 5 minutes—and you want to know the exact minute when light A is at minute 2 and light B is at minute 3. CRT builds a "channel selector" for each light that equals `1` on its own timer and `0` on every other timer, then adds them up modulo `3 * 5 = 15`.
+
+**From Naive Baseline to Optimal Pattern:** A naive baseline computes `phi(N)` by looping `k` from `1` to `N` and calling `gcd(k, N)` (`O(N log N)`), and solves CRT by starting at `x = a[0]` and repeatedly adding `m[0]` until all congruences match (`O(totalM)`). When `N = 10^9` or `totalM = 10^12`, linear scanning takes billions of iterations and times out. The optimal pivot factors `N` in `O(sqrt(N))` using Euler's product formula (`result -= result / p` in pure integer arithmetic), and solves CRT directly in `O(K log M)` using the **Extended Euclidean Algorithm** to compute each channel's modular inverse.
 
 > 🗣️ **What to Say Out Loud:** *"Checking `gcd(k, N)` for every `k` up to `N` is `O(N log N)`, which times out for `N = 10^9`. Instead, I'll factor `N` up to `sqrt(N)` and apply Euler's product formula `result -= result / p` in integer math. For CRT, I'll use Extended GCD to invert each partial product `M_i = totalM / m_i` modulo `m_i`, normalizing any negative Bézout coefficient into `[0, m_i - 1]`."*
 
@@ -1057,7 +1042,7 @@ def solve_crt(a: list[int], m: list[int]) -> int:
 
 ## 🔁 Week 14 Multi-Domain Integration & Complex Synthesis
 
-To master Week 14's topics, combine them to solve complex problems:
+In real FAANG interviews, hard problems rarely test a single Week 14 technique in isolation. Instead, they expect you to combine compact state representations, upfront precomputation, and space-saving data structures to hit strict latency and memory budgets:
 1.  **Bitmask Matrix States:** For small grids (`N <= 25`), store visited state information as single integer bitmasks. This avoids large heap allocations inside recursive search loops.
 2.  **Sieve Precomputation:** Precompute primes once at startup using a sieve to speed up subsequent primality checks to `O(1)` time.
 3.  **Compressed Path Tries:** Reduce the memory footprint of large-scale character dictionaries by merging adjacent nodes with single children into compressed paths.
