@@ -15,7 +15,7 @@
     assets: [],
   };
 
-  const ASSET_VERSION = "20270101c";
+  const ASSET_VERSION = "20270101d";
   const STORAGE_READ_KEY = "dsa-wiki-read-pages";
   const STORAGE_THEME_KEY = "dsa-wiki-color-scheme";
   const PYODIDE_CDN = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
@@ -647,7 +647,7 @@
         const isOrdered = /^\s*\d+\.\s+/.test(line);
         const tag = isOrdered ? "ol" : "ul";
         const listItems = [];
-        while (i < lines.length && (isOrdered ? /^\s*\d+\.\s+/.test(lines[i]) : /^[-*+]\s+/.test(lines[i]))) {
+        while (i < lines.length && (isOrdered ? /^\s*\d+\.\s+/.test(lines[i]) : /^\s*[-*+]\s+/.test(lines[i]))) {
           let itemText = lines[i].trim().replace(isOrdered ? /^\d+\.\s+/ : /^[-*+]\s+/, "");
           const subBullets = [];
           i++;
@@ -698,7 +698,13 @@
         paraLines.push(lines[i]);
         i++;
       }
-      out.push(`<p>${renderInline(paraLines.join("\n"), pagePath)}</p>`);
+      if (paraLines.length === 0) {
+        // Safety guard: guarantee forward progress on unusual indented/unmatched lines
+        out.push(`<p>${renderInline(lines[i], pagePath)}</p>`);
+        i++;
+      } else {
+        out.push(`<p>${renderInline(paraLines.join("\n"), pagePath)}</p>`);
+      }
     }
 
     return out.join("\n");
